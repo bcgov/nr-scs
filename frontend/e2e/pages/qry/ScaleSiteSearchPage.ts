@@ -9,7 +9,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  * so there is NO "Back" button. Two new-app behaviours differ from the legacy spec and are logged as
  * divergences (see defects.md):
  *  - a single-result search does NOT auto-forward to the scale site view (it lists the 1 row);
- *  - the "OR enter inspection #" branch validates a non-numeric id CLIENT-SIDE (the legacy app rejected
+ *  - the Inspection # (legacy "OR enter inspection #"; a field of the form since the nr-cbr layout, filled in
+ *    → Search looks the inspection up and ignores the other criteria) validates a non-numeric id CLIENT-SIDE (the legacy app rejected
  *    it as a server-side field error) and, for a valid-but-unknown id, navigates nowhere and shows the
  *    backend not-found message in a notification.
  *
@@ -18,8 +19,9 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  * that ALSO portals a second `#ownerClientNumber`/`#ownerClientLocnCode` to document.body and contains
  * the text "Choose your search parameters." + a Table. So generic `getByRole('button',{name:'Search'})`
  * is AMBIGUOUS here. Every locator below is therefore scoped to the page's own regions — the action row
- * `.scale-site-search__actions`, the results column `.scale-site-search-results`, and the client-loc
- * column `.scale-site-search__client-loc` — or to an id unique to this form (`#scaleSiteIdNmbr`).
+ * `.scale-site-search__actions`, the results column `.scale-site-search-results`, the client-loc
+ * cell `.scale-site-search__client-loc` and the title's `.page-title-actions` — or to an id unique to this
+ * form (`#scaleSiteIdNmbr`).
  *
  * Read-only entry point (parameter search) — searches never mutate, so pinned real records are shared
  * safely in parallel. The inspection-# happy path seeds its own record (see fixtures.ts).
@@ -30,7 +32,6 @@ export class ScaleSiteSearchPage {
   readonly siteNameInput: Locator;
   readonly searchButton: Locator;
   readonly resetButton: Locator;
-  readonly inspectionAccordionHeader: Locator;
   readonly inspectionInput: Locator;
   readonly createScaleSiteButton: Locator;
   readonly results: Locator;
@@ -53,11 +54,12 @@ export class ScaleSiteSearchPage {
     this.siteIdInput = page.locator('#scaleSiteIdNmbr');
     this.siteNameInput = page.locator('#siteName');
     this.searchButton = actions.getByRole('button', { name: 'Search' });
-    this.resetButton = actions.getByRole('button', { name: 'Reset' });
-    // The inspection accordion exists ONLY on the standalone scale-site page (not the modal picker).
-    this.inspectionAccordionHeader = page.getByRole('button', { name: /OR enter inspection/ });
+    // Laid out as Scaler Search / nr-cbr (2026-12-02): "Clear" rather than Reset.
+    this.resetButton = actions.getByRole('button', { name: 'Clear' });
+    // The Inspection # field exists ONLY on the standalone scale-site page (not the modal picker).
     this.inspectionInput = page.locator('#inspectionId');
-    this.createScaleSiteButton = this.results.getByRole('button', { name: 'Create Scale Site' });
+    // A page action beside the title (nr-cbr layout), shown whether or not a search has run.
+    this.createScaleSiteButton = page.locator('.page-title-actions').getByRole('button', { name: 'Create Scale Site' });
     this.resultsTotal = this.results.locator('.table-resource__total');
     this.noResults = this.results.getByText('No results', { exact: true });
     // The page-level "Search failed" InlineNotification (the inspection-# not-found path surfaces here).
@@ -101,9 +103,12 @@ export class ScaleSiteSearchPage {
     await this.resetButton.click();
   }
 
-  /** Open the "OR enter inspection #" accordion (switches to inspection search mode); wait for its input. */
+  /**
+   * The inspection # used to sit in its own "OR enter inspection #" accordion panel; it is a field of the
+   * form now, and filling it in is what switches Search to the inspection lookup. Kept so the steps read
+   * the same: it waits for the field.
+   */
   async enterInspectionMode(): Promise<void> {
-    await this.inspectionAccordionHeader.click();
     await expect(this.inspectionInput).toBeVisible();
   }
 
@@ -129,7 +134,7 @@ export class ScaleSiteSearchPage {
    * Assert the "Site Owner (Client / Loc)" field is rendered with the given label and EDITABLE client-#
    * AND loc inputs. Unlike the Scaler search (whose loc half is read-only via `locReadOnly`), the
    * scale-site page renders BOTH halves editable — the ClientLocSearch here is passed no `locReadOnly`
-   * prop (pages/Queries/ScaleSites/index.tsx:305/343), so the loc input defaults to editable. Both are
+   * prop (pages/Queries/ScaleSites/index.tsx), so the loc input defaults to editable. Both are
    * asserted so the field's real shape is pinned, not just its presence.
    */
   async expectClientLocFieldEditable(label: string): Promise<void> {

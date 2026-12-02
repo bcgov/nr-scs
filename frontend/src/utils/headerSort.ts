@@ -119,3 +119,10 @@ export const sortRows = <Row, Column extends string>(
     return 0;
   });
 };
+
+/** Carbon's wording for a single-column sort (ASC → DESC → none). */
+export const describeSingleClick = (label: string, direction: 'ASC' | 'DESC' | 'NONE'): string => {
+  if (direction === 'ASC') {return `Click to sort rows by ${label} header in descending order`;}
+  if (direction === 'DESC') {return `Click to unsort rows by ${label} header`;}
+  return `Click to sort rows by ${label} header in ascending order`;
+};

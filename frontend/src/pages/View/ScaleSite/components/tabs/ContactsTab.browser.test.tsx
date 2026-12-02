@@ -133,16 +133,33 @@ describe('ContactsTab — contact view', () => {
     expect(screen.getByRole('button', { name: 'John Smith' })).toBeInTheDocument();
   });
 
-  it('opens the edit form from the view via Edit Record', async () => {
+  it('edits the Site Contact card in place via Edit Site Contact', async () => {
     renderTab();
 
     fireEvent.click(await screen.findByRole('button', { name: 'John Smith' }));
     await screen.findByText('Contact Information');
 
-    fireEvent.click(screen.getByRole('button', { name: /edit record/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Site Contact' }));
 
-    // The inline edit form replaces the view (Save Record action present).
-    expect(await screen.findByRole('button', { name: /save record/i })).toBeInTheDocument();
+    // The card's values turn into the form, in the same card; Cancel / Save changes under it.
+    expect(await screen.findByTestId('scale-site-contact-edit-form')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Site Contact' })).not.toBeInTheDocument();
+    // Contact Information stays read-only above it.
+    expect(screen.getByText('Contact Information')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Edit Site Contact' })).toBeInTheDocument();
+    expect(mockUpdateScaleSiteContact).not.toHaveBeenCalled();
+  });
+
+  it("a row's Edit opens the contact with its Site Contact card already in edit", async () => {
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    expect(await screen.findByTestId('scale-site-contact-edit-form')).toBeInTheDocument();
+    expect(screen.getByText('Contact Information')).toBeInTheDocument();
   });
 
   it('shows a blocking error state (no partial data) when the full record cannot be loaded', async () => {
@@ -217,7 +234,7 @@ describe('ContactsTab — a read-only role', () => {
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
   });
 
-  it('opens the contact detail with Back but no Edit Record', async () => {
+  it('opens the contact detail with Back but no Edit Site Contact', async () => {
     renderTab();
 
     fireEvent.click(await screen.findByRole('button', { name: 'John Smith' }));
@@ -225,6 +242,6 @@ describe('ContactsTab — a read-only role', () => {
 
     // Every role that can open a page needs a way off it, so Back is never gated.
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /edit record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit site contact/i })).not.toBeInTheDocument();
   });
 });

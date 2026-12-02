@@ -1,18 +1,8 @@
 @use '@carbon/react/scss/spacing' as *;
 
+// Laid out as Scaler Search / nr-cbr's Site Search; the criteria grid and the actions row are the
+// shared `criteria-grid` / `criteria-actions` (styles/_cbr-layout.scss).
 .mark-site-designation-search-page {
-  .mark-site-designation-search-form {
-    margin-top: $spacing-05;
-    margin-bottom: $spacing-09;
-  }
-
-  .mark-site-designation-search-actions {
-    display: flex;
-    gap: $spacing-05;
-    align-items: flex-end;
-    margin-top: $spacing-05;
-  }
-
   .mark-site-designation-notification {
     margin-bottom: $spacing-05;
   }

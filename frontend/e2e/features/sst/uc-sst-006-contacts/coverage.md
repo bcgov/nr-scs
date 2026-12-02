@@ -15,8 +15,8 @@ UC-SST-005 S07 (add contact) / S08 (edit contact).
 | Update an existing contact | S04 | `ContactsEdit` → `PUT /contacts/{cc}` | `@S04 @p1` (read-back updated role) | covered | — |
 | Delete a contact | S05 | confirm modal → `DELETE /contacts/{cc}` | `@S05 @p1` (read-back absent) | covered | — |
 | View contact detail (read-only) | S06 | `ContactsView` | `@S06 @p2` | covered | — |
-| Reset create form before save | S07 | `ContactsCreate.handleReset` | `@S07 @p2` | covered | — |
-| Reset update form before save | S08 | `ContactsEdit.handleReset` | — | deferred | defects.md Coverage gap #2 (create-reset covered; analogous) |
+| Reset create form before save | S07 | re-ground: Reset became Cancel (`ContactsCreate` `onClose`); Add again starts empty | `@S07 @p2` (Cancel → Add again → role empty) | covered | — |
+| Reset update form before save | S08 | re-ground: in-place edit's Cancel (`ContactsEdit` `onDone`); Edit Site Contact again re-seeds from the record | — | deferred | defects.md Coverage gap #2 (create-reset covered; analogous) |
 | Create required: Client Contact ID / Contact Role / Access / Effective Date | S09 | `validateContactForm` (required) | `validation.feature @S09 @p1` | covered | — |
 | Create format: Client Contact ID not-a-number | S10 | `validateContactForm` (numeric) | `@S10 @p1` "abc" | covered | — |
 | Create format: Expiry before Effective | S10 | `validateContactForm` (date order) | `@S10 @p1` | covered | — |

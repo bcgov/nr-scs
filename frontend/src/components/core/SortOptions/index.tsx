@@ -16,7 +16,11 @@ interface Props {
   onSecondarySortChange: (value: string) => void;
   includeEmptySecondary?: boolean;
   size?: 'sm' | 'md' | 'lg';
-  layout?: 'boxed' | 'form';
+  /**
+   * 'boxed' (default) and 'form' render a titled section. 'cells' renders only the two selects, as
+   * siblings, for a caller to place in its own `criteria-grid` (nr-cbr's criteria layout).
+   */
+  layout?: 'boxed' | 'form' | 'cells';
   showHeading?: boolean;
   disabled?: boolean;
 }
@@ -35,6 +39,36 @@ const SortOptions: FC<Props> = ({
   disabled = false,
 }) => {
   const resolvedSecondaryOptions = secondaryOptions ?? options;
+
+  if (layout === 'cells') {
+    return (
+      <>
+        <Select
+          id="primary-sort"
+          value={primarySort}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onPrimarySortChange(e.target.value)}
+          disabled={disabled}
+          labelText="Primary Sort"
+        >
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} text={opt.label} />
+          ))}
+        </Select>
+        <Select
+          id="secondary-sort"
+          value={secondarySort}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onSecondarySortChange(e.target.value)}
+          disabled={disabled}
+          labelText="Secondary Sort"
+        >
+          {includeEmptySecondary && <SelectItem value="" text="None" />}
+          {resolvedSecondaryOptions.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} text={opt.label} />
+          ))}
+        </Select>
+      </>
+    );
+  }
 
   if (layout === 'form') {
     return (

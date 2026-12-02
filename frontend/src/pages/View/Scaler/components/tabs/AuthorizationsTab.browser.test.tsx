@@ -219,7 +219,7 @@ describe('AuthorizationsTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no authorizations found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/has no authorizations/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the list request fails', async () => {

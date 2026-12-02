@@ -1,3 +1,4 @@
+import { Edit, Enterprise, Identification, TrashCan, UserFavorite, UserMultiple } from '@carbon/icons-react';
 import {
   InlineNotification,
   Modal,
@@ -13,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FC } from 'react';
 
 import Button from '@/components/core/Button';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
@@ -24,7 +27,6 @@ import { extractApiError } from '@/utils/extractApiError';
 
 import { asText, ynToDisplay } from '../../utils';
 import ContactsCreate from './contacts/ContactsCreate';
-import ContactsEdit from './contacts/ContactsEdit';
 import ContactsView from './contacts/ContactsView';
 
 // External Client Application URL is environment-specific, so it lives in the
@@ -48,10 +50,11 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
   const queryClient = useQueryClient();
   // null = read-only list view; 'Y' / 'N' = inline create form with that primary default
   const [createPrimaryInd, setCreatePrimaryInd] = useState<'Y' | 'N' | null>(null);
-  // null = read-only list view; a contact = inline edit form for that contact
-  const [editingContact, setEditingContact] = useState<ScaleSiteContact | null>(null);
-  // null = read-only list view; a contact = inline read-only view for that contact
-  const [viewingContact, setViewingContact] = useState<ScaleSiteContact | null>(null);
+  // null = the lists; a contact = that contact's detail, its Site Contact card in edit when `editing`
+  // (a row's Edit opens it so; the name opens it read-only).
+  const [openContact, setOpenContact] = useState<{ contact: ScaleSiteContact; editing: boolean } | null>(null);
+  const viewContact = (contact: ScaleSiteContact) => setOpenContact({ contact, editing: false });
+  const editContact = (contact: ScaleSiteContact) => setOpenContact({ contact, editing: true });
   const [deleteCandidate, setDeleteCandidate] = useState<ScaleSiteContact | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -119,116 +122,78 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
     );
   }
 
-  // The edit form likewise replaces the tab content with the selected contact pre-filled.
-  if (editingContact) {
-    return (
-      <ContactsEdit
-        scaleSiteIdNmbr={scaleSiteIdNmbr}
-        contact={editingContact}
-        onClose={() => setEditingContact(null)}
-      />
-    );
-  }
-
-  // Clicking a contact name opens the read-only view, also replacing the tab content.
-  if (viewingContact) {
+  // A contact's detail replaces the tab content too: its name opens it read-only, its row's Edit
+  // opens it with the Site Contact card already in edit (Cancel / Save changes return to the detail).
+  if (openContact) {
     return (
       <ContactsView
         scaleSiteIdNmbr={scaleSiteIdNmbr}
-        contact={viewingContact}
-        onClose={() => setViewingContact(null)}
-        onEdit={(contact) => {
-          setViewingContact(null);
-          setEditingContact(contact);
-        }}
+        contact={openContact.contact}
+        initialEditing={openContact.editing}
+        onClose={() => setOpenContact(null)}
       />
     );
   }
 
+  // The contact lists' Add buttons, in their cards' headers as nr-cbr's "Add …" buttons. Shown once the
+  // list has loaded, as before: "Add Primary Contact" is disabled while the site has a primary contact.
+  const addPrimaryContact = contactsLoading ? null : (
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
+      <Button
+        kind="tertiary" size="sm" type="button"
+        onClick={() => setCreatePrimaryInd('Y')}
+        disabled={hasPrimary}
+      >
+        Add Primary Contact
+      </Button>
+    </PermissionGate>
+  );
+  const addSiteContact = contactsLoading ? null : (
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
+      <Button
+        kind="tertiary" size="sm" type="button"
+        onClick={() => setCreatePrimaryInd('N')}
+      >
+        Add Site Contact
+      </Button>
+    </PermissionGate>
+  );
+
   return (
-    <div className="scs__tab-view__panel">
+    <div className="scs__tab-view__panel record-card-stack">
 
       {/* ── Site Owner ──────────────────────────────────────────── */}
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Site Owner</h4>
+      <RecordCard title="Site Owner" icon={Enterprise} testId="scale-site-section-site-owner">
         {ownerQuery.isLoading ? <SkeletonText paragraph lineCount={2} /> : (
-          <Table size="sm" useZebraStyles className="scs__tab-view__table scs__tab-view__table--wide" aria-label="Site owner">
-            <TableBody>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Client #:</TableCell>
-                <TableCell>{asText(owner?.clientNumber)}</TableCell>
-                <TableCell className="scs__tab-view__label">Client Location Code:</TableCell>
-                <TableCell>{asText(owner?.clientLocnCode)}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
+          <div className="record-card__fields" role="group" aria-label="Site owner">
+            <ReadOnlyField label="Client #" value={asText(owner?.clientNumber)} />
+            <ReadOnlyField label="Client Location Code" value={asText(owner?.clientLocnCode)} />
+          </div>
         )}
-      </section>
+      </RecordCard>
 
       {/* ── Site Owner Information ──────────────────────────────── */}
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Site Owner Information</h4>
+      <RecordCard title="Site Owner Information" icon={Identification} testId="scale-site-section-site-owner-information">
         {ownerQuery.isLoading ? <SkeletonText paragraph lineCount={8} /> : (
-          <Table size="sm" useZebraStyles className="scs__tab-view__table scs__tab-view__table--wide" aria-label="Site owner information">
-            <TableBody>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Company Name:</TableCell>
-                <TableCell>{asText(owner?.companyName)}</TableCell>
-                <TableCell className="scs__tab-view__label">Address Line 1:</TableCell>
-                <TableCell>{asText(owner?.address1)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Last Name:</TableCell>
-                <TableCell>{asText(owner?.lastName)}</TableCell>
-                <TableCell className="scs__tab-view__label">Address Line 2:</TableCell>
-                <TableCell>{asText(owner?.address2)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">First Name:</TableCell>
-                <TableCell>{asText(owner?.firstName)}</TableCell>
-                <TableCell className="scs__tab-view__label">Address Line 3:</TableCell>
-                <TableCell>{asText(owner?.address3)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell />
-                <TableCell />
-                <TableCell className="scs__tab-view__label">City:</TableCell>
-                <TableCell>{asText(owner?.city)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Bus. Phone #:</TableCell>
-                <TableCell>{asText(owner?.businessPhone)}</TableCell>
-                <TableCell className="scs__tab-view__label">Province:</TableCell>
-                <TableCell>{asText(owner?.province)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Res. Phone #:</TableCell>
-                <TableCell>{asText(owner?.residentPhone)}</TableCell>
-                <TableCell className="scs__tab-view__label">Country:</TableCell>
-                <TableCell>{asText(owner?.country)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Cell Phone #:</TableCell>
-                <TableCell>{asText(owner?.cellPhone)}</TableCell>
-                <TableCell className="scs__tab-view__label">Postal Code:</TableCell>
-                <TableCell>{asText(owner?.postalCode)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Fax #:</TableCell>
-                <TableCell>{asText(owner?.fax)}</TableCell>
-                <TableCell />
-                <TableCell />
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Email:</TableCell>
-                <TableCell>{asText(owner?.email)}</TableCell>
-                <TableCell />
-                <TableCell />
-              </TableRow>
-            </TableBody>
-          </Table>
+          <div className="record-card__fields" role="group" aria-label="Site owner information">
+            <ReadOnlyField label="Company Name" value={asText(owner?.companyName)} />
+            <ReadOnlyField label="Last Name" value={asText(owner?.lastName)} />
+            <ReadOnlyField label="First Name" value={asText(owner?.firstName)} />
+            <ReadOnlyField label="Email" value={asText(owner?.email)} />
+            <ReadOnlyField label="Bus. Phone #" value={asText(owner?.businessPhone)} />
+            <ReadOnlyField label="Res. Phone #" value={asText(owner?.residentPhone)} />
+            <ReadOnlyField label="Cell Phone #" value={asText(owner?.cellPhone)} />
+            <ReadOnlyField label="Fax #" value={asText(owner?.fax)} />
+            <ReadOnlyField label="Address Line 1" value={asText(owner?.address1)} />
+            <ReadOnlyField label="Address Line 2" value={asText(owner?.address2)} />
+            <ReadOnlyField label="Address Line 3" value={asText(owner?.address3)} />
+            <ReadOnlyField label="City" value={asText(owner?.city)} />
+            <ReadOnlyField label="Province" value={asText(owner?.province)} />
+            <ReadOnlyField label="Country" value={asText(owner?.country)} />
+            <ReadOnlyField label="Postal Code" value={asText(owner?.postalCode)} />
+          </div>
         )}
-      </section>
+      </RecordCard>
 
       {/* ── Error / loading banners ─────────────────────────────── */}
       {loadError ? (
@@ -239,66 +204,51 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
       ) : null}
 
       {/* ── Primary Site Contact ────────────────────────────────── */}
-      <section className="view-scale-site__section">
-        <div className="view-scale-site__section-header">
-          <h4 className="view-scale-site__section-title">Primary Site Contact</h4>
-          <a
-            href={CLIENT_APPLICATION_URL ?? undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={!CLIENT_APPLICATION_URL}
-            onClick={CLIENT_APPLICATION_URL ? undefined : (e) => e.preventDefault()}
-          >
-            <Button kind="tertiary" size="sm" type="button" disabled={!CLIENT_APPLICATION_URL}>
-              Client Application
-            </Button>
-          </a>
-        </div>
-        {contactsLoading ? <SkeletonText paragraph lineCount={3} /> : (
+      <RecordCard
+        title="Primary Site Contact"
+        icon={UserFavorite}
+        testId="scale-site-section-primary-contact"
+        action={
           <>
-            {primaryContacts.length === 0 ? (
-              <p>No primary contact for this scale site.</p>
-            ) : (
-              <ContactTable contacts={primaryContacts} showActions={showRowActions} onView={setViewingContact} onEdit={setEditingContact} onDelete={setDeleteCandidate} />
-            )}
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
-              <div className="scs__view-tab-actions">
-                <Button
-                  kind="primary" size="sm" type="button"
-                  onClick={() => setCreatePrimaryInd('Y')}
-                  disabled={hasPrimary}
-                >
-                  Add Primary Contact
-                </Button>
-              </div>
-            </PermissionGate>
+            <a
+              href={CLIENT_APPLICATION_URL ?? undefined}
+              target="_blank"
+              rel="noreferrer"
+              aria-disabled={!CLIENT_APPLICATION_URL}
+              onClick={CLIENT_APPLICATION_URL ? undefined : (e) => e.preventDefault()}
+            >
+              <Button kind="tertiary" size="sm" type="button" disabled={!CLIENT_APPLICATION_URL}>
+                Client Application
+              </Button>
+            </a>
+            {addPrimaryContact}
           </>
+        }
+      >
+        {contactsLoading ? <SkeletonText paragraph lineCount={3} /> : (
+          primaryContacts.length === 0 ? (
+            <p className="record-card__empty">No primary contact for this scale site.</p>
+          ) : (
+            <ContactTable contacts={primaryContacts} showActions={showRowActions} onView={viewContact} onEdit={editContact} onDelete={setDeleteCandidate} />
+          )
         )}
-      </section>
+      </RecordCard>
 
       {/* ── Additional Site Contacts ────────────────────────────── */}
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Additional Site Contacts</h4>
+      <RecordCard
+        title="Additional Site Contacts"
+        icon={UserMultiple}
+        testId="scale-site-section-additional-contacts"
+        action={addSiteContact}
+      >
         {contactsLoading ? <SkeletonText paragraph lineCount={3} /> : (
-          <>
-            {additionalContacts.length === 0 ? (
-              <p>No additional contacts for this scale site.</p>
-            ) : (
-              <ContactTable contacts={additionalContacts} showActions={showRowActions} onView={setViewingContact} onEdit={setEditingContact} onDelete={setDeleteCandidate} />
-            )}
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
-              <div className="scs__view-tab-actions">
-                <Button
-                  kind="primary" size="sm" type="button"
-                  onClick={() => setCreatePrimaryInd('N')}
-                >
-                  Add Site Contact
-                </Button>
-              </div>
-            </PermissionGate>
-          </>
+          additionalContacts.length === 0 ? (
+            <p className="record-card__empty">No additional contacts for this scale site.</p>
+          ) : (
+            <ContactTable contacts={additionalContacts} showActions={showRowActions} onView={viewContact} onEdit={editContact} onDelete={setDeleteCandidate} />
+          )
         )}
-      </section>
+      </RecordCard>
 
       {/* ── Delete Confirm Modal ────────────────────────────────── */}
       <Modal
@@ -326,48 +276,50 @@ interface ContactTableProps {
 }
 
 const ContactTable: FC<ContactTableProps> = ({ contacts, showActions, onView, onEdit, onDelete }) => (
-  <Table size="sm" useZebraStyles aria-label="Scale site contacts" className="view-scale-site__contacts-table">
-    <TableHead>
-      <TableRow>
-        {[...CONTACT_COLUMNS, ...(showActions ? ['Actions'] : [])].map((h) => <TableHeader key={h}>{h}</TableHeader>)}
-      </TableRow>
-    </TableHead>
-    <TableBody>
-      {contacts.map((contact) => {
-        const rowKey = contact.clientContactId ?? `${contact.contactName}-${contact.effectiveDate}`;
-        return (
-          <TableRow key={String(rowKey)}>
-            <TableCell>
-              {contact.clientContactId != null ? (
-                <button type="button" className="view-scale-site__table-link" onClick={() => onView(contact)}>
-                  {asText(contact.contactName)}
-                </button>
-              ) : (
-                asText(contact.contactName)
-              )}
-            </TableCell>
-            <TableCell>{asText(contact.contactRoleDescription)}</TableCell>
-            <TableCell>{asText(contact.businessPhone)}</TableCell>
-            <TableCell>{asText(contact.faxNumber)}</TableCell>
-            <TableCell>{asText(contact.emailAddress)}</TableCell>
-            <TableCell>{ynToDisplay(contact.siteInformationAccessInd)}</TableCell>
-            {showActions ? (
+  <div className="record-card__table-scroll">
+    <Table size="md" useZebraStyles aria-label="Scale site contacts" className="view-scale-site__contacts-table">
+      <TableHead>
+        <TableRow>
+          {[...CONTACT_COLUMNS, ...(showActions ? ['Actions'] : [])].map((h) => <TableHeader key={h}>{h}</TableHeader>)}
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {contacts.map((contact) => {
+          const rowKey = contact.clientContactId ?? `${contact.contactName}-${contact.effectiveDate}`;
+          return (
+            <TableRow key={String(rowKey)}>
               <TableCell>
-                <div className="view-scale-site__table-actions">
-                  <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_UPDATE}>
-                    <Button kind="ghost" size="sm" type="button" noIcon onClick={() => onEdit(contact)}>Edit</Button>
-                  </PermissionGate>
-                  <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_DELETE}>
-                    <Button kind="danger--ghost" size="sm" type="button" noIcon onClick={() => onDelete(contact)}>Delete</Button>
-                  </PermissionGate>
-                </div>
+                {contact.clientContactId != null ? (
+                  <button type="button" className="view-scale-site__table-link" onClick={() => onView(contact)}>
+                    {asText(contact.contactName)}
+                  </button>
+                ) : (
+                  asText(contact.contactName)
+                )}
               </TableCell>
-            ) : null}
-          </TableRow>
-        );
-      })}
-    </TableBody>
-  </Table>
+              <TableCell>{asText(contact.contactRoleDescription)}</TableCell>
+              <TableCell>{asText(contact.businessPhone)}</TableCell>
+              <TableCell>{asText(contact.faxNumber)}</TableCell>
+              <TableCell>{asText(contact.emailAddress)}</TableCell>
+              <TableCell>{ynToDisplay(contact.siteInformationAccessInd)}</TableCell>
+              {showActions ? (
+                <TableCell>
+                  <div className="record-card__row-actions">
+                    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_UPDATE}>
+                      <Button kind="ghost" size="sm" type="button" renderIcon={Edit} onClick={() => onEdit(contact)}>Edit</Button>
+                    </PermissionGate>
+                    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_DELETE}>
+                      <Button kind="danger--ghost" size="sm" type="button" renderIcon={TrashCan} onClick={() => onDelete(contact)}>Delete</Button>
+                    </PermissionGate>
+                  </div>
+                </TableCell>
+              ) : null}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  </div>
 );
 
 export default ContactsTab;

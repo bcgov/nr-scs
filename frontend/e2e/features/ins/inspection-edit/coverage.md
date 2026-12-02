@@ -30,9 +30,9 @@ non-future, while a follow-up **due** date legitimately may be in the future.
 | Source item | Source citation (app) | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | Happy-path update end-to-end (header + every answer + follow-up) + read-back | write path | stage-less form → PUT → `/view/{id}` + edit read-back | edit `@S01 @p0` | covered | — |
-| Entry from the view's "Edit Record" action | `View/…/index.tsx:263-274` | `PermissionGate` → `navigate(edit route)` | navigation `@S02 @p1` | covered | — |
-| Back abandons changes, returns to the detail view | `index.tsx:810-817` | `navigate(inspectionDetailPath)` | navigation `@S02 @p1` (spy=0 **and** record unchanged) | covered | — |
-| Reset restores the values the form loaded with | `handleReset` (`index.tsx:560-569`) | `cloneFormValues(initialValues)` | navigation `@S03 @p2` (compared to the API baseline, no literals) | covered | — |
+| Entry from the view's "Edit Inspection Report Details" card button (edit in place) | `View/ScaleSiteInspection/index.tsx` | `PermissionGate` → `setEditing(true)` | navigation `@S02 @p1` | covered | — |
+| Cancel abandons changes, returns to the detail view | `ScaleSiteInspectionEditForm` Cancel → `finishEditing` | edit route: `navigate(view route)`; on the view: back to its values | navigation `@S02 @p1` (spy=0 **and** record unchanged) | covered | — |
+| Cancel then Edit again restores the values the form loaded with (was Reset) | `ScaleSiteInspectionEditForm` seeds from the edit payload on opening | `toFormValues(data)` | navigation `@S03 @p2` (compared to the API baseline, no literals) | covered | — |
 | Inspection Date required | `validateFormValues` (`:199`) | client, pre-PUT | validation `@S04 @p1` | covered | — |
 | Inspector # required | `validateFormValues` (`:205`) | client, pre-PUT | validation `@S04 @p1` | covered | — |
 | Site Operator present required | `validateFormValues` (`:213`) | client, pre-PUT | validation `@S04 @p1` | covered | — |
@@ -65,7 +65,7 @@ edit-init endpoint directly (`check-scaler-role/url-access.feature`, `…/api-ac
 CE-technician suite asserts its read-only refusals of the same two
 (`ce-technician-role/url-access.feature`, `…/api-access.feature`).
 
-What is **not** covered anywhere is the **"Edit Record" button's own visibility**: the write-control
+What is **not** covered anywhere is the **"Edit Inspection Report Details" button's own visibility**: the write-control
 sweep in [`fixtures/security/role-columns.ts`](../../../fixtures/security/role-columns.ts) enumerates
 controls on the **scaler** and **site** record tabs only, and that button lives on the inspection *view*
 page, which no sweep visits (verified 2026-09-09). Logged as Coverage gap #4 — it belongs in a role
@@ -92,7 +92,7 @@ and the eleven-role roll-out.
   responses must include all required inspection questions."*), but the form always submits every row it
   rendered, so a partial set cannot be produced by a user gesture. Backend-only; covered by
   `InspectionValidatorTest`.
-- **#4 (Edit Record button visibility per role)** — see `defects.md` Coverage gap #1; the paragraph above
+- **#4 (Edit Inspection Report Details button visibility per role)** — see `defects.md` Coverage gap #1; the paragraph above
   explains why no existing sweep reaches it. Recorded so it is not silently dropped.
 
 **Re-grounding note #1** — the legacy ERR-008 shape ("follow-up detail populated when it is not

@@ -31,7 +31,7 @@ export class ScalerAuthorizationsTabPage {
     this.table = page.getByRole('table', { name: 'Scaler authorizations' });
     // The status-filtered empty section — its description is unambiguous (the "no scaler licence" guard uses
     // the same title but a different description).
-    this.emptyForStatus = page.getByText('This scaler does not have any authorizations for the selected status.');
+    this.emptyForStatus = page.getByText('This scaler has no authorizations with the selected status.');
   }
 
   /** Log in (mock IDIR) then client-side navigate straight to the scaler's Authorizations tab. */

@@ -1,3 +1,4 @@
+import { Certificate } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
@@ -279,11 +280,9 @@ const ValidLicenceAttributesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Valid Licence Attributes"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Maintain Valid Licence Attributes', path: '/maintenance/valid-licence-attributes' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Valid Licence Attributes"
+      cardIcon={Certificate}
       error={crud.error}
       errorTitle="Unable to load valid licence attributes"
       headers={headers}

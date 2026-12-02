@@ -7,7 +7,7 @@ import {
   RadioButton,
   RadioButtonGroup,
 } from '@carbon/react';
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Reset as ResetIcon, Save as SaveIcon, Scales, Tree } from '@carbon/icons-react';
 import DdnDdvTable from '@/components/core/DdnDdvTable';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useState, useEffect, useMemo } from 'react';
@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import CheckScaleForm, {
   type CheckScaleFormEditableField,
   type CheckScaleFormErrors,
@@ -503,113 +504,106 @@ const CheckScaleCreatePage: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Check Scale - Create" />
+    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane, the
+    // form's buttons under the last card.
+    <Grid fullWidth className="default-grid create-check-scale">
+      <PageTitle title="Check Scale - Create" />
 
-        {submitAttempted && Object.keys(fieldErrors).length > 0 && (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Please fix the errors below."
-            subtitle="All fields are required."
-            style={{ marginBottom: '24px' }}
-          />
-        )}
-
-        {serverError && <InlineNotification kind="error" lowContrast title="Request failed" subtitle={serverError} style={{ marginBottom: '24px' }} />}
-
-        {apiResponse ? (
-          <div className="check-scale-create-form scs__form" style={{ marginBottom: '24px' }}>
-            <div style={{ marginBottom: '8px' }}>
-              <strong>Check Scale #:</strong> {apiResponse?.ckscNumber ?? apiResponse?.data?.ckscNumber ?? ''}
-            </div>
-
-            <CheckScaleForm
-              mode="create"
-              values={values}
-              checkScaleTypeOptions={checkScaleTypeOptions}
-              errors={formErrors}
-              onChange={handleFormChange}
+      <Column sm={4} md={8} lg={16}>
+        <div className="record-page__pane">
+          {submitAttempted && Object.keys(fieldErrors).length > 0 && (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Please fix the errors below."
+              subtitle="All fields are required."
             />
+          )}
 
-            <div style={{ marginTop: '24px' }}>
-              <h4 style={{ marginTop: '24px', marginBottom: '16px' }}>Species Product Grade Summary</h4>
-              <Grid style={{ rowGap: '16px' }}>
-                <Column lg={16} md={8} sm={4}>
-                  <SpeciesProductGradeSummary rows={speciesRows} isSortable size="sm" />
-                </Column>
-              </Grid>
+          {serverError && <InlineNotification kind="error" lowContrast title="Request failed" subtitle={serverError} />}
+
+          {apiResponse ? (
+            <div className="check-scale-create-form record-card-stack">
+              <CheckScaleForm
+                mode="create"
+                values={values}
+                checkScaleTypeOptions={checkScaleTypeOptions}
+                errors={formErrors}
+                onChange={handleFormChange}
+                checkScaleNumber={apiResponse?.ckscNumber ?? apiResponse?.data?.ckscNumber ?? ''}
+              />
+
+              <RecordCard title="Species Product Grade Summary" icon={Tree} testId="check-scale-species">
+                <div className="record-card__table-scroll">
+                  <SpeciesProductGradeSummary rows={speciesRows} isSortable size="md" />
+                </div>
+
+                <div className="form-actions check-scale-form__actions">
+                  <Button kind="secondary" onClick={onBack} className="action-btn" disabled={isSaving}>
+                    Back
+                  </Button>
+                  <Button kind="secondary" onClick={onPostReset} className="action-btn" renderIcon={ResetIcon} disabled={isSaving}>
+                    Reset
+                  </Button>
+                  {isSaving ? (
+                    <InlineLoading description="Saving…" status="active" />
+                  ) : (
+                    <Button kind="primary" onClick={onSaveRecordPost} className="action-btn" renderIcon={SaveIcon}>
+                      Save Record
+                    </Button>
+                  )}
+                </div>
+              </RecordCard>
             </div>
+          ) : (
+            <Form onSubmit={(e) => e.preventDefault()} className="check-scale-create-form">
+              <RecordCard title="Check Scale" icon={Scales} testId="check-scale-create">
+                <div className="check-scale-form__return-type">
+                  <RadioButtonGroup
+                    legendText={requiredLabel('Return Type', 'scs__required')}
+                    name="returnType"
+                    valueSelected={values.returnType}
+                    onChange={(value) => setValue('returnType', value as CheckScaleFormValues['returnType'])}
+                  >
+                    <RadioButton id="rt-log" labelText="Log Tally" value="Log Tally" />
+                    <RadioButton id="rt-sample" labelText="Sample Log Tally" value="Sample Log Tally" />
+                  </RadioButtonGroup>
+                </div>
 
-            <div className="form-actions" style={{ marginTop: '16px' }}>
-              <Button kind="secondary" onClick={onBack} className="action-btn" disabled={isSaving}>
-                Back
-              </Button>
-              <Button kind="secondary" onClick={onPostReset} className="action-btn" renderIcon={ResetIcon} disabled={isSaving}>
-                Reset
-              </Button>
-              {isSaving ? (
-                <InlineLoading description="Saving…" status="active" />
-              ) : (
-                <Button kind="primary" onClick={onSaveRecordPost} className="action-btn" renderIcon={SaveIcon}>
-                  Save Record
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <Form onSubmit={(e) => e.preventDefault()} className="check-scale-create-form scs__form">
-            <h4 className="scs__form__section-title">Check Scale</h4>
+                <div className="record-card__table-scroll">
+                  <DdnDdvTable
+                    checkDdn={values.checkDdn}
+                    checkDdv={values.checkDdv}
+                    originalDdn={values.originalDdn}
+                    originalDdv={values.originalDdv}
+                    readOnly={false}
+                    onChangeCheckDdn={(v) => setValue('checkDdn', v)}
+                    onChangeCheckDdv={(v) => setValue('checkDdv', v)}
+                    onChangeOriginalDdn={(v) => setValue('originalDdn', v)}
+                    onChangeOriginalDdv={(v) => setValue('originalDdv', v)}
+                    checkDdnError={fieldErrors.checkScaleDdn}
+                    checkDdvError={fieldErrors.checkScaleDdv}
+                    originalDdnError={fieldErrors.originalScaleDdn}
+                    originalDdvError={fieldErrors.originalScaleDdv}
+                  />
+                </div>
 
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <RadioButtonGroup
-                  legendText={requiredLabel('Return Type', 'scs__required')}
-                  name="returnType"
-                  valueSelected={values.returnType}
-                  onChange={(value) => setValue('returnType', value as CheckScaleFormValues['returnType'])}
-                >
-                  <RadioButton id="rt-log" labelText="Log Tally" value="Log Tally" />
-                  <RadioButton id="rt-sample" labelText="Sample Log Tally" value="Sample Log Tally" />
-                </RadioButtonGroup>
-              </Column>
-
-              <Column lg={16} md={8} sm={4}>
-                <DdnDdvTable
-                  checkDdn={values.checkDdn}
-                  checkDdv={values.checkDdv}
-                  originalDdn={values.originalDdn}
-                  originalDdv={values.originalDdv}
-                  readOnly={false}
-                  onChangeCheckDdn={(v) => setValue('checkDdn', v)}
-                  onChangeCheckDdv={(v) => setValue('checkDdv', v)}
-                  onChangeOriginalDdn={(v) => setValue('originalDdn', v)}
-                  onChangeOriginalDdv={(v) => setValue('originalDdv', v)}
-                  checkDdnError={fieldErrors.checkScaleDdn}
-                  checkDdvError={fieldErrors.checkScaleDdv}
-                  originalDdnError={fieldErrors.originalScaleDdn}
-                  originalDdvError={fieldErrors.originalScaleDdv}
-                />
-              </Column>
-            </Grid>
-
-            <div className="scs__form__divider scs__form__divider--actions" />
-
-            <div className="form-actions">
-              <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon} disabled={isValidating}>
-                Reset
-              </Button>
-              {isValidating ? (
-                <InlineLoading description="Validating…" status="active" />
-              ) : (
-                <Button kind="primary" onClick={onSaveRecord}>
-                  Next
-                </Button>
-              )}
-            </div>
-          </Form>
-        )}
+                <div className="form-actions check-scale-form__actions">
+                  <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon} disabled={isValidating}>
+                    Reset
+                  </Button>
+                  {isValidating ? (
+                    <InlineLoading description="Validating…" status="active" />
+                  ) : (
+                    <Button kind="primary" onClick={onSaveRecord}>
+                      Next
+                    </Button>
+                  )}
+                </div>
+              </RecordCard>
+            </Form>
+          )}
+        </div>
       </Column>
     </Grid>
   );

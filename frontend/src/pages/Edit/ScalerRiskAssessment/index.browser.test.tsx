@@ -37,8 +37,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 describe('ScalerRiskAssessmentEditPage', () => {
@@ -260,7 +266,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
 
     expect(await screen.findByText('Invalid Risk Assessment ID.')).toBeTruthy();
     expect(mockGetScalerRiskAssessment).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: 'Edit' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Edit Risk Assessment' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error notification and keeps Edit disabled when the data fetch fails', async () => {
@@ -269,41 +275,56 @@ describe('ScalerRiskAssessmentEditPage', () => {
     renderPage();
 
     expect(await screen.findByText('Server error')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Edit' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Edit Risk Assessment' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('view mode shows Edit and clicking it navigates to the edit URL', async () => {
+  it('view mode edits in place: Edit Risk Assessment opens the answers and comments without navigating', async () => {
     renderPage();
 
     await screen.findByDisplayValue('LIC123');
-    const editButton = screen.getByRole('button', { name: 'Edit' });
-    expect(screen.queryByRole('button', { name: 'Save Assessment' })).toBeNull();
+    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 
-    fireEvent.click(editButton);
-    expect(mockNavigate).toHaveBeenCalledWith('/scaler-risk-assessments/edit/42');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
+    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
   });
 
-  it('edit mode shows reset and save buttons (no Edit)', async () => {
+  it('the edit route opens the view with the editor open: Cancel and Save changes (no Edit, no Reset)', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
     await screen.findByDisplayValue('LIC123');
 
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save Assessment' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
   });
 
-  it('reset restores changed fields but remains in edit mode', async () => {
-    renderPage('/scaler-risk-assessments/edit/42');
+  it('Cancel drops the changes and returns to the view; Edit again shows the saved values', async () => {
+    renderPage();
 
     await screen.findByDisplayValue('LIC123');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
 
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Changed comments' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByRole('button', { name: 'Save Assessment' })).toBeTruthy();
+    // Opened from the view route, Cancel stays on it.
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
     expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).value).toBe('Some comments');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
+    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).value).toBe('Some comments');
+    expect(mockUpdateScalerRiskAssessment).not.toHaveBeenCalled();
   });
 
   it('caps the Comments field at 4000 characters', async () => {
@@ -315,12 +336,12 @@ describe('ScalerRiskAssessmentEditPage', () => {
     expect(comments.maxLength).toBe(4000);
   });
 
-  it('save sends the current values to the API and navigates to the record risk rating tab', async () => {
+  it('save sends the current values to the API and returns to the view with the saved assessment', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
     await screen.findByDisplayValue('LIC123');
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Updated comments' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockUpdateScalerRiskAssessment).toHaveBeenCalledWith(
@@ -339,8 +360,10 @@ describe('ScalerRiskAssessmentEditPage', () => {
     });
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/scalers/view/LIC123?tab=risk-rating');
+      expect(mockNavigate).toHaveBeenCalledWith('/scaler-risk-assessments/view/42', { replace: true });
     });
+    expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
   });
 
   it('shows an error notification when save fails', async () => {
@@ -351,7 +374,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
     await screen.findByDisplayValue('LIC123');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Update failed')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -369,7 +392,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
     // Clear a single answer — the assessment is no longer fully answered, so the save must be blocked.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(
       await screen.findByText(
@@ -390,7 +413,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
     queryClient.setQueryData(ratingsKey, [{ riskQuestionnaireId: 1, codeDescription: 'Medium' }]);
 
     await screen.findByDisplayValue('LIC123');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockUpdateScalerRiskAssessment).toHaveBeenCalled();

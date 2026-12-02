@@ -1,3 +1,4 @@
+import { Certificate, DocumentTasks, Stamp } from '@carbon/icons-react';
 import { Column, Grid, InlineNotification } from '@carbon/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
@@ -10,6 +11,7 @@ import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
@@ -268,13 +270,12 @@ const WorkBenchAdminPage: FC = () => {
     return (
       <div style={{ textAlign: 'right' }}>
         <div className="action-cell">
-          <div className="scs__table-actions">
+          <div className="scs__table-actions record-card__row-actions">
             {canRemoveFromQueue ? (
               <Button
                 kind="danger--ghost"
                 size="sm"
                 type="button"
-                noIcon
                 className="workbench-page__table-action workbench-page__table-action--remove"
                 onClick={() => handleRemove(kind, id)}
               >
@@ -286,7 +287,6 @@ const WorkBenchAdminPage: FC = () => {
                 kind="ghost"
                 size="sm"
                 type="button"
-                noIcon
                 disabled={renewMutation.isPending}
                 className="workbench-page__table-action workbench-page__table-action--add"
                 onClick={() => handleRenew(kind, id)}
@@ -532,71 +532,86 @@ const WorkBenchAdminPage: FC = () => {
   ], [renderQueueActions, showQueueActions]);
 
   return (
-    <Grid className="workbench-page">
+    <Grid fullWidth className="default-grid workbench-page">
+      <PageTitle
+        title="Work Bench"
+        subtitle="Administration: Work Bench"
+        breadCrumbs={[{ name: 'Administration' }]}
+      />
+
       <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Work Bench" subtitle="Administration: Work Bench" />
-
-        {banner && (
-          <InlineNotification
-            kind={banner.kind}
-            lowContrast
-            title={banner.title}
-            subtitle={banner.subtitle}
-            className="workbench-page__banner"
-            onCloseButtonClick={() => setBanner(null)}
-          />
-        )}
-
-        <section className="workbench-page__section">
-          <h4 className="workbench-page__section-title">Expiring Scaler Authorizations</h4>
-          {scalerEmpty ? (
-            <div className="workbench-page__empty">Zero records found</div>
-          ) : (
-            <TableResource
-              headers={scalerHeaders}
-              content={scalerContent ?? (EMPTY_RESPONSE as PageableResponse<ScalerRow>)}
-              loading={scalerQuery.isLoading}
-              error={scalerQuery.isError}
-              sortKey={scalerSort.sortKey}
-              sortDirection={scalerSort.sortDirection}
-              onSortChange={scalerSort.onSortChange}
+        <div className="record-page__pane">
+          {banner && (
+            <InlineNotification
+              kind={banner.kind}
+              lowContrast
+              title={banner.title}
+              subtitle={banner.subtitle}
+              className="workbench-page__banner"
+              onCloseButtonClick={() => setBanner(null)}
             />
           )}
-        </section>
 
-        <section className="workbench-page__section">
-          <h4 className="workbench-page__section-title">Expiring Scale Site Authorizations</h4>
-          {scaleSiteEmpty ? (
-            <div className="workbench-page__empty">Zero records found</div>
-          ) : (
-            <TableResource
-              headers={scaleSiteHeaders}
-              content={scaleSiteContent ?? (EMPTY_RESPONSE as PageableResponse<ScaleSiteRow>)}
-              loading={scaleSiteQuery.isLoading}
-              error={scaleSiteQuery.isError}
-              sortKey={scaleSiteSort.sortKey}
-              sortDirection={scaleSiteSort.sortDirection}
-              onSortChange={scaleSiteSort.onSortChange}
-            />
-          )}
-        </section>
+          <div className="workbench-page__section">
+            <RecordCard title="Expiring Scaler Authorizations" icon={Certificate}>
+              {scalerEmpty ? (
+                <p className="record-card__empty workbench-page__empty">Zero records found</p>
+              ) : (
+                <div className="record-card__table-scroll">
+                  <TableResource
+                    headers={scalerHeaders}
+                    content={scalerContent ?? (EMPTY_RESPONSE as PageableResponse<ScalerRow>)}
+                    loading={scalerQuery.isLoading}
+                    error={scalerQuery.isError}
+                    sortKey={scalerSort.sortKey}
+                    sortDirection={scalerSort.sortDirection}
+                    onSortChange={scalerSort.onSortChange}
+                  />
+                </div>
+              )}
+            </RecordCard>
+          </div>
 
-        <section className="workbench-page__section">
-          <h4 className="workbench-page__section-title">Expiring Mark Site Designations</h4>
-          {markSiteEmpty ? (
-            <div className="workbench-page__empty">Zero records found</div>
-          ) : (
-            <TableResource
-              headers={markSiteHeaders}
-              content={markSiteContent ?? (EMPTY_RESPONSE as PageableResponse<MarkSiteRow>)}
-              loading={markSiteQuery.isLoading}
-              error={markSiteQuery.isError}
-              sortKey={markSiteSort.sortKey}
-              sortDirection={markSiteSort.sortDirection}
-              onSortChange={markSiteSort.onSortChange}
-            />
-          )}
-        </section>
+          <div className="workbench-page__section">
+            <RecordCard title="Expiring Scale Site Authorizations" icon={DocumentTasks}>
+              {scaleSiteEmpty ? (
+                <p className="record-card__empty workbench-page__empty">Zero records found</p>
+              ) : (
+                <div className="record-card__table-scroll">
+                  <TableResource
+                    headers={scaleSiteHeaders}
+                    content={scaleSiteContent ?? (EMPTY_RESPONSE as PageableResponse<ScaleSiteRow>)}
+                    loading={scaleSiteQuery.isLoading}
+                    error={scaleSiteQuery.isError}
+                    sortKey={scaleSiteSort.sortKey}
+                    sortDirection={scaleSiteSort.sortDirection}
+                    onSortChange={scaleSiteSort.onSortChange}
+                  />
+                </div>
+              )}
+            </RecordCard>
+          </div>
+
+          <div className="workbench-page__section">
+            <RecordCard title="Expiring Mark Site Designations" icon={Stamp}>
+              {markSiteEmpty ? (
+                <p className="record-card__empty workbench-page__empty">Zero records found</p>
+              ) : (
+                <div className="record-card__table-scroll">
+                  <TableResource
+                    headers={markSiteHeaders}
+                    content={markSiteContent ?? (EMPTY_RESPONSE as PageableResponse<MarkSiteRow>)}
+                    loading={markSiteQuery.isLoading}
+                    error={markSiteQuery.isError}
+                    sortKey={markSiteSort.sortKey}
+                    sortDirection={markSiteSort.sortDirection}
+                    onSortChange={markSiteSort.onSortChange}
+                  />
+                </div>
+              )}
+            </RecordCard>
+          </div>
+        </div>
       </Column>
     </Grid>
   );

@@ -1,4 +1,6 @@
+import { Stamp } from '@carbon/icons-react';
 import {
+  InlineNotification,
   SkeletonText,
   Table,
   TableBody,
@@ -14,7 +16,7 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import { useLazyTabQuery } from '@/hooks/useLazyTabQuery';
 import API from '@/services/APIs';
 import type { MarkSiteDesignationSummary } from '@/services/scaleSiteMarkSiteDesignations.service';
@@ -37,97 +39,84 @@ const MsdTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 
   const designations: MarkSiteDesignationSummary[] = msdQuery.rows;
 
-  const renderAddAction = () => (
-    <div className="scs__view-tab-actions scs__view-tab-actions--top">
-      <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
-        <Button
-          kind="primary"
-          type="button"
-          size="sm"
-          onClick={() => navigate('/mark-site-designations/create')}
-        >
-          Add Mark Site Designation
-        </Button>
-      </PermissionGate>
-    </div>
+  // In the card's header, as nr-cbr's "Add …" buttons.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
+      <Button
+        kind="tertiary"
+        type="button"
+        size="sm"
+        onClick={() => navigate('/mark-site-designations/create')}
+      >
+        Add Mark Site Designation
+      </Button>
+    </PermissionGate>
   );
 
   if (normalizedScaleSiteIdNmbr.length === 0) {
     return (
       <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No mark site designations found"
-          description="No scale site number is available for this record."
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
-  if (msdQuery.isPending) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <SkeletonText paragraph lineCount={6} />
-      </div>
-    );
-  }
-
-  if (msdQuery.isError) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <EmptySection
-          icon="WarningFilled"
-          title="Could not load mark site designations"
-          description={
-            msdQuery.error?.message ??
-            'The mark site designations for this scale site could not be retrieved.'
-          }
-          whiteLayer
-        />
+        <RecordCard title="MSD - Timber Marks" icon={Stamp}>
+          <p className="record-card__empty">No scale site number is available for this record.</p>
+        </RecordCard>
       </div>
     );
   }
 
   return (
     <div className="scs__tab-view__panel">
-      {renderAddAction()}
+      <RecordCard
+        title="MSD - Timber Marks"
+        icon={Stamp}
+        testId="scale-site-section-msd"
+        action={addAction}
+      >
+        {msdQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
 
-      <h4>MSD - Timber Marks</h4>
+        {!msdQuery.isPending && msdQuery.isError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load mark site designations"
+            subtitle={
+              msdQuery.error?.message ??
+              'The mark site designations for this scale site could not be retrieved.'
+            }
+          />
+        ) : null}
 
-      {designations.length === 0 ? (
-        <EmptySection
-          icon="Information"
-          title="No mark site designations found"
-          description="This scale site does not have any mark site designations."
-          whiteLayer
-        />
-      ) : (
-        <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Mark site designations">
-          <TableHead>
-            <TableRow>
-              <TableHeader>Timber Mark</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {designations.map((designation, index) => (
-              <TableRow key={`${designation.timberMark ?? 'mark'}-${index}`}>
-                <TableCell>
-                  {designation.timberMark ? (
-                    <PermissionLink permission={PERMISSIONS.MSD_QUERY} to={`/mark-site-designations?timberMark=${encodeURIComponent(designation.timberMark)}`}>
-                      {designation.timberMark}
-                    </PermissionLink>
-                  ) : (
-                    '—'
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+        {!msdQuery.isPending && !msdQuery.isError && designations.length === 0 ? (
+          <p className="record-card__empty">This scale site does not have any mark site designations.</p>
+        ) : null}
+
+        {!msdQuery.isPending && !msdQuery.isError && designations.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <Table size="md" useZebraStyles aria-label="Mark site designations">
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Timber Mark</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {designations.map((designation, index) => (
+                  <TableRow key={`${designation.timberMark ?? 'mark'}-${index}`}>
+                    <TableCell>
+                      {designation.timberMark ? (
+                        <PermissionLink permission={PERMISSIONS.MSD_QUERY} to={`/mark-site-designations?timberMark=${encodeURIComponent(designation.timberMark)}`}>
+                          {designation.timberMark}
+                        </PermissionLink>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </RecordCard>
     </div>
   );
 };

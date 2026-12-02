@@ -18,14 +18,14 @@ const baseProps = {
   formClassName: 'scaler-risk-assessment-form',
   notificationClassName: 'scaler-risk-assessment-notification',
   resultsClassName: 'scaler-risk-assessment-results',
-  title: 'Queries - Scaler Risk Assessment',
+  title: 'Scaler Risk Assessment Search',
   subtitle: 'Search scaler risk assessments by parameters.',
-  breadCrumbs: [{ name: 'Scaler Risk Assessment' }],
+  breadCrumbs: [{ name: 'Queries', path: '/client' }],
   lovError: null,
   serverError: null,
   onDismissServerError: vi.fn(),
-  filtersOpen: true,
-  onToggleFilters: vi.fn(),
+  hasSearched: true,
+  resultsTitle: 'Scaler Risk Assessments',
   disabled: false,
   riskQuestionnaireId: '',
   riskTypeCode: '',
@@ -88,11 +88,11 @@ describe('RiskAssessmentSearchLayout', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onReset from the Reset button', () => {
+  it('calls onReset from the Clear button', () => {
     const onReset = vi.fn();
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} onReset={onReset} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
     expect(onReset).toHaveBeenCalledTimes(1);
   });
@@ -125,20 +125,27 @@ describe('RiskAssessmentSearchLayout', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} disabled />);
 
     expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
     expect(screen.getByLabelText('Assessment ID')).toBeDisabled();
   });
 
-  it('renders the results table with the supplied headers', () => {
+  it('renders the results table with the supplied headers, titled with the count', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} />);
 
     expect(screen.getByRole('columnheader', { name: 'Level' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Scaler Risk Assessments — 1 match' })).toBeInTheDocument();
   });
 
-  it('renders the current-page breadcrumb as plain text, not a link', () => {
+  it('shows no results until a search has been run', () => {
+    renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} hasSearched={false} />);
+
+    expect(screen.queryByRole('columnheader', { name: 'Level' })).toBeNull();
+    expect(screen.queryByText('Nothing to show yet!')).toBeNull();
+  });
+
+  it('renders the Queries breadcrumb as a link', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} />);
 
-    expect(screen.getByText('Scaler Risk Assessment')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Scaler Risk Assessment' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Queries' })).toBeInTheDocument();
   });
 });

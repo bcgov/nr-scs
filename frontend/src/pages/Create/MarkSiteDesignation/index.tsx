@@ -1,9 +1,10 @@
-import { Add, ArrowLeft, Edit, Save, Reset as ResetIcon } from '@carbon/icons-react';
+import { Add, ArrowLeft, Edit, RuleCancelled, Save, Reset as ResetIcon, Tag, Tree } from '@carbon/icons-react';
 import { Column, Form, FormLabel, Grid, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
 import { type ChangeEvent, type Dispatch, type FC, type SetStateAction, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import { useNavigate } from 'react-router-dom';
 
 import DateInput from '@/components/core/DateInput';
@@ -416,14 +417,12 @@ const MarkSiteBasicsSection: FC<{
   showError,
   fieldErrors,
 }) => (
-  <>
-    <h4 className="scs__form__section-title">MSD Authorization</h4>
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
+  <RecordCard title="MSD Authorization" icon={Tag} testId="msd-authorization">
+    <div className="criteria-grid">
+      <div>
         <TextInput id="msd-number" value={msdNumber} onChange={() => undefined} labelText="MSD #" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4} />
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <FormLabel style={{ marginBottom: '8px' }}>
           {requiredLabel('Timber Mark', 'scs__required')}
         </FormLabel>
@@ -450,22 +449,22 @@ const MarkSiteBasicsSection: FC<{
             Update
           </Button>
         </div>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <FormLabel style={{ marginBottom: '8px', marginTop: '4px' }}>Mark Holder (Client / Loc)</FormLabel>
         <div className="client-loc-row mark-site-designation-create__mark-holder-row" aria-label="Mark Holder (Client / Loc)">
           <TextInput id="mark-holder-client" value={markHolderClient} onChange={() => undefined} placeholder="Client" labelText="" disabled />
           <span className="slash">/</span>
           <TextInput id="mark-holder-loc" value={markHolderLoc} onChange={() => undefined} placeholder="Loc" labelText="" disabled />
         </div>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="mark-holder-name" value={markHolderName} onChange={() => undefined} labelText="Mark Holder Name" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="mark-status" value={markStatus} onChange={() => undefined} labelText="Mark Status" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DateInput
           id="effective-date"
           value={effectiveDate}
@@ -477,8 +476,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('effectiveDate')}
           invalidText={fieldErrors.effectiveDate}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DateInput
           id="expiry-date"
           value={expiryDate}
@@ -490,8 +489,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('expiryDate')}
           invalidText={fieldErrors.expiryDate}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DistrictSelect
           value={regDist}
           onChange={setRegDist}
@@ -500,8 +499,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('regDist')}
           invalidText={fieldErrors.regDist}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <Select
           id="district-wide"
           value={districtWideInd}
@@ -514,18 +513,17 @@ const MarkSiteBasicsSection: FC<{
           <SelectItem value="Y" text="Yes" />
           <SelectItem value="N" text="No" />
         </Select>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="population" value={population} onChange={(e: ChangeEvent<HTMLInputElement>) => setPopulation(e.target.value)} labelText="Population" maxLength={4} />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="estimated-volume" value={estimatedVolume} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedVolume(e.target.value)} labelText="Est. Volume" maxLength={6} invalid={showError('estimatedVolume')} invalidText={fieldErrors.estimatedVolume} />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="estimated-truck-loads" value={estimatedTruckLoads} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedTruckLoads(e.target.value)} labelText="Est. Truck Loads" maxLength={6} invalid={showError('estimatedTruckLoads')} invalidText={fieldErrors.estimatedTruckLoads} />
-      </Column>
-      <Column lg={8} md={8} sm={4} />
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="geographic-location"
           value={geographicLocation}
@@ -535,8 +533,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('geographicLocation')}
           invalidText={fieldErrors.geographicLocation}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="timber-description"
           value={timberDescription}
@@ -546,8 +544,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('timberDescription')}
           invalidText={fieldErrors.timberDescription}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="transportation-date-desc"
           value={transportationDateDesc}
@@ -557,8 +555,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('transportationDateDesc')}
           invalidText={fieldErrors.transportationDateDesc}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="other-requirements"
           value={otherRequirements}
@@ -568,9 +566,9 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('otherRequirements')}
           invalidText={fieldErrors.otherRequirements}
         />
-      </Column>
-    </Grid>
-  </>
+      </div>
+    </div>
+  </RecordCard>
 );
 
 const SpeciesContentSection: FC<{
@@ -632,11 +630,9 @@ const SpeciesContentSection: FC<{
   };
 
   return (
-    <>
-      <div className="scs__form__divider" />
-      <h4 className="scs__form__section-title">Species Content</h4>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
+    <RecordCard title="Species Content" icon={Tree} testId="msd-species-content">
+      <div className="criteria-grid">
+        <div className="criteria-grid__wide">
           <div className="mark-site-designation-create__species-input-row">
             <div className="mark-site-designation-create__species-input-field mark-site-designation-create__species-input-field--species">
               <Select
@@ -677,43 +673,45 @@ const SpeciesContentSection: FC<{
               </Button>
             </div>
           </div>
-        </Column>
-      </Grid>
+        </div>
+      </div>
       {speciesRows.length > 0 ? (
-        <TableResource
-          headers={[
-            {
-              key: 'speciesCode',
-              header: 'Species',
-              selected: true,
-              renderAs: (_value: unknown, row: SpeciesContentRow) => speciesLabelByCode.get(row.speciesCode) ?? row.speciesCode,
-            },
-            { key: 'contentPercent', header: 'Content', selected: true, renderAs: (value: unknown) => `${value}%` },
-            {
-              key: 'remove',
-              header: '\u00A0',
-              selected: true,
-              renderAs: (_value: unknown, row: SpeciesContentRow) => (
-                <div style={{ textAlign: 'right' }}>
-                  <TableRemoveButton onClick={() => removeSpeciesRow(row.id)} />
-                </div>
-              ),
-            },
-          ] as TableHeaderType<SpeciesContentRow>[]}
-          content={{
-            content: speciesRows.map((row) => ({ ...row, id: row.id })),
-            page: {
-              size: Math.max(1, speciesRows.length),
-              number: 0,
-              totalElements: speciesRows.length,
-              totalPages: 1,
-            },
-          }}
-          loading={false}
-          error={false}
-        />
+        <div className="record-card__table-scroll mark-site-designation-create__table">
+          <TableResource
+            headers={[
+              {
+                key: 'speciesCode',
+                header: 'Species',
+                selected: true,
+                renderAs: (_value: unknown, row: SpeciesContentRow) => speciesLabelByCode.get(row.speciesCode) ?? row.speciesCode,
+              },
+              { key: 'contentPercent', header: 'Content', selected: true, renderAs: (value: unknown) => `${value}%` },
+              {
+                key: 'remove',
+                header: '\u00A0',
+                selected: true,
+                renderAs: (_value: unknown, row: SpeciesContentRow) => (
+                  <div style={{ textAlign: 'right' }}>
+                    <TableRemoveButton onClick={() => removeSpeciesRow(row.id)} />
+                  </div>
+                ),
+              },
+            ] as TableHeaderType<SpeciesContentRow>[]}
+            content={{
+              content: speciesRows.map((row) => ({ ...row, id: row.id })),
+              page: {
+                size: Math.max(1, speciesRows.length),
+                number: 0,
+                totalElements: speciesRows.length,
+                totalPages: 1,
+              },
+            }}
+            loading={false}
+            error={false}
+          />
+        </div>
       ) : null}
-    </>
+    </RecordCard>
   );
 };
 
@@ -722,11 +720,9 @@ const ExceptionsSection: FC<{
   selectedExceptions: StaticLov[];
   setSelectedExceptions: Dispatch<SetStateAction<StaticLov[]>>;
 }> = ({ exemptionOptions, selectedExceptions, setSelectedExceptions }) => (
-  <>
-    <div className="scs__form__divider" />
-    <h4 className="scs__form__section-title">Exemptions</h4>
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
+  <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
+    <div className="criteria-grid">
+      <div className="criteria-grid__wide">
         <ActiveMultiSelect<StaticLov>
           id="exceptions"
           items={exemptionOptions}
@@ -736,9 +732,9 @@ const ExceptionsSection: FC<{
           onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
           disabled={false}
         />
-      </Column>
-    </Grid>
-  </>
+      </div>
+    </div>
+  </RecordCard>
 );
 
 const ConditionsSection: FC<{
@@ -746,21 +742,19 @@ const ConditionsSection: FC<{
   setConditions: Dispatch<SetStateAction<ScaleAuthCondition[]>>;
   isSubmitting: boolean;
 }> = ({ conditions, setConditions, isSubmitting }) => (
-  <>
-    <div className="scs__form__divider" />
-    <AuthorizationConditionsSection
-      conditionClassCode="MSD"
-      templateFilterField="MSD"
-      conditions={conditions}
-      setConditions={setConditions}
-      // MSD's own legacy wording (`errors.dup_condition`) — see the edit screen.
-      duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
-      disabled={isSubmitting}
-      conditionLinkPath="/maintenance/conditions"
-      searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-      getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-    />
-  </>
+  <AuthorizationConditionsSection
+    asCard
+    conditionClassCode="MSD"
+    templateFilterField="MSD"
+    conditions={conditions}
+    setConditions={setConditions}
+    // MSD's own legacy wording (`errors.dup_condition`) — see the edit screen.
+    duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
+    disabled={isSubmitting}
+    conditionLinkPath="/maintenance/conditions"
+    searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+    getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
+  />
 );
 
 const ActionsSection: FC<{
@@ -771,7 +765,7 @@ const ActionsSection: FC<{
   onAddConditions: () => void;
   onSaveRecord: () => void;
 }> = ({ showAdvancedSection, isSubmitting, onBack, onReset, onAddConditions, onSaveRecord }) => (
-  <div className="form-actions">
+  <div className="form-actions mark-site-designation-create__actions">
     <Button kind="secondary" onClick={onBack} className="action-btn" renderIcon={ArrowLeft}>
       Back
     </Button>
@@ -983,18 +977,19 @@ const MarkSiteDesignationCreateForm: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Mark Site Designation - Create" />
+    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane, the
+    // form's buttons under the last card.
+    <Grid fullWidth className="default-grid create-mark-site-designation">
+      <PageTitle title="Mark Site Designation - Create" />
 
-        <Form onSubmit={(e) => e.preventDefault()} className="mark-site-designation-create-form scs__form">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={(e) => e.preventDefault()} className="mark-site-designation-create-form record-page__pane">
           {formError || (submitAttempted && Object.keys(fieldErrors).length > 0) ? (
             <InlineNotification
               kind="error"
               lowContrast
               title="Please fix the errors below."
               subtitle={formError ?? 'Some required fields are missing.'}
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
@@ -1043,6 +1038,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
           {showAdvancedSection ? (
             <>
               <ScaleSitesSection
+                asCard
                 districtWideInd={districtWideInd}
                 scaleSiteInput={scaleSiteInput}
                 scaleSites={scaleSites}
@@ -1077,7 +1073,6 @@ const MarkSiteDesignationCreateForm: FC = () => {
             </>
           ) : null}
 
-          <div className="scs__form__divider scs__form__divider--actions" />
           <ActionsSection
             showAdvancedSection={showAdvancedSection}
             isSubmitting={isSubmitting}

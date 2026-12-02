@@ -10,7 +10,7 @@ import '../../../../config/tests/setup-env';
  * an invalid control elsewhere on the page — earlier in document order — could win over a modal's
  * own first error and scroll the user away from the dialog.
  *
- * It doesn't happen here because both Edit modals (`ScaleSiteEditModal`, `ScalerEditModal`) render
+ * It doesn't happen here because both in-place edit forms (`ScaleSiteEditForm`, `ScalerEditForm`) render
  * inside the Summary tab, which is the FIRST `<TabPanel>` in document order, and Carbon's `Modal`
  * renders inline (no portal) — so the modal's own error always precedes any later-tab form's error.
  * This test locks that invariant in: even with a decoy invalid control placed AFTER the modal in the
@@ -39,7 +39,7 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
-import ScaleSiteEditModal from './ScaleSiteEditModal';
+import ScaleSiteEditForm from './ScaleSiteEditForm';
 
 // siteName intentionally empty so the required "Scale Site Name" field is the first invalid control.
 const summary = { scaleSiteIdNmbr: 'SS-1', siteName: '' } as never;
@@ -50,12 +50,12 @@ const renderModal = () => {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ScaleSiteEditModal open onClose={vi.fn()} summary={summary} />
+      <ScaleSiteEditForm onDone={vi.fn()} summary={summary} />
     </QueryClientProvider>,
   );
 };
 
-describe('ScaleSiteEditModal — scroll-to-error stays inside the dialog', () => {
+describe('ScaleSiteEditForm — scroll-to-error stays inside the form', () => {
   let scrollMock: ReturnType<typeof vi.spyOn>;
   let decoy: HTMLElement | undefined;
 
@@ -69,7 +69,7 @@ describe('ScaleSiteEditModal — scroll-to-error stays inside the dialog', () =>
     vi.restoreAllMocks();
   });
 
-  it('scrolls to the modal’s own first error, not a later-in-document invalid control', async () => {
+  it('scrolls to the form’s own first error, not a later-in-document invalid control', async () => {
     const { getByText } = renderModal();
 
     // A competing invalid control appended to <body> AFTER the modal, so it is LATER in document
@@ -79,16 +79,16 @@ describe('ScaleSiteEditModal — scroll-to-error stays inside the dialog', () =>
     decoy.innerHTML = '<input id="decoy-invalid" />';
     document.body.append(decoy);
 
-    fireEvent.click(getByText('Save Record'));
+    fireEvent.click(getByText('Save changes'));
 
     await waitFor(() => expect(scrollMock).toHaveBeenCalledTimes(1));
 
     const scrolled = scrollMock.mock.instances[0] as HTMLElement;
-    const modal = document.querySelector('.cds--modal');
-    expect(modal).not.toBeNull();
-    // The scroll target is inside the dialog…
-    expect(modal?.contains(scrolled)).toBe(true);
-    // …and is the site-name field's invalid wrapper, not the decoy outside the modal.
+    const form = document.querySelector('[data-testid="scale-site-edit-form"]');
+    expect(form).not.toBeNull();
+    // The scroll target is inside the in-place form…
+    expect(form?.contains(scrolled)).toBe(true);
+    // …and is the site-name field's invalid wrapper, not the decoy outside it.
     expect(scrolled).toBe(document.getElementById('scale-site-name')?.closest('.cds--text-input--invalid'));
     expect(scrolled).not.toBe(decoy);
   });

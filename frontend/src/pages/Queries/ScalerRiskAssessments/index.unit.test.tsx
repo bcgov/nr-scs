@@ -45,11 +45,11 @@ describe('Queries — Scaler Risk Assessments', () => {
     expect(controlById(container, 'secondary-sort')).toBeInTheDocument();
   });
 
-  it('offers Search and Reset', () => {
+  it('offers Search and Clear', () => {
     renderPage();
 
     expect(screen.getAllByRole('button', { name: /^Search$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^Reset$/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^Clear$/i }).length).toBeGreaterThan(0);
   });
 
   it('keeps a typed licence number', () => {
@@ -65,7 +65,7 @@ describe('Queries — Scaler Risk Assessments', () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Clear$/i })[0]);
 
     await waitFor(() => expect(controlById(container, 'scalerLicenceNo')).toHaveValue(''));
   });
@@ -73,7 +73,7 @@ describe('Queries — Scaler Risk Assessments', () => {
   it('shows the page heading', () => {
     renderPage();
 
-    expect(screen.getAllByText('Queries - Scaler Risk Assessment').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Scaler Risk Assessment Search').length).toBeGreaterThan(0);
   });
 });
 

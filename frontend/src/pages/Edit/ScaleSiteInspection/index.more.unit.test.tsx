@@ -52,6 +52,8 @@ beforeEach(() => {
   apiMock.lov.getStaticLov.mockResolvedValue([{ code: 'INS', description: 'Routine' }]);
   apiMock.lov.getScaleMethodTypeLov.mockResolvedValue([{ code: 'WT', description: 'Weight' }]);
   load(detail());
+  // The edit route renders the inspection's view with the edit open, so the view's read loads too.
+  apiMock.scaleSiteInspections.getScaleSiteInspectionDetail.mockResolvedValue(detail() as never);
 });
 
 const renderPage = (route = '/scale-sites/SS-1/inspections/7/edit') =>
@@ -63,7 +65,7 @@ const renderPage = (route = '/scale-sites/SS-1/inspections/7/edit') =>
 const loaded = async (container: HTMLElement) =>
   waitFor(() => expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1'));
 
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 const update = () => apiMock.scaleSiteInspections.updateScaleSiteInspection;
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(controlById(container, id), { target: { value } });

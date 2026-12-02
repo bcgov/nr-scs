@@ -1,5 +1,5 @@
-import { Save as SaveIcon } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Chat, Edit as EditIcon, Misuse, Save as SaveIcon, TrashCan } from '@carbon/icons-react';
+import { InlineNotification, Modal, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import PermissionLink from '@/components/core/PermissionLink';
@@ -9,6 +9,7 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 import { usePermissions } from '@/context/auth/usePermissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import RecordCard from '@/components/core/RecordCard';
 import TableResource from '@/components/Form/TableResource';
 import { toPageableContent, useClientTableSort } from '@/components/Form/TableResource/clientTable';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -60,8 +61,10 @@ const PerformanceRemarksTab: FC<Props> = ({
     PERMISSIONS.SCALER_PERFORMANCE_REMARK_DELETE,
   ]);
 
-  const [formState, setFormState] = useState<'view' | 'create' | 'edit' | 'detail'>('view');
+  // 'detail' is one remark's card, edited in place while `editingDetail` (nr-cbr's pattern).
+  const [formState, setFormState] = useState<'view' | 'create' | 'detail'>('view');
   const [selectedRemark, setSelectedRemark] = useState<ScalerPerformanceRemarkDetail | null>(null);
+  const [editingDetail, setEditingDetail] = useState(false);
   const [deleteCandidate, setDeleteCandidate] =
     useState<ScalerPerformanceRemarkDetail | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -168,16 +171,18 @@ const PerformanceRemarksTab: FC<Props> = ({
     sortable: false,
     renderAs: (_value, row) =>
       row ? (
-        <div className="scs__table-actions">
+        <div className="record-card__row-actions">
           <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_UPDATE}>
             <Button
               kind="ghost"
               size="sm"
               type="button"
-              noIcon
+              renderIcon={EditIcon}
               onClick={() => {
+                // The remark's detail card, opened already in edit.
                 setSelectedRemark(row);
-                setFormState('edit');
+                setEditingDetail(true);
+                setFormState('detail');
               }}
             >
               Edit
@@ -188,7 +193,7 @@ const PerformanceRemarksTab: FC<Props> = ({
               kind="danger--ghost"
               size="sm"
               type="button"
-              noIcon
+              renderIcon={TrashCan}
               onClick={() => {
                 setDeleteError(null);
                 setDeleteCandidate(row);
@@ -214,6 +219,7 @@ const PerformanceRemarksTab: FC<Props> = ({
             className="scs__tab-view__table-link scs__tab-view__table-link--button"
             onClick={() => {
               setSelectedRemark(row);
+              setEditingDetail(false);
               setFormState('detail');
             }}
           >
@@ -286,47 +292,46 @@ const PerformanceRemarksTab: FC<Props> = ({
   );
 
   if (formState === 'detail' && selectedRemark) {
+    // The list is refetched before a save returns, so the card shows the saved remark.
+    const freshRemark =
+      remarks.find((remark) => remark.scalerPerformanceRemarkId === selectedRemark.scalerPerformanceRemarkId) ??
+      selectedRemark;
     return (
       <PerformanceRemarkDetailView
-        remark={selectedRemark}
+        scalerLicenceNo={scalerLicenceNo}
+        remark={freshRemark}
+        editing={editingDetail}
+        onEditingChange={setEditingDetail}
         onBack={() => {
           setSelectedRemark(null);
+          setEditingDetail(false);
           setFormState('view');
         }}
-        onEdit={() => setFormState('edit')}
       />
     );
   }
 
   if (formState === 'create') {
+    // The add form, laid out as the detail card's edit in place (Cancel / Save changes).
     return (
-      <PerformanceRemarksAction
-        scalerLicenceNo={scalerLicenceNo}
-        onCancel={() => setFormState('view')}
-        onSaved={() => setFormState('view')}
-      />
-    );
-  }
-
-  if (formState === 'edit' && selectedRemark) {
-    return (
-      <PerformanceRemarksAction
-        scalerLicenceNo={scalerLicenceNo}
-        remark={selectedRemark}
-        onCancel={() => {
-          setSelectedRemark(null);
-          setFormState('view');
-        }}
-        onSaved={() => {
-          setSelectedRemark(null);
-          setFormState('view');
-        }}
-      />
+      <div className="scs__tab-view__panel">
+        <RecordCard
+          title="Scaler Performance Remark - Create"
+          icon={Chat}
+          testId="scaler-section-performance-remark-form"
+        >
+          <PerformanceRemarksAction
+            scalerLicenceNo={scalerLicenceNo}
+            onCancel={() => setFormState('view')}
+            onSaved={() => setFormState('view')}
+          />
+        </RecordCard>
+      </div>
     );
   }
 
   return (
-    <div className="scs__tab-view__panel">
+    <div className="scs__tab-view__panel record-card-stack">
       {loadError ? (
         <InlineNotification
           kind="error"
@@ -347,60 +352,60 @@ const PerformanceRemarksTab: FC<Props> = ({
         />
       ) : null}
 
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_CREATE}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            onClick={() => setFormState('create')}
-          >
-            Add Performance Remark
-          </Button>
-        </PermissionGate>
-      </div>
+      <RecordCard
+        title="Performance Remarks"
+        icon={Chat}
+        testId="scaler-section-performance-remarks"
+        action={
+          <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_CREATE}>
+            <Button kind="tertiary" size="sm" type="button" onClick={() => setFormState('create')}>
+              Add Performance Remark
+            </Button>
+          </PermissionGate>
+        }
+      >
+        {loading ? <SkeletonText paragraph lineCount={6} /> : null}
 
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
+        {!loading && !loadError && remarks.length === 0 ? (
+          <p className="record-card__empty">No performance remarks found for this scaler.</p>
+        ) : null}
 
-      {!loading && !loadError && remarks.length === 0 ? (
-        <p>No performance remarks found for this scaler.</p>
-      ) : null}
+        {!loading && !loadError && remarks.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <TableResource
+              headers={headers}
+              content={content}
+              loading={false}
+              error={false}
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              onSortChange={onSortChange}
+            />
+          </div>
+        ) : null}
+      </RecordCard>
 
-      {!loading && !loadError && remarks.length > 0 ? (
-        <TableResource
-          headers={headers}
-          content={content}
-          loading={false}
-          error={false}
-          sortKey={sortKey}
-          sortDirection={sortDirection}
-          onSortChange={onSortChange}
-        />
-      ) : null}
+      <RecordCard title="Licence Cancellation" icon={Misuse} testId="scaler-section-licence-cancellation">
+        {cancelError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Could not save the licence cancelled date."
+            subtitle={cancelError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      <div className="scs__form__divider" />
+        {cancelMutation.isSuccess && !cancelError ? (
+          <InlineNotification
+            kind="success"
+            lowContrast
+            title="Licence cancelled date saved."
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      {cancelError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Could not save the licence cancelled date."
-          subtitle={cancelError}
-          className="view-scaler__notification"
-        />
-      ) : null}
-
-      {cancelMutation.isSuccess && !cancelError ? (
-        <InlineNotification
-          kind="success"
-          lowContrast
-          title="Licence cancelled date saved."
-          className="view-scaler__notification"
-        />
-      ) : null}
-
-      <Grid className="scs__tab-view__filter">
-        <Column lg={8} md={4} sm={4}>
+        <div className="record-card__toolbar">
           <DateInput
             id="scaler-licence-cancelled-date"
             labelText="Licence Cancelled Date"
@@ -415,23 +420,21 @@ const PerformanceRemarksTab: FC<Props> = ({
               }
             }}
           />
-        </Column>
-      </Grid>
 
-      <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
-        <div className="scs__view-tab-actions">
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            onClick={() => cancelMutation.mutate()}
-            renderIcon={SaveIcon}
-            disabled={cancelMutation.isPending}
-          >
-            Save Record
-          </Button>
+          <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
+            <Button
+              kind="primary"
+              size="md"
+              type="button"
+              onClick={() => cancelMutation.mutate()}
+              renderIcon={SaveIcon}
+              disabled={cancelMutation.isPending}
+            >
+              Save Record
+            </Button>
+          </PermissionGate>
         </div>
-      </PermissionGate>
+      </RecordCard>
 
       <Modal
         open={Boolean(deleteCandidate)}

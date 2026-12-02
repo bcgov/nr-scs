@@ -1,20 +1,15 @@
-import {
-  Column,
-  Grid,
-  InlineNotification,
-  SkeletonText,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from '@carbon/react';
+import { Location, Phone } from '@carbon/icons-react';
+import { InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import type { FC } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
-import { asText, formatPhone } from '@/pages/View/Scaler/utils';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import { formatPhone } from '@/pages/View/Scaler/utils';
 import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
+
+import RecordCard from '@/components/core/RecordCard';
 
 interface Props {
   isActive: boolean;
@@ -40,7 +35,7 @@ const AddressTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const address = addressQuery.data;
 
   return (
-    <div className="scs__tab-view__panel">
+    <div className="record-card-stack">
       {loadError ? (
         <InlineNotification
           kind="error"
@@ -54,87 +49,38 @@ const AddressTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       {loading ? <SkeletonText paragraph lineCount={8} /> : null}
 
       {!loading && !loadError && !address ? (
-        <p>No address found for this scaler.</p>
+        <RecordCard title="Address" icon={Location} testId="scaler-section-address">
+          <p className="record-card__empty">No address found for this scaler.</p>
+        </RecordCard>
       ) : null}
 
       {!loading && !loadError && address ? (
-        <Grid>
-          <Column lg={8} md={4} sm={4}>
-            <h4>Contact Info</h4>
-            <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Scaler contact info">
-              <TableBody>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Company Name:</TableCell>
-                  <TableCell>{asText(address.company)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Last Name:</TableCell>
-                  <TableCell>{asText(address.lastName)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">First Name:</TableCell>
-                  <TableCell>{asText(address.firstName)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Bus. Phone #:</TableCell>
-                  <TableCell>{asText(formatPhone(address.businessPhone))}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Res. Phone #:</TableCell>
-                  <TableCell>{asText(formatPhone(address.homePhone))}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Cell Phone #:</TableCell>
-                  <TableCell>{asText(formatPhone(address.cellPhone))}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Fax #:</TableCell>
-                  <TableCell>{asText(formatPhone(address.faxNumber))}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Email:</TableCell>
-                  <TableCell>{asText(address.emailAddress)}</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </Column>
+        <>
+          <RecordCard title="Contact Info" icon={Phone} testId="scaler-section-contact">
+            <div className="record-card__fields">
+              <ReadOnlyField label="Company Name" value={address.company} />
+              <ReadOnlyField label="Last Name" value={address.lastName} />
+              <ReadOnlyField label="First Name" value={address.firstName} />
+              <ReadOnlyField label="Email" value={address.emailAddress} />
+              <ReadOnlyField label="Bus. Phone #" value={formatPhone(address.businessPhone)} />
+              <ReadOnlyField label="Res. Phone #" value={formatPhone(address.homePhone)} />
+              <ReadOnlyField label="Cell Phone #" value={formatPhone(address.cellPhone)} />
+              <ReadOnlyField label="Fax #" value={formatPhone(address.faxNumber)} />
+            </div>
+          </RecordCard>
 
-          <Column lg={8} md={4} sm={4}>
-            <h4>Address</h4>
-            <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Scaler address">
-              <TableBody>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Address Line 1:</TableCell>
-                  <TableCell>{asText(address.address1)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Address Line 2:</TableCell>
-                  <TableCell>{asText(address.address2)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Address Line 3:</TableCell>
-                  <TableCell>{asText(address.address3)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">City:</TableCell>
-                  <TableCell>{asText(address.city)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Province:</TableCell>
-                  <TableCell>{asText(address.province)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Country:</TableCell>
-                  <TableCell>{asText(address.country)}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="scs__tab-view__label">Postal Code:</TableCell>
-                  <TableCell>{asText(address.postalCode)}</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </Column>
-        </Grid>
+          <RecordCard title="Address" icon={Location} testId="scaler-section-address">
+            <div className="record-card__fields">
+              <ReadOnlyField label="Address Line 1" value={address.address1} />
+              <ReadOnlyField label="Address Line 2" value={address.address2} />
+              <ReadOnlyField label="Address Line 3" value={address.address3} />
+              <ReadOnlyField label="City" value={address.city} />
+              <ReadOnlyField label="Province" value={address.province} />
+              <ReadOnlyField label="Country" value={address.country} />
+              <ReadOnlyField label="Postal Code" value={address.postalCode} />
+            </div>
+          </RecordCard>
+        </>
       ) : null}
     </div>
   );

@@ -5,7 +5,7 @@
 > **Correction (2026-09-09).** Coverage gaps #1/#2 below ("no per-element permission mechanism in the new
 > app — these controls always render", and the S04 permission-gated Add / Send-View Report / Delete row)
 > are **stale**: the inspection view now wraps each action in a `PermissionGate`
-> (`SCALE_SITE_INSPECTION_UPDATE` for Edit Record, `REPORT_READ` for Send / View Report,
+> (`SCALE_SITE_INSPECTION_UPDATE` for Edit Inspection Report Details, `REPORT_READ` for Send / View Report,
 > `SCALE_SITE_INSPECTION_DELETE` for Delete), and per-role entitlement is proven in
 > [`features/security/`](../../security/). One genuine hole remains — no suite asserts those three
 > buttons are *hidden* for a restricted role — logged as

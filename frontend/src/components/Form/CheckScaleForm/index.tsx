@@ -1,6 +1,6 @@
+import { Compare, Scales } from '@carbon/icons-react';
 import {
-  Column,
-  Grid,
+  Form,
   Link,
   Select,
   SelectItem,
@@ -18,9 +18,13 @@ import type { FC, ReactNode } from 'react';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { usePermissions } from '@/context/auth/usePermissions';
 import DdnDdvTable from '@/components/core/DdnDdvTable';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import type { StaticLov } from '@/services/lov.service';
 import { NET_VALUE_MAX_LENGTH } from '@/utils/netValue';
 import { requiredLabel } from '@/utils/requiredLabel';
+
+import './index.scss';
 
 export type CheckScaleFormMode = 'create' | 'edit' | 'view';
 
@@ -94,6 +98,15 @@ export interface CheckScaleFormProps {
    * licence number.
    */
   licenceLinkHref?: (licenceNo: string) => string;
+  /** The record's number, shown first in the details card; omitted before the record exists. */
+  checkScaleNumber?: ReactNode;
+  /** Actions in the details card's header (e.g. the "Who Did It" audit link on the view). */
+  cardAction?: ReactNode;
+  /**
+   * Edit in place ({@code mode === 'edit'}): the form's Cancel / Save changes, small and right-aligned
+   * under the comparison table, the last card the edit turns into inputs.
+   */
+  editActions?: ReactNode;
 }
 
 const labeledLink = (id: string, label: string, value: string, href?: string): ReactNode => {
@@ -129,6 +142,12 @@ const lookupDescription = (options: StaticLov[], code: string): string => {
   return match?.description ?? code;
 };
 
+/**
+ * A detail check scale's fields, shared by the Create page (step 2) and the View page (`view`, and `edit`
+ * for its edit in place): two cards, the record's details in the four-column grid and the
+ * original-versus-check comparison table. The page adds its own cards (summary, species) around them
+ * on the grey pane.
+ */
 const CheckScaleForm: FC<CheckScaleFormProps> = ({
   mode,
   values,
@@ -136,6 +155,9 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
   errors = {},
   onChange,
   licenceLinkHref,
+  checkScaleNumber,
+  cardAction,
+  editActions,
 }) => {
   const { can } = usePermissions();
   const canReadScaler = can(PERMISSIONS.SCALER_READ);
@@ -159,261 +181,281 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
     return <TextInput id={id} labelText={label} value={value} readOnly />;
   };
 
-  return (
-    <Grid style={{ rowGap: '32px', marginTop: '8px' }}>
-      <Column lg={16} md={8} sm={4}>
-        <div style={{ marginBottom: '8px' }}>
-          <strong>Return Type:</strong> {values.returnType}
+  const cards = (
+    <>
+      <RecordCard title="Check Scale Details" icon={Scales} testId="check-scale-details" action={cardAction}>
+        <div className="record-card__fields check-scale-form__header">
+          {checkScaleNumber !== undefined ? <ReadOnlyField label="Check Scale #" value={checkScaleNumber} /> : null}
+          <ReadOnlyField label="Return Type" value={values.returnType} />
         </div>
-        <DdnDdvTable
-          checkDdn={values.checkDdn}
-          checkDdv={values.checkDdv}
-          originalDdn={values.originalDdn}
-          originalDdv={values.originalDdv}
-          readOnly
-        />
-      </Column>
-
-      <Column lg={8} md={8} sm={4}>
-        {readOnly ? (
-          <TextInput
-            id="check-scale-type"
-            labelText="Check Scale Type"
-            value={lookupDescription(checkScaleTypeOptions, values.checkScaleType)}
+        <div className="record-card__table-scroll check-scale-form__ddn">
+          <DdnDdvTable
+            checkDdn={values.checkDdn}
+            checkDdv={values.checkDdv}
+            originalDdn={values.originalDdn}
+            originalDdv={values.originalDdv}
             readOnly
           />
-        ) : (
-          <Select
-            id="check-scale-type"
-            labelText={requiredLabel('Check Scale Type:', 'scs__required')}
-            value={values.checkScaleType}
-            onChange={change('checkScaleType')}
-            required
-            invalid={Boolean(errors.checkScaleType)}
-            invalidText={errors.checkScaleType}
-          >
-            <SelectItem value="" text="" />
-            {checkScaleTypeOptions.map((opt) => (
-              <SelectItem
-                key={opt.code ?? ''}
-                value={opt.code ?? ''}
-                text={opt.description ?? opt.code ?? ''}
+        </div>
+
+        <div className="criteria-grid check-scale-form__fields">
+          <div>
+            {readOnly ? (
+              <TextInput
+                id="check-scale-type"
+                labelText="Check Scale Type"
+                value={lookupDescription(checkScaleTypeOptions, values.checkScaleType)}
+                readOnly
               />
-            ))}
-          </Select>
-        )}
-      </Column>
+            ) : (
+              <Select
+                id="check-scale-type"
+                labelText={requiredLabel('Check Scale Type:', 'scs__required')}
+                value={values.checkScaleType}
+                onChange={change('checkScaleType')}
+                required
+                invalid={Boolean(errors.checkScaleType)}
+                invalidText={errors.checkScaleType}
+              >
+                <SelectItem value="" text="" />
+                {checkScaleTypeOptions.map((opt) => (
+                  <SelectItem
+                    key={opt.code ?? ''}
+                    value={opt.code ?? ''}
+                    text={opt.description ?? opt.code ?? ''}
+                  />
+                ))}
+              </Select>
+            )}
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        {licenceField('check-scaler-licence', 'Check Scaler Licence #', values.checkScalerLicence)}
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        {licenceField('original-scaler-licence', 'Original Scaler Licence #', values.originalScalerLicence)}
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        {licenceField('second-scaler-licence', 'Second Scaler Licence #', values.secondScalerLicence)}
-      </Column>
+          <div>
+            {licenceField('check-scaler-licence', 'Check Scaler Licence #', values.checkScalerLicence)}
+          </div>
+          <div>
+            {licenceField('original-scaler-licence', 'Original Scaler Licence #', values.originalScalerLicence)}
+          </div>
+          <div>
+            {licenceField('second-scaler-licence', 'Second Scaler Licence #', values.secondScalerLicence)}
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="load-arrival" labelText="Load Arrival #" value={values.loadArrival} readOnly />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="weigh-slip" labelText="Weigh Slip #" value={values.weighSlip} readOnly />
-      </Column>
+          <div>
+            <TextInput id="load-arrival" labelText="Load Arrival #" value={values.loadArrival} readOnly />
+          </div>
+          <div>
+            <TextInput id="weigh-slip" labelText="Weigh Slip #" value={values.weighSlip} readOnly />
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="timber-mark" labelText="Timber Mark" value={values.timberMark} readOnly />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="scale-site" labelText="Scale Site #" value={values.scaleSite} readOnly />
-      </Column>
+          <div>
+            <TextInput id="timber-mark" labelText="Timber Mark" value={values.timberMark} readOnly />
+          </div>
+          <div>
+            <TextInput id="scale-site" labelText="Scale Site #" value={values.scaleSite} readOnly />
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        {readOnly ? (
-          <TextInput
-            id="followed-good-practices"
-            labelText="Followed Good Practices?"
-            value={values.followedGoodPractices}
-            readOnly
-          />
-        ) : (
-          <Select
-            id="followed-good-practices"
-            labelText={requiredLabel('Followed Good Practices?', 'scs__required')}
-            value={values.followedGoodPractices}
-            onChange={change('followedGoodPractices')}
-            required
-            invalid={Boolean(errors.followedGoodPractices)}
-            invalidText={errors.followedGoodPractices}
-          >
-            <SelectItem value="" text="" />
-            <SelectItem value="Yes" text="Yes" />
-            <SelectItem value="No" text="No" />
-          </Select>
-        )}
-      </Column>
+          <div>
+            {readOnly ? (
+              <TextInput
+                id="followed-good-practices"
+                labelText="Followed Good Practices?"
+                value={values.followedGoodPractices}
+                readOnly
+              />
+            ) : (
+              <Select
+                id="followed-good-practices"
+                labelText={requiredLabel('Followed Good Practices?', 'scs__required')}
+                value={values.followedGoodPractices}
+                onChange={change('followedGoodPractices')}
+                required
+                invalid={Boolean(errors.followedGoodPractices)}
+                invalidText={errors.followedGoodPractices}
+              >
+                <SelectItem value="" text="" />
+                <SelectItem value="Yes" text="Yes" />
+                <SelectItem value="No" text="No" />
+              </Select>
+            )}
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        {readOnly ? (
-          <TextInput
-            id="original-within-standard"
-            labelText="Original within Standard?"
-            value={values.originalWithinStandard}
-            readOnly
-          />
-        ) : (
-          <Select
-            id="original-within-standard"
-            labelText={requiredLabel('Original within Standard?', 'scs__required')}
-            value={values.originalWithinStandard}
-            onChange={change('originalWithinStandard')}
-            required
-            invalid={Boolean(errors.originalWithinStandard)}
-            invalidText={errors.originalWithinStandard}
-          >
-            <SelectItem value="" text="" />
-            <SelectItem value="Yes" text="Yes" />
-            <SelectItem value="No" text="No" />
-          </Select>
-        )}
-      </Column>
+          <div>
+            {readOnly ? (
+              <TextInput
+                id="original-within-standard"
+                labelText="Original within Standard?"
+                value={values.originalWithinStandard}
+                readOnly
+              />
+            ) : (
+              <Select
+                id="original-within-standard"
+                labelText={requiredLabel('Original within Standard?', 'scs__required')}
+                value={values.originalWithinStandard}
+                onChange={change('originalWithinStandard')}
+                required
+                invalid={Boolean(errors.originalWithinStandard)}
+                invalidText={errors.originalWithinStandard}
+              >
+                <SelectItem value="" text="" />
+                <SelectItem value="Yes" text="Yes" />
+                <SelectItem value="No" text="No" />
+              </Select>
+            )}
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <TextInput
-          id="check-replaces-original"
-          labelText="Check Replaces Original?"
-          value={values.checkReplacesOriginal}
-          readOnly
-        />
-      </Column>
+          <div>
+            <TextInput
+              id="check-replaces-original"
+              labelText="Check Replaces Original?"
+              value={values.checkReplacesOriginal}
+              readOnly
+            />
+          </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="population" labelText="Population" value={values.population} readOnly />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="stratum" labelText="Stratum" value={values.stratum} readOnly />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="year" labelText="Year" value={values.year} readOnly />
-      </Column>
+          <div>
+            <TextInput id="population" labelText="Population" value={values.population} readOnly />
+          </div>
+          <div>
+            <TextInput id="stratum" labelText="Stratum" value={values.stratum} readOnly />
+          </div>
+          <div>
+            <TextInput id="year" labelText="Year" value={values.year} readOnly />
+          </div>
 
-      <Column lg={16} md={8} sm={4}>
-        <TextArea
-          id="check-scaler-comment"
-          labelText="Check Scaler Comment"
-          value={values.comment}
-          onChange={readOnly ? undefined : change('comment')}
-          readOnly={readOnly}
-          maxLength={4000}
-          rows={5}
-        />
-      </Column>
+          <div className="record-card__field--wide">
+            <TextArea
+              id="check-scaler-comment"
+              labelText="Check Scaler Comment"
+              value={values.comment}
+              onChange={readOnly ? undefined : change('comment')}
+              readOnly={readOnly}
+              maxLength={4000}
+              rows={5}
+            />
+          </div>
+        </div>
+      </RecordCard>
 
-      <Column lg={16} md={8} sm={4}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableHeader scope="col" />
-              <TableHeader scope="col">Original Scale</TableHeader>
-              <TableHeader scope="col">Check Scale</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            <TableRow>
-              <TableHeader scope="row">Date of Scale</TableHeader>
-              <TableCell>
-                <TextInput id="orig-date" labelText="" value={values.originalScaleDate} readOnly />
-              </TableCell>
-              <TableCell>
-                <TextInput id="check-date" labelText="" value={values.checkScaleDate} readOnly />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeader scope="row">Scale Return #</TableHeader>
-              <TableCell>
-                <TextInput id="orig-return" labelText="" value={values.originalScaleReturn} readOnly />
-              </TableCell>
-              <TableCell>
-                <TextInput id="check-return" labelText="" value={values.checkScaleReturn} readOnly />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeader scope="row">Tops (total)</TableHeader>
-              <TableCell>
-                <TextInput id="orig-tops" labelText="" value={values.originalTops} readOnly />
-              </TableCell>
-              <TableCell>
-                <TextInput id="check-tops" labelText="" value={values.checkTops} readOnly />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeader scope="row">Butts (total)</TableHeader>
-              <TableCell>
-                <TextInput id="orig-butts" labelText="" value={values.originalButts} readOnly />
-              </TableCell>
-              <TableCell>
-                <TextInput id="check-butts" labelText="" value={values.checkButts} readOnly />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeader scope="row">Length (total)</TableHeader>
-              <TableCell>
-                <TextInput id="orig-length" labelText="" value={values.originalLength} readOnly />
-              </TableCell>
-              <TableCell>
-                <TextInput id="check-length" labelText="" value={values.checkLength} readOnly />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableHeader scope="row">
-                {readOnly ? 'Net Value' : requiredLabel('Net Value', 'scs__required')}
-              </TableHeader>
-              <TableCell>
-                <TextInput
-                  id="orig-net"
-                  labelText=""
-                  type="text"
-                  inputMode={readOnly ? undefined : 'decimal'}
-                  maxLength={NET_VALUE_MAX_LENGTH}
-                  value={values.originalNetValue}
-                  onChange={readOnly ? undefined : change('originalNetValue')}
-                  readOnly={readOnly}
-                  required={!readOnly}
-                  invalid={Boolean(errors.originalNetValue)}
-                  invalidText={errors.originalNetValue}
-                />
-              </TableCell>
-              <TableCell>
-                <TextInput
-                  id="check-net"
-                  labelText=""
-                  type="text"
-                  inputMode={readOnly ? undefined : 'decimal'}
-                  maxLength={NET_VALUE_MAX_LENGTH}
-                  value={values.checkNetValue}
-                  onChange={readOnly ? undefined : change('checkNetValue')}
-                  readOnly={readOnly}
-                  required={!readOnly}
-                  invalid={Boolean(errors.checkNetValue)}
-                  invalidText={errors.checkNetValue}
-                />
-              </TableCell>
-            </TableRow>
-            {showNetVolume && (
+      <RecordCard title="Original and Check Scale" icon={Compare} testId="check-scale-comparison">
+        <div className="record-card__table-scroll check-scale-form__comparison">
+          <Table size="md" useZebraStyles aria-label="Original and check scale comparison">
+            <TableHead>
               <TableRow>
-                <TableHeader scope="row">Net Volume</TableHeader>
+                <TableHeader scope="col" />
+                <TableHeader scope="col">Original Scale</TableHeader>
+                <TableHeader scope="col">Check Scale</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              <TableRow>
+                <TableHeader scope="row">Date of Scale</TableHeader>
                 <TableCell>
-                  <TextInput id="orig-net-volume" labelText="" value={values.originalNetVolume} readOnly />
+                  <TextInput id="orig-date" labelText="" value={values.originalScaleDate} readOnly />
                 </TableCell>
                 <TableCell>
-                  <TextInput id="check-net-volume" labelText="" value={values.checkNetVolume} readOnly />
+                  <TextInput id="check-date" labelText="" value={values.checkScaleDate} readOnly />
                 </TableCell>
               </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Column>
-    </Grid>
+              <TableRow>
+                <TableHeader scope="row">Scale Return #</TableHeader>
+                <TableCell>
+                  <TextInput id="orig-return" labelText="" value={values.originalScaleReturn} readOnly />
+                </TableCell>
+                <TableCell>
+                  <TextInput id="check-return" labelText="" value={values.checkScaleReturn} readOnly />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeader scope="row">Tops (total)</TableHeader>
+                <TableCell>
+                  <TextInput id="orig-tops" labelText="" value={values.originalTops} readOnly />
+                </TableCell>
+                <TableCell>
+                  <TextInput id="check-tops" labelText="" value={values.checkTops} readOnly />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeader scope="row">Butts (total)</TableHeader>
+                <TableCell>
+                  <TextInput id="orig-butts" labelText="" value={values.originalButts} readOnly />
+                </TableCell>
+                <TableCell>
+                  <TextInput id="check-butts" labelText="" value={values.checkButts} readOnly />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeader scope="row">Length (total)</TableHeader>
+                <TableCell>
+                  <TextInput id="orig-length" labelText="" value={values.originalLength} readOnly />
+                </TableCell>
+                <TableCell>
+                  <TextInput id="check-length" labelText="" value={values.checkLength} readOnly />
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableHeader scope="row">
+                  {readOnly ? 'Net Value' : requiredLabel('Net Value', 'scs__required')}
+                </TableHeader>
+                <TableCell>
+                  <TextInput
+                    id="orig-net"
+                    labelText=""
+                    type="text"
+                    inputMode={readOnly ? undefined : 'decimal'}
+                    maxLength={NET_VALUE_MAX_LENGTH}
+                    value={values.originalNetValue}
+                    onChange={readOnly ? undefined : change('originalNetValue')}
+                    readOnly={readOnly}
+                    required={!readOnly}
+                    invalid={Boolean(errors.originalNetValue)}
+                    invalidText={errors.originalNetValue}
+                  />
+                </TableCell>
+                <TableCell>
+                  <TextInput
+                    id="check-net"
+                    labelText=""
+                    type="text"
+                    inputMode={readOnly ? undefined : 'decimal'}
+                    maxLength={NET_VALUE_MAX_LENGTH}
+                    value={values.checkNetValue}
+                    onChange={readOnly ? undefined : change('checkNetValue')}
+                    readOnly={readOnly}
+                    required={!readOnly}
+                    invalid={Boolean(errors.checkNetValue)}
+                    invalidText={errors.checkNetValue}
+                  />
+                </TableCell>
+              </TableRow>
+              {showNetVolume && (
+                <TableRow>
+                  <TableHeader scope="row">Net Volume</TableHeader>
+                  <TableCell>
+                    <TextInput id="orig-net-volume" labelText="" value={values.originalNetVolume} readOnly />
+                  </TableCell>
+                  <TableCell>
+                    <TextInput id="check-net-volume" labelText="" value={values.checkNetVolume} readOnly />
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        {editActions ? <div className="record-edit__actions check-scale-form__edit-actions">{editActions}</div> : null}
+      </RecordCard>
+    </>
+  );
+
+  if (mode !== 'edit') {
+    return cards;
+  }
+
+  // Edited in place on the record page (nr-cbr's edit in place): both cards turn into their inputs
+  // together, as one form, since one PUT saves them. `record-edit` greys the inputs on the white cards.
+  return (
+    <Form onSubmit={(e) => e.preventDefault()} className="record-edit" data-testid="check-scale-edit-form">
+      {cards}
+    </Form>
   );
 };
 

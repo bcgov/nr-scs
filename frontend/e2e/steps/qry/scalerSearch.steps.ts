@@ -85,7 +85,10 @@ Then('the scaler results should be empty', async ({ scalerSearchPage }) => {
 
 Then('I should land on the check scale view for {string}', async ({ page }, checkScaleId) => {
   await expect(page).toHaveURL(new RegExp(`/check-scales/view/${checkScaleId}$`), { timeout: 30000 });
-  await expect(page.getByRole('heading', { name: 'Check Scale', exact: true })).toBeVisible({ timeout: 30000 });
+  // The view's title names the record ("Check Scale 145988").
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^Check Scale ${checkScaleId}$`) })).toBeVisible({
+    timeout: 30000,
+  });
 });
 
 Then('the check scale number field shows the error {string}', async ({ scalerSearchPage }, message) => {

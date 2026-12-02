@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, within, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,7 +115,7 @@ vi.mock('@/components/core/DistrictSelect', () => ({
   ),
 }));
 
-import ScalerEditModal from './ScalerEditModal';
+import ScalerEditForm from './ScalerEditForm';
 
 const scalerDetail = (overrides: Record<string, unknown> = {}) => ({
   scalerLicenceNo: '1234',
@@ -137,13 +137,13 @@ const renderModal = (onClose = vi.fn()) => {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <ScalerEditModal open onClose={onClose} scalerLicenceNo="1234" />
+      <ScalerEditForm onDone={onClose} scalerLicenceNo="1234" />
     </QueryClientProvider>,
   );
   return onClose;
 };
 
-describe('ScalerEditModal', () => {
+describe('ScalerEditForm', () => {
   beforeEach(() => {
     mockGetScaler.mockReset();
     mockUpdateScaler.mockReset();
@@ -196,7 +196,9 @@ describe('ScalerEditModal', () => {
       expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument(),
     );
 
-    fireEvent.click(screen.getByText('Cancel'));
+    // The dialog's Cancel, not the form's own (nr-cbr's edit in place has a Cancel of its own).
+    const dialog = screen.getByText('Are you sure you want to delete this record?').closest('.cds--modal') as HTMLElement;
+    fireEvent.click(within(dialog).getByText('Cancel'));
 
     await waitFor(() =>
       expect(screen.queryByText('Are you sure you want to delete this record?')).not.toBeInTheDocument(),
@@ -242,7 +244,7 @@ describe('ScalerEditModal', () => {
     renderModal();
     await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
 
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(screen.getByText('You must select an Appointment or an Exam.')).toBeInTheDocument(),
@@ -258,7 +260,7 @@ describe('ScalerEditModal', () => {
     const appointmentSelect = document.getElementById('appointment') as HTMLSelectElement;
     fireEvent.change(appointmentSelect, { target: { value: 'FORS-BC' } });
     fireEvent.change(screen.getByLabelText('Completed By'), { target: { value: '2025-02-01' } });
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(
@@ -278,7 +280,7 @@ describe('ScalerEditModal', () => {
     const appointmentSelect = document.getElementById('appointment') as HTMLSelectElement;
     fireEvent.change(appointmentSelect, { target: { value: 'FORS-BC' } });
     fireEvent.change(screen.getByLabelText('Completed By'), { target: { value: '2025-02-01' } });
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(
@@ -303,7 +305,7 @@ describe('ScalerEditModal', () => {
 
     fireEvent.change(document.getElementById('exam-upgrade') as HTMLSelectElement, { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Completed By'), { target: { value: '2025-02-01' } });
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() => expect(mockUpdateScaler).toHaveBeenCalledTimes(1));
     expect(mockUpdateScaler.mock.calls[0][1]).toMatchObject({
@@ -321,7 +323,7 @@ describe('ScalerEditModal', () => {
     const onClose = renderModal();
     await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
 
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() => expect(mockUpdateScaler).toHaveBeenCalledTimes(1));
     expect(mockUpdateScaler).toHaveBeenCalledWith(
@@ -348,7 +350,7 @@ describe('ScalerEditModal', () => {
     await waitFor(() => expect(screen.getByLabelText('Scaling')).toBeChecked());
 
     fireEvent.click(screen.getByLabelText('Scaling'));
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(screen.getAllByText('You must select at least 1 Licence Type.').length).toBeGreaterThan(0),
@@ -364,7 +366,7 @@ describe('ScalerEditModal', () => {
     await waitFor(() => expect(screen.getByLabelText('Scaling')).toBeChecked());
 
     fireEvent.click(screen.getByLabelText('Waste'));
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(
@@ -392,7 +394,7 @@ describe('ScalerEditModal', () => {
     renderModal();
     await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
 
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(
@@ -411,7 +413,7 @@ describe('ScalerEditModal', () => {
     renderModal();
     await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
 
-    fireEvent.click(screen.getByText('Save Record'));
+    fireEvent.click(screen.getByText('Save changes'));
 
     await waitFor(() =>
       expect(
@@ -420,34 +422,22 @@ describe('ScalerEditModal', () => {
     );
   });
 
-  it('Reset shows progress while refetching, then re-seeds the form from the persisted record', async () => {
-    let releaseRefetch: (value: unknown) => void = () => {};
-    mockGetScaler
-      .mockResolvedValueOnce(scalerDetail())
-      .mockImplementationOnce(
-        () => new Promise((resolve) => { releaseRefetch = () => resolve(scalerDetail()); }),
-      );
-    renderModal();
-    await waitFor(() => expect(screen.getByLabelText('Effective Date')).toHaveValue('2025-01-15'));
+  it('offers Cancel and Save changes, small at the right, as nr-cbr\'s edit in place', async () => {
+    mockGetScaler.mockResolvedValue(scalerDetail());
+    const onClose = renderModal();
 
-    fireEvent.change(screen.getByLabelText('Effective Date'), { target: { value: '2026-06-01' } });
-    expect(screen.getByLabelText('Effective Date')).toHaveValue('2026-06-01');
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(cancel.closest('.record-edit__actions')).toBe(save.closest('.record-edit__actions'));
+    expect(cancel).toHaveClass('cds--btn--tertiary');
+    expect(save).toHaveClass('cds--btn--primary');
 
-    fireEvent.click(screen.getByText('Reset'));
-
-    // While the DB reload is in flight: spinner replaces Reset, Save is disabled
-    await waitFor(() => expect(screen.getByText('Resetting…')).toBeInTheDocument());
-    expect(screen.getByText('Save Record').closest('button')).toBeDisabled();
-
-    releaseRefetch(undefined);
-
-    await waitFor(() => expect(mockGetScaler).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByLabelText('Effective Date')).toHaveValue('2025-01-15'));
-    expect(screen.getByText('Reset')).toBeInTheDocument(); // button restored
-    expect(screen.getByText('Save Record').closest('button')).not.toBeDisabled();
+    fireEvent.click(cancel);
+    expect(onClose).toHaveBeenCalled();
+    expect(mockUpdateScaler).not.toHaveBeenCalled();
   });
 
-  it('shows an error state inside the modal when the record fetch fails', async () => {
+  it('shows an error state in the card when the record fetch fails', async () => {
     mockGetScaler.mockRejectedValue(new Error('boom'));
     renderModal();
 

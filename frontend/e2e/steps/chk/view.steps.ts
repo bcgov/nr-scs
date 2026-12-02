@@ -13,7 +13,7 @@ import {
  * display, so nothing mutates and the records are safe to share in parallel.
  *
  * Reuses (do NOT redefine here): `Given I am viewing the legacy check scale` +
- * `Then the Edit Record button should be disabled` (steps/chk/detail-update.steps.ts),
+ * `Then the Edit Check Scale Details button should be disabled` (steps/chk/detail-update.steps.ts),
  * `Then I should see the error {string}` (steps/common/assertions.steps.ts).
  */
 
@@ -105,12 +105,12 @@ Then("the Species Product Grade Summary lists the check scale's species rows", a
   await expect(checkScaleViewPage.speciesRows().first()).toBeVisible();
 });
 
-Then('the Back and Edit Record buttons are present', async ({ checkScaleViewPage }) => {
+Then('the Back and Edit Check Scale Details buttons are present', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.backButton).toBeVisible();
   await expect(checkScaleViewPage.editButton).toBeVisible();
 });
 
-Then('the Edit Record button should be enabled', async ({ checkScaleViewPage }) => {
+Then('the Edit Check Scale Details button should be enabled', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeEnabled();
 });
 
@@ -123,8 +123,8 @@ Then('the Delete button should be enabled', async ({ checkScaleViewPage }) => {
 });
 
 Then('all check scale action buttons are present', async ({ checkScaleViewPage }) => {
-  // Re-grounding: the new app has NO per-element permission gating (legacy STA-002/005/006), so every
-  // action button always renders — asserted here as the new behavior (see coverage.md Coverage gap #1).
+  // The mock user holds every permission, so every action renders: the page actions beside the title and
+  // the details card's Edit.
   await expect(checkScaleViewPage.backButton).toBeVisible();
   await expect(checkScaleViewPage.editButton).toBeVisible();
   await expect(checkScaleViewPage.createLetterButton).toBeVisible();

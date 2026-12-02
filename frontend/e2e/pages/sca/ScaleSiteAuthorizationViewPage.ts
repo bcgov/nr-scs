@@ -6,7 +6,8 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Page object for the read-only Scale Site Authorization VIEW screen
  * (route /scale-site-authorizations/view/{id}, GET /api/scale-site-authorizations/{id}). Renders a
  * read-only Scale Site section (resolved via searchScaleSites) + Authorization fields + read-only
- * Conditions, and three actions: Edit Record, Delete, and a Create Letter / View Letter toggle.
+ * Conditions, "Edit Scale Site Authorization" on the authorization's card (the edit in place — see
+ * ScaleSiteAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle.
  *
  * Delete branches (handleDelete): letterExists → a blocking window.alert (cannot delete, cancel instead);
  * else window.confirm "Are you sure you want to delete this record?" → DELETE → navigate
@@ -52,8 +53,12 @@ export class ScaleSiteAuthorizationViewPage {
     await expect(this.statusField).toBeVisible({ timeout: 30000 });
   }
 
+  /**
+   * The view shows each value as text (a label-over-value field in a record card), not a read-only
+   * input, under the id the input carried — so it is read by its text, exactly.
+   */
   async expectFieldValue(field: keyof typeof VIEW_FIELD_ID, value: string): Promise<void> {
-    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveValue(value);
+    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveText(value);
   }
 
   /** Click Delete and ACCEPT the confirm; resolves the confirm message. (Letterless record → DELETE + nav.) */

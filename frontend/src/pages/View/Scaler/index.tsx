@@ -1,10 +1,9 @@
-import { Column, Grid, SkeletonText } from '@carbon/react';
+import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
 import PageTitle from '@/components/core/PageTitle';
 import { useAuth } from '@/context/auth/useAuth';
 import { PERMISSIONS } from '@/context/auth/permissions';
@@ -15,7 +14,6 @@ import { extractApiError, isForbiddenError } from '@/utils/extractApiError';
 import type { ScalerSummary } from '@/services/scalers.service';
 import type { ScalerTombstone } from '@/services/scalersTombstone.types';
 
-import ScalerHeader from './components/ScalerHeader';
 import ScalerTabs from './components/ScalerTabs';
 import { SCALER_TABS } from './components/scalerTabDefinitions';
 import './index.scss';
@@ -36,10 +34,15 @@ const ScalerViewPage: React.FC = () => {
   const tabSlugs = React.useMemo(() => visibleTabs.map((tab) => tab.slug), [visibleTabs]);
   const { activeTabIndex, onTabChange } = useTabRouting(tabSlugs);
 
-  const breadCrumbs = [
-    { name: 'Scalers', ...(can(PERMISSIONS.SCALER_QUERY) ? { path: '/scalers' } : {}) },
-    { name: scalerLicenceNo ? `Scaler ${scalerLicenceNo}` : 'Scaler' },
-  ];
+  // As nr-cbr's Structure page: the section, then the search that leads here. A role without the
+  // scaler search reaches the record from elsewhere, so it gets no trail to a page it cannot open.
+  const breadCrumbs = can(PERMISSIONS.SCALER_QUERY)
+    ? [
+        { name: 'Queries', path: '/client' },
+        { name: 'Scaler Search', path: '/scalers' },
+      ]
+    : undefined;
+  const title = scalerLicenceNo ? `Scaler ${scalerLicenceNo}` : 'Scaler';
 
   const summaryQuery = useQuery<ScalerSummary, Error>({
     queryKey: ['scaler-summary', scalerLicenceNo],
@@ -65,65 +68,56 @@ const ScalerViewPage: React.FC = () => {
     enabled: Boolean(scalerLicenceNo),
   });
 
-  if (summaryQuery.isLoading || tombstoneQuery.isLoading) {
-    return (
-      <Grid>
-        <Column lg={16} md={8} sm={4}>
-          <PageTitle title="Scaler Record" breadCrumbs={breadCrumbs} />
-          <SkeletonText paragraph lineCount={6} />
-        </Column>
-      </Grid>
-    );
-  }
+  const loading = summaryQuery.isLoading || tombstoneQuery.isLoading;
+  const failed = !loading && (summaryQuery.isError || !summaryQuery.data || !scalerLicenceNo);
+  const denied = isForbiddenError(summaryQuery.error);
 
-  if (summaryQuery.isError || !summaryQuery.data || !scalerLicenceNo) {
-    const denied = isForbiddenError(summaryQuery.error);
-    return (
-      <Grid>
-        <Column lg={16} md={8} sm={4}>
-          <PageTitle title="Scaler Record" breadCrumbs={breadCrumbs} />
-          <EmptySection
-            icon="WarningFilled"
+  return (
+    // Laid out as nr-cbr's Structure page: title over icon tabs, the tabs over a grey pane that runs
+    // to the page's edges, each section a white card on it.
+    <Grid fullWidth className="default-grid view-scaler">
+      <PageTitle title={title} breadCrumbs={breadCrumbs} />
+
+      {loading && (
+        <Column sm={4} md={8} lg={16}>
+          <div data-testid="scaler-view-loading">
+            <SkeletonText paragraph lineCount={10} />
+          </div>
+        </Column>
+      )}
+
+      {failed && (
+        <Column sm={4} md={8} lg={16}>
+          <InlineNotification
+            kind={denied ? 'warning' : 'error'}
+            lowContrast
+            hideCloseButton
             title="Could not load scaler"
-            description={
+            subtitle={
               denied
                 ? 'You do not have access to this record.'
                 : extractApiError(summaryQuery.error, 'Could not retrieve scaler data.')
             }
-            whiteLayer
-          >
-            <Button kind="secondary" type="button" onClick={() => navigate(-1)}>
-              Back
-            </Button>
-          </EmptySection>
+            data-testid="scaler-view-error"
+          />
+          <Button kind="secondary" type="button" className="view-scaler__error-back" onClick={() => navigate(-1)}>
+            Back
+          </Button>
         </Column>
-      </Grid>
-    );
-  }
+      )}
 
-  return (
-    <Grid className="view-scaler">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Scaler Record" breadCrumbs={breadCrumbs} />
-      </Column>
-
-      <Column lg={16} md={8} sm={4} className="scs__tab-view__header-band">
-        <ScalerHeader
-          summary={summaryQuery.data}
-          tombstone={tombstoneQuery.data}
-          onSearch={() => navigate('/scalers')}
-        />
-      </Column>
-
-      <Column lg={16} md={8} sm={4} className="scs__tab-view__tabs-col">
-        <ScalerTabs
-          activeTabIndex={activeTabIndex}
-          onTabChange={onTabChange}
-          scalerLicenceNo={scalerLicenceNo}
-          summary={summaryQuery.data}
-          tabs={visibleTabs}
-        />
-      </Column>
+      {!loading && !failed && summaryQuery.data && scalerLicenceNo && (
+        <Column sm={4} md={8} lg={16}>
+          <ScalerTabs
+            activeTabIndex={activeTabIndex}
+            onTabChange={onTabChange}
+            scalerLicenceNo={scalerLicenceNo}
+            summary={summaryQuery.data}
+            tombstone={tombstoneQuery.data}
+            tabs={visibleTabs}
+          />
+        </Column>
+      )}
     </Grid>
   );
 };

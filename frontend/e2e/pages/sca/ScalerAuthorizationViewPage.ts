@@ -6,8 +6,10 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Page object for the read-only Scaler Authorization VIEW screen
  * (route /scaler-authorizations/view/{id}, GET /api/scaler-authorizations/{id}). Renders a read-only
  * "Authorized Scaler" tombstone + authorization fields, Job Functions / Special Forest Products / Scale
- * Sites tables (Scale Sites only when NOT district-wide), a read-only AuthorizationConditionsSection, and
- * three actions: Edit Record, Delete, and a Create Letter / View Letter toggle keyed on letterExists.
+ * Sites tables (Scale Sites only when NOT district-wide), a read-only AuthorizationConditionsSection,
+ * "Edit Scaler Authorization" on the authorization's card (the edit in place — see
+ * ScalerAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle
+ * keyed on letterExists.
  *
  * Delete branches (handleDelete): letterExists → a blocking window.alert (cannot delete, cancel instead);
  * else window.confirm → DELETE → navigate /scalers/view/{licence}?tab=authorizations.
@@ -32,7 +34,7 @@ export const VIEW_FIELD_ID = {
 export class ScalerAuthorizationViewPage {
   readonly page: Page;
   readonly licenceField: Locator;
-  readonly editRecordButton: Locator;
+  readonly editButton: Locator;
   readonly deleteButton: Locator;
   readonly createLetterButton: Locator;
   readonly viewLetterButton: Locator;
@@ -43,7 +45,7 @@ export class ScalerAuthorizationViewPage {
   constructor(page: Page) {
     this.page = page;
     this.licenceField = page.locator('#authorized-scaler-licence');
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
+    this.editButton = page.getByRole('button', { name: 'Edit Scaler Authorization' });
     // Carbon `danger` button exposes a "danger "-prefixed accessible name — substring match is unambiguous.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
@@ -68,8 +70,12 @@ export class ScalerAuthorizationViewPage {
     await expect(this.licenceField).toBeVisible();
   }
 
+  /**
+   * The view shows each value as text (a label-over-value field in a record card), not a read-only
+   * input, under the id the input carried — so it is read by its text, exactly.
+   */
   async expectFieldValue(field: keyof typeof VIEW_FIELD_ID, value: string): Promise<void> {
-    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveValue(value);
+    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveText(value);
   }
 
   /** A Job Functions table cell (e.g. the LOV label "Piece Scale"). */
@@ -82,8 +88,9 @@ export class ScalerAuthorizationViewPage {
     return this.scaleSitesTable.getByRole('cell', { name: text, exact: true });
   }
 
-  async clickEditRecord(): Promise<void> {
-    await this.editRecordButton.click();
+  /** Opens the edit in place (the cards turn into the form). */
+  async clickEdit(): Promise<void> {
+    await this.editButton.click();
   }
 
   async clickCreateLetter(): Promise<void> {

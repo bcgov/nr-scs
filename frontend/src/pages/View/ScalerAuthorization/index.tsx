@@ -1,10 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Column, Form, Grid, InlineNotification, SkeletonText, TextArea, TextInput } from '@carbon/react';
+import { Certificate, Edit, Location, Product, Tools, UserProfile } from '@carbon/icons-react';
+import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import StatusTag from '@/components/core/StatusTag';
 import Button from '@/components/core/Button';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import WhoDidIt from '@/components/core/WhoDidIt';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
@@ -13,6 +17,7 @@ import type { PageableResponse, TableHeaderType } from '@/components/Form/TableR
 import PageTitle from '@/components/core/PageTitle';
 import { useAuth } from '@/context/auth/useAuth';
 import { useAuthorizationLetterDownload } from '@/hooks/useAuthorizationLetterDownload';
+import ScalerAuthorizationEditForm from '@/pages/Edit/ScalerAuthorization/ScalerAuthorizationEditForm';
 import API from '@/services/APIs';
 import type { RegionDistrictLov, StaticLov } from '@/services/lov.service';
 import type { ScaleAuthCondition, ScalerAuthorizationDetail } from '@/services/scalerAuthorizations.service';
@@ -20,7 +25,17 @@ import type { ScalerSummary } from '@/services/scalers.service';
 import type { ScalerTombstone } from '@/services/scalersTombstone.types';
 import { extractApiError } from '@/utils/extractApiError';
 
-const ScalerAuthorizationViewPage: React.FC = () => {
+import './index.scss';
+
+type Props = {
+  /**
+   * Open with the edit in place already showing: the old `/scaler-authorizations/edit/:id` route
+   * (pages/Edit/ScalerAuthorization). Cancel and Save changes then go to the view's own route.
+   */
+  initialEditing?: boolean;
+};
+
+const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }) => {
   const { scalerAuthorizationId } = useParams<{ scalerAuthorizationId: string }>();
   const navigate = useNavigate();
   const { userToken } = useAuth();
@@ -33,6 +48,9 @@ const ScalerAuthorizationViewPage: React.FC = () => {
   const [scalerTombstone, setScalerTombstone] = useState<ScalerTombstone | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // nr-cbr's edit in place: "Edit Scaler Authorization" turns every card into its inputs (one PUT saves
+  // the whole record), Cancel / Save changes turn them back.
+  const [editing, setEditing] = useState(initialEditing);
   const resolvedNumericId = useMemo(() => Number(scalerAuthorizationId ?? 0), [scalerAuthorizationId]);
   // Shared with the Scaler/Scale Site authorization tabs: navigates to the letter page when no
   // letter exists yet, otherwise downloads the stored PDF. It reads blob error bodies correctly,
@@ -119,6 +137,37 @@ const ScalerAuthorizationViewPage: React.FC = () => {
     loadScalerHeader();
     return () => { mounted = false; };
   }, [record?.scalerLicenceNo, userToken]);
+
+  /** The record again, quietly (no skeleton), after a save: the cards show what was stored. */
+  const reloadRecord = useCallback(async () => {
+    try {
+      const token = await userToken();
+      const detail = await API.scalerAuthorizations.getScalerAuthorization(resolvedNumericId, token);
+      setRecord(detail ?? null);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not load record.');
+    }
+  }, [resolvedNumericId, userToken]);
+
+  const viewPath = `/scaler-authorizations/view/${resolvedNumericId}`;
+
+  const cancelEdit = useCallback(() => {
+    if (initialEditing) {
+      navigate(viewPath);
+      return;
+    }
+    setEditing(false);
+  }, [initialEditing, navigate, viewPath]);
+
+  const onSaved = useCallback(async () => {
+    if (initialEditing) {
+      // The old edit route: the view's own route loads the saved record.
+      navigate(viewPath);
+      return;
+    }
+    await reloadRecord();
+    setEditing(false);
+  }, [initialEditing, navigate, reloadRecord, viewPath]);
 
   const districtText = useMemo(() => {
     const code = record?.orgUnitNo ? String(record.orgUnitNo) : '';
@@ -265,12 +314,57 @@ const ScalerAuthorizationViewPage: React.FC = () => {
     }
   }, [navigate, queryClient, record?.letterExists, record?.scalerAuthorizationId, record?.scalerLicenceNo, userToken]);
 
+  const title = scalerAuthorizationId ? `Scaler Authorization ${scalerAuthorizationId}` : 'Scaler Authorization';
+
   return (
-    <Grid className="report-grid scaler-authorization-view">
+    // Laid out as nr-cbr's Structure page without tabs: the title with the record's actions beside it,
+    // then each section a card on a grey pane.
+    <Grid fullWidth className="default-grid scaler-authorization-view">
+      <PageTitle title={title} breadCrumbs={breadCrumbs}>
+        {record && !loading ? (
+          <div className="page-title-actions">
+            <Button
+              kind="secondary"
+              onClick={() => navigate(scalerPath)}
+              disabled={isGeneratingReport}
+            >
+              Back
+            </Button>
+            <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
+              <Button kind="danger" onClick={handleDelete} disabled={isGeneratingReport}>
+                Delete
+              </Button>
+            </PermissionGate>
+            {/* One button, two capabilities: it downloads the stored letter when there is one
+                and opens the composer when there is not, so it is gated on whichever verb the
+                click would actually use. The C&E Technician holds only the view half. */}
+            <PermissionGate
+              permission={
+                record?.letterExists
+                  ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
+                  : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
+              }
+            >
+              <Button
+                kind="secondary"
+                onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
+                disabled={isGeneratingReport}
+              >
+                {record?.letterExists ? 'View Letter' : 'Create Letter'}
+              </Button>
+            </PermissionGate>
+            <WhoDidIt audit={record} />
+          </div>
+        ) : null}
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Scaler Authorization" breadCrumbs={breadCrumbs} />
         {error ? (
-          <InlineNotification kind="error" title="Error" subtitle={error} />
+          <InlineNotification
+            kind="error"
+            title="Error"
+            subtitle={error}
+            className="scaler-authorization-view__notification"
+          />
         ) : null}
         {letter.error ? (
           <InlineNotification
@@ -279,6 +373,7 @@ const ScalerAuthorizationViewPage: React.FC = () => {
             title="Authorization letter unavailable."
             subtitle={letter.error}
             onCloseButtonClick={letter.clearError}
+            className="scaler-authorization-view__notification"
           />
         ) : null}
         {letter.busyId !== null ? (
@@ -288,153 +383,146 @@ const ScalerAuthorizationViewPage: React.FC = () => {
             title="Downloading letter"
             subtitle="Please wait while the letter is downloaded."
             hideCloseButton
+            className="scaler-authorization-view__notification"
           />
         ) : null}
         {loading ? (
           <SkeletonText paragraph lineCount={6} />
         ) : null}
-        {record && !loading ? (
-          <Form className="scs__form">
-            <fieldset className="scaler-authorization-view__fieldset">
-              <h4 className="scs__form__section-title">Authorized Scaler</h4>
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorized-scaler-licence"
-                    labelText="Authorized Scaler Licence #"
-                    value={textValue(record.scalerLicenceNo)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorized-scaler-name"
-                    labelText="Name"
-                    value={textValue(scalerName)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorized-scaler-region"
-                    labelText="Region"
-                    value={textValue(scalerRegion)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorized-scaler-district"
-                    labelText="District"
-                    value={textValue(scalerDistrict)}
-                    readOnly
-                  />
-                </Column>
-              </Grid>
-
-              <div className="scs__form__divider" />
-
-              <h4 className="scs__form__section-title">Scaler Authorization</h4>
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorization-number"
-                    labelText="Authorization #"
-                    value={textValue(record.scalerAuthorizationId)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="effective-date"
-                    value={textValue(record.authorizationEffectiveDate)}
-                    labelText="Effective Date"
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="expiry-date"
-                    value={textValue(record.authorizationExpiryDate)}
-                    labelText="Expiry Date"
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="cancellation-date"
-                    value={textValue(record.cancellationDate)}
-                    labelText="Cancellation Date"
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextArea
-                    id="cancellation-reason"
-                    labelText="Cancellation Reason"
-                    value={textValue(record.cancellationReasonTxt)}
-                    readOnly
-                    rows={3}
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="reg-dist"
-                    labelText="Reg / Dist"
-                    value={textValue(districtText)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="district-wide"
-                    labelText="District Wide?"
-                    value={isDistrictWide ? 'Yes' : record?.districtWideInd === 'N' ? 'No' : ''}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="status"
-                    labelText="Status"
-                    value={textValue(record.status)}
-                    readOnly
-                  />
-                </Column>
-              </Grid>
-
-              <div className="scs__form__divider" />
-
-              <h4 className="scs__form__section-title">Job Functions</h4>
-              <TableResource
-                headers={[
-                  { key: 'label', header: 'Job Function', selected: true },
-                ] as TableHeaderType<(typeof jobFunctionRows)[number]>[]}
-                content={tableContent(jobFunctionRows)}
-                loading={false}
-                error={false}
-                hideHeader
-              />
-
-              <div className="scs__form__divider" />
-
-              <h4 className="scs__form__section-title">Special Forest Products</h4>
-              {sfpRows.length > 0 && (
-                <TableResource
-                  headers={[
-                    { key: 'label', header: 'Special Forest Product', selected: true },
-                  ] as TableHeaderType<(typeof sfpRows)[number]>[]}
-                  content={tableContent(sfpRows)}
-                  loading={false}
-                  error={false}
-                  hideHeader
+        {record && !loading && editing ? (
+          <ScalerAuthorizationEditForm
+            scalerAuthorizationId={resolvedNumericId}
+            record={record}
+            jobFunctionLovs={jobFunctionLovs}
+            sfpLovs={sfpLovs}
+            scaler={{ name: scalerName, region: scalerRegion, district: scalerDistrict }}
+            onCancel={cancelEdit}
+            onSaved={onSaved}
+          />
+        ) : null}
+        {record && !loading && !editing ? (
+          <div className="record-page__pane">
+            {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
+            <RecordCard title="Authorized Scaler" icon={UserProfile} testId="scaler-authorization-scaler">
+              <div className="record-card__fields">
+                <ReadOnlyField
+                  label="Authorized Scaler Licence #"
+                  valueId="authorized-scaler-licence"
+                  value={textValue(record.scalerLicenceNo)}
                 />
-              )}
+                <ReadOnlyField label="Name" valueId="authorized-scaler-name" value={textValue(scalerName)} />
+                <ReadOnlyField label="Region" valueId="authorized-scaler-region" value={textValue(scalerRegion)} />
+                <ReadOnlyField
+                  label="District"
+                  valueId="authorized-scaler-district"
+                  value={textValue(scalerDistrict)}
+                />
+              </div>
+            </RecordCard>
 
-              {!isDistrictWide ? (
-                <>
-                  <div className="scs__form__divider" />
-                  <h4 className="scs__form__section-title">Scale Sites</h4>
+            <RecordCard
+              title="Scaler Authorization"
+              icon={Certificate}
+              testId="scaler-authorization-details"
+              action={
+                // Gated as the old "Edit Record" page action was.
+                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
+                  <Button
+                    kind="tertiary"
+                    type="button"
+                    size="sm"
+                    renderIcon={Edit}
+                    onClick={() => setEditing(true)}
+                    disabled={isGeneratingReport}
+                  >
+                    Edit Scaler Authorization
+                  </Button>
+                </PermissionGate>
+              }
+            >
+              <div className="record-card__fields">
+                <ReadOnlyField
+                  label="Authorization #"
+                  valueId="authorization-number"
+                  value={textValue(record.scalerAuthorizationId)}
+                />
+                <ReadOnlyField
+                  label="Status"
+                  valueId="status"
+                  value={record.status ? <StatusTag status={record.status} /> : null}
+                />
+                <ReadOnlyField
+                  label="Effective Date"
+                  valueId="effective-date"
+                  value={textValue(record.authorizationEffectiveDate)}
+                />
+                <ReadOnlyField
+                  label="Expiry Date"
+                  valueId="expiry-date"
+                  value={textValue(record.authorizationExpiryDate)}
+                />
+                <ReadOnlyField label="Reg / Dist" valueId="reg-dist" value={textValue(districtText)} />
+                <ReadOnlyField
+                  label="District Wide?"
+                  valueId="district-wide"
+                  value={isDistrictWide ? 'Yes' : record?.districtWideInd === 'N' ? 'No' : ''}
+                />
+                <ReadOnlyField
+                  label="Cancellation Date"
+                  valueId="cancellation-date"
+                  value={textValue(record.cancellationDate)}
+                />
+                <div className="record-card__field--wide record-card__comment">
+                  <ReadOnlyField
+                    label="Cancellation Reason"
+                    valueId="cancellation-reason"
+                    value={textValue(record.cancellationReasonTxt)}
+                  />
+                </div>
+              </div>
+            </RecordCard>
+
+            <RecordCard title="Job Functions" icon={Tools} testId="scaler-authorization-job-functions">
+              {jobFunctionRows.length > 0 ? (
+                <div className="record-card__table-scroll">
+                  <TableResource
+                    headers={[
+                      { key: 'label', header: 'Job Function', selected: true },
+                    ] as TableHeaderType<(typeof jobFunctionRows)[number]>[]}
+                    content={tableContent(jobFunctionRows)}
+                    loading={false}
+                    error={false}
+                    hideHeader
+                    size="md"
+                  />
+                </div>
+              ) : (
+                <p className="record-card__empty">No job functions recorded.</p>
+              )}
+            </RecordCard>
+
+            <RecordCard title="Special Forest Products" icon={Product} testId="scaler-authorization-sfp">
+              {sfpRows.length > 0 ? (
+                <div className="record-card__table-scroll">
+                  <TableResource
+                    headers={[
+                      { key: 'label', header: 'Special Forest Product', selected: true },
+                    ] as TableHeaderType<(typeof sfpRows)[number]>[]}
+                    content={tableContent(sfpRows)}
+                    loading={false}
+                    error={false}
+                    hideHeader
+                    size="md"
+                  />
+                </div>
+              ) : (
+                <p className="record-card__empty">No special forest products recorded.</p>
+              )}
+            </RecordCard>
+
+            {!isDistrictWide ? (
+              <RecordCard title="Scale Sites" icon={Location} testId="scaler-authorization-scale-sites">
+                <div className="record-card__table-scroll">
                   <TableResource
                     headers={[
                       {
@@ -451,73 +539,28 @@ const ScalerAuthorizationViewPage: React.FC = () => {
                     content={tableContent(scaleSiteRows)}
                     loading={false}
                     error={false}
+                    size="md"
+                    emptyText="No scale sites recorded."
                   />
-                </>
-              ) : null}
+                </div>
+              </RecordCard>
+            ) : null}
 
-              <div className="scs__form__divider" />
-              <AuthorizationConditionsSection
-                conditionClassCode="SCA"
-                templateFilterField="SCA"
-                conditions={record.conditions ?? []}
-                setConditions={conditionSetNoop}
-                disabled
-                readOnly
-                showControls={false}
-                loadDefaults={false}
-                conditionLinkPath="/maintenance/conditions"
-                searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-                getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-              />
-            </fieldset>
-            <div className="scs__form__divider" />
-
-            <div className="form-actions">
-              <Button
-                kind="secondary"
-                onClick={() => navigate(scalerPath)}
-                className="action-btn"
-                disabled={isGeneratingReport}
-              >
-                Back
-              </Button>
-              <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
-                <Button
-                  kind="primary"
-                  onClick={() => navigate(`/scaler-authorizations/edit/${record.scalerAuthorizationId}`)}
-                  className="action-btn"
-                  disabled={isGeneratingReport}
-                >
-                  Edit Record
-                </Button>
-              </PermissionGate>
-              <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
-                <Button kind="danger" onClick={handleDelete} className="action-btn" disabled={isGeneratingReport}>
-                  Delete
-                </Button>
-              </PermissionGate>
-              {/* One button, two capabilities: it downloads the stored letter when there is one
-                  and opens the composer when there is not, so it is gated on whichever verb the
-                  click would actually use. The C&E Technician holds only the view half. */}
-              <PermissionGate
-                permission={
-                  record?.letterExists
-                    ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
-                    : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
-                }
-              >
-                <Button
-                  kind="secondary"
-                  onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
-                  className="action-btn"
-                  disabled={isGeneratingReport}
-                >
-                  {record?.letterExists ? 'View Letter' : 'Create Letter'}
-                </Button>
-              </PermissionGate>
-              <WhoDidIt audit={record} />
-            </div>
-          </Form>
+            <AuthorizationConditionsSection
+              asCard
+              conditionClassCode="SCA"
+              templateFilterField="SCA"
+              conditions={record.conditions ?? []}
+              setConditions={conditionSetNoop}
+              disabled
+              readOnly
+              showControls={false}
+              loadDefaults={false}
+              conditionLinkPath="/maintenance/conditions"
+              searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+              getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
+            />
+          </div>
         ) : null}
       </Column>
     </Grid>

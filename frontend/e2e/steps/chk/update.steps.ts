@@ -83,8 +83,12 @@ When('I save the summary check scale', async ({ updatePage }) => {
   await updatePage.save();
 });
 
-When('I reset the form', async ({ updatePage }) => {
-  await updatePage.reset();
+When('I cancel the update form', async ({ updatePage }) => {
+  await updatePage.cancel();
+});
+
+When('I open the summary check scale update form again', async ({ updatePage, world }) => {
+  await updatePage.reopen(world.checkScaleId!);
 });
 
 When('I delete the first SPG row', async ({ updatePage }) => {
@@ -208,13 +212,13 @@ Then('the Return Type options should be disabled', async ({ page }) => {
 // --- update-form action-row visibility (button state) ------------------------------------------
 
 const ACTION_BUTTONS = {
-  Reset: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.resetButton,
-  'Save Record': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.saveButton,
+  Cancel: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.cancelButton,
+  'Save changes': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
+    p.saveButton,
   'Delete Record': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
     p.deleteRecordButton,
   'Create Letter': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
     p.createLetterButton,
-  Back: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.backButton,
 } as const;
 
 Then('the {string} action should be visible on the update form', async ({ updatePage }, name) => {

@@ -1,3 +1,4 @@
+import { Document } from '@carbon/icons-react';
 import { type FC, useEffect, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -200,11 +201,9 @@ const AuthorizationClausesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Authorization Clauses"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Authorization Clauses', path: '/maintenance/authorization-clauses' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Authorization Clauses"
+      cardIcon={Document}
       error={crud.error}
       errorTitle="Unable to load Authorization Clauses"
       headers={headers}

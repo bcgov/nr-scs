@@ -22,7 +22,8 @@ export class ScaleSiteAuthorizedScalersPage {
     this.tab = page.getByRole('tab', { name: 'Authorized Scalers' });
     this.table = page.getByRole('table', { name: 'Authorized scalers' });
     this.statusFilter = page.locator('#scale-site-authorized-scalers-status-filter');
-    this.emptyState = page.getByText('No authorized scalers found');
+    // The empty list is a sentence in the Authorized Scalers card (record-card__empty).
+    this.emptyState = page.getByText('This scale site does not have any authorized scalers for the selected status.');
   }
 
   /** Log in, navigate to the site view, and open the Authorized Scalers tab (lazy query loads on activate). */

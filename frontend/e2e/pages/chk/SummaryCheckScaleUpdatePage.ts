@@ -13,8 +13,9 @@ import {
  *
  * Shares the header + SPG field ids and the login/date helpers with the Create page via
  * summaryCheckScaleShared.ts (both screens render the same form components). Adds the update-only
- * surface: the action row (Reset / Save Record / Delete Record / Create Letter / Back), the SPG
- * add-row + per-row delete, and the Carbon confirmation Modal.
+ * surface: nr-cbr's form buttons under the last card (Delete Record / Create Letter / Cancel / Save
+ * changes — Cancel replaced legacy's Back and Reset), the SPG add-row + per-row delete, and the Carbon
+ * confirmation Modal.
  *
  * Mock-auth gotcha (see loginAsMockScsUser): a full page.goto() to the protected edit route bounces
  * to /dashboard, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
@@ -23,10 +24,10 @@ import {
 export class SummaryCheckScaleUpdatePage {
   readonly page: Page;
   readonly saveButton: Locator;
-  readonly resetButton: Locator;
+  /** Drops what was typed: back to the scaler context the form came from, else re-seeds the form. */
+  readonly cancelButton: Locator;
   readonly deleteRecordButton: Locator;
   readonly createLetterButton: Locator;
-  readonly backButton: Locator;
   readonly addButton: Locator;
   /** The form-level "Please fix the errors below." / "Action failed" error notification. */
   readonly errorBanner: Locator;
@@ -35,12 +36,11 @@ export class SummaryCheckScaleUpdatePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.saveButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    this.saveButton = page.getByRole('button', { name: 'Save changes' });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
     // danger--tertiary; matched by visible text (Carbon may prefix the accessible name with "danger").
     this.deleteRecordButton = page.getByRole('button', { name: /Delete Record/ });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
-    this.backButton = page.getByRole('button', { name: 'Back' });
     this.addButton = page.getByRole('button', { name: /^Add$/ });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.rowDeleteButtons = page.getByRole('button', { name: /Delete row/ });
@@ -52,10 +52,15 @@ export class SummaryCheckScaleUpdatePage {
     await this.openRoute(checkScaleId, {});
   }
 
-  /** Open the edit form as if reached from a scaler context (seeds route state so Back renders). */
+  /** Open the edit form as if reached from a scaler context (seeds the route state Cancel returns to). */
   async gotoWithBackContext(checkScaleId: string, scalerName: string, backTo: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await this.openRoute(checkScaleId, { scalerName, backTo });
+  }
+
+  /** Open this record's update form again (already signed in), e.g. after Cancel. */
+  async reopen(checkScaleId: string): Promise<void> {
+    await this.openRoute(checkScaleId, {});
   }
 
   private async openRoute(
@@ -122,8 +127,8 @@ export class SummaryCheckScaleUpdatePage {
     await this.saveButton.click();
   }
 
-  async reset(): Promise<void> {
-    await this.resetButton.click();
+  async cancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   async clickAdd(): Promise<void> {

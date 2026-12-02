@@ -1,4 +1,4 @@
-import { Given, When } from '../fixtures';
+import { Given, Then, When } from '../fixtures';
 import { scalerEditAnswerChange } from '../../fixtures/rsk/scaler-risk-complete-test-data';
 
 /**
@@ -23,3 +23,12 @@ Given('I am editing that scaler risk assessment', async ({ scalerRiskFormPage, w
 When('I change a scaler risk answer to a different in-range option', async ({ scalerRiskFormPage }) => {
   await scalerRiskFormPage.answer(scalerEditAnswerChange.questionId, scalerEditAnswerChange.newAnswerId);
 });
+
+// Edit in place: Save changes closes the editor and shows the saved assessment read-only, at the view's address.
+Then(
+  'I am returned to the read-only view of that scaler risk assessment',
+  async ({ scalerRiskFormPage, world }) => {
+    if (!world.riskAssessmentId) throw new Error('no seeded scaler risk assessment id in world');
+    await scalerRiskFormPage.expectBackOnView(world.riskAssessmentId);
+  },
+);

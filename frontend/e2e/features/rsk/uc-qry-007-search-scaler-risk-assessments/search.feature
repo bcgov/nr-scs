@@ -83,8 +83,9 @@ Feature: Search Scaler Risk Assessments — Happy Path
     Then the scaler risk assessment results appear in assessment-id order "1144, 1224, 1341, 1226, 723"
 
   # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load and the
-  # S01 gherkin asserts it; the new app renders the same text as the filter-accordion heading
-  # (index.tsx:354). A page-load message anchor — no search required.
+  # S01 gherkin asserts it; the new app, laid out as nr-cbr's searches (no filter accordion), carries that
+  # prompt in the page subtitle "Search scaler risk assessments by parameters." (re-grounded 2026-12-02).
+  # A page-load message anchor — no search required.
   @S01 @p2 @MSG-001
   Scenario: The search-parameters heading is shown on page load
     Given I am on the Scaler Risk Assessment Search page

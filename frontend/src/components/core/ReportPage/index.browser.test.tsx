@@ -376,4 +376,65 @@ describe('ReportPage', () => {
       expect(onReset).toHaveBeenCalledTimes(1);
     });
   });
+  describe("criteria variant (nr-cbr's report layout)", () => {
+    const sortOrder = {
+      layout: 'form' as const,
+      options: [
+        { value: 'A', label: 'A' },
+        { value: 'B', label: 'B' },
+      ],
+      primarySort: 'A',
+      onPrimarySortChange: vi.fn(),
+      secondarySort: '',
+      onSecondarySortChange: vi.fn(),
+    };
+
+    it('lays the page out full width under a Reports breadcrumb, with no section headings', () => {
+      const { container } = render(
+        <Harness variant="criteria" onSend={vi.fn()} onReset={vi.fn()} sortOrder={sortOrder} />,
+      );
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Test Report' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Reports' })).toBeInTheDocument();
+      expect(container.querySelector('.default-grid.report-page')).not.toBeNull();
+      expect(screen.queryByText('Choose your report parameters.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Provide Report Output Options')).not.toBeInTheDocument();
+      expect(screen.queryByText('Choose your sort order.')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Primary Sort')).toBeInTheDocument();
+    });
+
+    it('lays the output options out as cells of the criteria grid, four to a row, the first starting a row', () => {
+      const { container } = render(<Harness variant="criteria" onSend={vi.fn()} onReset={vi.fn()} />);
+
+      const grid = container.querySelector('.report-page__grid') as HTMLElement;
+      expect(grid).toHaveClass('criteria-grid');
+      const format = grid.querySelector('#file-format')?.closest('.report-output-options__format');
+      expect(format?.parentElement).toBe(grid);
+      expect(format).toHaveClass('report-output-options__row-start');
+      expect(grid.querySelector('#email-recipient')).not.toBeNull();
+      expect(grid.querySelector('#preview-no')).not.toBeNull();
+    });
+
+    it('puts the buttons on a row of their own under the grid, as nr-cbr: ghost Clear, then a tertiary Send', () => {
+      const { container } = render(<Harness variant="criteria" onSend={vi.fn()} onReset={vi.fn()} />);
+
+      const actions = container.querySelector('.criteria-actions') as HTMLElement;
+      expect(actions.querySelector('#file-format')).toBeNull();
+      const buttons = Array.from(actions.querySelectorAll('button'));
+      expect(buttons.map((b) => b.textContent)).toEqual(['Clear', 'Send / View Report']);
+      expect(buttons[0]).toHaveClass('cds--btn--ghost');
+      expect(buttons[1]).toHaveClass('cds--btn--tertiary');
+    });
+
+    it('still validates the email before sending', async () => {
+      const onSend = vi.fn();
+      render(<Harness variant="criteria" onSend={onSend} />);
+
+      fireEvent.click(screen.getByLabelText('No'));
+      send();
+
+      expect(await screen.findByText(REQUIRED_EMAIL_MESSAGE)).toBeInTheDocument();
+      expect(onSend).not.toHaveBeenCalled();
+    });
+  });
 });

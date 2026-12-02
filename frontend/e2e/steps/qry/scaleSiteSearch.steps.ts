@@ -27,7 +27,7 @@ When('I reset the scale site search', async ({ scaleSiteSearchPage }) => {
 });
 
 Then('the scale site results should show {int} records', async ({ scaleSiteSearchPage }, count) => {
-  await expect(scaleSiteSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 30000 });
+  await expect(scaleSiteSearchPage.resultsTotal).toHaveText(`Scale Sites — ${count} match${count === 1 ? '' : 'es'}`, { timeout: 30000 });
 });
 
 Then('the scale site results should list scale site {string}', async ({ scaleSiteSearchPage }, id) => {

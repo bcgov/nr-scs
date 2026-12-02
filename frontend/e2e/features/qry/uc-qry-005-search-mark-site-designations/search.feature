@@ -39,8 +39,8 @@ Feature: Search Mark Site Designations — Results Returned
     And I open the first mark site designation from the results
     Then I land on the mark site designation view screen
 
-  # New-app control (no legacy equivalent in these slices): Reset clears the form + results back to the
-  # pre-search empty state.
+  # New-app control (no legacy equivalent in these slices): Reset (the "Clear" button since the nr-cbr layout)
+  # clears the form + results back to the pre-search state, where no results are shown.
   @S01 @p2
   Scenario: Reset clears the results after a mark site designation search
     Given I am on the Mark Site Designation Search page

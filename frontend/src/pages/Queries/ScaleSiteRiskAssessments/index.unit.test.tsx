@@ -51,11 +51,11 @@ describe('Queries — Scale Site Risk Assessments', () => {
     expect(controlById(container, 'secondary-sort')).toBeInTheDocument();
   });
 
-  it('offers Search and Reset', () => {
+  it('offers Search and Clear', () => {
     renderPage();
 
     expect(screen.getAllByRole('button', { name: /^Search$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^Reset$/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^Clear$/i }).length).toBeGreaterThan(0);
   });
 
   it('keeps a typed site number', () => {
@@ -71,7 +71,7 @@ describe('Queries — Scale Site Risk Assessments', () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'siteName'), { target: { value: 'North Yard' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Clear$/i })[0]);
 
     await waitFor(() => expect(controlById(container, 'siteName')).toHaveValue(''));
   });
@@ -79,7 +79,7 @@ describe('Queries — Scale Site Risk Assessments', () => {
   it('shows the page heading', () => {
     renderPage();
 
-    expect(screen.getAllByText('Queries - Scale Site Risk Assessment').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Scale Site Risk Assessment Search').length).toBeGreaterThan(0);
   });
 });
 

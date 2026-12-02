@@ -6,7 +6,7 @@
 #    VIEWABLE real scaler has an empty Primary list, so this re-grounds to the equivalent intent using a
 #    specific record: scaler 7444 holds 145988 as its CHECK (not primary), so filtering to Primary hides
 #    145988 and filtering to Check surfaces it (parallel-safe: presence of a specific id, not a count).
-#  - S04: legacy (LGCS) records disable BOTH Edit Record and Delete on the view (ckscType==='LGCS');
+#  - S04: legacy (LGCS) records disable BOTH Edit (Edit Check Scale Details) and Delete on the view (ckscType==='LGCS');
 #    fields still render read-only. Uses real LGCS record 145842 (legacyCheckScaleId fixture).
 #  - S05: the new view has NO per-element permission model — Delete / Create Letter / Add Check Scale
 #    (legacy STA-002/005/006) all render for everyone; asserted as the re-grounded behavior. Uses real
@@ -26,16 +26,16 @@ Feature: View Detail Check Scale — list filter, legacy/permission controls, an
     Then I should be on the check scale view page for "145988"
 
   @S04 @p1
-  Scenario: A legacy check scale disables both Edit Record and Delete on the view
+  Scenario: A legacy check scale disables both Edit Check Scale Details and Delete on the view
     Given I am viewing the legacy check scale
-    Then the Edit Record button should be disabled
+    Then the Edit Check Scale Details button should be disabled
     And the Delete button should be disabled
     And the check scale data fields are still displayed read-only
 
   @S05 @p1
   Scenario: A non-legacy check scale view is read-only with every action button rendered
     Given I am viewing the non-legacy check scale
-    Then the Edit Record button should be enabled
+    Then the Edit Check Scale Details button should be enabled
     And the Delete button should be enabled
     And all check scale action buttons are present
 

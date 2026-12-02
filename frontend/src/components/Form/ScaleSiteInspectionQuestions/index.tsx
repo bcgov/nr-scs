@@ -1,8 +1,9 @@
+import { ListChecked } from "@carbon/icons-react";
 import { Select, SelectItem, TextArea } from "@carbon/react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import DateInput from "@/components/core/DateInput";
-import EmptySection from "@/components/core/EmptySection";
+import RecordCard from "@/components/core/RecordCard";
 import type {
   ScaleSiteInspectionEditQuestionResponse,
   ScaleSiteInspectionQuestionResponse,
@@ -33,7 +34,6 @@ type ScaleSiteInspectionQuestionErrors = {
 };
 
 type BaseProps = {
-  headingClassName?: string;
   emptyStateDescription: string;
 };
 
@@ -48,6 +48,8 @@ type EditProps = BaseProps & {
     field: QuestionFieldKey,
     value: string,
   ) => void;
+  /** Under the questions, inside the card: the record's edit in place puts Cancel / Save changes here. */
+  footer?: ReactNode;
 };
 
 type ViewProps = BaseProps & {
@@ -70,13 +72,14 @@ const displayValue = (value: string | number | null | undefined): string => {
   return normalized || "\u00A0";
 };
 
+/**
+ * The inspection's questions as one record card (nr-cbr's layout), each question its own table in it;
+ * an inspection has no question groups to split into cards.
+ */
 const ScaleSiteInspectionQuestions = (props: Props) => {
-  const headingClassName = props.headingClassName ?? "scs__form__section-title";
-
   if (props.mode === "view") {
     return (
-      <>
-        <h4 className={headingClassName}>Questions</h4>
+      <RecordCard title="Questions" icon={ListChecked} testId="inspection-questions">
         <section className="scale-site-inspection-questions__panel">
           {props.questions.length > 0 ? (
             <div className="scale-site-inspection-questions__question-list">
@@ -157,15 +160,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
               ))}
             </div>
           ) : (
-            <EmptySection
-              icon="Information"
-              title="No question responses"
-              description={props.emptyStateDescription}
-              whiteLayer
-            />
+            <p className="record-card__empty">{props.emptyStateDescription}</p>
           )}
         </section>
-      </>
+      </RecordCard>
     );
   }
 
@@ -176,11 +174,11 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
     requiredIndicatorClassName,
     emptyStateDescription,
     onFieldChange,
+    footer,
   } = props;
 
   return (
-    <>
-      <h4 className={headingClassName}>Questions</h4>
+    <RecordCard title="Questions" icon={ListChecked} testId="inspection-questions">
       <section className="scale-site-inspection-questions__panel">
         {questions.length > 0 ? (
           <div className="scale-site-inspection-questions__question-list">
@@ -408,15 +406,13 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
             })}
           </div>
         ) : (
-          <EmptySection
-            icon="Information"
-            title="No question responses"
-            description={emptyStateDescription}
-            whiteLayer
-          />
+          <p className="record-card__empty">{emptyStateDescription}</p>
         )}
       </section>
-    </>
+      {footer ? (
+        <div className="scale-site-inspection-questions__footer">{footer}</div>
+      ) : null}
+    </RecordCard>
   );
 };
 

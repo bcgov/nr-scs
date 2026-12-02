@@ -1,11 +1,12 @@
 import { Column, Form, Grid, InlineNotification } from '@carbon/react';
-import { ArrowLeft as BackIcon, Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { ArrowLeft as BackIcon, Reset as ResetIcon, Save as SaveIcon, Scales, Tree } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import SummaryCheckScaleForm, {
   type SummaryCheckScaleHeaderField,
 } from '@/components/Form/SummaryCheckScaleForm';
@@ -160,66 +161,66 @@ const SummaryCheckScaleCreatePage: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Summary Check Scale - Create" />
+    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane, the
+    // form's buttons under the last card.
+    <Grid fullWidth className="default-grid create-summary-check-scale">
+      <PageTitle title="Summary Check Scale - Create" />
 
-        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-create-form scs__form">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-create-form record-page__pane">
           {submitAttempted && (formError || Object.keys(fieldErrors).length > 0) ? (
             <InlineNotification
               kind="error"
               lowContrast
               title="Please fix the errors below."
               subtitle={formError ?? 'Some required fields are missing.'}
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
-          <SummaryCheckScaleForm
-            values={header}
-            onChange={onHeaderChange}
-            errors={fieldErrors}
-            showErrors={submitAttempted}
-            checkScaleTypeOptions={checkScaleTypeOptions}
-            onReturnTypeChange={onReturnTypeChange}
-          />
+          <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
+            <SummaryCheckScaleForm
+              values={header}
+              onChange={onHeaderChange}
+              errors={fieldErrors}
+              showErrors={submitAttempted}
+              checkScaleTypeOptions={checkScaleTypeOptions}
+              onReturnTypeChange={onReturnTypeChange}
+            />
+          </RecordCard>
 
-          <div className="scs__form__divider" />
+          <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
+            <SpgRowFields
+              values={spgRow}
+              onChange={onSpgChange}
+              errors={fieldErrors}
+              showErrors={submitAttempted}
+              returnType={header.returnType}
+              speciesLov={speciesLov}
+              productLov={productLov}
+              gradeLov={gradeLov}
+              xref={spgXref}
+            />
 
-          <h4 className="scs__form__section-title">Species Product Grade Summary</h4>
-          <SpgRowFields
-            values={spgRow}
-            onChange={onSpgChange}
-            errors={fieldErrors}
-            showErrors={submitAttempted}
-            returnType={header.returnType}
-            speciesLov={speciesLov}
-            productLov={productLov}
-            gradeLov={gradeLov}
-            xref={spgXref}
-          />
-
-          <div className="scs__form__divider scs__form__divider--actions" />
-
-          <div className="form-actions">
-            {hasTombstone ? (
-              <Button kind="ghost" onClick={onBack} className="action-btn" renderIcon={BackIcon}>
-                Back
+            <div className="form-actions summary-check-scale-form__actions">
+              {hasTombstone ? (
+                <Button kind="ghost" onClick={onBack} className="action-btn" renderIcon={BackIcon}>
+                  Back
+                </Button>
+              ) : null}
+              <Button kind="secondary" onClick={clearForm} className="action-btn" renderIcon={ResetIcon}>
+                Reset
               </Button>
-            ) : null}
-            <Button kind="secondary" onClick={clearForm} className="action-btn" renderIcon={ResetIcon}>
-              Reset
-            </Button>
-            <Button
-              kind="primary"
-              onClick={onSaveRecord}
-              className="action-btn"
-              renderIcon={SaveIcon}
-              disabled={isSaving}
-            >
-              Save Record
-            </Button>
-          </div>
+              <Button
+                kind="primary"
+                onClick={onSaveRecord}
+                className="action-btn"
+                renderIcon={SaveIcon}
+                disabled={isSaving}
+              >
+                Save Record
+              </Button>
+            </div>
+          </RecordCard>
         </Form>
       </Column>
     </Grid>

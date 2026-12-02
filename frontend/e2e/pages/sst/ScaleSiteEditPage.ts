@@ -32,16 +32,20 @@ export class ScaleSiteEditPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
-    this.modal = page.getByRole('dialog', { name: 'Scale Site - Edit' });
+    // nr-cbr's edit in place: the Summary card's "Edit Summary" turns it into the form (no modal);
+    // Cancel / Save changes turn it back. `modal` is that in-card form — the name kept for the steps.
+    this.editRecordButton = page.getByRole('button', { name: 'Edit Summary' });
+    this.modal = page.getByTestId('scale-site-edit-form');
     this.siteName = this.modal.locator('#scale-site-name');
     this.ownerClient = this.modal.locator('#client');
     this.ownerLoc = this.modal.locator('#loc');
     this.timberBrand = this.modal.locator('#timber-brand');
     this.siteLocation = this.modal.locator('#site-location-description');
-    this.saveRecordButton = this.modal.getByRole('button', { name: 'Save Record' });
-    this.resetButton = this.modal.getByRole('button', { name: 'Reset' });
-    this.closeButton = this.modal.getByRole('button', { name: 'Close' });
+    this.saveRecordButton = this.modal.getByRole('button', { name: 'Save changes' });
+    // nr-cbr has no Reset or Close: Cancel drops what was typed. Reset is Cancel then Edit Summary
+    // again (the form re-seeds from the record); Close is Cancel.
+    this.resetButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
+    this.closeButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /** Log in, client-side navigate to the site view, and open the edit modal from the Summary tab. */
@@ -67,6 +71,8 @@ export class ScaleSiteEditPage {
 
   async clickReset(): Promise<void> {
     await this.resetButton.click();
+    await this.editRecordButton.click();
+    await expect(this.siteName).toBeVisible();
   }
 
   async clickClose(): Promise<void> {

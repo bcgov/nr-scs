@@ -41,8 +41,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 // invalidText is rendered alongside the control so date/district validation messages stay

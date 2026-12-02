@@ -25,7 +25,7 @@ false teardown failure.
 
 | Source item | Source citation (app) | App enforcement / render point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| Delete control rendered on the inspection view | `View/…/index.tsx:287-292` | `PermissionGate` + danger `Button` | covered elsewhere — UC-INS-002 `view @S01 @p0` ("offers Back, Edit Record and Delete actions") | covered elsewhere | — |
+| Delete control rendered on the inspection view | `View/…/index.tsx:287-292` | `PermissionGate` + danger `Button` | covered elsewhere — UC-INS-002 `view @S01 @p0` ("offers Back, Edit Inspection Report Details and Delete actions") | covered elsewhere | — |
 | Confirmation prompt shown before any deletion | `View/…/index.tsx:295-305` | Carbon `<Modal danger>`, heading "Are you sure you want to delete this record?" | delete `@S01 @p0`, `@S02 @p1` | covered | — |
 | Danger button alone does **not** delete | same (button only sets `deleteConfirmOpen`) | prompt-opener, not a deleter | delete `@S02 @p1` ("Opening the confirmation prompt…") — spy=0 **and** record still readable | covered | — |
 | Confirmed delete removes the record | `deleteMutation` + DELETE endpoint | `onSuccess` → `navigate(returnToScaleSitePath)` | delete `@S01 @p0` (polled detail read-back → 404) | covered | — |

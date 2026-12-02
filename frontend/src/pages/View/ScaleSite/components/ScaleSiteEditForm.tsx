@@ -1,4 +1,3 @@
-import { Modal } from '@carbon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useState } from 'react';
 
@@ -13,12 +12,18 @@ import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
-  open: boolean;
-  onClose: () => void;
+  /** Back to the card's values: after a save, or on Cancel (what was typed is dropped). */
+  onDone: () => void;
   summary: ScaleSiteSummary;
 }
 
-const ScaleSiteEditModal: FC<Props> = ({ open, onClose, summary }) => {
+/**
+ * The Summary card's edit in place (nr-cbr's pattern): "Edit Summary" turns the card's values into
+ * this form, Cancel / Save changes turn it back.
+ */
+const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
+  const open = true;
+  const onClose = onDone;
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
@@ -102,29 +107,23 @@ const ScaleSiteEditModal: FC<Props> = ({ open, onClose, summary }) => {
   };
 
   return (
-    <Modal
-      open={open}
-      onRequestClose={onClose}
-      modalHeading="Scale Site - Edit"
-      passiveModal
-      size="lg"
-    >
-      <ScaleSiteForm
-        mode="edit"
-        values={values}
-        onChange={handleFieldChange}
-        errors={fieldErrors}
-        submitAttempted={submitAttempted}
-        isSubmitting={updateMutation.isPending}
-        formError={formError}
-        loadError={scaleMethodTypesError}
-        onSave={handleSave}
-        onReset={handleReset}
-        siteTypeOptions={siteTypeOptions}
-        isLoadingSiteTypes={isLoadingScaleMethodTypes}
-      />
-    </Modal>
+    <ScaleSiteForm
+      mode="edit"
+      inline
+      values={values}
+      onChange={handleFieldChange}
+      errors={fieldErrors}
+      submitAttempted={submitAttempted}
+      isSubmitting={updateMutation.isPending}
+      formError={formError}
+      loadError={scaleMethodTypesError}
+      onSave={handleSave}
+      onReset={handleReset}
+      onCancel={onDone}
+      siteTypeOptions={siteTypeOptions}
+      isLoadingSiteTypes={isLoadingScaleMethodTypes}
+    />
   );
 };
 
-export default ScaleSiteEditModal;
+export default ScaleSiteEditForm;

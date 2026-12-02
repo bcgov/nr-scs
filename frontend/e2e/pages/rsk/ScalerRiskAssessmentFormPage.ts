@@ -7,8 +7,8 @@ import { BaseRiskAssessmentFormPage } from './BaseRiskAssessmentFormPage';
  * behaviour lives in {@link BaseRiskAssessmentFormPage}; this subclass supplies only the scaler routes +
  * header field, which differ from the scale-site subject:
  *   - create: `/scalers/:scalerLicenceNo/risk-assessments/create` (header from create-init)
- *   - edit:   `/scaler-risk-assessments/edit/:riskQuestionnaireId`
- *   - view:   `/scaler-risk-assessments/view/:riskQuestionnaireId` (read-only + an Edit button)
+ *   - edit:   `/scaler-risk-assessments/edit/:riskQuestionnaireId` (the view with its editor open)
+ *   - view:   `/scaler-risk-assessments/view/:riskQuestionnaireId` (read-only + Edit Risk Assessment, edited in place)
  * The subject is a scaler LICENCE NO (e.g. "019D") shown in the `#scaler-licence-no` header field.
  */
 export class ScalerRiskAssessmentFormPage extends BaseRiskAssessmentFormPage {
@@ -19,6 +19,7 @@ export class ScalerRiskAssessmentFormPage extends BaseRiskAssessmentFormPage {
       viewPath: (id) => `/scaler-risk-assessments/view/${encodeURIComponent(id)}`,
       headerFieldId: 'scaler-licence-no',
       editUrlPattern: (id) => new RegExp(`/scaler-risk-assessments/edit/${id}$`),
+      viewUrlPattern: (id) => new RegExp(`/scaler-risk-assessments/view/${id}$`),
     });
   }
 

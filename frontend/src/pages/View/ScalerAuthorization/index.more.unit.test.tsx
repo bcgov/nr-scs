@@ -92,7 +92,7 @@ describe('View Scaler Authorization — more', () => {
     apiMock.scalers.getScalerTombstone.mockRejectedValue(new Error('down'));
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'));
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
     expect(apiMock.scalers.getScalerSummary).toHaveBeenCalled();
   });
 });

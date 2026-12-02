@@ -1,4 +1,4 @@
-import { Search as SearchIcon, Reset as ResetIcon } from '@carbon/icons-react';
+import { Search as SearchIcon } from '@carbon/icons-react';
 import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -230,16 +230,29 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
     );
   }, [searchQuery.isError, searchQuery.error]);
 
-  return (
-    <Grid className="mark-site-designation-search-page">
-      <PageTitle
-        title="Queries - Mark Site Designations"
-        breadCrumbs={[{ name: 'Mark Site Designations' }]}
-      />
+  const total = results?.page?.totalElements ?? 0;
 
-      <Column lg={16} md={8} sm={4}>
-        <Form onSubmit={handleSubmit} className="mark-site-designation-search-form scs__form">
-          <h4 className="scs__form__section-title client-search-form__section-title">Please enter a timber mark.</h4>
+  return (
+    // Laid out as Scaler Search / nr-cbr's Site Search: title, criteria, Clear / Search right-aligned
+    // under them, then the results, which appear only once a search has been run.
+    <Grid fullWidth className="default-grid mark-site-designation-search-page">
+      <PageTitle
+        title="Mark Site Designation Search"
+        subtitle="Find the mark site designations for a timber mark."
+        breadCrumbs={[{ name: 'Queries', path: '/client' }]}
+      >
+        {/* A page action, at the right of the title: available whether or not a search has run. */}
+        <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
+          <div className="page-title-actions">
+            <Button type="button" kind="primary" onClick={() => navigate('/mark-site-designations/create')}>
+              Create MSD
+            </Button>
+          </div>
+        </PermissionGate>
+      </PageTitle>
+
+      {serverError || hasErrors ? (
+        <Column sm={4} md={8} lg={16}>
           {serverError ? (
             <InlineNotification
               kind="error"
@@ -260,52 +273,55 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
               className="mark-site-designation-notification"
             />
           ) : null}
+        </Column>
+      ) : null}
 
-          <Grid className="scs__form__grid">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={handleSubmit} className="mark-site-designation-search-form">
+          <div className="criteria-grid">
+            <TextInput
+              id="timberMark"
+              name="timberMark"
+              labelText={requiredLabel('Timber Mark', 'mark-site-designation-search__required')}
+              value={formData.timberMark}
+              onChange={handleInputChange}
+              maxLength={20}
+              required
+              invalid={Boolean(errors.timberMark)}
+              invalidText={errors.timberMark}
+              disabled={searchQuery.isFetching}
+            />
+          </div>
 
-            <Column lg={8} md={8} sm={4}>
-              <TextInput
-                id="timberMark"
-                name="timberMark"
-                labelText={requiredLabel('Timber Mark', 'mark-site-designation-search__required')}
-                value={formData.timberMark}
-                onChange={handleInputChange}
-                maxLength={20}
-                required
-                invalid={Boolean(errors.timberMark)}
-                invalidText={errors.timberMark}
-                disabled={searchQuery.isFetching}
-              />
-            </Column>
-          </Grid>
-            <div className="scs__form__divider scs__form__divider--actions" />
-            <Column lg={16} md={8} sm={4} className="form-actions">
-              <Button
-                type="submit"
-                onClick={(e) => {
-                  e.preventDefault();
-                  doSearch();
-                }}
-                renderIcon={SearchIcon}
-                disabled={searchQuery.isFetching}
-              >
-                Search
-              </Button>
-
-              <Button
-                type="button"
-                kind="secondary"
-                onClick={handleReset}
-                renderIcon={ResetIcon}
-                disabled={searchQuery.isFetching}
-              >
-                Reset
-              </Button>
-            </Column>
+          {/* Clear / Search on a row of their own, right-aligned (nr-cbr, Scaler Search). */}
+          <div className="criteria-actions">
+            <Button
+              type="button"
+              kind="ghost"
+              onClick={handleReset}
+              disabled={searchQuery.isFetching}
+            >
+              Clear
+            </Button>
+            <Button
+              type="submit"
+              onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                e.preventDefault();
+                doSearch();
+              }}
+              renderIcon={SearchIcon}
+              disabled={searchQuery.isFetching}
+            >
+              Search
+            </Button>
+          </div>
         </Form>
       </Column>
-        <Column lg={16} md={8} sm={4} className="mark-site-designation-search-results">
+
+      {hasSearched ? (
+        <Column sm={4} md={8} lg={16} className="mark-site-designation-search-results">
           <TableResource
+            title={`Mark Site Designations — ${total} match${total === 1 ? '' : 'es'}`}
             headers={TABLE_HEADERS}
             content={results}
             loading={searchQuery.isLoading}
@@ -316,18 +332,7 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
             }}
           />
         </Column>
-        {hasSearched ? (
-          <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
-            <Button
-              type="button"
-              kind="primary"
-              style={{ marginTop: '1rem' }}
-              onClick={() => navigate('/mark-site-designations/create')}
-            >
-              Create MSD
-            </Button>
-          </PermissionGate>
-        ) : null}
+      ) : null}
     </Grid>
   );
 };

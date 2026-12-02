@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
@@ -34,7 +33,8 @@ describe('Queries — Scale Sites', () => {
   it('offers the alternate search by inspection #', () => {
     const { container } = renderPage();
 
-    expect(screen.getAllByText('OR enter inspection #').length).toBeGreaterThan(0);
+    // A field of the form now (nr-cbr layout), not an accordion panel.
+    expect(screen.getByLabelText('Inspection #')).toBeInTheDocument();
     expect(controlById(container, 'inspectionId')).toBeInTheDocument();
   });
 
@@ -60,11 +60,11 @@ describe('Queries — Scale Sites', () => {
     expect(site).toHaveValue('SS-1');
   });
 
-  it('clears the criteria on reset', async () => {
+  it('clears the criteria on Clear', async () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'siteName'), { target: { value: 'North Yard' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Clear$/i })[0]);
 
     await waitFor(() => expect(controlById(container, 'siteName')).toHaveValue(''));
   });
@@ -72,7 +72,15 @@ describe('Queries — Scale Sites', () => {
   it('shows the page heading', () => {
     renderPage();
 
-    expect(screen.getAllByText('Queries - Scale Sites').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Scale Site Search' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Queries' })).toBeInTheDocument();
+  });
+
+  it('shows no results until a search has been run', () => {
+    renderPage();
+
+    expect(screen.queryByText('Nothing to show yet!')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Scale Site #' })).toBeNull();
   });
 });
 
@@ -129,19 +137,21 @@ describe('Queries — Scale Sites — searching', () => {
 });
 
 describe('Queries — Scale Sites — search by inspection #', () => {
+  // The Inspection # is a field of the form: filled in, Search looks the inspection up.
   const toInspectionMode = async (container: HTMLElement) => {
-    await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
     await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
   };
   const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
 
-  it('requires an inspection id', async () => {
+  it('runs the parameter search when the inspection # is blank', async () => {
+    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
     const { container } = renderPage();
 
     await toInspectionMode(container);
+    fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '' } });
     submit(container);
 
-    await waitFor(() => expect(container.textContent ?? '').toMatch(/Inspection id is required|Scale Site # is required|required/));
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
     expect(apiMock.scaleSiteInspections.searchScaleSiteInspection).not.toHaveBeenCalled();
   });
 
@@ -178,7 +188,6 @@ describe('Queries — Scale Sites — switching modes and inspection results', (
     ]);
     const { container } = renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
     await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
     fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '42' } });
     submit(container);
@@ -191,7 +200,6 @@ describe('Queries — Scale Sites — switching modes and inspection results', (
     apiMock.scaleSiteInspections.searchScaleSiteInspection.mockRejectedValue(new Error('Inspection lookup down.'));
     const { container } = renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
     await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
     fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '42' } });
     submit(container);
@@ -199,17 +207,19 @@ describe('Queries — Scale Sites — switching modes and inspection results', (
     expect((await screen.findAllByText(/Search failed|Inspection lookup down/)).length).toBeGreaterThan(0);
   });
 
-  it('switches back to the parameter search', async () => {
+  it('switches back to the parameter search once the inspection # is emptied', async () => {
+    apiMock.scaleSiteInspections.searchScaleSiteInspection.mockRejectedValue(new Error('Inspection lookup down.'));
+    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
     const { container } = renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
     await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
+    fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '42' } });
+    submit(container);
+    await waitFor(() => expect(apiMock.scaleSiteInspections.searchScaleSiteInspection).toHaveBeenCalled());
+
+    fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '' } });
     submit(container);
 
-    await userEvent.click(screen.getAllByRole('button', { name: /Choose your search parameters/i })[0]);
-
-    // The page persists its criteria in localStorage, so an id typed by an earlier test can
-    // survive into this one; only the mode switch itself is asserted here.
-    await waitFor(() => expect(container.querySelector('#scaleSiteIdNmbr')).not.toBeNull());
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
   });
 });

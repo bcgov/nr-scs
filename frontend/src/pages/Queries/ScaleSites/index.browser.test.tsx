@@ -175,7 +175,7 @@ describe('ScaleSitesSearchPage', () => {
     expect(screen.getByPlaceholderText('Loc')).toHaveAttribute('maxlength', '2');
     expect(screen.getByLabelText('Scale Site Name')).toHaveAttribute('maxlength', '40');
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
+    // A field of the form (nr-cbr layout), not an accordion panel.
     expect(screen.getByLabelText('Inspection #')).toHaveAttribute('maxlength', '10');
   });
 
@@ -186,10 +186,9 @@ describe('ScaleSitesSearchPage', () => {
     expect(screen.getByLabelText('Scale Site Name')).toHaveAttribute('maxlength', '40');
   });
 
-  it('submits inspection search as a separate mode and navigates to the inspection view route', async () => {
+  it('runs the inspection lookup when an inspection # is entered and navigates to the inspection view route', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
     fireEvent.change(screen.getByLabelText('Inspection #'), {
       target: { value: '12345' },
     });
@@ -209,7 +208,6 @@ describe('ScaleSitesSearchPage', () => {
   it('validates inspection id before calling the lookup endpoint', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
     fireEvent.change(screen.getByLabelText('Inspection #'), {
       target: { value: 'abc' },
     });

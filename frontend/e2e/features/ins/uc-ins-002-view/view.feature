@@ -20,7 +20,7 @@ Feature: View Site Inspection Details
     When I open the site inspection view
     Then the inspection view shows the recorded header details
     And the inspection view lists the answered questions read-only
-    And the inspection view offers Back, Edit Record and Delete actions
+    And the inspection view offers Back, Edit Inspection Report Details and Delete actions
 
   @S01 @p1
   Scenario: Back from the inspection view returns to the scale site inspections tab

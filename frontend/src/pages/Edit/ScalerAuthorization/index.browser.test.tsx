@@ -32,13 +32,27 @@ vi.mock('@/services/APIs', () => ({
       searchActiveScaleAuthConditions: vi.fn(),
       getScaleAuthTemplateConditions: vi.fn(),
     },
-    lov: { getStaticLov: (...args: unknown[]) => mockGetStaticLov(...args) },
+    lov: {
+      getStaticLov: (...args: unknown[]) => mockGetStaticLov(...args),
+      // The edit route renders the view (edit in place), which also resolves the district and scaler.
+      getRegionDistrictLov: vi.fn().mockResolvedValue([]),
+    },
+    scalers: {
+      getScalerSummary: vi.fn().mockResolvedValue(null),
+      getScalerTombstone: vi.fn().mockResolvedValue(null),
+    },
     scaleSites: { searchScaleSites: vi.fn() },
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -159,7 +173,7 @@ describe('ScalerAuthorizationEditPage', () => {
     });
 
     await waitFor(() => expect(licenceInput()).toBeDisabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/view/5');
@@ -171,7 +185,7 @@ describe('ScalerAuthorizationEditPage', () => {
     await waitFor(() => expect(licenceInput()).toBeDisabled());
     fireEvent.change(screen.getByLabelText('Cancellation Date'), { target: { value: '2026-06-30' } });
     fireEvent.change(screen.getByLabelText('Cancellation Reason'), { target: { value: 'No longer active' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const payload = mockUpdate.mock.calls[0][1];
@@ -184,21 +198,22 @@ describe('ScalerAuthorizationEditPage', () => {
 
     await waitFor(() => expect(licenceInput()).toHaveValue('8437'));
     fireEvent.change(licenceInput(), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(screen.getByText('Licence # is required')).toBeInTheDocument());
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  it('Reset restores the loaded snapshot (not blanks)', async () => {
+  it('Cancel drops the edits and returns to the view without saving', async () => {
     renderEdit({ ...baseDetail });
 
     await waitFor(() => expect(licenceInput()).toHaveValue('8437'));
     fireEvent.change(licenceInput(), { target: { value: '9999' } });
     expect(licenceInput()).toHaveValue('9999');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(licenceInput()).toHaveValue('8437');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/view/5');
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('switching District Wide to No reveals the Scale Sites section', async () => {

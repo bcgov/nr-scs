@@ -15,3 +15,12 @@
   align-items: stretch;
   margin-top: 1.5rem;
 }
+// Card layout (`asCard`): the site # and its buttons above the table.
+.scale-sites-section__card-controls {
+  margin-block-end: 1.5rem;
+
+  .scale-sites-section__input-row .cds--form-item {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

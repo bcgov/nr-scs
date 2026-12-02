@@ -1,3 +1,4 @@
+import { Template } from '@carbon/icons-react';
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
@@ -261,11 +262,9 @@ const TemplatesAdminPage: React.FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Templates"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Templates', path: '/maintenance/templates' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Templates"
+      cardIcon={Template}
       error={templatesQuery.isError ? templatesQuery.error?.message ?? 'Error loading templates' : null}
       errorTitle="Error loading templates"
       bannerNotification={

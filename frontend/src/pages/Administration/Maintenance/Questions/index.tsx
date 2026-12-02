@@ -1,3 +1,4 @@
+import { Help } from '@carbon/icons-react';
 import { type FC, useEffect, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -150,11 +151,9 @@ const QuestionsAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Questions"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Questions', path: '/maintenance/questions' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Questions"
+      cardIcon={Help}
       error={crud.error}
       errorTitle="Error loading questions"
       headers={headers}

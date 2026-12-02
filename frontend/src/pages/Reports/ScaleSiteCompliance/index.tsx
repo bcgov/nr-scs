@@ -46,9 +46,9 @@ const ScaleSiteCompliancePage: FC = () => {
 
   if (numericInspectionId === null) {
     return (
-      <Grid className="report-grid">
+      <Grid fullWidth className="default-grid report-page">
+        <PageTitle title={TITLE} breadCrumbs={[{ name: 'Reports', path: '/reports/scaler-register' }]} />
         <Column lg={16} md={8} sm={4}>
-          <PageTitle title={TITLE} />
           <InlineNotification
             kind="error"
             title="Invalid inspection"
@@ -64,6 +64,7 @@ const ScaleSiteCompliancePage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title={TITLE}
       subtitle={SUBTITLE}
       formClassName="scale-site-compliance-form"

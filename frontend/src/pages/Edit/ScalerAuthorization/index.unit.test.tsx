@@ -49,18 +49,16 @@ const loaded = async (container: HTMLElement) =>
   );
 
 /**
- * The page's own action bar is not `.form-actions` — that class belongs to the embedded scale site
- * search panel, which carries its own Search/Reset pair. The page actions are found from the Save
- * Record button, which is unique.
+ * The edit route opens the view with its edit in place showing: the form's Cancel / Save changes sit
+ * under its last card, inside the form found by its test id.
  */
-const saveButton = () => screen.getByRole('button', { name: /Save Record/i });
+const editForm = () => screen.getByTestId('scaler-authorization-edit-form');
 
 const save = async () => {
-  await userEvent.click(saveButton());
+  await userEvent.click(within(editForm()).getByRole('button', { name: /^Save changes$/ }));
 };
 
-const pageAction = (name: RegExp) =>
-  within(saveButton().parentElement as HTMLElement).getByRole('button', { name });
+const formAction = (name: RegExp) => within(editForm()).getByRole('button', { name });
 
 describe('Edit Scaler Authorization', () => {
   it('loads the authorization named in the route', async () => {
@@ -153,16 +151,15 @@ describe('Edit Scaler Authorization', () => {
     ).toBeInTheDocument();
   });
 
-  it('restores the loaded values on reset', async () => {
+  it('drops what was typed on Cancel and returns to the view', async () => {
     const { container } = renderPage();
 
     await loaded(container);
     fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '2027-01-01' } });
-    await userEvent.click(pageAction(/^Reset$/i));
+    await userEvent.click(formAction(/^Cancel$/));
 
-    await waitFor(() =>
-      expect(controlById(container, 'expiry-date')).toHaveValue('2026-12-31'),
-    );
+    expect(navigate).toHaveBeenCalledWith('/scaler-authorizations/view/5');
+    expect(apiMock.scalerAuthorizations.updateScalerAuthorization).not.toHaveBeenCalled();
   });
 
   it('surfaces a load failure', async () => {
@@ -174,7 +171,7 @@ describe('Edit Scaler Authorization', () => {
     expect(await screen.findByText(/Authorization not available\./i)).toBeInTheDocument();
   });
 
-  it('offers Back without saving anything', async () => {
+  it('offers the view\'s Back without saving anything', async () => {
     const { container } = renderPage();
 
     await loaded(container);

@@ -1,3 +1,4 @@
+import { ListChecked } from '@carbon/icons-react';
 import { type FC, useEffect, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -230,11 +231,9 @@ const ConditionsAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Conditions"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Conditions', path: '/maintenance/conditions' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Conditions"
+      cardIcon={ListChecked}
       error={crud.error}
       errorTitle="Unable to load conditions"
       headers={headers}

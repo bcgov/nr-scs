@@ -1,59 +1,25 @@
 @use '@carbon/type';
 
 .table-resource { max-width: 110rem; }
-.table-resource__total { margin-bottom: 0.5rem; }
-
-/* A results heading (the `title` prop): a section of the page, so heading-03 on the visual ladder. */
+/* A results table's title bar (the `title` prop), inside its bordered frame, as nr-cbr's search
+   results: Carbon's data-table header, its title at heading-03. */
+.table-resource__frame { margin-bottom: 0; }
 .table-resource__title {
 	@include type.type-style('heading-03');
-	margin-bottom: 1rem;
+	margin: 0;
 }
+
+/* A search that matched nothing: the one row saying so, in secondary text. */
+.table-resource__no-results { color: var(--cds-text-secondary); }
+
+/* Carbon's sortable headers pad their button, not the cell; keep the wrapping rule below off them. */
+.table-resource table th.cds--table-sort__header { padding: 0; }
 
 .table-resource table td:last-child button { display: inline-flex !important; visibility: visible !important; }
 
 /* Clickable row styling when TableResource rows have rowOnClick */
 .table-resource__row--clickable { cursor: pointer; }
 .table-resource__row--clickable:hover { background: rgba(15,98,254,0.03); }
-
-/* Header button hover underline */
-.table-resource__header-button:focus {
-	outline: none;
-}
-
-/* Use an inset box-shadow on hover/focus to draw a continuous underline across the full button */
-.table-resource__header-button:hover,
-.table-resource__header-button:focus {
-	text-decoration: none;
-	box-shadow: inset 0 -1px 0 currentColor;
-}
-
-/* Sort indicator (arrows) slightly larger for visibility and baseline-aligned with text */
-.table-resource__sort-indicator {
-	font-size: 1.2em; /* ~20% larger */
-	line-height: 1;
-	margin-left: 0.25rem;
-	display: inline-block;
-	align-self: baseline;
-}
-
-/* Legacy parity: every sortable header shows a visible sort cue — a dim neutral marker when
-   inactive, a solid directional arrow when this is the active sort column. Drawn with ::after so
-   the glyph never enters the header's textContent or accessible name (header-text assertions and
-   screen readers see only the label). */
-.table-resource__sort-indicator::after {
-	content: '\2195'; /* ↕ */
-	opacity: 0.35;
-}
-
-.table-resource__sort-indicator[data-direction='ASC']::after {
-	content: '\2191'; /* ↑ */
-	opacity: 1;
-}
-
-.table-resource__sort-indicator[data-direction='DESC']::after {
-	content: '\2193'; /* ↓ */
-	opacity: 1;
-}
 
 /* Remove buttons are pinned to one explicit size in every table.
    They used to be `width: 100%` of their cell, which made the identical button 320px
@@ -63,9 +29,9 @@
    still drifted with font metrics, so the width is now fixed outright and the column
    below is sized to hold it. */
 .table-resource__cell-remove button {
-	width: 5.5rem !important;
-	min-width: 5.5rem !important;
-	max-width: 5.5rem !important;
+	width: 7.5rem !important;
+	min-width: 7.5rem !important;
+	max-width: 7.5rem !important;
 	box-sizing: border-box;
 	display: inline-flex !important;
 	align-items: center;
@@ -102,7 +68,7 @@
 .table-resource__cell-scaleAuthConditionDesc { width: 41%; min-width: 220px; }
 
 .table-resource__header-remove,
-.table-resource__cell-remove { width: 8rem; min-width: 8rem; max-width: 8rem; }
+.table-resource__cell-remove { width: 9rem; min-width: 9rem; max-width: 9rem; }
 
 .table-resource table td,
 .table-resource table th {

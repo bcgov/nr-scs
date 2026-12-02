@@ -35,7 +35,8 @@ Feature: Update Scaler
     Then the scaler edit is saved
     And the scaler reads back with a Waste licence and an expiry date
 
-  # S08 — Reset is a DB reload (legacy viewUpdate): change a field, Reset, and the field reverts to the
+  # S08 — Reset is a DB reload (legacy viewUpdate); in nr-cbr's edit in place it is Cancel, then Edit
+  # Summary again, which re-seeds the form from the record: change a field, reset, and the field reverts to the
   # persisted value. No PUT fires (nothing is saved).
   @S08 @p1
   Scenario: Reset discards unsaved edits and reloads the persisted values

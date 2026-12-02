@@ -6,8 +6,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Page Object for the Work Bench (route: /workbench) — UC-SCA-009 (scaler), UC-SCA-010 (scale-site),
  * UC-SCA-011 (mark-site designation).
  *
- * One page, three sections of EXPIRING authorizations. Each section is a `<section>` with an `<h4>` title
- * and a table whose "Authorization #" cell links to the record. Each data row carries a **Remove** button
+ * One page, three sections of EXPIRING authorizations. Each section is a `.workbench-page__section` wrapping a
+ * card whose heading is the section title, and a table whose "Authorization #" cell links to the record. Each data row carries a **Remove** button
  * (fires a `window.confirm` then `POST …/workbench/remove`) and an **Add** button (fires
  * `POST …/{id}/renew`, which clones the record and navigates to the new one). An empty section renders the
  * text "Zero records found" instead of the table.
@@ -49,7 +49,7 @@ export class WorkBenchPage {
     await expect(this.heading).toBeVisible();
   }
 
-  /** The `<section>` wrapper for one of the three expiring-authorization lists. */
+  /** The `.workbench-page__section` wrapper for one of the three expiring-authorization lists. */
   section(which: WorkbenchSection): Locator {
     return this.page
       .locator('.workbench-page__section')

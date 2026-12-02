@@ -88,8 +88,8 @@ export class ClientSearchPage {
 
   /** A results-table column header by visible name (Carbon renders `<th>` = columnheader). */
   columnHeader(name: string): Locator {
-    // Sortable headers wrap the label in a button with a sort icon, so match the header's text.
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return this.page.locator('thead th').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
+    // Sortable headers carry Carbon's "Click to sort…" description in the cell; the cell is named by
+    // its label alone (the description is aria-hidden), so find it by role.
+    return this.page.getByRole('columnheader', { name, exact: true });
   }
 }

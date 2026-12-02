@@ -12,8 +12,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  * SCOPING NOTE: the "Site Owner (Client / Loc)" filter embeds a `ClientLocSearch`, which renders its OWN
  * "Search" button (class `scs__input-search-button`) and a client-picker modal that portals a second set
  * of inputs (and, when open, its own `#primary-sort`/`#secondary-sort`) to document.body. So a bare
- * `getByRole('button', {name:'Search'})` / `#primary-sort` is ambiguous. The main Search/Reset buttons are
- * therefore scoped to the page's own action row (`.form-actions`), sort Selects to the page's own form
+ * `getByRole('button', {name:'Search'})` / `#primary-sort` is ambiguous. The main Search/Clear buttons are
+ * therefore scoped to the page's own action row (`.criteria-actions` in the page's form), sort Selects to the page's own form
  * (`.scale-site-risk-assessment-form`), and results locators to the results column
  * (`.scale-site-risk-assessment-results`).
  *
@@ -34,7 +34,7 @@ export class ScaleSiteRiskAssessmentSearchPage {
   readonly noResults: Locator;
   // Assessment ID cells in DOM (render) order — the read-order for sort assertions.
   readonly assessmentIdCells: Locator;
-  // MSG-001 filter-accordion heading, rendered on page load.
+  // MSG-001 page-load prompt — the page subtitle (there is no filter accordion any more).
   readonly searchParamsHeading: Locator;
 
   // Text-input filters, keyed by their feature-facing label.
@@ -51,16 +51,19 @@ export class ScaleSiteRiskAssessmentSearchPage {
 
   constructor(page: Page) {
     this.page = page;
-    const actions = page.locator('.form-actions');
+    // The Clear / Search row under the criteria (nr-cbr layout), scoped to this page's own form.
+    const actions = page.locator('.scale-site-risk-assessment-form .criteria-actions');
     this.form = page.locator('.scale-site-risk-assessment-form');
     this.results = page.locator('.scale-site-risk-assessment-results');
     this.assessmentIdInput = page.locator('#riskQuestionnaireId');
     this.searchButton = actions.getByRole('button', { name: 'Search' });
-    this.resetButton = actions.getByRole('button', { name: 'Reset' });
+    this.resetButton = actions.getByRole('button', { name: 'Clear' });
     this.resultsTotal = this.results.locator('.table-resource__total');
     this.noResults = this.results.getByText('No results', { exact: true });
     this.assessmentIdCells = this.results.locator('.table-resource__cell-content--riskQuestionnaireId');
-    this.searchParamsHeading = page.getByRole('heading', { name: 'Choose your search parameters.' });
+    // Re-grounded MSG-001: the nr-cbr layout has no "Choose your search parameters." heading; the page's
+    // subtitle carries the same page-load prompt.
+    this.searchParamsHeading = page.getByText('Search scale site risk assessments by parameters.', { exact: true });
   }
 
   /** The InlineNotification carrying an error `title` (scoped to this page's notification container so it

@@ -137,7 +137,8 @@ export class ReportScreenPage {
     this.previewNoRadioLabel = page.locator('label[for="preview-no"]');
     this.fileFormatSelect = page.locator('#file-format');
     this.sendButton = page.getByRole('button', { name: 'Send / View Report' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    // nr-cbr's report buttons: a ghost "Clear" (was "Reset").
+    this.resetButton = page.getByRole('button', { name: 'Clear', exact: true });
     this.emailError = page.locator('.report-output-email-error');
     this.primarySortSelect = page.locator('#primary-sort');
     this.secondarySortSelect = page.locator('#secondary-sort');

@@ -81,8 +81,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Children too: Reset / Save Record sit beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/ClientLocSearch', () => ({

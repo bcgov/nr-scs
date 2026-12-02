@@ -72,7 +72,7 @@ describe('ActivityTab', () => {
     expect(screen.getByText('42')).toBeInTheDocument();
     expect(screen.getByText('1234.56')).toBeInTheDocument();
     expect(screen.getByText('98765.43')).toBeInTheDocument();
-    expect(screen.getByText('Date of Last Return:')).toBeInTheDocument();
+    expect(screen.getByText('Date of Last Return')).toBeInTheDocument();
   });
 
   it('renders em-dashes when metrics are null', async () => {

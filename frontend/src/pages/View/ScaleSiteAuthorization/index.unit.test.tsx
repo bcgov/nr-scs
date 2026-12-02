@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,7 +50,7 @@ describe('View Scale Site Authorization', () => {
   it('shows the scale site number and name', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue('SS-1'));
+    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveTextContent('SS-1'));
     // The site name is resolved separately from the authorization record.
     expect(controlById(container, 'scale-site-name')).toBeInTheDocument();
   });
@@ -79,27 +79,34 @@ describe('View Scale Site Authorization', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scale Site Authorization/i })).toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
   });
 
-  it('navigates to the edit screen', async () => {
+  it('edits in place: the cards turn into the form, and Cancel turns them back', async () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scale Site Authorization/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Edit Scale Site Authorization/i }));
 
-    expect(navigate).toHaveBeenCalled();
+    expect(screen.getByTestId('scale-site-authorization-edit-form')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit Scale Site Authorization/i })).not.toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    expect(screen.queryByTestId('scale-site-authorization-edit-form')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Edit Scale Site Authorization/i })).toBeInTheDocument();
   });
 
   it('deletes nothing without confirmation', async () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scale Site Authorization/i })).toBeInTheDocument(),
     );
 
     expect(
@@ -126,7 +133,7 @@ describe('View Scale Site Authorization', () => {
 
 describe('View Scale Site Authorization — delete and letter', () => {
   const ready = async () =>
-    waitFor(() => expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument());
+    waitFor(() => expect(screen.getByRole('button', { name: /Edit Scale Site Authorization/i })).toBeInTheDocument());
 
   it('does nothing when the delete confirmation is declined', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -198,5 +205,48 @@ describe('View Scale Site Authorization — delete and letter', () => {
     await userEvent.click(screen.getByRole('button', { name: /View Letter/i }));
 
     expect((await screen.findAllByText(/Letter unavailable\./i)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('View Scale Site Authorization — edit in place', () => {
+  const openEdit = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /Edit Scale Site Authorization/i }));
+    return screen.getByTestId('scale-site-authorization-edit-form');
+  };
+
+  it('re-seeds the form from the record when Edit is opened again after Cancel', async () => {
+    const { container } = renderPage();
+
+    await openEdit();
+    await userEvent.clear(controlById(container, 'scale-site-number'));
+    await userEvent.type(controlById(container, 'scale-site-number'), 'ZZ');
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+    await openEdit();
+
+    expect(controlById(container, 'scale-site-number')).toHaveValue('SS-1');
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('saves, then returns to the values with the record fetched afresh', async () => {
+    // A letter locks the record: nothing is left to validate, so it saves as it stands.
+    apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(
+      authorization({ letterExists: true }),
+    );
+    apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization.mockResolvedValue({ scaleSiteAuthorizationId: 5 });
+    renderPage();
+
+    const form = await openEdit();
+    await userEvent.click(within(form).getByRole('button', { name: /^Save changes$/ }));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('scale-site-authorization-edit-form')).not.toBeInTheDocument(),
+    );
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).toHaveBeenCalledWith(
+      5,
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

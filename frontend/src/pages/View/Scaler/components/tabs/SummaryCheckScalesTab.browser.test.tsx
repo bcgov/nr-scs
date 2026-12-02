@@ -130,7 +130,7 @@ describe('SummaryCheckScalesTab', () => {
     renderTab();
 
     expect(
-      await screen.findByText('This scaler does not have any summary check scales.'),
+      await screen.findByText('This scaler has no summary check scales.'),
     ).toBeInTheDocument();
   });
 

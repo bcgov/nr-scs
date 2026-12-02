@@ -105,10 +105,12 @@ describe('ScaleSiteInspectionDetails', () => {
       />,
     );
 
-    expect((screen.getByLabelText('Site Operator present during Inspection') as HTMLInputElement).value).toBe('Yes');
-    expect((screen.getByLabelText('Inspection Date') as HTMLInputElement).value).toBe('2026-03-10');
-    expect((screen.getByLabelText('General Comments') as HTMLTextAreaElement).value).toBe('General comments');
+    // View mode shows label-over-value text (ReadOnlyField), each value under the id its input carried.
+    expect(document.getElementById('site-operator-present')?.textContent).toBe('Yes');
+    expect(document.getElementById('inspection-date')?.textContent).toBe('2026-03-10');
+    expect(document.getElementById('inspection-comments')?.textContent).toBe('General comments');
     expect(screen.queryByRole('combobox', { name: /Site Operator present during Inspection/i })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
 

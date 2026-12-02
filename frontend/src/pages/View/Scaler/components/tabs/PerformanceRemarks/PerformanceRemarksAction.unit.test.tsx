@@ -79,7 +79,7 @@ describe('PerformanceRemarksAction — create mode', () => {
   it('cancels without saving', async () => {
     setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^(Back|Cancel)$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     expect(onCancel).toHaveBeenCalled();
     expect(apiMock.scalerPerformanceRemarks.createScalerPerformanceRemark).not.toHaveBeenCalled();

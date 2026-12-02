@@ -50,3 +50,18 @@
 }
 
 
+
+// Shared with the Edit page (it imports this file): the record-layout pieces of the MSD form.
+
+// The species table under its add row.
+.mark-site-designation-create__table {
+  margin-block-start: 1.5rem;
+}
+
+// The form's buttons under the last card, right-aligned as nr-cbr's page actions.
+.mark-site-designation-create__actions.form-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+}

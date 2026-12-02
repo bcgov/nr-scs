@@ -7,7 +7,8 @@ import '@/config/tests/setup-env';
 import type { AuthContextType } from '@/context/auth/AuthContext';
 import * as authModule from '@/context/auth/useAuth';
 
-import CheckScaleEditPage from './index';
+// The edit route renders the view with its edit in place open; the form is the view's.
+import CheckScaleEditPage from '@/pages/Edit/CheckScale';
 
 const mockNavigate = vi.fn();
 const mockGetStaticLov = vi.fn();
@@ -76,7 +77,7 @@ const loadedRecord = {
   checkScalerLicenceNo: 'L200',
 };
 
-describe('CheckScaleEditPage', () => {
+describe('Check Scale edit in place (through the edit route)', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
   const authContextValue = (): AuthContextType => ({
@@ -121,13 +122,13 @@ describe('CheckScaleEditPage', () => {
     expect(await screen.findByDisplayValue('original comment')).toBeInTheDocument();
   });
 
-  it('saves edits via PUT and navigates to the view page', async () => {
+  it('saves edits via PUT and returns to the view', async () => {
     renderPage();
 
     const comment = await screen.findByDisplayValue('original comment');
     fireEvent.change(comment, { target: { value: 'updated comment' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][0]).toBe('5');
@@ -140,8 +141,11 @@ describe('CheckScaleEditPage', () => {
       checkScaleNetValue: 99,
     });
     await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith('/check-scales/view/5'),
+      expect(mockNavigate).toHaveBeenCalledWith('/check-scales/view/5', expect.objectContaining({ replace: true })),
     );
+    // The record is refetched so the view shows the saved values.
+    await waitFor(() => expect(mockGetCheckScale).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('check-scale-edit-form')).not.toBeInTheDocument();
   });
 
   it('shows the not-found error when the record cannot be loaded', async () => {

@@ -91,7 +91,7 @@ When('I reset the scaler risk assessment search', async ({ scalerRiskAssessmentS
 // A UI-triggered read (the search fires async after the click), so use a web-first assertion with a
 // generous timeout rather than a single-shot read.
 Then('the scaler risk assessment results should show {int} records', async ({ scalerRiskAssessmentSearchPage }, count) => {
-  await expect(scalerRiskAssessmentSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 30000 });
+  await expect(scalerRiskAssessmentSearchPage.resultsTotal).toHaveText(`Scaler Risk Assessments — ${count} match${count === 1 ? '' : 'es'}`, { timeout: 30000 });
 });
 
 Then('the scaler risk assessment results should list assessment {string}', async ({ scalerRiskAssessmentSearchPage }, id) => {
@@ -99,16 +99,16 @@ Then('the scaler risk assessment results should list assessment {string}', async
 });
 
 // Rows RENDERED on the current page (the page slices client-side at 10/page). Distinct from the
-// "Result List: N records" total, which reports the full match count across all pages. `toHaveCount`
+// "Scaler Risk Assessments — N matches" total, which reports the full match count across all pages. `toHaveCount`
 // is web-first (retries), so it settles after the async search resolves and the page re-renders.
 Then('the scaler risk assessment results should show {int} rows on the current page', async ({ scalerRiskAssessmentSearchPage }, count) => {
   await expect(scalerRiskAssessmentSearchPage.resultRows).toHaveCount(count, { timeout: 30000 });
 });
 
 Then('the scaler risk assessment results should not be empty', async ({ scalerRiskAssessmentSearchPage }) => {
-  // Blank submit = browse all: a "Result List: N records" count renders (proves the unfiltered query ran
+  // Blank submit = browse all: a "Scaler Risk Assessments — N matches" count renders (proves the unfiltered query ran
   // and returned rows), without pinning the exact browse-all total (which grows with the extract).
-  await expect(scalerRiskAssessmentSearchPage.resultsTotal).toContainText('records', { timeout: 30000 });
+  await expect(scalerRiskAssessmentSearchPage.resultsTotal).toContainText('match', { timeout: 30000 });
 });
 
 Then('the scaler risk assessment search should show no results', async ({ scalerRiskAssessmentSearchPage }) => {
@@ -176,7 +176,7 @@ Then(
 );
 
 Then('the scaler risk assessment results should be empty', async ({ scalerRiskAssessmentSearchPage }) => {
-  // After Reset the page returns to its initial "Nothing to show yet!" state — no "Result List" total.
+  // After Clear the page returns to its initial state: no results at all until the next search.
   await expect(scalerRiskAssessmentSearchPage.resultsTotal).toHaveCount(0);
 });
 

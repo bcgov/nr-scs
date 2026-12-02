@@ -67,6 +67,15 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
 - Service calls are centralized in `frontend/src/services/`; `frontend/src/services/APIs.ts` derives the API base path from `frontend/src/utils/appBasePath.ts` (`/api` in Vite dev mode, context-relative in bundled mode).
 - Preserve the offline/PWA request flow in `frontend/src/config/pwa/` rather than bypassing it for cached or queued requests.
 - Reports are a full-stack pattern: pages build payloads, call a service, then preview a Blob or queue email; see `frontend/src/pages/Reports/ScalerRegister/index.tsx`, `frontend/src/services/reports.service.ts`, and `backend/src/main/java/.../service/ReportService.java`.
+- Pages follow nr-cbr's layouts. The page-level classes are in `styles/_cbr-layout.scss`: `record-page__tabs` / `record-page__pane` for the grey pane, `criteria-grid` / `criteria-actions` for search and report criteria, and `page-title-actions`. Record pages follow nr-cbr's Structure page; the Scaler record (`pages/View/Scaler`) is the example. Each has a "Scaler 1234"-style title with a breadcrumb, and icon tabs over the grey pane. Each section is a `components/core/RecordCard`: an icon and title, its Add/Edit action in the header as a tertiary button, then the content. Show fields as `ReadOnlyField`s in `record-card__fields` (four columns). Put tables in `record-card__table-scroll`, with row actions as ghost Edit / danger--ghost Delete. Show an empty list as a `record-card__empty` sentence. The shared `AuthorizationsTabShell` (`card`) and `RiskRatingTabView` (`cardIcon`) draw cards only when asked, so pages that haven't opted in keep the old flat panels.
+- Editing follows nr-cbr: edit in place, with no edit modal and no separate edit page.
+  - A card's header carries "Edit {card title}" (tertiary, small, Edit icon), hidden while editing.
+  - Clicking it turns the card's values into its form, in the same card: `.record-edit` (grey inputs, the card's grid).
+  - Under the fields, at the right: Cancel (tertiary, small) and Save changes (primary, small, "Saving…").
+  - Example: the Scaler record's Summary (`SummaryTab` and `ScalerEditForm`, `ScalerForm layout="inline"`).
+  - Old `/…/edit/:id` routes open the view with the editor open.
+  - Row edits in lists and delete confirmations stay dialogs.
+- Statuses show as chips: `components/core/StatusTag`, with colours from `utils/statusTag.ts`, keyed on the status as nr-cbr's `siteStatus`/`inspectionStatus` are. Valid/Active is green; Expired/Cancelled is red; Suspended is magenta; anything unknown is grey.
 - Runtime routing/base-path behavior is driven by `frontend/src/utils/appBasePath.ts`; the app is served from `/` in every zone, with API calls to `/api` (Vite's `BASE_URL` is the fallback).
 
 ### Frontend workflow

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import ScaleSiteInspectionEditPage from './index';
 const mockNavigate = vi.fn();
 const mockGetScaleSiteInspectionEdit = vi.fn();
 const mockUpdateScaleSiteInspection = vi.fn();
+const mockGetScaleSiteInspectionDetail = vi.fn();
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -33,12 +34,20 @@ vi.mock('@/services/APIs', () => ({
     scaleSiteInspections: {
       getScaleSiteInspectionEdit: (...args: unknown[]) => mockGetScaleSiteInspectionEdit(...args),
       updateScaleSiteInspection: (...args: unknown[]) => mockUpdateScaleSiteInspection(...args),
+      getScaleSiteInspectionDetail: (...args: unknown[]) => mockGetScaleSiteInspectionDetail(...args),
+      deleteScaleSiteInspection: vi.fn(),
     },
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -118,6 +127,15 @@ describe('ScaleSiteInspectionEditPage', () => {
     mockNavigate.mockReset();
     mockGetScaleSiteInspectionEdit.mockReset();
     mockUpdateScaleSiteInspection.mockReset();
+    mockGetScaleSiteInspectionDetail.mockReset();
+    // The edit route renders the inspection's view with the edit open, so the view's read loads too.
+    mockGetScaleSiteInspectionDetail.mockResolvedValue({
+      inspectionId: 12345,
+      inspectionTypeDescription: 'Compliance',
+      scaleSiteIdNmbr: 'SITE001',
+      siteName: 'MAIN YARD',
+      questionResponses: [],
+    });
     mockUseAuth.mockReturnValue(createAuthContextValue());
 
     mockGetScaleSiteInspectionEdit.mockResolvedValue({
@@ -173,7 +191,7 @@ describe('ScaleSiteInspectionEditPage', () => {
     expect(screen.getByLabelText(/Inspector #/i)).toBeTruthy();
     expect(screen.getByDisplayValue('General comments')).toBeTruthy();
     expect(screen.getByText(/Was the scale head sealed\?/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save Record' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
   it('keeps the page in a loading state while the edit payload is still pending', async () => {
@@ -271,7 +289,7 @@ describe('ScaleSiteInspectionEditPage', () => {
 
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Please fix the highlighted fields')).toBeTruthy();
     expect(screen.getAllByText(/Inspector # is required\./i)).toHaveLength(2);
@@ -294,7 +312,7 @@ describe('ScaleSiteInspectionEditPage', () => {
       target: { value: 'N' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findAllByText(/Due Date is required when follow-up is required\./i)).toHaveLength(2);
     expect(screen.getByLabelText(/Due Date/i).getAttribute('aria-invalid')).toBe('true');
@@ -307,7 +325,7 @@ describe('ScaleSiteInspectionEditPage', () => {
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: 'A1B2C3D4-E5F6-7890-1234-56789ABCDEF0' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockUpdateScaleSiteInspection).toHaveBeenCalledWith(
@@ -334,7 +352,9 @@ describe('ScaleSiteInspectionEditPage', () => {
     });
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345');
+      expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345', {
+        replace: true,
+      });
     });
   });
 
@@ -344,20 +364,23 @@ describe('ScaleSiteInspectionEditPage', () => {
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: 'not-a-guid' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     // Rendered both inline (TextInput invalidText) and in the validation banner, so match all.
     expect((await screen.findAllByText('Inspector must be a valid user GUID.')).length).toBeGreaterThan(0);
     expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
   });
 
-  it('navigates back to the contextual inspection detail path when the return scale site query param is present', async () => {
+  it('Cancel leaves the edit for the inspection view without saving', async () => {
     renderPage('/scale-sites/SITE001/inspections/edit/12345');
 
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    fireEvent.click(backButton);
+    const form = await screen.findByTestId('inspection-edit-form');
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345');
+    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345', {
+      replace: true,
+    });
+    expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
   });
 
   it('preserves the return scale site query param after save', async () => {
@@ -366,10 +389,12 @@ describe('ScaleSiteInspectionEditPage', () => {
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: 'A1B2C3D4-E5F6-7890-1234-56789ABCDEF0' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345');
+      expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345', {
+        replace: true,
+      });
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Reset as ResetIcon } from '@carbon/icons-react';
+import { Certificate, Reset as ResetIcon } from '@carbon/icons-react';
 import {
   Column,
   Form,
@@ -20,6 +20,7 @@ import ScaleSitesSection from '@/components/Form/ScaleSitesSection';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSelectedScaleSites } from '@/pages/authorizations/useSelectedScaleSites';
 import {
@@ -305,248 +306,243 @@ const ScalerAuthorizationCreatePage: FC = () => {
 
   return (
     <>
-    <Grid className="report-grid">
+    {/* Laid out as nr-cbr's Add Site: the title with Back / Reset / Save beside it, the form's sections
+        as cards on a grey pane, grey inputs on the white cards. */}
+    <Grid fullWidth className="default-grid scaler-authorization-create">
+      <PageTitle title="Scaler Authorization - Create">
+        <div className="page-title-actions">
+          <Button kind="secondary" onClick={() => navigate('/dashboard')}>
+            Back
+          </Button>
+          <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon}>
+            Reset
+          </Button>
+          {showConditions ? (
+            <Button kind="primary" onClick={onSaveRecord} disabled={isSubmitting}>
+              Save Record
+            </Button>
+          ) : (
+            <Button kind="primary" onClick={onAddConditions} disabled={isSubmitting}>
+              Add Conditions
+            </Button>
+          )}
+        </div>
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Scaler Authorization - Create" />
-
         <Form onSubmit={(e) => e.preventDefault()} className="scaler-authorization-create-form scs__form">
           <fieldset disabled={isSubmitting} className="scaler-authorization-create__fieldset">
-          {/* summary notification removed per UX request */}
-          {formError ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Please fix the errors below."
-              subtitle={formError}
-              style={{ marginBottom: '24px' }}
-            />
-          ) : null}
-
-          <h4 className="scs__form__section-title">Scaler Authorization</h4>
-
-          <Grid className="scs__form__grid">
-            <Column lg={8} md={8} sm={4}>
-              <TextInput
-                id="authorization-number"
-                value={authorizationNumber}
-                onChange={() => undefined}
-                labelText="Authorization #"
-                disabled
-              />
-            </Column>
-
-            <Column lg={8} md={8} sm={4}>
-              <FormLabel style={{ marginBottom: '8px' }}>
-                {requiredLabel('Authorized Scaler Licence #', 'scaler-authorization-create__required')}
-              </FormLabel>
-              <div className="scs__input-search-row">
-                <TextInput
-                  id="authorized-scaler-licence"
-                  value={scalerLicenceNo}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                    setScalerLicenceNo(e.target.value);
-                    clearFieldError('scalerLicenceNo');
-                  }}
-                  labelText=""
-                  hideLabel
-                  maxLength={8}
-                  invalid={showError('scalerLicenceNo')}
-                  invalidText={fieldErrors.scalerLicenceNo}
+            <div className="record-page__pane">
+              {/* summary notification removed per UX request */}
+              {formError ? (
+                <InlineNotification
+                  kind="error"
+                  lowContrast
+                  title="Please fix the errors below."
+                  subtitle={formError}
                 />
-                <Button kind="secondary" className="scs__input-search-button cds--btn--field" buttonLabel="Search" onClick={onSearchScaler}>
-                  Search
-                </Button>
-              </div>
-            </Column>
+              ) : null}
 
-            <Column lg={8} md={8} sm={4}>
-              <DateInput
-                id="effective-date"
-                value={effectiveDate}
-                onChange={(v: string) => {
-                  setEffectiveDate(v);
-                  clearFieldError('effectiveDate');
-                  clearFieldError('expiryDate');
-                }}
-                placeholder="YYYY-MM-DD"
-                ariaLabel="Effective Date"
-                labelText={requiredLabel('Effective Date', 'scaler-authorization-create__required')}
-                hideLabel={false}
-                invalid={Boolean(fieldErrors.effectiveDate)}
-                invalidText={fieldErrors.effectiveDate}
-              />
-              
-            </Column>
+              <RecordCard title="Scaler Authorization" icon={Certificate} testId="scaler-authorization-form">
+                <div className="criteria-grid">
+                  <div>
+                    <TextInput
+                      id="authorization-number"
+                      value={authorizationNumber}
+                      onChange={() => undefined}
+                      labelText="Authorization #"
+                      disabled
+                    />
+                  </div>
 
-            <Column lg={8} md={8} sm={4}>
-              <DateInput
-                id="expiry-date"
-                value={expiryDate}
-                onChange={(v: string) => {
-                  setExpiryDate(v);
-                  clearFieldError('expiryDate');
-                  clearFieldError('effectiveDate');
-                }}
-                placeholder="YYYY-MM-DD"
-                ariaLabel="Expiry Date"
-                labelText={requiredLabel('Expiry Date', 'scaler-authorization-create__required')}
-                hideLabel={false}
-                invalid={Boolean(fieldErrors.expiryDate)}
-                invalidText={fieldErrors.expiryDate}
-              />
-              
-            </Column>
+                  <div>
+                    <FormLabel style={{ marginBottom: '8px' }}>
+                      {requiredLabel('Authorized Scaler Licence #', 'scaler-authorization-create__required')}
+                    </FormLabel>
+                    <div className="scs__input-search-row">
+                      <TextInput
+                        id="authorized-scaler-licence"
+                        value={scalerLicenceNo}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                          setScalerLicenceNo(e.target.value);
+                          clearFieldError('scalerLicenceNo');
+                        }}
+                        labelText=""
+                        hideLabel
+                        maxLength={8}
+                        invalid={showError('scalerLicenceNo')}
+                        invalidText={fieldErrors.scalerLicenceNo}
+                      />
+                      <Button kind="secondary" className="scs__input-search-button cds--btn--field" buttonLabel="Search" onClick={onSearchScaler}>
+                        Search
+                      </Button>
+                    </div>
+                  </div>
 
-            <Column lg={8} md={8} sm={4}>
-              <DistrictSelect
-                value={regDist}
-                onChange={(v) => {
-                  setRegDist(v);
-                  clearFieldError('regDist');
-                }}
-                hideLabel={false}
-                labelText={requiredLabel('Reg / Dist', 'scaler-authorization-create__required')}
-                invalid={showError('regDist')}
-                invalidText={fieldErrors.regDist}
-              />
-            </Column>
+                  <div>
+                    <DateInput
+                      id="effective-date"
+                      value={effectiveDate}
+                      onChange={(v: string) => {
+                        setEffectiveDate(v);
+                        clearFieldError('effectiveDate');
+                        clearFieldError('expiryDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Effective Date"
+                      labelText={requiredLabel('Effective Date', 'scaler-authorization-create__required')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.effectiveDate)}
+                      invalidText={fieldErrors.effectiveDate}
+                    />
+                  </div>
 
-            <Column lg={8} md={8} sm={4}>
-              <Select
-                id="district-wide"
-                value={districtWideInd}
-                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                  setDistrictWideInd(e.target.value as '' | 'Y' | 'N');
-                  clearFieldError('districtWideInd');
-                  if (e?.target?.value === 'Y') {
-                    setScaleSitesError(null);
-                    setFieldErrors((p) => {
-                      const q = { ...p };
-                      delete q.scaleSites;
-                      return q;
-                    });
-                  }
-                }}
-                labelText={requiredLabel('District Wide?', 'scaler-authorization-create__required')}
-                invalid={showError('districtWideInd')}
-                invalidText={fieldErrors.districtWideInd}
-              >
-                <SelectItem value="" text="" />
-                <SelectItem value="Y" text="Yes" />
-                <SelectItem value="N" text="No" />
-              </Select>
-            </Column>
-          </Grid>
+                  <div>
+                    <DateInput
+                      id="expiry-date"
+                      value={expiryDate}
+                      onChange={(v: string) => {
+                        setExpiryDate(v);
+                        clearFieldError('expiryDate');
+                        clearFieldError('effectiveDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Expiry Date"
+                      labelText={requiredLabel('Expiry Date', 'scaler-authorization-create__required')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.expiryDate)}
+                      invalidText={fieldErrors.expiryDate}
+                    />
+                  </div>
 
-          <div className="scs__form__divider" />
+                  <div>
+                    <DistrictSelect
+                      value={regDist}
+                      onChange={(v) => {
+                        setRegDist(v);
+                        clearFieldError('regDist');
+                      }}
+                      hideLabel={false}
+                      labelText={requiredLabel('Reg / Dist', 'scaler-authorization-create__required')}
+                      invalid={showError('regDist')}
+                      invalidText={fieldErrors.regDist}
+                    />
+                  </div>
 
-          {showConditions ? (
-            <>
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <ActiveMultiSelect<StaticLov>
-                    id="job-functions"
-                    items={jobFunctionOptions}
-                    itemToString={(item) => (item?.description ? String(item.description) : '')}
-                    titleText={requiredLabel('Job Functions', 'scaler-authorization-create__required')}
-                    selectedItems={selectedJobFunctions}
-                    onChange={(event) => {
-                      setSelectedJobFunctions(event.selectedItems ?? []);
-                      clearFieldError('jobFunctions');
-                    }}
-                    invalid={Boolean(fieldErrors.jobFunctions)}
-                    invalidText={fieldErrors.jobFunctions}
-                    disabled={isSubmitting}
+                  <div>
+                    <Select
+                      id="district-wide"
+                      value={districtWideInd}
+                      onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                        setDistrictWideInd(e.target.value as '' | 'Y' | 'N');
+                        clearFieldError('districtWideInd');
+                        if (e?.target?.value === 'Y') {
+                          setScaleSitesError(null);
+                          setFieldErrors((p) => {
+                            const q = { ...p };
+                            delete q.scaleSites;
+                            return q;
+                          });
+                        }
+                      }}
+                      labelText={requiredLabel('District Wide?', 'scaler-authorization-create__required')}
+                      invalid={showError('districtWideInd')}
+                      invalidText={fieldErrors.districtWideInd}
+                    >
+                      <SelectItem value="" text="" />
+                      <SelectItem value="Y" text="Yes" />
+                      <SelectItem value="N" text="No" />
+                    </Select>
+                  </div>
+
+                  {showConditions ? (
+                    <>
+                      <div className="criteria-grid__wide">
+                        <ActiveMultiSelect<StaticLov>
+                          id="job-functions"
+                          items={jobFunctionOptions}
+                          itemToString={(item) => (item?.description ? String(item.description) : '')}
+                          titleText={requiredLabel('Job Functions', 'scaler-authorization-create__required')}
+                          selectedItems={selectedJobFunctions}
+                          onChange={(event) => {
+                            setSelectedJobFunctions(event.selectedItems ?? []);
+                            clearFieldError('jobFunctions');
+                          }}
+                          invalid={Boolean(fieldErrors.jobFunctions)}
+                          invalidText={fieldErrors.jobFunctions}
+                          disabled={isSubmitting}
+                        />
+                      </div>
+
+                      <div className="criteria-grid__wide">
+                        <ActiveMultiSelect<StaticLov>
+                          id="sfp-products"
+                          items={authForestProducts}
+                          itemToString={(item) => (item?.description ? String(item.description) : '')}
+                          titleText={
+                            (selectedJobFunctions ?? []).some((j) => String(j?.code ?? '') === 'S')
+                              ? requiredLabel('Special Forest Products', 'scaler-authorization-create__required')
+                              : 'Special Forest Products'
+                          }
+                          selectedItems={selectedForestProducts}
+                          onChange={(event) => {
+                            setSelectedForestProducts(event.selectedItems ?? []);
+                            clearFieldError('sfpProducts');
+                          }}
+                          invalid={Boolean(fieldErrors.sfpProducts)}
+                          invalidText={fieldErrors.sfpProducts}
+                          disabled={isSubmitting}
+                        />
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </RecordCard>
+
+              {showConditions ? (
+                <>
+                  {districtWideInd === 'Y' ? null : (
+                    <ScaleSitesSection
+                      asCard
+                      districtWideInd={districtWideInd}
+                      scaleSiteInput={scaleSiteInput}
+                      onScaleSiteInputChange={(value) => {
+                        setScaleSiteInput(value);
+                        setScaleSitesError(null);
+                        clearFieldError('scaleSites');
+                      }}
+                      scaleSites={scaleSites}
+                      onAddScaleSite={onAddScaleSite}
+                      onOpenSearch={() => setScaleSiteModalOpen(true)}
+                      onRemoveScaleSite={onRemoveScaleSite}
+                      addDisabled={isSubmitting || !scaleSiteInput.trim()}
+                      searchDisabled={isSubmitting}
+                      labelText={requiredLabel('Site #', 'scaler-authorization-create__required')}
+                      invalid={showError('scaleSites') || Boolean(scaleSitesError)}
+                      invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
+                      sectionError={scaleSitesError}
+                    />
+                  )}
+                  <ScaleSiteSearchModal
+                    open={scaleSiteModalOpen}
+                    onRequestClose={() => setScaleSiteModalOpen(false)}
+                    onScaleSiteSelect={handleScaleSiteSelect}
                   />
-                    
-                </Column>
 
-                <Column lg={8} md={8} sm={4}>
-                  <ActiveMultiSelect<StaticLov>
-                    id="sfp-products"
-                    items={authForestProducts}
-                    itemToString={(item) => (item?.description ? String(item.description) : '')}
-                    titleText={
-                      (selectedJobFunctions ?? []).some((j) => String(j?.code ?? '') === 'S')
-                        ? requiredLabel('Special Forest Products', 'scaler-authorization-create__required')
-                        : 'Special Forest Products'
-                    }
-                    selectedItems={selectedForestProducts}
-                    onChange={(event) => {
-                      setSelectedForestProducts(event.selectedItems ?? []);
-                      clearFieldError('sfpProducts');
-                    }}
-                    invalid={Boolean(fieldErrors.sfpProducts)}
-                    invalidText={fieldErrors.sfpProducts}
+                  <AuthorizationConditionsSection
+                    asCard
+                    conditionClassCode="SCA"
+                    templateFilterField="SCA"
+                    conditions={conditions}
+                    setConditions={setConditions}
                     disabled={isSubmitting}
+                    conditionLinkPath="/maintenance/conditions"
+                    searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+                    getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
                   />
-                  
-                </Column>
-              </Grid>
-
-              
-
-              {districtWideInd === 'Y' ? null : (
-                <ScaleSitesSection
-                  districtWideInd={districtWideInd}
-                  scaleSiteInput={scaleSiteInput}
-                  onScaleSiteInputChange={(value) => {
-                    setScaleSiteInput(value);
-                    setScaleSitesError(null);
-                    clearFieldError('scaleSites');
-                  }}
-                  scaleSites={scaleSites}
-                  onAddScaleSite={onAddScaleSite}
-                  onOpenSearch={() => setScaleSiteModalOpen(true)}
-                  onRemoveScaleSite={onRemoveScaleSite}
-                  addDisabled={isSubmitting || !scaleSiteInput.trim()}
-                  searchDisabled={isSubmitting}
-                  labelText={requiredLabel('Site #', 'scaler-authorization-create__required')}
-                  invalid={showError('scaleSites') || Boolean(scaleSitesError)}
-                  invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
-                  sectionError={scaleSitesError}
-                />
-              )}
-              <ScaleSiteSearchModal
-                open={scaleSiteModalOpen}
-                onRequestClose={() => setScaleSiteModalOpen(false)}
-                onScaleSiteSelect={handleScaleSiteSelect}
-              />
-
-              <div className="scs__form__divider" />
-              <AuthorizationConditionsSection
-                conditionClassCode="SCA"
-                templateFilterField="SCA"
-                conditions={conditions}
-                setConditions={setConditions}
-                disabled={isSubmitting}
-                conditionLinkPath="/maintenance/conditions"
-                searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-                getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-              />
-              <div className="scs__form__divider" />
-            </>
-          ) : null}
-
+                </>
+              ) : null}
+            </div>
           </fieldset>
-
-          <div className="form-actions">
-            <Button kind="secondary" onClick={() => navigate('/dashboard')} className="action-btn">
-              Back
-            </Button>
-            <Button kind="secondary" onClick={onReset} className="action-btn" renderIcon={ResetIcon}>
-              Reset
-            </Button>
-            {showConditions ? (
-              <Button kind="primary" onClick={onSaveRecord} className="action-btn" disabled={isSubmitting}>
-                Save Record
-              </Button>
-            ) : (
-              <Button kind="primary" onClick={onAddConditions} className="action-btn" disabled={isSubmitting}>
-                Add Conditions
-              </Button>
-            )}
-          </div>
         </Form>
       </Column>
     </Grid>

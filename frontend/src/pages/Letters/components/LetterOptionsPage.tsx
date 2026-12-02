@@ -1,4 +1,4 @@
-import { Column, Grid, InlineNotification, Select, SelectItem, TextArea } from '@carbon/react';
+import { InlineNotification, Select, SelectItem, TextArea } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import RegDistSelect from '@/components/core/RegDistSelect';
@@ -259,8 +259,8 @@ const LetterOptionsPage: FC<Props> = ({
       showParametersHeading
       parametersHeading="Letter Options"
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
+      <div className="criteria-grid">
+        <div>
           <RegDistSelect
             value={regDist}
             onChange={setRegDist}
@@ -270,9 +270,9 @@ const LetterOptionsPage: FC<Props> = ({
             disabled={isLoading}
             districtsOnly={true}
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <Select
             id="signature-blocks-select"
             labelText="Select Letter Signature"
@@ -290,9 +290,9 @@ const LetterOptionsPage: FC<Props> = ({
               />
             ))}
           </Select>
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextArea
             id="cc-field"
             labelText="CC Text"
@@ -301,10 +301,10 @@ const LetterOptionsPage: FC<Props> = ({
             onChange={(e) => setCcField(e.target.value)}
             disabled={isLoading}
           />
-        </Column>
+        </div>
 
         {showSignatureBlockToggle && (
-          <Column lg={8} md={8} sm={4}>
+          <div>
             <Select
               id="show-signature-block-select"
               labelText={signatureLabel}
@@ -315,11 +315,11 @@ const LetterOptionsPage: FC<Props> = ({
               <SelectItem value="Y" text="Yes" />
               <SelectItem value="N" text="No" />
             </Select>
-          </Column>
+          </div>
         )}
 
-        <Column lg={16} md={8} sm={4}>
-          {signatureBlocksError ? (
+        {signatureBlocksError ? (
+          <div style={{ gridColumn: '1 / -1' }}>
             <InlineNotification
               kind="error"
               title="Unable to load signature blocks"
@@ -327,12 +327,14 @@ const LetterOptionsPage: FC<Props> = ({
               lowContrast
               hideCloseButton
             />
-          ) : null}
-          {!signatureBlocksError && regDist && signatureBlocks.length === 0 ? (
+          </div>
+        ) : null}
+        {!signatureBlocksError && regDist && signatureBlocks.length === 0 ? (
+          <div style={{ gridColumn: '1 / -1' }}>
             <InlineNotification kind="warning" title="No signature blocks" subtitle="No signature blocks found for this Reg / Dist." lowContrast />
-          ) : null}
-        </Column>
-      </Grid>
+          </div>
+        ) : null}
+      </div>
       <div className="scs__form__divider" />
     </ReportPage>
   );

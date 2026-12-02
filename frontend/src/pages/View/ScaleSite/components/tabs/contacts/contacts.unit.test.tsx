@@ -31,7 +31,7 @@ const contact = (overrides: Partial<ScaleSiteContact> = {}): ScaleSiteContact =>
 
 const onClose = vi.fn();
 const onSelect = vi.fn();
-const onEdit = vi.fn();
+const onDone = vi.fn();
 
 beforeEach(() => {
   resetApiMock();
@@ -40,7 +40,7 @@ beforeEach(() => {
   apiMock.scaleSiteContacts.getScaleSiteContact.mockResolvedValue(contact());
   onClose.mockClear();
   onSelect.mockClear();
-  onEdit.mockClear();
+  onDone.mockClear();
 });
 
 describe('ContactSearchModal', () => {
@@ -118,10 +118,11 @@ describe('ContactsCreate', () => {
     );
   });
 
-  it('closes without saving from Back', async () => {
+  it('closes without saving from Cancel, beside Save changes', async () => {
     setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     expect(onClose).toHaveBeenCalled();
     expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled();
@@ -131,15 +132,13 @@ describe('ContactsCreate', () => {
 describe('ContactsEdit', () => {
   const setup = (overrides: Partial<ScaleSiteContact> = {}) =>
     renderWithProviders(
-      <ContactsEdit scaleSiteIdNmbr={SITE} contact={contact(overrides)} onClose={onClose} />,
+      <ContactsEdit scaleSiteIdNmbr={SITE} contact={contact(overrides)} onDone={onDone} />,
     );
 
-  it('renders the contact it re-fetched by id', async () => {
+  it('renders the contact it was handed, in the in-card form', async () => {
     const { container } = setup();
 
-    await waitFor(() =>
-      expect(apiMock.scaleSiteContacts.getScaleSiteContact).toHaveBeenCalled(),
-    );
+    expect(screen.getByTestId('scale-site-contact-edit-form')).toBeTruthy();
     // The role sits in an input, so it is a value rather than text content.
     await waitFor(() => {
       const values = Array.from(container.querySelectorAll('input,textarea')).map(
@@ -161,12 +160,12 @@ describe('ContactsEdit', () => {
     expect(container.textContent ?? '').not.toBe('');
   });
 
-  it('closes without saving from Back', async () => {
+  it('ends the edit without saving from Cancel', async () => {
     setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Back$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Cancel$/i }));
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalled();
     expect(apiMock.scaleSiteContacts.updateScaleSiteContact).not.toHaveBeenCalled();
   });
 });
@@ -174,12 +173,7 @@ describe('ContactsEdit', () => {
 describe('ContactsView', () => {
   const setup = (overrides: Partial<ScaleSiteContact> = {}) =>
     renderWithProviders(
-      <ContactsView
-        scaleSiteIdNmbr={SITE}
-        contact={contact(overrides)}
-        onClose={onClose}
-        onEdit={onEdit}
-      />,
+      <ContactsView scaleSiteIdNmbr={SITE} contact={contact(overrides)} onClose={onClose} />,
     );
 
   it('shows the contact details read-only', async () => {
@@ -194,12 +188,30 @@ describe('ContactsView', () => {
     });
   });
 
-  it('hands the contact back when Edit is chosen', async () => {
+  it('edits the Site Contact card in place from Edit Site Contact; Cancel returns to its values', async () => {
     setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Site Contact' }));
 
-    expect(onEdit).toHaveBeenCalled();
+    expect(screen.getByTestId('scale-site-contact-edit-form')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Site Contact' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+
+    expect(screen.queryByTestId('scale-site-contact-edit-form')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Site Contact' })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(apiMock.scaleSiteContacts.updateScaleSiteContact).not.toHaveBeenCalled();
+  });
+
+  it('opens with the Site Contact card in edit when asked (a row Edit)', async () => {
+    renderWithProviders(
+      <ContactsView scaleSiteIdNmbr={SITE} contact={contact()} onClose={onClose} initialEditing />,
+    );
+
+    expect(await screen.findByTestId('scale-site-contact-edit-form')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
   it('renders a contact with no expiry date', () => {
@@ -278,7 +290,7 @@ describe('ContactSearchModal — searching and selecting', () => {
 
 describe('ContactsEdit — saving', () => {
   const setupEdit = () =>
-    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onClose={onClose} />);
+    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onDone={onDone} />);
   const loadedForm = async (container: HTMLElement) =>
     waitFor(() => {
       const values = Array.from(container.querySelectorAll('input,textarea')).map((el) => (el as HTMLInputElement).value);
@@ -294,6 +306,7 @@ describe('ContactsEdit — saving', () => {
 
     await waitFor(() => expect(apiMock.scaleSiteContacts.updateScaleSiteContact).toHaveBeenCalled());
     expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
   it('reports a refused update and keeps the form open', async () => {
@@ -304,6 +317,6 @@ describe('ContactsEdit — saving', () => {
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(apiMock.scaleSiteContacts.updateScaleSiteContact).toHaveBeenCalled());
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

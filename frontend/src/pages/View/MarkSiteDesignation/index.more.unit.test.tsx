@@ -38,7 +38,7 @@ beforeEach(() => {
 
 const renderPage = (id = '5') => renderWithProviders(<ViewMarkSiteDesignation />, { route: `/?haulingMarkAuthorizationId=${id}` });
 const loaded = (container: HTMLElement) =>
-  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
 
 describe('View Mark Site Designation — more', () => {
   it('refuses an id that is not a number', async () => {

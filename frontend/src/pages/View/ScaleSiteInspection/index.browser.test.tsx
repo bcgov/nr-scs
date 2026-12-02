@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,8 @@ import ScaleSiteInspectionViewPage from './index';
 const mockNavigate = vi.fn();
 const mockGetScaleSiteInspectionDetail = vi.fn();
 const mockDeleteScaleSiteInspection = vi.fn();
+const mockGetScaleSiteInspectionEdit = vi.fn();
+const mockUpdateScaleSiteInspection = vi.fn();
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -33,12 +35,20 @@ vi.mock('@/services/APIs', () => ({
     scaleSiteInspections: {
       getScaleSiteInspectionDetail: (...args: unknown[]) => mockGetScaleSiteInspectionDetail(...args),
       deleteScaleSiteInspection: (...args: unknown[]) => mockDeleteScaleSiteInspection(...args),
+      getScaleSiteInspectionEdit: (...args: unknown[]) => mockGetScaleSiteInspectionEdit(...args),
+      updateScaleSiteInspection: (...args: unknown[]) => mockUpdateScaleSiteInspection(...args),
     },
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 describe('ScaleSiteInspectionViewPage', () => {
@@ -90,6 +100,27 @@ describe('ScaleSiteInspectionViewPage', () => {
     mockGetScaleSiteInspectionDetail.mockReset();
     mockDeleteScaleSiteInspection.mockReset();
     mockDeleteScaleSiteInspection.mockResolvedValue(undefined);
+    mockGetScaleSiteInspectionEdit.mockReset();
+    mockUpdateScaleSiteInspection.mockReset();
+    mockGetScaleSiteInspectionEdit.mockResolvedValue({
+      inspectionId: 12345,
+      scaleSiteIdNmbr: 'SITE001',
+      siteName: 'MAIN YARD',
+      inspectionTypeDescription: 'Compliance',
+      inspectionDate: '2026-03-10',
+      inspector: 'F5E59074276C40558FF6A17CF1AB3EC2',
+      siteOperatorPresentInd: 'Y',
+      comments: 'General comments',
+      questionResponses: [
+        {
+          inspectionQuestionId: 1,
+          questionText: 'Was the scale head sealed?',
+          answerOptions: [{ code: 'Y', description: 'Yes' }],
+          inspectionAnswerCode: 'Y',
+          followUpRequiredInd: 'N',
+        },
+      ],
+    });
     mockUseAuth.mockReturnValue(createAuthContextValue());
 
     mockGetScaleSiteInspectionDetail.mockResolvedValue({
@@ -129,11 +160,12 @@ describe('ScaleSiteInspectionViewPage', () => {
 
     expect(await screen.findByText('Site Inspection - Compliance')).toBeTruthy();
     expect(screen.getByText('Inspection Report Details')).toBeTruthy();
-    expect((screen.getByLabelText('Scale Site Name') as HTMLInputElement).value).toBe('MAIN YARD');
-    expect((screen.getByLabelText('Scale Site Owner') as HTMLInputElement).value).toBe('ACME FOREST PRODUCTS LTD.');
-    expect((screen.getByLabelText('Site Operator present during Inspection') as HTMLInputElement).value).toBe('Yes');
-    expect((screen.getByLabelText('Inspection Date') as HTMLInputElement).value).toBe('2026-03-10');
-    expect((screen.getByLabelText('General Comments') as HTMLTextAreaElement).value).toBe('General comments');
+    // Label-over-value text (ReadOnlyField), each value under the id its read-only input carried.
+    expect(document.getElementById('inspection-scale-site-name')?.textContent).toBe('MAIN YARD');
+    expect(document.getElementById('inspection-scale-site-owner')?.textContent).toBe('ACME FOREST PRODUCTS LTD.');
+    expect(document.getElementById('site-operator-present')?.textContent).toBe('Yes');
+    expect(document.getElementById('inspection-date')?.textContent).toBe('2026-03-10');
+    expect(document.getElementById('inspection-comments')?.textContent).toBe('General comments');
     expect(screen.getByText('Questions')).toBeTruthy();
     expect(screen.getByText('Was the scale head sealed?')).toBeTruthy();
     expect(screen.getByText('Document follow-up')).toBeTruthy();
@@ -207,13 +239,18 @@ describe('ScaleSiteInspectionViewPage', () => {
     expect(await screen.findByText('Inspection Report Details')).toBeTruthy();
   });
 
-  it('navigates to the inspection edit page', async () => {
+  it('opens the edit in place from the report details card', async () => {
     renderPage();
 
-    const editButton = await screen.findByRole('button', { name: 'Edit Record' });
+    const editButton = await screen.findByRole('button', { name: 'Edit Inspection Report Details' });
     fireEvent.click(editButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/edit/12345');
+    expect(await screen.findByTestId('inspection-edit-form')).toBeTruthy();
+    expect(document.querySelector('select#site-operator-present')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Inspection Report Details' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(mockGetScaleSiteInspectionEdit).toHaveBeenCalledWith(12345, 'token');
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('navigates to the scale site compliance report for the inspection', async () => {
@@ -225,13 +262,37 @@ describe('ScaleSiteInspectionViewPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/reports/scale-site-compliance/12345');
   });
 
-  it('preserves the scale-site return context when navigating to edit', async () => {
-    renderPage('/scale-sites/SITE001/inspections/view/12345');
+  it('Save changes returns to the values with the saved record', async () => {
+    mockUpdateScaleSiteInspection.mockResolvedValue({
+      inspectionId: 12345,
+      inspectionTypeDescription: 'Compliance',
+      scaleSiteIdNmbr: 'SITE001',
+      comments: 'Updated comments',
+      questionResponses: [],
+    });
+    renderPage();
 
-    const editButton = await screen.findByRole('button', { name: 'Edit Record' });
-    fireEvent.click(editButton);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Inspection Report Details' }));
+    const form = await screen.findByTestId('inspection-edit-form');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/edit/12345');
+    await waitFor(() => expect(mockUpdateScaleSiteInspection).toHaveBeenCalledWith(12345, expect.anything(), 'token'));
+    expect(await screen.findByText('Updated comments')).toBeTruthy();
+    expect(screen.queryByTestId('inspection-edit-form')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('Cancel returns to the values without saving', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Inspection Report Details' }));
+    const form = await screen.findByTestId('inspection-edit-form');
+    fireEvent.click(await within(form).findByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('button', { name: 'Edit Inspection Report Details' })).toBeTruthy();
+    expect(screen.queryByTestId('inspection-edit-form')).toBeNull();
+    expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('shows an empty-state message when the inspection id route param is invalid', async () => {

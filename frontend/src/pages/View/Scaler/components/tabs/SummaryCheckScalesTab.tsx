@@ -1,4 +1,5 @@
-import { SkeletonText } from '@carbon/react';
+import { ChartColumn } from '@carbon/icons-react';
+import { InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { type FC } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import SummaryCheckScaleListTable from '@/components/core/SummaryCheckScaleListTable';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCheckScaleTypeLov } from '@/hooks/useCheckScaleTypeLov';
@@ -49,80 +50,65 @@ const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     originalScalerLicenceNo: normalizedScalerLicenceNo,
   };
 
-  const renderAddAction = () => (
-    <div className="scs__view-tab-actions scs__view-tab-actions--top">
-      <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_CREATE}>
-        <Button
-          kind="primary"
-          type="button"
-          size="sm"
-          onClick={() => navigate('/summary-check-scales/create', { state: navState })}
-        >
-          Add Summary Check Scale
-        </Button>
-      </PermissionGate>
-    </div>
+  // In the card's header, as nr-cbr's "Add …" buttons.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_CREATE}>
+      <Button
+        kind="tertiary"
+        type="button"
+        size="sm"
+        onClick={() => navigate('/summary-check-scales/create', { state: navState })}
+      >
+        Add Summary Check Scale
+      </Button>
+    </PermissionGate>
   );
 
-  if (normalizedScalerLicenceNo.length === 0) {
-    return (
-      <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No summary check scales found"
-          description="No scaler licence number is available for this record."
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
-  if (tabQuery.isPending) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <SkeletonText paragraph lineCount={6} />
-      </div>
-    );
-  }
-
-  if (tabQuery.isError) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <EmptySection
-          icon="WarningFilled"
-          title="Could not load summary check scales"
-          description={
-            tabQuery.error?.message ??
-            'The summary check scales for this scaler could not be retrieved.'
-          }
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
   const summaryCheckScales = tabQuery.data?.summaryCheckScales ?? [];
+  const hasLicence = normalizedScalerLicenceNo.length > 0;
+  const loaded = hasLicence && !tabQuery.isPending && !tabQuery.isError;
 
   return (
     <div className="scs__tab-view__panel">
-      {renderAddAction()}
-      <h4 style={{ marginBottom: '1rem' }}>Summary Check Scales</h4>
-      {summaryCheckScales.length === 0 ? (
-        <EmptySection
-          icon="Information"
-          title="No summary check scales found"
-          description="This scaler does not have any summary check scales."
-          whiteLayer
-        />
-      ) : (
-        <SummaryCheckScaleListTable
-          rows={summaryCheckScales}
-          checkScaleTypeDescriptions={typeDescriptions}
-          drilldownState={navState}
-        />
-      )}
+      <RecordCard
+        title="Summary Check Scales"
+        icon={ChartColumn}
+        testId="scaler-section-summary-check-scales"
+        action={hasLicence ? addAction : undefined}
+      >
+        {!hasLicence ? (
+          <p className="record-card__empty">No scaler licence number is available for this record.</p>
+        ) : null}
+
+        {hasLicence && tabQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
+
+        {hasLicence && tabQuery.isError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load summary check scales"
+            subtitle={
+              tabQuery.error?.message ??
+              'The summary check scales for this scaler could not be retrieved.'
+            }
+          />
+        ) : null}
+
+        {loaded && summaryCheckScales.length === 0 ? (
+          <p className="record-card__empty">This scaler has no summary check scales.</p>
+        ) : null}
+
+        {loaded && summaryCheckScales.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <SummaryCheckScaleListTable
+              rows={summaryCheckScales}
+              checkScaleTypeDescriptions={typeDescriptions}
+              drilldownState={navState}
+            />
+          </div>
+        ) : null}
+      </RecordCard>
     </div>
   );
 };

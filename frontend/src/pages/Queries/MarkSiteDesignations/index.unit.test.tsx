@@ -28,7 +28,7 @@ describe('Queries — Mark Site Designations', () => {
 
     expect(controlById(container, 'timberMark')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Search$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
   });
 
   it('asks for a timber mark before searching', async () => {
@@ -36,10 +36,18 @@ describe('Queries — Mark Site Designations', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
 
-    expect(await screen.findByText('Please enter a timber mark.')).toBeInTheDocument();
+    expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
     expect(
       apiMock.markSiteDesignation.searchMarkSiteDesignationsByTimberMark,
     ).not.toHaveBeenCalled();
+  });
+
+  it('lays the page out as the other searches: title, Queries breadcrumb, no results before a search', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Mark Site Designation Search' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Queries' })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing to show yet!')).toBeNull();
   });
 
   it('searches for the timber mark carried in the URL', async () => {

@@ -35,15 +35,17 @@ export class MarkSiteDesignationSearchPage {
   constructor(page: Page) {
     this.page = page;
     this.timberMarkInput = page.locator('#timberMark');
-    // Only one Search / Reset button on this page (no embedded client-picker modal, unlike ScaleSiteSearch).
+    // Only one Search / Clear button on this page (no embedded client-picker modal, unlike ScaleSiteSearch).
+    // Laid out as Scaler Search / nr-cbr (2026-12-02): "Clear" rather than Reset.
     this.searchButton = page.getByRole('button', { name: 'Search' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    this.resetButton = page.getByRole('button', { name: 'Clear' });
     this.results = page.locator('.mark-site-designation-search-results');
     this.createMsdButton = page.getByRole('button', { name: 'Create MSD' });
     this.resultsTotal = this.results.locator('.table-resource__total');
     this.noResults = this.results.getByText('No results', { exact: true });
-    // The pre-search TableResource empty state (rendered until a search runs, and again after Reset).
-    this.initialEmptyState = this.results.getByText('Nothing to show yet!', { exact: true });
+    // The pre-search state: since the nr-cbr layout (2026-12-02) the results column is not rendered at all
+    // until a search runs, and again after Clear — so "no results column" is the initial state.
+    this.initialEmptyState = this.results;
     // The page-level "Search failed" InlineNotification (server-error branch).
     this.serverErrorBanner = page.locator('.mark-site-designation-notification');
     // No field-error locator here: nothing asserts one on this page, and the shared

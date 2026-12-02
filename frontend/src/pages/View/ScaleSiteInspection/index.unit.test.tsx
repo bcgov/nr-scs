@@ -78,12 +78,14 @@ describe('View Scale Site Inspection', () => {
     expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=inspections');
   });
 
-  it('opens the edit screen and the compliance report', async () => {
+  it('opens the edit in place and the compliance report', async () => {
+    apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(detail() as never);
     renderPage();
     await loaded();
 
-    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/SS-1/inspections/edit/7');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Inspection Report Details' }));
+    expect(await screen.findByTestId('inspection-edit-form')).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/ }));
     expect(navigate).toHaveBeenCalledWith('/reports/scale-site-compliance/7');

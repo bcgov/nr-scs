@@ -38,7 +38,7 @@ const DdnDdvTable: React.FC<Props> = ({
 }) => {
   return (
     <div style={{ marginTop: 12 }}>
-      <Table>
+      <Table size="md">
         <TableHead>
           <TableRow>
             <TableHeader scope="col" />

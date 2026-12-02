@@ -20,7 +20,7 @@ When('I click Add Risk Assessment', async ({ scaleSiteRiskRatingTabPage, scaleSi
   await scaleSiteRiskFormPage.expectOnCreateForm();
 });
 
-// ---- return-to-tab landing (shared by create-save, back-out and edit-save) ----
+// ---- return-to-tab landing (shared by create-save and back-out; edit-save returns to the view) ----
 // Takes the site id so the landing is asserted by URL: each scenario states WHICH site's tab it expects
 // to be on, rather than inferring "we're on a Risk Rating tab somewhere" from the Add button.
 Then(

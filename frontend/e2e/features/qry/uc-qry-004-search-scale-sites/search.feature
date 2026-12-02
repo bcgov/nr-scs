@@ -36,7 +36,8 @@ Feature: Search Scale Sites — Multi-Result Happy Path
     Given I am on the Scale Site Search page
     Then the scale site owner "Site Owner (Client / Loc)" field allows entering a client number
 
-  # New-app control (no legacy equivalent in these slices): Reset clears the form + results.
+  # New-app control (no legacy equivalent in these slices): Reset (the "Clear" button since the nr-cbr
+  # layout) clears the form + results.
   @S01 @p2
   Scenario: Reset clears the results after a scale site search
     Given I am on the Scale Site Search page

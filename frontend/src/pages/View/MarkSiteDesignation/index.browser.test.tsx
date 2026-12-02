@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,8 +29,14 @@ vi.mock('@/context/auth/useAuth', () => ({
   useAuth: vi.fn(),
 }));
 
+// The record's actions sit beside its title (PageTitle's children), so the stand-in keeps them.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('virtual:pwa-register', () => ({
@@ -111,8 +118,8 @@ describe('MarkSiteDesignationViewPage', () => {
       expect(mockGetMarkSiteDesignation).toHaveBeenCalledWith(12345, 'token');
     });
 
-    expect(await screen.findByDisplayValue('TM123')).toBeTruthy();
-    expect(screen.getByDisplayValue('00012345/00')).toBeTruthy();
+    expect(await screen.findByText('TM123')).toBeTruthy();
+    expect(screen.getByText('00012345/00')).toBeTruthy();
     expect(screen.getByText('MAIN YARD')).toBeTruthy();
     expect(screen.getByText('HEM')).toBeTruthy();
     expect(screen.getByText('65%')).toBeTruthy();
@@ -162,7 +169,7 @@ describe('MarkSiteDesignationViewPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Edit Record' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit MSD Authorization' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Create Letter' })).toBeTruthy();
     });
 
@@ -243,7 +250,7 @@ describe('MarkSiteDesignationViewPage', () => {
     // Wait for the record to render before asserting absence, so this cannot pass vacuously.
     await waitFor(() => expect(screen.getByText('Yes')).toBeTruthy());
 
-    expect(screen.queryByRole('button', { name: 'Edit Record' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit MSD Authorization' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create Letter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'View Letter' })).toBeNull();

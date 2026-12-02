@@ -2,8 +2,8 @@ import { When, Then, expect } from '../fixtures';
 
 /**
  * UC-SCA-002 — Update Scaler Authorization. Each scenario reuses the "a scaler authorization exists" seed
- * (view steps), opens the edit screen, and edits. Save (shared "I click Save Record") → PUT
- * /api/scaler-authorizations/{id}. Negatives PROVE no write (scalerAuthUpdateCalls === 0). The letter-lock
+ * (view steps), opens the view and its edit in place ("Edit Scaler Authorization"), and edits. Save
+ * ("Save changes" in the in-card form) → PUT /api/scaler-authorizations/{id}. Negatives PROVE no write (scalerAuthUpdateCalls === 0). The letter-lock
  * branch (S07) is deferred — no letterExists=true record obtainable (see defects.md). DOM lives in
  * pages/sca/ScalerAuthorizationEditPage.
  */
@@ -29,8 +29,13 @@ When('I set scaler auth District Wide to {string}', async ({ scalerAuthorization
   await scalerAuthorizationEditPage.setDistrictWide(districtWideFromWord(word));
 });
 
+When('I save the scaler authorization changes', async ({ scalerAuthorizationEditPage }) => {
+  await scalerAuthorizationEditPage.clickSave();
+});
+
+// There is no Reset in the edit in place: Cancel drops what was typed, Edit again re-seeds from the record.
 When('I reset the scaler authorization form', async ({ scalerAuthorizationEditPage }) => {
-  await scalerAuthorizationEditPage.clickReset();
+  await scalerAuthorizationEditPage.reset();
 });
 
 Then('the updated scaler authorization reads back expiry {string}', async ({ page, world }, value) => {

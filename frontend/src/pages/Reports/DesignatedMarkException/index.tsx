@@ -1,4 +1,3 @@
-import { Grid, Column } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -178,6 +177,7 @@ const DesignatedMarkExceptionPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Designated Marks Exception Report"
       subtitle="Description: This report lists all the non-designated timber marks that appear at scale sites by District, Region or the whole province."
       formClassName="designated-marks-exception-form"
@@ -192,76 +192,63 @@ const DesignatedMarkExceptionPage: FC = () => {
         showHeading: true,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={4} sm={4}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText="From Date"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+      <div className="criteria-grid">
+        <DateInput
+          id="from-date"
+          value={fromDate}
+          onChange={(v: string) => setFromDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Date"
+          labelText="From Date"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={4} sm={4}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText="To Date"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="to-date"
+          value={toDate}
+          onChange={(v: string) => setToDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Date"
+          labelText="To Date"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
 
-        <Column lg={8} md={4} sm={4}>
-          <RegDistSelect id="mark-reg-dist" value={markRegDist} onChange={setMarkRegDist} hideLabel={false} labelText="Mark Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+        <RegDistSelect id="mark-reg-dist" value={markRegDist} onChange={setMarkRegDist} hideLabel={false} labelText="Mark Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={4} sm={4}>
-          <MultiValueInput
-            id="designated-marks"
-            label="Marks"
-            values={marks}
-            onChange={setMarks}
-            placeholder="Enter a timber mark"
-            maxItems={6}
-            maxLength={MARK_SITE_MAX_LENGTH}
-            disabled={isLoading}
-            invalidValues={invalidMarks}
-            invalidText={marksInvalidText}
-          />
-        </Column>
+        <MultiValueInput
+          id="designated-marks"
+          label="Marks"
+          values={marks}
+          onChange={setMarks}
+          placeholder="Enter a timber mark"
+          maxItems={6}
+          maxLength={MARK_SITE_MAX_LENGTH}
+          disabled={isLoading}
+          invalidValues={invalidMarks}
+          invalidText={marksInvalidText}
+        />
 
-        <Column lg={8} md={4} sm={4}>
-          <RegDistSelect id="site-reg-dist" value={siteRegDist} onChange={setSiteRegDist} hideLabel={false} labelText="Scale Site Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+        <RegDistSelect id="site-reg-dist" value={siteRegDist} onChange={setSiteRegDist} hideLabel={false} labelText="Scale Site Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={4} sm={4}>
-          <MultiValueInput
-            id="designated-sites"
-            label="Scale Sites"
-            values={sites}
-            onChange={setSites}
-            placeholder="Enter a scale site #"
-            maxItems={6}
-            maxLength={MARK_SITE_MAX_LENGTH}
-            disabled={isLoading}
-            invalidValues={invalidSites}
-            invalidText={sitesInvalidText}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <MultiValueInput
+          id="designated-sites"
+          label="Scale Sites"
+          values={sites}
+          onChange={setSites}
+          placeholder="Enter a scale site #"
+          maxItems={6}
+          maxLength={MARK_SITE_MAX_LENGTH}
+          disabled={isLoading}
+          invalidValues={invalidSites}
+          invalidText={sitesInvalidText}
+        />
+      </div>
     </ReportPage>
   );
 };

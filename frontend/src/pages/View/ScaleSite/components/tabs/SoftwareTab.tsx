@@ -1,4 +1,6 @@
+import { Application } from '@carbon/icons-react';
 import {
+  InlineNotification,
   SkeletonText,
   Table,
   TableBody,
@@ -9,7 +11,7 @@ import {
 } from '@carbon/react';
 import { type FC } from 'react';
 
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import { useLazyTabQuery } from '@/hooks/useLazyTabQuery';
 import API from '@/services/APIs';
 import { asText } from '@/utils/display';
@@ -34,75 +36,64 @@ const SoftwareTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
   if (normalizedScaleSiteIdNmbr.length === 0) {
     return (
       <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No software found"
-          description="No scale site number is available for this record."
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
-  if (softwareQuery.isPending) {
-    return (
-      <div className="scs__tab-view__panel">
-        <SkeletonText paragraph lineCount={6} />
-      </div>
-    );
-  }
-
-  if (softwareQuery.isError) {
-    return (
-      <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="WarningFilled"
-          title="Could not load software"
-          description={
-            softwareQuery.error?.message ??
-            'The software for this scale site could not be retrieved.'
-          }
-          whiteLayer
-        />
+        <RecordCard title="Software" icon={Application}>
+          <p className="record-card__empty">No scale site number is available for this record.</p>
+        </RecordCard>
       </div>
     );
   }
 
   return (
     <div className="scs__tab-view__panel">
-      {software.length === 0 ? (
-        <EmptySection
-          icon="Information"
-          title="No software found"
-          description="This scale site does not have any software history."
-          whiteLayer
-        />
-      ) : (
-        <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Scale site software">
-          <TableHead>
-            <TableRow>
-              <TableHeader>Scaling Program</TableHeader>
-              <TableHeader>Version</TableHeader>
-              <TableHeader>Revision</TableHeader>
-              <TableHeader>Return Type</TableHeader>
-              <TableHeader>Return Count</TableHeader>
-              <TableHeader>Last Used Date</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {software.map((row, index) => (
-              <TableRow key={`${row.scalingProgram ?? 'software'}-${row.version ?? ''}-${index}`}>
-                <TableCell>{asText(row.scalingProgram)}</TableCell>
-                <TableCell>{asText(row.version)}</TableCell>
-                <TableCell>{asText(row.revision)}</TableCell>
-                <TableCell>{asText(row.returnType)}</TableCell>
-                <TableCell>{asText(row.returnCount)}</TableCell>
-                <TableCell>{asText(row.lastUsedDate)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <RecordCard title="Software" icon={Application} testId="scale-site-section-software">
+        {softwareQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
+
+        {!softwareQuery.isPending && softwareQuery.isError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load software"
+            subtitle={
+              softwareQuery.error?.message ??
+              'The software for this scale site could not be retrieved.'
+            }
+          />
+        ) : null}
+
+        {!softwareQuery.isPending && !softwareQuery.isError && software.length === 0 ? (
+          <p className="record-card__empty">This scale site does not have any software history.</p>
+        ) : null}
+
+        {!softwareQuery.isPending && !softwareQuery.isError && software.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <Table size="md" useZebraStyles aria-label="Scale site software">
+              <TableHead>
+                <TableRow>
+                  <TableHeader>Scaling Program</TableHeader>
+                  <TableHeader>Version</TableHeader>
+                  <TableHeader>Revision</TableHeader>
+                  <TableHeader>Return Type</TableHeader>
+                  <TableHeader>Return Count</TableHeader>
+                  <TableHeader>Last Used Date</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {software.map((row, index) => (
+                  <TableRow key={`${row.scalingProgram ?? 'software'}-${row.version ?? ''}-${index}`}>
+                    <TableCell>{asText(row.scalingProgram)}</TableCell>
+                    <TableCell>{asText(row.version)}</TableCell>
+                    <TableCell>{asText(row.revision)}</TableCell>
+                    <TableCell>{asText(row.returnType)}</TableCell>
+                    <TableCell>{asText(row.returnCount)}</TableCell>
+                    <TableCell className="record-card__nowrap">{asText(row.lastUsedDate)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </RecordCard>
     </div>
   );
 };

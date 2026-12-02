@@ -186,14 +186,14 @@ export const withheldWriteControls = [
   { record: 'site', tab: 'Inspections', control: 'Add Inspection' },
   { record: 'site', tab: 'Check Scales', control: 'Add Check Scale' },
   // Withheld from CHK too, so withheld a fortiori from a strict read-only subset of it
-  { record: 'scaler', tab: 'Summary', control: 'Edit Record' },
+  { record: 'scaler', tab: 'Summary', control: 'Edit Summary' },
   { record: 'scaler', tab: 'Authorizations', control: 'Add Authorization' },
   { record: 'scaler', tab: 'Exams / Upgrades', control: 'Add Exam / Upgrade' },
   { record: 'scaler', tab: 'Appointments', control: 'Add Appointment' },
   // SCALER_LICENCE_CANCEL — withheld here, and the ONE cell that separates SCS_DIST_MANAGER from this
   // column. Its own suite asserts the opposite on this exact control.
   { record: 'scaler', tab: 'Performance Remarks', control: 'Save Record' },
-  { record: 'site', tab: 'Summary', control: 'Edit Record' },
+  { record: 'site', tab: 'Summary', control: 'Edit Summary' },
   { record: 'site', tab: 'Contacts', control: 'Add Primary Contact' },
   { record: 'site', tab: 'Contacts', control: 'Add Site Contact' },
   { record: 'site', tab: 'Site Authorizations', control: 'Add Authorization' },

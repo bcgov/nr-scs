@@ -79,10 +79,11 @@ const ScalerCreatePage: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
+    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane (the
+    // form draws them in create mode), Reset / Save at the foot of the last card.
+    <Grid fullWidth className="default-grid scaler-create">
+      <PageTitle title="Scaler - Create" />
       <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Scaler - Create" />
-
         <ScalerForm
           mode="create"
           values={values}

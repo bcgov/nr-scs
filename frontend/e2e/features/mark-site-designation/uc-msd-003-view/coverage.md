@@ -28,7 +28,7 @@ Geographic Location = `geographicLocation`, Population = `population`, Est. Truc
 | Species Content section renders w/ LOV `SCALE_SPECIES_CODE` (S01) | slices.md S01; technical.md:54 | `TableResource` + `getStaticLov` label map | view.feature `@S01` (Content `100%`) | covered | — |
 | Conditions section renders (Condition #/Title/Mandatory?/Description) (S01) | slices.md S01; technical.md:56 | `TableResource` + `ministryStandardInd` Y→Yes | view.feature `@S01` (cond 185, row-scoped) | covered | — |
 | Page title "Mark Site Designation" (S01) | technical.md:14 | `PageTitle` | view.feature `@S01` | covered | — |
-| Edit Record button present (STA-002, S01) | slices.md S01; technical.md:72 | `View/…index.tsx:350` (ungated button) | view.feature `@S01` | covered | — |
+| Edit button present — "Edit MSD Authorization" on the first card (STA-002, S01) | slices.md S01; technical.md:72 | `View/…index.tsx` (gated on MSD_UPDATE) | view.feature `@S01` | covered | — |
 | Create Letter button when `letterExists=false` (STA-007, S01) | slices.md S01; technical.md:77 | `View/…index.tsx:360-362` label toggle | view.feature `@S01` | covered | — |
 | View Letter button when `letterExists=true` (STA-008, S03) | slices.md S03; technical.md:78 | `View/…index.tsx:360-362` label toggle | view.feature `@S03 @p1` | covered | — |
 | MSD not found → error (ERR-001, S06) | slices.md S06; technical.md:299 | GET → HTTP 404 → inline error notification | not-found.feature `@S06 @p1 @ERR-001` | covered | — |
@@ -45,7 +45,7 @@ buttons are *shown*; these assert they actually *navigate*, plus the empty child
 
 | Source item | App enforcement point | Scenario (tags) | Status |
 |---|---|---|---|
-| Edit Record → `/mark-site-designations/edit/{id}` (STA-002) | `View/…index.tsx:353` `navigate(edit)` | `navigation.feature` `@S02 @p1` (→ "Mark Site Designation - Edit") | covered |
+| Edit MSD Authorization → editor in place on the view (STA-002); old `/mark-site-designations/edit/{id}` opens it too | `View/…index.tsx` `setEditing(true)`; `Edit/…index.tsx` `initialEditing` | `navigation.feature` `@S02 @p1` / `@S02 @p2` | covered |
 | Create Letter → `/mark-site-designations/{id}/letter` (STA-007) | `View/…index.tsx:219` `handleLetterClick` | `navigation.feature` `@S07 @p1` (→ "…Letter Options") | covered |
 | Empty child sections (0 sites / 0 species) render empty tables | `TableResource showEmptyTableWhenNoResults` | `navigation.feature` `@p2` (seeded district-wide MSD) | covered |
 

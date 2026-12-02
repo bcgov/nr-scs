@@ -161,18 +161,23 @@ describe('SummaryCheckScaleUpdatePage', () => {
     expect(screen.getByText('Check Scale #7')).toBeInTheDocument();
   });
 
-  it('hides Back when there is no scaler context', async () => {
+  it("offers nr-cbr's Cancel and Save changes in place of Back, Reset and Save Record", async () => {
     renderPage();
     await screen.findByDisplayValue('persisted comment');
-    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    for (const gone of [/Back/, /^Reset$/, /Save Record/]) {
+      expect(screen.queryByRole('button', { name: gone })).not.toBeInTheDocument();
+    }
   });
 
-  it('shows Back and navigates to backTo when arriving from a scaler context', async () => {
+  it('Cancel returns to backTo when arriving from a scaler context, without saving', async () => {
     renderPage({ backTo: '/scalers/123/check-scales', scalerName: 'JANE DOE' });
     await screen.findByDisplayValue('persisted comment');
 
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mockNavigate).toHaveBeenCalledWith('/scalers/123/check-scales');
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('navigates to the advisory-letter flow when Create Letter is clicked (UC-RPT-002)', async () => {
@@ -266,7 +271,7 @@ describe('SummaryCheckScaleUpdatePage', () => {
   });
 
   /**
-   * The route requires SUMMARY_CHECK_SCALE_UPDATE, so Back / Reset / Save Record need no second gate —
+   * The route requires SUMMARY_CHECK_SCALE_UPDATE, so Cancel / Save changes need no second gate —
    * but §I gives the `D` to the administrator alone and the letter is its own capability. A Check
    * Scaler therefore edits the record and issues its letter without being able to delete it.
    */
@@ -278,7 +283,7 @@ describe('SummaryCheckScaleUpdatePage', () => {
       await screen.findByDisplayValue('persisted comment');
 
       expect(screen.queryByRole('button', { name: /Delete Record/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Save Record/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Create Letter/ })).toBeInTheDocument();
     });
 

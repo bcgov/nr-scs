@@ -152,7 +152,7 @@ describe('ScaleSiteAuthorizationsTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no authorizations found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any authorizations for the selected status/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the list request fails', async () => {

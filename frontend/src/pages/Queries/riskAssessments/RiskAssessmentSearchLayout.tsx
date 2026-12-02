@@ -1,6 +1,4 @@
 import {
-  Accordion,
-  AccordionItem,
   Column,
   Form,
   Grid,
@@ -9,7 +7,7 @@ import {
   SelectItem,
   TextInput,
 } from '@carbon/react';
-import { Reset as ResetIcon, Search as SearchIcon } from '@carbon/icons-react';
+import { Search as SearchIcon } from '@carbon/icons-react';
 import type { FormEvent, ReactNode } from 'react';
 
 import Button from '@/components/core/Button';
@@ -17,6 +15,8 @@ import PageTitle from '@/components/core/PageTitle';
 import SortOptions from '@/components/core/SortOptions';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
+
+import './RiskAssessmentSearchLayout.scss';
 
 /** A `{ value, label }` pair as produced by `mapStaticLovOptions`. */
 export type LovOption = { value: string; label: string };
@@ -36,8 +36,10 @@ type Props<Row> = {
   serverError: string | null;
   onDismissServerError: () => void;
 
-  filtersOpen: boolean;
-  onToggleFilters: () => void;
+  /** True once a search has been run: the results appear only then. */
+  hasSearched: boolean;
+  /** The results' heading noun: "Scaler Risk Assessments" → "Scaler Risk Assessments — 3 matches". */
+  resultsTitle: string;
   /** True while a LOV is loading or a search is in flight; disables every control. */
   disabled: boolean;
 
@@ -48,7 +50,7 @@ type Props<Row> = {
   riskLevelOptions: LovOption[];
   onInputChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
 
-  /** The screen's own filter columns, rendered after the three shared ones. */
+  /** The screen's own criteria, rendered after the three shared ones as cells of the criteria grid. */
   children: ReactNode;
 
   sortOptions: { value: string; label: string }[];
@@ -84,8 +86,8 @@ const RiskAssessmentSearchLayout = <Row,>({
   lovError,
   serverError,
   onDismissServerError,
-  filtersOpen,
-  onToggleFilters,
+  hasSearched,
+  resultsTitle,
   disabled,
   riskQuestionnaireId,
   riskTypeCode,
@@ -105,91 +107,88 @@ const RiskAssessmentSearchLayout = <Row,>({
   tableLoading,
   tableError,
   onPageChange,
-}: Props<Row>) => (
-  <Grid className={pageClassName}>
-    <PageTitle title={title} subtitle={subtitle} breadCrumbs={breadCrumbs} />
+}: Props<Row>) => {
+  const total = content?.page?.totalElements ?? 0;
 
-    <Column lg={16} md={8} sm={4}>
-      <Form onSubmit={onSubmit} className={`${formClassName} scs__form`}>
-        {lovError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not load dropdown options"
-            subtitle={lovError}
-            hideCloseButton
-            className={notificationClassName}
-          />
-        ) : null}
+  return (
+    // Laid out as Scaler Search / nr-cbr's Site Search: title, criteria four per row, Clear / Search
+    // right-aligned under them, then the results once a search has been run.
+    <Grid fullWidth className={`default-grid ${pageClassName}`}>
+      <PageTitle title={title} subtitle={subtitle} breadCrumbs={breadCrumbs} />
 
-        {serverError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Search failed"
-            subtitle={serverError}
-            onCloseButtonClick={onDismissServerError}
-            className={notificationClassName}
-          />
-        ) : null}
+      {lovError || serverError ? (
+        <Column sm={4} md={8} lg={16}>
+          {lovError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Could not load dropdown options"
+              subtitle={lovError}
+              hideCloseButton
+              className={notificationClassName}
+            />
+          ) : null}
 
-        <Accordion className="scs-query-accordion">
-          <AccordionItem
-            title={<h4 style={{ margin: 0 }}>Choose your search parameters.</h4>}
-            open={filtersOpen}
-            onHeadingClick={onToggleFilters}
-          >
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <TextInput
-                  id="riskQuestionnaireId"
-                  name="riskQuestionnaireId"
-                  labelText="Assessment ID"
-                  value={riskQuestionnaireId}
-                  onChange={onInputChange}
-                  disabled={disabled}
-                />
-              </Column>
+          {serverError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Search failed"
+              subtitle={serverError}
+              onCloseButtonClick={onDismissServerError}
+              className={notificationClassName}
+            />
+          ) : null}
+        </Column>
+      ) : null}
 
-              <Column lg={8} md={8} sm={4}>
-                <Select
-                  id="riskTypeCode"
-                  name="riskTypeCode"
-                  labelText="Level"
-                  value={riskTypeCode}
-                  onChange={onInputChange}
-                  disabled={disabled}
-                >
-                  <SelectItem value="" text="" />
-                  {riskLevelOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value} text={option.label} />
-                  ))}
-                </Select>
-              </Column>
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={onSubmit} className={formClassName}>
+          <div className="criteria-grid">
+            <TextInput
+              id="riskQuestionnaireId"
+              name="riskQuestionnaireId"
+              labelText="Assessment ID"
+              value={riskQuestionnaireId}
+              onChange={onInputChange}
+              disabled={disabled}
+            />
 
-              <Column lg={8} md={8} sm={4}>
-                <Select
-                  id="completeInd"
-                  name="completeInd"
-                  labelText="Complete"
-                  value={completeInd}
-                  onChange={onInputChange}
-                  disabled={disabled}
-                >
-                  <SelectItem value="" text="" />
-                  <SelectItem value="Y" text="Yes" />
-                  <SelectItem value="N" text="No" />
-                </Select>
-              </Column>
+            <Select
+              id="riskTypeCode"
+              name="riskTypeCode"
+              labelText="Level"
+              value={riskTypeCode}
+              onChange={onInputChange}
+              disabled={disabled}
+            >
+              <SelectItem value="" text="" />
+              {riskLevelOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value} text={option.label} />
+              ))}
+            </Select>
 
-              {children}
-            </Grid>
+            <Select
+              id="completeInd"
+              name="completeInd"
+              labelText="Complete"
+              value={completeInd}
+              onChange={onInputChange}
+              disabled={disabled}
+            >
+              <SelectItem value="" text="" />
+              <SelectItem value="Y" text="Yes" />
+              <SelectItem value="N" text="No" />
+            </Select>
 
-            <div className="scs__form__divider" />
+            {children}
+          </div>
 
+          {/* The order is the search's own (sent with it, sorted by the server), so it stays a pair of
+              selects rather than the results' column headers. */}
+          <div className="criteria-grid risk-assessment-search__sort">
             <SortOptions
-              layout="form"
-              showHeading
+              layout="cells"
               options={sortOptions}
               primarySort={primarySort}
               onPrimarySortChange={onPrimarySortChange}
@@ -197,37 +196,33 @@ const RiskAssessmentSearchLayout = <Row,>({
               onSecondarySortChange={onSecondarySortChange}
               disabled={disabled}
             />
-          </AccordionItem>
-        </Accordion>
+          </div>
 
-        <Column lg={16} md={8} sm={4} className="form-actions">
-          <Button type="submit" renderIcon={SearchIcon} disabled={disabled}>
-            Search
-          </Button>
+          <div className="criteria-actions">
+            <Button type="button" kind="ghost" onClick={onReset} disabled={disabled}>
+              Clear
+            </Button>
+            <Button type="submit" renderIcon={SearchIcon} disabled={disabled}>
+              Search
+            </Button>
+          </div>
+        </Form>
+      </Column>
 
-          <Button
-            type="button"
-            kind="secondary"
-            onClick={onReset}
-            renderIcon={ResetIcon}
-            disabled={disabled}
-          >
-            Reset
-          </Button>
+      {hasSearched ? (
+        <Column sm={4} md={8} lg={16} className={`risk-assessment-search__results ${resultsClassName}`}>
+          <TableResource
+            title={`${resultsTitle} — ${total} match${total === 1 ? '' : 'es'}`}
+            headers={tableHeaders}
+            content={content}
+            loading={tableLoading}
+            error={tableError}
+            onPageChange={onPageChange}
+          />
         </Column>
-      </Form>
-    </Column>
-
-    <Column lg={16} md={8} sm={4} className={resultsClassName}>
-      <TableResource
-        headers={tableHeaders}
-        content={content}
-        loading={tableLoading}
-        error={tableError}
-        onPageChange={onPageChange}
-      />
-    </Column>
-  </Grid>
-);
+      ) : null}
+    </Grid>
+  );
+};
 
 export default RiskAssessmentSearchLayout;

@@ -34,7 +34,7 @@ and Complete=Yes.
 | Blank submit → unfiltered browse-all | S02 "None — no server-side validation" | `doSearch` fires all-`undefined` | `search.feature` `@S02 @p2` (no filters) | covered | — |
 | Reset clears form + results | new-app control (`handleReset`) | resets to initial state | `search.feature` `@S02 @p2` (Reset) | covered | — |
 | S05 zero results → "No results" empty state | S05.feature; slices.md | `TableResource` `totalElements===0` → EmptySection "No results" | `zero-results.feature` `@S05 @p1` | covered | INF-001 "0 records" count line dropped — re-grounded to "No results" |
-| MSG-001 "Choose your search parameters." on page load | S02.feature; `search.choose.params` | filter-accordion heading (index.tsx:349) | `search.feature` `@S02 @p2 @MSG-001` | covered | — |
+| MSG-001 "Choose your search parameters." on page load | S02.feature; `search.choose.params` | page subtitle (nr-cbr layout, no accordion; re-grounded 2026-12-02) | `search.feature` `@S02 @p2 @MSG-001` | covered | — |
 | Server-error state ("Search failed" notification) | index.tsx `serverError` / `searchMutation.isError` | InlineNotification | `search.feature` `@S02 @p1` (search endpoint faulted 500 via `route.fulfill`) | covered | — |
 | Dropdown-LOV load failure ("Could not load dropdown options") | index.tsx `lovError` | InlineNotification | `search.feature` `@S02 @p1` (static-lov faulted 500) | covered | — |
 | Level single-result filter | S02 (scaler twin: Level Medium → 1) | `riskTypeCode` param | — | not-yet (data) | Coverage gap #1 — extract is uniformly High; no M/L rows to resolve a single match |

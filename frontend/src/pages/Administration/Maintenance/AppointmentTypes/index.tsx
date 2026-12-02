@@ -1,3 +1,4 @@
+import { Badge } from '@carbon/icons-react';
 import { type FC, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -186,11 +187,9 @@ const AppointmentTypesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Appointment Types"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Appointment Types', path: '/maintenance/appointment-types' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Appointment Type Codes"
+      cardIcon={Badge}
       error={crud.error}
       errorTitle="Unable to load Appointment Types"
       headers={headers}

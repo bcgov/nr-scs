@@ -1,4 +1,4 @@
-import { Column, Grid } from '@carbon/react';
+import { Pen } from '@carbon/icons-react';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
 import RegDistSelect from '@/components/core/RegDistSelect';
@@ -230,32 +230,22 @@ const SignatureBlocksAdminPage: FC = () => {
   ];
 
   const filter = (
-    <div className="scs__filter-grid">
-      <Grid>
-        <Column lg={8} md={8} sm={4}>
-          <div className="scs__filter-row">
-            <RegDistSelect
-              id="signature-block-filter"
-              labelText="Filter"
-              hideLabel={false}
-              value={filterValue}
-              onChange={(value) => handleFilterChange(value)}
-              emptyText=""
-            />
-          </div>
-        </Column>
-      </Grid>
-    </div>
+    <RegDistSelect
+      id="signature-block-filter"
+      labelText="Filter"
+      hideLabel={false}
+      value={filterValue}
+      onChange={(value) => handleFilterChange(value)}
+      emptyText=""
+    />
   );
 
   return (
     <MaintenanceListPage
       title="Maintain Signatories"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Signatories', path: '/maintenance/signatories' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Signatories"
+      cardIcon={Pen}
       error={crud.error}
       errorTitle="Unable to load signature blocks"
       headers={headers}

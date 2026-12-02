@@ -1,5 +1,6 @@
-import { Close } from '@carbon/icons-react';
+import { ArrowUp, ArrowsVertical, Close } from '@carbon/icons-react';
 import { Button, TableHeader } from '@carbon/react';
+import { useId, type ReactNode } from 'react';
 
 import type { SortOrder } from '@/utils/headerSort';
 
@@ -43,6 +44,79 @@ const describeClick = <Column extends string>(
   return `Click to sort rows by ${label} header in ascending order`;
 };
 
+type SortHeaderCellProps = {
+  /** The column's name: the header's accessible name, exactly. */
+  'label': string;
+  /** This column's direction: `NONE` when the table is not sorted by it. */
+  'direction': 'ASC' | 'DESC' | 'NONE';
+  /** What the next click does, for a screen reader (Carbon's description below the header). */
+  'description': string;
+  'onClick': () => void;
+  /** Read out after the label, e.g. ", sort 2 of 3" when several columns are sorted. */
+  'extra'?: ReactNode;
+  /** On the `<th>`, as a plain `TableHeader`'s `className` is (TableResource's per-column classes). */
+  'className'?: string;
+  /** On the button, as Carbon puts a sortable header's props. */
+  'data-testid'?: string;
+};
+
+/**
+ * One sortable header, drawn exactly as Carbon's sortable `TableHeader` (its classes, its arrows,
+ * `aria-sort`) — but named by its label alone. Carbon writes its "Click to sort rows by …"
+ * description inside the `<th>`, which makes it part of the column header's accessible name. Here it
+ * is `aria-hidden`, so the name is the column's own and `getByRole('columnheader', { name })` still
+ * finds it, while the button still carries the description (`aria-describedby`). Its text is still in
+ * the cell's `textContent`: read a header's label from `.cds--table-header-label`.
+ */
+export const SortHeaderCell = ({
+  label,
+  direction,
+  description,
+  onClick,
+  extra,
+  className,
+  'data-testid': testId,
+}: SortHeaderCellProps) => {
+  const descriptionId = useId();
+  const active = direction !== 'NONE';
+  const ariaSort = direction === 'ASC' ? 'ascending' : direction === 'DESC' ? 'descending' : 'none';
+  return (
+    <th
+      scope="col"
+      aria-sort={ariaSort}
+      className={['cds--table-sort__header', className].filter(Boolean).join(' ')}
+    >
+      {/* aria-hidden keeps it out of the header's accessible name (computed from content); the
+          button still reads it, as aria-describedby follows hidden text. */}
+      <div className="cds--table-sort__description" id={descriptionId} aria-hidden="true">
+        {description}
+      </div>
+      <button
+        type="button"
+        aria-describedby={descriptionId}
+        className={[
+          'cds--table-sort',
+          active ? 'cds--table-sort--active' : '',
+          direction === 'DESC' ? 'cds--table-sort--descending' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={onClick}
+        data-testid={testId}
+      >
+        <span className="cds--table-sort__flex">
+          <div className="cds--table-header-label">
+            {label}
+            {extra}
+          </div>
+          <ArrowUp size={20} className="cds--table-sort__icon" />
+          <ArrowsVertical size={20} className="cds--table-sort__icon-unsorted" />
+        </span>
+      </button>
+    </th>
+  );
+};
+
 const SortableHeader = <Column extends string>({
   column,
   sort,
@@ -53,23 +127,29 @@ const SortableHeader = <Column extends string>({
 }: Props<Column>) => {
   const position = positionOf(sort, column);
   const direction = directionOf(sort, column);
+  if (!onSortChange) {
+    return (
+      <TableHeader className={className} data-testid={testId}>
+        {children}
+      </TableHeader>
+    );
+  }
   return (
-    <TableHeader
+    <SortHeaderCell
+      label={children}
+      direction={direction}
+      description={describeClick(sort, children, direction)}
+      onClick={() => onSortChange(nextSort(sort, column))}
       className={className}
-      isSortable={Boolean(onSortChange)}
-      isSortHeader={position > 0}
-      sortDirection={direction}
-      translateWithId={() => describeClick(sort, children, direction)}
-      onClick={() => onSortChange?.(nextSort(sort, column))}
       data-testid={testId}
-    >
-      {children}
-      {sort.length > 1 && position > 0 && (
-        <span className="cds--visually-hidden">
-          , sort {position} of {sort.length}
-        </span>
-      )}
-    </TableHeader>
+      extra={
+        sort.length > 1 && position > 0 ? (
+          <span className="cds--visually-hidden">
+            , sort {position} of {sort.length}
+          </span>
+        ) : undefined
+      }
+    />
   );
 };
 

@@ -1,8 +1,10 @@
+import type { CarbonIconType } from '@carbon/icons-react';
 import { Column, Grid, InlineNotification } from '@carbon/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import type { BreadCrumbType } from '@/components/core/PageTitle/types';
 import TableResource from '@/components/Form/TableResource';
 import type {
@@ -13,16 +15,25 @@ import type {
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
 
+import './index.scss';
+
 type MaintenanceListPageProps<T> = {
   /** Page heading. */
   title: string;
   breadCrumbs: BreadCrumbType[];
+  /**
+   * Title of the card holding the list. Must not contain the page title: the E2E page objects find
+   * the page by a substring match on its heading, so a card heading containing it would match too.
+   */
+  cardTitle: string;
+  /** Icon beside the card's title. */
+  cardIcon: CarbonIconType;
   /** Load-error message for the list (null when there is no error). */
   error?: string | null;
   /** Heading shown above the error message. */
   errorTitle?: string;
   /**
-   * Optional page-level banner rendered above the panel — for transient
+   * Optional banner rendered at the top of the list's card — for transient
    * notifications (e.g. a save/delete failure) that should not put the table
    * itself into its error state the way `error` does.
    */
@@ -51,7 +62,7 @@ type MaintenanceListPageProps<T> = {
    */
   addPermission?: PERMISSION_TYPE;
 
-  /** Optional filter controls rendered above the table (e.g. a Select). */
+  /** Optional filter controls rendered above the table, in the card's toolbar (e.g. a Select). */
   filter?: ReactNode;
   /**
    * Identity of the active filter/result set. When it changes, pagination
@@ -60,22 +71,25 @@ type MaintenanceListPageProps<T> = {
    */
   resetPageKey?: string | number;
 
-  /** Modals (form modal, confirm-delete) rendered after the panel, inside the page Grid. */
+  /** Modals (form modal, confirm-delete) rendered after the card, inside the page Grid. */
   children?: ReactNode;
 };
 
 /**
  * Presentational shell for an Administration → Maintenance list page.
  *
- * Renders the shared layout every maintenance page repeated by hand: the page
- * `Grid`, `PageTitle` with breadcrumbs, a load-error notification, and the
- * `.scs__panel` holding an optional filter slot, the sortable `TableResource`,
- * and the primary "add" button. The caller passes the full result set in
- * `content`; the shell paginates it client-side and drives the Carbon pager.
+ * Renders the shared layout every maintenance page repeated by hand, as nr-cbr lays out a list in a
+ * card (StructureDetail's `Card`): the page `Grid`, `PageTitle` with breadcrumbs, then on the grey
+ * `record-page__pane` one `RecordCard` holding any notifications, an optional filter in its
+ * toolbar and the sortable `TableResource`, with the "add" button in the card's header. The caller
+ * passes the full result set in `content`; the shell paginates it client-side and drives the
+ * Carbon pager.
  */
 const MaintenanceListPage = <T,>({
   title,
   breadCrumbs,
+  cardTitle,
+  cardIcon,
   error = null,
   errorTitle,
   bannerNotification,
@@ -120,7 +134,7 @@ const MaintenanceListPage = <T,>({
   }, [allRows, pageNumber, pageSize, totalElements]);
 
   const addButtonControl = (
-    <Button kind="primary" className="scs__list-add-btn action-btn" onClick={onAdd}>
+    <Button kind="tertiary" size="sm" type="button" onClick={onAdd}>
       {addLabel}
     </Button>
   );
@@ -136,35 +150,32 @@ const MaintenanceListPage = <T,>({
   );
 
   return (
-    <Grid className="scs__page">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title={title} breadCrumbs={breadCrumbs} />
-      </Column>
-
-      {error && (
-        <Column lg={16} md={8} sm={4}>
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title={errorTitle ?? 'Unable to load records'}
-            subtitle={error}
-          />
-        </Column>
-      )}
-
-      {bannerNotification ? <Column lg={16} md={8} sm={4}>{bannerNotification}</Column> : null}
+    <Grid fullWidth className="default-grid maintenance-list-page">
+      <PageTitle title={title} breadCrumbs={breadCrumbs} />
 
       <Column lg={16} md={8} sm={4}>
-        <div className="scs__form">
-          <div className="scs__panel">
-            {filter ? <div className="scs__list-filter">{filter}</div> : null}
+        <div className="record-page__pane">
+          <RecordCard title={cardTitle} icon={cardIcon} action={addButton}>
+            {error && (
+              <InlineNotification
+                kind="error"
+                lowContrast
+                title={errorTitle ?? 'Unable to load records'}
+                subtitle={error}
+              />
+            )}
 
-            <div className="scs__list-table">
+            {bannerNotification}
+
+            {filter ? <div className="record-card__toolbar">{filter}</div> : null}
+
+            <div className="record-card__table-scroll">
               <TableResource
                 headers={headers}
                 content={pagedContent}
                 loading={loading}
                 error={Boolean(error)}
+                emptyText="No records found."
                 sortKey={sortKey}
                 sortDirection={sortDirection}
                 onSortChange={onSortChange}
@@ -174,9 +185,7 @@ const MaintenanceListPage = <T,>({
                 }}
               />
             </div>
-
-            {addButton}
-          </div>
+          </RecordCard>
         </div>
       </Column>
 

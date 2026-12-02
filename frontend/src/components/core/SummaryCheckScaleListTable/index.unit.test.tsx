@@ -37,7 +37,7 @@ describe('SummaryCheckScaleListTable', () => {
       />,
     );
 
-    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    const headers = screen.getAllByRole('columnheader').map((h) => (h.querySelector('.cds--table-header-label') ?? h).textContent?.trim());
 
     expect(headers).toEqual([
       'Check Scale #',

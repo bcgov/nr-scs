@@ -37,7 +37,7 @@ When(
   async ({ inspectionEditPage, readInspectionEdit, world }) => {
     const site = req(world.scaleSiteIdNmbr, 'scaleSiteIdNmbr');
     const id = req(world.inspectionId, 'inspectionId');
-    // Snapshot what the record holds BEFORE any edit — the Reset/Back comparand and the "only the
+    // Snapshot what the record holds BEFORE any edit — the Cancel / re-open comparand and the "only the
     // edited fields moved" baseline. Read via the API so it is independent of what the form renders.
     world.inspectionEditBaseline = await readInspectionEdit(id);
     await inspectionEditPage.open(site, id);
@@ -45,9 +45,12 @@ When(
   },
 );
 
-When('I click Edit Record on the inspection view', async ({ inspectionViewPage }) => {
-  await inspectionViewPage.clickEditRecord();
-});
+When(
+  'I click Edit Inspection Report Details on the inspection view',
+  async ({ inspectionViewPage }) => {
+    await inspectionViewPage.clickEditInspectionReportDetails();
+  },
+);
 
 Then(
   'the inspection edit form opens for that inspection',
@@ -108,12 +111,16 @@ When('I save the inspection edit', async ({ inspectionEditPage }) => {
   await inspectionEditPage.clickSave();
 });
 
-When('I reset the inspection edit form', async ({ inspectionEditPage }) => {
-  await inspectionEditPage.clickReset();
+// The form edits in place on the view (nr-cbr's pattern): Cancel replaces Back, and Cancel followed by
+// Edit again replaces Reset — reopening re-seeds the form from the record.
+When('I cancel the inspection edit and open it again', async ({ inspectionEditPage, world }) => {
+  await inspectionEditPage.clickCancel();
+  await inspectionEditPage.clickEdit();
+  await inspectionEditPage.expectLoaded(req(world.inspectionId, 'inspectionId'));
 });
 
-When('I go back from the inspection edit form', async ({ inspectionEditPage }) => {
-  await inspectionEditPage.clickBack();
+When('I cancel the inspection edit', async ({ inspectionEditPage }) => {
+  await inspectionEditPage.clickCancel();
 });
 
 // --- success outcome + API read-back ------------------------------------------------------------
@@ -186,7 +193,7 @@ Then('the persisted inspection is unchanged', async ({ readInspectionEdit, world
   const id = req(world.inspectionId, 'inspectionId');
   const baseline = req(world.inspectionEditBaseline, 'inspectionEditBaseline');
 
-  // Prove-the-negative for Back: not merely "no PUT was counted", but the record itself still holds
+  // Prove-the-negative for Cancel: not merely "no PUT was counted", but the record itself still holds
   // exactly what it held when the form loaded. Polled because a stray write would land asynchronously.
   await expect
     .poll(

@@ -1,4 +1,3 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FC } from 'react';
@@ -10,9 +9,7 @@ import type { ScaleSiteContact } from '@/services/scaleSiteContacts.types';
 import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
-import { ContactLoadError, ContactLoadingPanel } from './ContactStatePanels';
 import ScaleSiteContactForm from './ScaleSiteContactForm';
-import { useScaleSiteContactQuery } from './useScaleSiteContactQuery';
 import {
   buildUpdateRequest,
   toContactFormValues,
@@ -23,32 +20,17 @@ import {
 
 interface Props {
   scaleSiteIdNmbr: string;
+  /** The full contact record, as ContactsView fetched it (the list omits the dates). */
   contact: ScaleSiteContact;
-  onClose: () => void;
+  /** Back to the card's values: after a save, or on Cancel (what was typed is dropped). */
+  onDone: () => void;
 }
 
-// The contacts list view does not return effective/expiry dates, so the edit
-// form fetches the full contact record before rendering the pre-filled form.
-const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose }) => {
-  const hasContactId = contact.clientContactId != null;
-  const contactQuery = useScaleSiteContactQuery(scaleSiteIdNmbr, contact.clientContactId);
-
-  if (!hasContactId) {
-    return <ContactLoadError subtitle="This contact has no client contact id and cannot be edited." onClose={onClose} />;
-  }
-  if (contactQuery.error) {
-    return <ContactLoadError subtitle={extractApiError(contactQuery.error, 'Could not load contact.')} onClose={onClose} />;
-  }
-  if (contactQuery.isLoading || !contactQuery.data) {
-    return <ContactLoadingPanel />;
-  }
-
-  return (
-    <ContactsEditForm scaleSiteIdNmbr={scaleSiteIdNmbr} contact={contactQuery.data} onClose={onClose} />
-  );
-};
-
-const ContactsEditForm: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose }) => {
+/**
+ * The Site Contact card's edit in place, as nr-cbr edits a card: "Edit Site Contact" turns the card's
+ * values into this form, Cancel / Save changes turn it back. The Client Contact ID is fixed on an edit.
+ */
+const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
@@ -76,7 +58,7 @@ const ContactsEditForm: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose }) => {
           queryKey: ['scale-site-contact', scaleSiteIdNmbr, contact.clientContactId],
         }),
       ]);
-      onClose();
+      onDone();
     },
     onError: (error: unknown) => setBannerMessage(extractApiError(error, 'Could not update contact.')),
   });
@@ -86,12 +68,6 @@ const ContactsEditForm: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose }) => {
   const handleFieldChange = <K extends keyof ContactFormValues>(field: K, value: ContactFormValues[K]) => {
     setFormValues((prev) => ({ ...prev, [field]: value }));
     setFormErrors((prev) => ({ ...prev, [field]: undefined }));
-    setBannerMessage(null);
-  };
-
-  const handleReset = () => {
-    setFormValues(toContactFormValues(contact));
-    setFormErrors({});
     setBannerMessage(null);
   };
 
@@ -107,32 +83,33 @@ const ContactsEditForm: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose }) => {
   };
 
   return (
-    <div className="scs__tab-view__panel">
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Scale Site Contact</h4>
-        {bannerMessage ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not save contact."
-            subtitle={bannerMessage}
-            className="scs__notification"
-          />
-        ) : null}
-        <ScaleSiteContactForm
-          values={formValues}
-          onChange={handleFieldChange}
-          errors={formErrors}
-          isSubmitting={isSubmitting}
-          readOnlyClientId
+    // nr-cbr's edit in place: the inputs where the values stood (grey on the white card), then the
+    // actions small at the right.
+    <div className="record-edit" data-testid="scale-site-contact-edit-form">
+      {bannerMessage ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Could not save contact."
+          subtitle={bannerMessage}
+          className="scs__notification"
         />
-        <div className="scs__form__divider scs__form__divider--actions" />
-        <div className="form-actions">
-          <Button kind="secondary" type="button" onClick={onClose} disabled={isSubmitting}>Back</Button>
-          <Button kind="secondary" type="button" renderIcon={ResetIcon} onClick={handleReset} disabled={isSubmitting}>Reset</Button>
-          <Button kind="primary" type="button" renderIcon={SaveIcon} onClick={handleSave} disabled={isSubmitting}>Save Record</Button>
-        </div>
-      </section>
+      ) : null}
+      <ScaleSiteContactForm
+        values={formValues}
+        onChange={handleFieldChange}
+        errors={formErrors}
+        isSubmitting={isSubmitting}
+        readOnlyClientId
+      />
+      <div className="record-edit__actions">
+        <Button kind="tertiary" size="sm" type="button" noIcon onClick={onDone} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button kind="primary" size="sm" type="button" noIcon onClick={handleSave} disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : 'Save changes'}
+        </Button>
+      </div>
     </div>
   );
 };

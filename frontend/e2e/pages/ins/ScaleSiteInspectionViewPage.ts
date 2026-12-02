@@ -8,7 +8,9 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
  * Page object for the read-only Site Inspection VIEW screen
  * (nr-scs `pages/View/ScaleSiteInspection`, route `/scale-sites/:id/inspections/view/:inspectionId`).
  * Renders the ScaleSiteInspectionDetails (mode="view") + ScaleSiteInspectionQuestions (mode="view")
- * with Back / Edit Record / Delete actions. All display fields are read-only TextInputs with stable ids.
+ * with Back / Delete actions beside the title and "Edit Inspection Report Details" in the first card's
+ * header (it opens the edit in place — see ScaleSiteInspectionEditPage). Every display value is text (a label-over-value
+ * field in a record card) under a stable id — the id the read-only input carried — so values are read as text.
  */
 export class ScaleSiteInspectionViewPage {
   constructor(private readonly page: Page) {}
@@ -20,7 +22,7 @@ export class ScaleSiteInspectionViewPage {
     return this.page.locator('.scale-site-inspection-questions__question-table');
   }
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit Record' });
+    return this.page.getByRole('button', { name: 'Edit Inspection Report Details' });
   }
   private get deleteButton(): Locator {
     return this.page.getByRole('button', { name: 'Delete' });
@@ -42,37 +44,37 @@ export class ScaleSiteInspectionViewPage {
   /** Wait for the loaded view (the Inspection # display carries the id). */
   async expectLoaded(inspectionId: string): Promise<void> {
     // Data-gated on the detail query — shared generous bound (see pages/common/readiness.ts).
-    await expect(this.field('inspection-id')).toHaveValue(inspectionId, {
+    await expect(this.field('inspection-id')).toHaveText(inspectionId, {
       timeout: SCREEN_READY_TIMEOUT_MS,
     });
   }
 
   async fieldValue(id: string): Promise<string> {
-    return this.field(id).inputValue();
+    return (await this.field(id).textContent())?.trim() ?? '';
   }
 
   async expectScaleSiteNumber(value: string): Promise<void> {
-    await expect(this.field('inspection-scale-site-number')).toHaveValue(value);
+    await expect(this.field('inspection-scale-site-number')).toHaveText(value);
   }
 
   async expectInspector(value: string): Promise<void> {
-    await expect(this.field('inspector')).toHaveValue(value);
+    await expect(this.field('inspector')).toHaveText(value);
   }
 
   async expectSiteOperatorPresent(description: string): Promise<void> {
-    await expect(this.field('site-operator-present')).toHaveValue(description);
+    await expect(this.field('site-operator-present')).toHaveText(description);
   }
 
   async expectInspectionType(description: string): Promise<void> {
-    await expect(this.field('inspection-type-description')).toHaveValue(description);
+    await expect(this.field('inspection-type-description')).toHaveText(description);
   }
 
   async expectSiteName(value: string): Promise<void> {
-    await expect(this.field('inspection-scale-site-name')).toHaveValue(value);
+    await expect(this.field('inspection-scale-site-name')).toHaveText(value);
   }
 
   async expectComments(value: string): Promise<void> {
-    await expect(this.field('inspection-comments')).toHaveValue(value);
+    await expect(this.field('inspection-comments')).toHaveText(value);
   }
 
   async questionCount(): Promise<number> {
@@ -87,7 +89,7 @@ export class ScaleSiteInspectionViewPage {
 
   /**
    * Proves BR-INS-002-01 (the view is entirely read-only): within the view content there are NO
-   * dropdowns and NO editable text inputs/areas — every field carries the `readonly` attribute.
+   * dropdowns and NO editable text inputs/areas — the values are text, and any input carries `readonly`.
    * Buttons (Back / Edit / Delete) are not inputs, so they don't count as editable controls.
    */
   async expectAllFieldsReadOnly(): Promise<void> {
@@ -137,10 +139,10 @@ export class ScaleSiteInspectionViewPage {
     await expect(this.page.getByText('Could not load inspection')).toBeVisible();
   }
 
-  // ---- Edit Record hop -------------------------------------------------------------------------
+  // ---- Edit in place ---------------------------------------------------------------------------
 
-  /** Click "Edit Record" — the app client-side navigates to this inspection's edit route. */
-  async clickEditRecord(): Promise<void> {
+  /** Click "Edit Inspection Report Details" — the record's cards turn into the edit form, in place. */
+  async clickEditInspectionReportDetails(): Promise<void> {
     await this.editButton.click();
   }
 

@@ -17,17 +17,20 @@ import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
-  open: boolean;
-  onClose: () => void;
+  /** Back to the card's values: after a save, or on Cancel (what was typed is dropped). */
+  onDone: () => void;
   scalerLicenceNo: string;
 }
 
 /**
- * The Scaler Record - Edit modal (legacy updateScaler.jsp, tile P009). Fetches the record when
- * opened — the cached summary can't seed the form (the appointment/exam gate and raw licence
- * type codes only exist on the detail).
+ * The Summary card's edit in place (legacy updateScaler.jsp, tile P009), as nr-cbr edits a card:
+ * "Edit Summary" turns the card's values into the form, Cancel / Save changes turn it back. Fetches
+ * the record when opened — the cached summary can't seed the form (the appointment/exam gate and raw
+ * licence type codes only exist on the detail). Delete Record still confirms in a dialog.
  */
-const ScalerEditModal: FC<Props> = ({ open, onClose, scalerLicenceNo }) => {
+const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
+  const open = true;
+  const onClose = onDone;
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -175,53 +178,46 @@ const ScalerEditModal: FC<Props> = ({ open, onClose, scalerLicenceNo }) => {
 
   return (
     <>
-      <Modal
-        open={open}
-        onRequestClose={onClose}
-        modalHeading="Scaler Record - Edit"
-        passiveModal
-        size="lg"
-      >
-        {deleteError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not delete the scaler."
-            subtitle={deleteError}
-            style={{ marginBottom: '16px' }}
-            onCloseButtonClick={() => setDeleteError(null)}
-          />
-        ) : null}
-        {detailQuery.isLoading ? (
-          <SkeletonText paragraph lineCount={6} />
-        ) : detailQuery.isError || !detailQuery.data ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not load the scaler record."
-            subtitle={detailQuery.error?.message ?? 'Please close and try again.'}
-          />
-        ) : (
-          <ScalerForm
-            mode="edit"
-            values={values}
-            onChange={handleFieldChange}
-            fieldErrors={fieldErrors}
-            formError={formError}
-            submitAttempted={submitAttempted}
-            isSubmitting={updateMutation.isPending || deleteMutation.isPending}
-            appointmentOptions={appointmentOptions}
-            trainingOptions={trainingOptions}
-            appointmentTypesError={appointmentTypesError}
-            trainingTypesError={trainingTypesError}
-            onSave={handleSave}
-            onReset={handleReset}
-            isResetting={isResetting}
-            scalerLicenceNo={scalerLicenceNo}
-            onDelete={handleDelete}
-          />
-        )}
-      </Modal>
+      {deleteError ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Could not delete the scaler."
+          subtitle={deleteError}
+          onCloseButtonClick={() => setDeleteError(null)}
+        />
+      ) : null}
+      {detailQuery.isLoading ? (
+        <SkeletonText paragraph lineCount={6} />
+      ) : detailQuery.isError || !detailQuery.data ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Could not load the scaler record."
+          subtitle={detailQuery.error?.message ?? 'Cancel and try again.'}
+        />
+      ) : (
+        <ScalerForm
+          mode="edit"
+          layout="inline"
+          values={values}
+          onChange={handleFieldChange}
+          fieldErrors={fieldErrors}
+          formError={formError}
+          submitAttempted={submitAttempted}
+          isSubmitting={updateMutation.isPending || deleteMutation.isPending}
+          appointmentOptions={appointmentOptions}
+          trainingOptions={trainingOptions}
+          appointmentTypesError={appointmentTypesError}
+          trainingTypesError={trainingTypesError}
+          onSave={handleSave}
+          onReset={handleReset}
+          isResetting={isResetting}
+          scalerLicenceNo={scalerLicenceNo}
+          onDelete={handleDelete}
+          onCancel={onDone}
+        />
+      )}
       {confirmDeleteOpen ? (
         <Modal
           open
@@ -241,4 +237,4 @@ const ScalerEditModal: FC<Props> = ({ open, onClose, scalerLicenceNo }) => {
   );
 };
 
-export default ScalerEditModal;
+export default ScalerEditForm;

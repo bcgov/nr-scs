@@ -6,8 +6,8 @@ import {
 } from '../../fixtures/chk/chk-test-data';
 
 /**
- * Steps for the DETAIL (HBCS) Check Scale UPDATE flow (UC-CHK-002) — the edit screen
- * /check-scales/edit/{id}. The loaded real data has no persistent editable HBCS record, so EVERY
+ * Steps for the DETAIL (HBCS) Check Scale UPDATE flow (UC-CHK-002) — the edit in place on the view
+ * (opened through /check-scales/edit/{id}, which renders the view with the edit open). The loaded real data has no persistent editable HBCS record, so EVERY
  * scenario creates its own fresh, self-cleaning record via the API (only the happy path then PUTs; the
  * reset/cancel/blocked-save scenarios never save). Reuses the generic "I should see the error {string}"
  * (steps/common) and the S08 skip stubs + "I am authenticated without the Check Scaler role" from
@@ -58,12 +58,13 @@ When('I save the check scale edit', async ({ checkScaleEditPage }) => {
   await checkScaleEditPage.save();
 });
 
-When('I reset the edit form', async ({ checkScaleEditPage }) => {
+When('I cancel the edit and open it again', async ({ checkScaleEditPage }) => {
+  // Legacy Reset: Cancel drops what was typed, Edit again re-seeds the form from the saved record.
   await checkScaleEditPage.reset();
 });
 
 When('I cancel the edit', async ({ checkScaleEditPage }) => {
-  await checkScaleEditPage.back();
+  await checkScaleEditPage.cancel();
 });
 
 // ---- assertions ----
@@ -97,7 +98,7 @@ Then('no check scale should be updated', async ({ updateDetailCalls }) => {
   expect(updateDetailCalls()).toBe(0);
 });
 
-Then('the Edit Record button should be disabled', async ({ checkScaleViewPage }) => {
+Then('the Edit Check Scale Details button should be disabled', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeDisabled();
 });
 

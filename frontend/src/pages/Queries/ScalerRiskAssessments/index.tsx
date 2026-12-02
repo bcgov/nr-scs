@@ -1,5 +1,4 @@
 import {
-  Column,
   Select,
   SelectItem,
   TextInput,
@@ -158,9 +157,6 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
   const [page, setPage] = usePersistentState('scalerRiskQuery.page', 0);
   const [pageSize, setPageSize] = usePersistentState('scalerRiskQuery.pageSize', 10);
   const [clientError, setClientError] = useState<string | null>(null);
-  // Filter-section open/closed. Intentionally NOT persisted: it is a transient view preference,
-  // and defaulting to open on every mount matches the other query pages (Scalers, Scale Sites).
-  const [filtersOpen, setFiltersOpen] = useState(true);
 
   const searchMutation = useMutation({
     mutationFn: async (params: ScalerRiskAssessmentSearchParams) => {
@@ -300,7 +296,6 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
     setClientError(null);
     setPage(0);
     setPageSize(10);
-    setFiltersOpen(true);
     searchMutation.reset();
   };
 
@@ -310,14 +305,14 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
       formClassName="scaler-risk-assessment-form"
       notificationClassName="scaler-risk-assessment-notification"
       resultsClassName="scaler-risk-assessment-results"
-      title="Queries - Scaler Risk Assessment"
+      title="Scaler Risk Assessment Search"
       subtitle="Search scaler risk assessments by parameters."
-      breadCrumbs={[{ name: 'Scaler Risk Assessment' }]}
+      breadCrumbs={[{ name: 'Queries', path: '/client' }]}
       lovError={lovError}
       serverError={serverError}
       onDismissServerError={() => searchMutation.reset()}
-      filtersOpen={filtersOpen}
-      onToggleFilters={() => setFiltersOpen((prev) => !prev)}
+      hasSearched={hasSearched}
+      resultsTitle="Scaler Risk Assessments"
       disabled={isLovLoading || searchMutation.isPending}
       riskQuestionnaireId={formData.riskQuestionnaireId}
       riskTypeCode={formData.riskTypeCode}
@@ -347,58 +342,53 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
         setPageSize(nextPageSize);
       }}
     >
+      <TextInput
+        id="scalerLicenceNo"
+        name="scalerLicenceNo"
+        labelText="Licence #"
+        value={formData.scalerLicenceNo}
+        onChange={handleInputChange}
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <TextInput
-                  id="scalerLicenceNo"
-                  name="scalerLicenceNo"
-                  labelText="Licence #"
-                  value={formData.scalerLicenceNo}
-                  onChange={handleInputChange}
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
+      <DistrictSelect
+        id="orgUnitNo"
+        value={formData.orgUnitNo}
+        onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
+        hideLabel={false}
+        labelText="Reg / Dist"
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <DistrictSelect
-                  id="orgUnitNo"
-                  value={formData.orgUnitNo}
-                  onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
-                  hideLabel={false}
-                  labelText="Reg / Dist"
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
+      {/* ClientLocSearch renders a label and a row as siblings: one wrapper keeps them in one cell,
+          two columns wide for the client, location and Search button. */}
+      <div className="criteria-grid__wide">
+        <ClientLocSearch
+          labelText="Scaler (Client / Loc)"
+          client={formData.clientNumber}
+          loc={formData.clientLocnCode}
+          onClientChange={(value) => setFormData((prev) => ({ ...prev, clientNumber: value }))}
+          onLocChange={(value) => setFormData((prev) => ({ ...prev, clientLocnCode: value }))}
+          showSearchButton
+          clientId="clientNumber"
+          locId="clientLocnCode"
+          locReadOnly
+        />
+      </div>
 
-              <Column lg={8} md={8} sm={4}>
-                <ClientLocSearch
-                  labelText="Scaler (Client / Loc)"
-                  client={formData.clientNumber}
-                  loc={formData.clientLocnCode}
-                  onClientChange={(value) => setFormData((prev) => ({ ...prev, clientNumber: value }))}
-                  onLocChange={(value) => setFormData((prev) => ({ ...prev, clientLocnCode: value }))}
-                  showSearchButton
-                  clientId="clientNumber"
-                  locId="clientLocnCode"
-                  locReadOnly
-                />
-              </Column>
-
-              <Column lg={8} md={8} sm={4}>
-                <Select
-                  id="scalerLicenceTypeCode"
-                  name="scalerLicenceTypeCode"
-                  labelText="Licence Type"
-                  value={formData.scalerLicenceTypeCode}
-                  onChange={handleInputChange}
-                  disabled={isLovLoading || searchMutation.isPending}
-                >
-                  <SelectItem value="" text="" />
-                  {scalerLicenceTypeOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value} text={option.label} />
-                  ))}
-                </Select>
-              </Column>
+      <Select
+        id="scalerLicenceTypeCode"
+        name="scalerLicenceTypeCode"
+        labelText="Licence Type"
+        value={formData.scalerLicenceTypeCode}
+        onChange={handleInputChange}
+        disabled={isLovLoading || searchMutation.isPending}
+      >
+        <SelectItem value="" text="" />
+        {scalerLicenceTypeOptions.map((option) => (
+          <SelectItem key={option.value} value={option.value} text={option.label} />
+        ))}
+      </Select>
     </RiskAssessmentSearchLayout>
   );
 };

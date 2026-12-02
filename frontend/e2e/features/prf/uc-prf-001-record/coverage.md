@@ -30,8 +30,8 @@ DGS/NAC/RSS, Outcome codes RS/RW (LOV-verified). Dates are today-relative (`days
 | Add Performance Remark button rendered on the tab (STA-001) | S01 controls / STA-001 | `PerformanceRemarksTab` create trigger | create `@S01` (tab open + Add hop) | covered | — |
 | Issue # shown on the created row; new row listed | S01 controls | list `TableResource`, Issue # button cell | create `@S01 @p0` (id-scoped row) | covered | — |
 | Associated Check Scale # accepted when it exists (FK positive) | S10 (mirror) / BR-PRF-001-01 | `checkScaleService.existsById`; read-back asserts `checkScaleId` | create `@S01 @p1` (link 145988) | covered | — |
-| Reset clears the create form | S03 | `PerformanceRemarksAction` reset | navigation `@S03 @p2` (fields blank) | covered | — |
-| Abandon create via Back — nothing created | S04 | Back → list; nothing POSTed until Save | navigation `@S04 @p2` (Back + spy=0) | covered | — |
+| Reset clears the create form | S03 | re-ground: Reset became Cancel; Add again opens an empty form | navigation `@S03 @p2` (Cancel → Add → fields blank) | covered | — |
+| Abandon create via Back — nothing created | S04 | re-ground: Back became Cancel → list; nothing POSTed until Save changes | navigation `@S04 @p2` (Cancel + spy=0) | covered | — |
 | Empty-list state for a scaler with no remarks | S01 screens | "No performance remarks found for this scaler." | navigation `@p2` (anchor 7443) | covered | — |
 | Date of Incident required (ERR-004) | S06 | `validate` rule 1 → "Date of Incident is required." | validation `@S06 @p1` (outline: date blank) | covered (re-ground) | verified-not-defect #1 |
 | Date of Incident not future (ERR-002) | S06 | `validate` rule 3 → "Date of Incident cannot be in the future." | validation `@S06 @p1` (outline: date future) | covered | — |

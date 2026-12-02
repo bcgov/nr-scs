@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,8 +34,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// The page's actions sit beside its title (PageTitle's children), so the stand-in keeps them.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 const checkScale = {
@@ -110,7 +117,9 @@ describe('CheckScaleViewPage — action row gating', () => {
     renderPage(['SCS_CHECK_SCALER']);
     const row = await actionRow();
 
-    expect(rowHas(row, 'Edit Record')).toBe(true);
+    // Edit is the details card's own, beside its title, no longer in this row.
+    expect(rowHas(row, 'Edit')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Edit Check Scale Details' })).toBeInTheDocument();
     expect(rowHas(row, 'Create Letter')).toBe(true);
     expect(rowHas(row, 'Add Check Scale')).toBe(true);
     expect(rowHas(row, 'Delete')).toBe(false);
@@ -133,9 +142,10 @@ describe('CheckScaleViewPage — action row gating', () => {
     renderPage(['SCS_OWNER']);
     const row = await actionRow();
 
-    for (const hidden of ['Edit Record', 'Create Letter', 'Add Check Scale', 'Delete']) {
+    for (const hidden of ['Create Letter', 'Add Check Scale', 'Delete']) {
       expect(rowHas(row, hidden), `${hidden} should be hidden`).toBe(false);
     }
+    expect(screen.queryByRole('button', { name: 'Edit Check Scale Details' })).not.toBeInTheDocument();
   });
 });
 

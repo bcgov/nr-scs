@@ -5,8 +5,12 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 /**
  * Page object for the Scale Site CONTACTS tab (UC-SST-006) on the view page (/scale-sites/view/{id}).
  * The tab lists the Site Owner, a Primary Site Contact section ("Add Primary Contact", disabled once a
- * primary exists) and an Additional Site Contacts section ("Add Site Contact"). Add/Edit/View each
- * REPLACE the tab content inline (not a modal); Delete uses a confirm modal. Writes:
+ * primary exists) and an Additional Site Contacts section ("Add Site Contact"). Add and View each
+ * REPLACE the tab content inline (not a modal); Delete uses a confirm modal. Edit is nr-cbr's edit in
+ * place: the contact detail's Site Contact card turns into its form (`data-testid=
+ * "scale-site-contact-edit-form"`) from its header's "Edit Site Contact" — a list row's Edit opens the
+ * detail with that card already in edit — and Cancel / Save changes return to the detail. The add form
+ * (card `data-testid="scale-site-contact-form"`) has the same Cancel / Save changes. Writes:
  *   POST   /scale-sites/{id}/contacts           (create — clientContactId set manually or via Search)
  *   PUT    /scale-sites/{id}/contacts/{cc}       (update — clientContactId read-only)
  *   DELETE /scale-sites/{id}/contacts/{cc}       (delete — confirm modal)
@@ -31,9 +35,12 @@ export class ScaleSiteContactsPage {
   readonly clientContactId: Locator;
   readonly siteAccess: Locator;
   readonly role: Locator;
-  readonly saveRecordButton: Locator;
-  readonly resetButton: Locator;
+  /** The open add form or in-place edit form (only one is ever open). */
+  readonly contactForm: Locator;
+  readonly saveChangesButton: Locator;
+  readonly cancelButton: Locator;
   readonly backButton: Locator;
+  readonly editSiteContactButton: Locator;
   readonly deleteConfirmModal: Locator;
   readonly confirmDeleteButton: Locator;
 
@@ -47,9 +54,13 @@ export class ScaleSiteContactsPage {
     this.clientContactId = page.locator('#contact-client-contact-id');
     this.siteAccess = page.locator('#contact-site-info-access-ind');
     this.role = page.locator('#contact-role-description');
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    this.contactForm = page.locator(
+      '[data-testid="scale-site-contact-form"], [data-testid="scale-site-contact-edit-form"]',
+    );
+    this.saveChangesButton = this.contactForm.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = this.contactForm.getByRole('button', { name: 'Cancel', exact: true });
     this.backButton = page.getByRole('button', { name: 'Back' });
+    this.editSiteContactButton = page.getByRole('button', { name: 'Edit Site Contact', exact: true });
     this.deleteConfirmModal = page.getByRole('dialog', { name: 'Are you sure you want to remove this contact?' });
     this.confirmDeleteButton = page.getByRole('button', { name: 'Confirm Delete' });
   }
@@ -84,14 +95,23 @@ export class ScaleSiteContactsPage {
   }
 
   async clickSave(): Promise<void> {
-    await this.saveRecordButton.click();
+    await this.saveChangesButton.click();
   }
 
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  /** Leave the add / edit form without saving: what was typed is dropped. */
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
+    await expect(this.role).toBeHidden();
   }
 
-  /** Save the create/edit form and wait for the inline form to close (back to the contacts list). */
+  /** Save the in-place edit and wait for the Site Contact card to show its values again (the detail). */
+  async saveEditExpectingReturnToView(): Promise<void> {
+    await this.clickSave();
+    await expect(this.role).toBeHidden();
+    await expect(this.editSiteContactButton).toBeVisible();
+  }
+
+  /** Save the add form and wait for the inline form to close (back to the contacts list). */
   async saveExpectingReturnToList(): Promise<void> {
     await this.clickSave();
     await expect(this.role).toBeHidden();
@@ -110,8 +130,10 @@ export class ScaleSiteContactsPage {
       .filter({ has: this.page.getByText(contactName, { exact: true }) });
   }
 
+  /** A list row's Edit: the contact's detail opens with its Site Contact card already in edit. */
   async openEdit(contactName: string): Promise<void> {
-    await this.contactRow(contactName).getByRole('button', { name: 'Edit' }).click();
+    await this.contactRow(contactName).getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(this.page.getByTestId('scale-site-contact-edit-form')).toBeVisible();
     await expect(this.role).toBeVisible();
   }
 

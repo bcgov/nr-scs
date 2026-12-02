@@ -1,6 +1,8 @@
 # Re-grounded from UC-SCA-006 (update scale site authorization). Each scenario API-SEEDS its own record
-# (site 520, no letter) via seedScaleSiteAuthorization, opens the edit screen (/scale-site-authorizations/
-# edit/{id}), edits, and Saves ("I click Save Record" shared) → PUT /api/scale-site-authorizations/{id}.
+# (site 520, no letter) via seedScaleSiteAuthorization, opens its edit in place on the view
+# (/scale-site-authorizations/view/{id}, "Edit Scale Site Authorization"; the old /edit/{id} route opens it
+# the same way), edits, and Saves ("Save changes") → PUT /api/scale-site-authorizations/{id}. Reset is
+# Cancel then Edit again.
 # Success is proven by an API read-back; the required-field negative PROVES no write
 # (scaleSiteAuthUpdateCalls === 0). The letter-lock branch is deferred — no letterExists=true record is
 # obtainable (letters are env-blocked; see defects.md). Records are cleaned up via DELETE on teardown.
@@ -12,7 +14,7 @@ Feature: Update Scale Site Authorization
     Given a scale site authorization exists
     When I open it for scale site auth editing
     And I change the scale site auth expiry date to a valid later date
-    And I click Save Record
+    And I save the scale site authorization changes
     Then the updated scale site authorization reads back the new expiry
 
   # Update is DESTRUCTIVE by design: the server deletes the record's existing conditions then re-adds the
@@ -25,7 +27,7 @@ Feature: Update Scale Site Authorization
     Given a scale site authorization with a condition exists
     When I open it for scale site auth editing
     And I change the scale site auth expiry date to a valid later date
-    And I click Save Record
+    And I save the scale site authorization changes
     Then the updated scale site authorization still includes condition "462"
 
   @S02 @p1
@@ -33,7 +35,7 @@ Feature: Update Scale Site Authorization
     Given a scale site authorization exists
     When I open it for scale site auth editing
     And I clear the scale site auth expiry date
-    And I click Save Record
+    And I save the scale site authorization changes
     Then I should see the error "Expiry Date is required."
     And no scale site authorization update should be sent
 

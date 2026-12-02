@@ -1,10 +1,8 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
 import { Form, InlineNotification } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useMemo, useState } from 'react';
 
 import Button from '@/components/core/Button';
-import WhoDidIt from '@/components/core/WhoDidIt';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
@@ -29,6 +27,7 @@ interface Props {
   scalerLicenceNo: string;
   /** Present → edit that remark; absent → create a new one. */
   remark?: ScalerPerformanceRemarkDetail | null;
+  /** Cancel: what was typed is dropped. */
   onCancel: () => void;
   onSaved: () => void;
 }
@@ -40,6 +39,10 @@ const OUTCM_LOV = 'SCALER_PERFORMANCE_OUTCM_CODE';
  * Create/edit form for a scaler performance remark. The two flows are identical apart from the
  * seed values, the submit call, and a few labels, so they share one component (mirroring
  * ExamUpgradesTab). Passing a `remark` switches it into edit mode.
+ *
+ * Only the form, for its caller's card: the remark's detail card edits in place with it (nr-cbr's
+ * pattern, "Edit Performance Remark"), and the create card holds it the same way. Inputs grey on the
+ * white card, Cancel / Save changes small at the right under them.
  */
 const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel, onSaved }) => {
   const { userToken } = useAuth();
@@ -48,8 +51,7 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   const isEdit = remark != null;
   const remarkId = remark?.scalerPerformanceRemarkId ?? null;
 
-  // Values the form loaded with — empty for create, or the row for edit. Snapshotted so Reset
-  // restores the original (mirroring the legacy original-DTO snapshot) rather than clearing.
+  // Values the form loaded with — empty for create, or the row for edit.
   const seededValues = useMemo(
     () => (remark ? mapDetailToFormValues(remark) : createEmptyPerformanceRemarkFormValues()),
     [remark],
@@ -171,12 +173,6 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
     setFormError(null);
   };
 
-  const resetForm = () => {
-    setFormValues(seededValues);
-    setFormErrors({});
-    setFormError(null);
-  };
-
   const handleSave = () => {
     const nextErrors = validatePerformanceRemarkForm(formValues);
     setFormErrors(nextErrors);
@@ -194,80 +190,57 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   const isSubmitting = saveMutation.isPending;
 
   return (
-    <div className="scs__tab-view__panel">
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">
-          {`Scaler Performance Remark - ${isEdit ? 'Update' : 'Create'}`}
-        </h4>
+    <Form
+      onSubmit={(event) => event.preventDefault()}
+      className="record-edit"
+      data-testid={isEdit ? 'scaler-performance-remark-edit-form' : 'scaler-performance-remark-create-form'}
+    >
+      {lovError ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Issue Type options unavailable."
+          subtitle={lovError}
+          className="view-scaler__notification"
+        />
+      ) : null}
 
-        {lovError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Issue Type options unavailable."
-            subtitle={lovError}
-            className="view-scaler__notification"
-          />
-        ) : null}
+      {formError ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          title="Could not save the performance remark."
+          subtitle={formError}
+          className="view-scaler__notification"
+        />
+      ) : null}
 
-        {formError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not save the performance remark."
-            subtitle={formError}
-            className="view-scaler__notification"
-          />
-        ) : null}
+      <PerformanceRemarksForm
+        actionOptions={actionOptions}
+        outcomeOptions={outcomeOptions}
+        errors={formErrors}
+        isSubmitting={isSubmitting}
+        issueNumber={remarkId != null ? String(remarkId) : ''}
+        values={formValues}
+        onChange={handleFieldChange}
+      />
 
-        <Form onSubmit={(event) => event.preventDefault()}>
-          <PerformanceRemarksForm
-            actionOptions={actionOptions}
-            outcomeOptions={outcomeOptions}
-            errors={formErrors}
-            isSubmitting={isSubmitting}
-            issueNumber={remarkId != null ? String(remarkId) : ''}
-            values={formValues}
-            onChange={handleFieldChange}
-          />
-
-          <div className="scs__form__divider scs__form__divider--actions" />
-
-          <div className="form-actions">
-            <Button
-              kind="secondary"
-              type="button"
-              className="action-btn"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              Back
-            </Button>
-            <Button
-              kind="secondary"
-              type="button"
-              className="action-btn"
-              onClick={resetForm}
-              renderIcon={ResetIcon}
-              disabled={isSubmitting}
-            >
-              Reset
-            </Button>
-            <Button
-              kind="primary"
-              type="button"
-              className="action-btn"
-              onClick={handleSave}
-              renderIcon={SaveIcon}
-              disabled={isSubmitting || isLovLoading || Boolean(lovError)}
-            >
-              Save Record
-            </Button>
-            {isEdit ? <WhoDidIt audit={remark} /> : null}
-          </div>
-        </Form>
-      </section>
-    </div>
+      <div className="record-edit__actions">
+        <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button
+          kind="primary"
+          size="sm"
+          type="button"
+          noIcon
+          onClick={handleSave}
+          disabled={isSubmitting || isLovLoading || Boolean(lovError)}
+        >
+          {isSubmitting ? 'Saving…' : 'Save changes'}
+        </Button>
+      </div>
+    </Form>
   );
 };
 

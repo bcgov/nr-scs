@@ -21,6 +21,8 @@ export interface RiskFormRoutes {
   headerFieldId: string;
   /** URL predicate proving a rejected edit-save did NOT navigate back to the list. */
   editUrlPattern(assessmentId: string): RegExp;
+  /** URL predicate for the read-only view an edit in place returns to (Cancel / Save changes). */
+  viewUrlPattern(assessmentId: string): RegExp;
 }
 
 /**
@@ -31,6 +33,11 @@ export interface RiskFormRoutes {
  * `Select id="question-<questionId>"` (a native <select>, blank option = "no answer"); Comments is
  * `#comments` (TextArea, maxLength 4000); the read-only totals are `#risk-rating` (product-rule grand
  * total) / `#max-risk-rating`.
+ *
+ * View and edit are one page, edited in place (nr-cbr's pattern): "Edit Risk Assessment" in the first
+ * card's header opens the in-card editor (`data-testid="risk-assessment-edit-form"`) with Cancel / Save
+ * changes under the last card; the `/edit/:id` route opens the view with that editor already open, and
+ * both buttons return to the view. Create keeps its page actions (Back / Reset / Save Assessment).
  */
 export abstract class BaseRiskAssessmentFormPage {
   constructor(
@@ -52,8 +59,24 @@ export abstract class BaseRiskAssessmentFormPage {
   private get commentsInput(): Locator {
     return this.page.locator('#comments');
   }
+  /** The in-card editor of an existing assessment (view → Edit Risk Assessment, or the /edit/ route). */
+  private get editForm(): Locator {
+    return this.page.getByTestId('risk-assessment-edit-form');
+  }
+  /** Create's page action. */
+  private get createSaveButton(): Locator {
+    return this.page.getByRole('button', { name: 'Save Assessment', exact: true });
+  }
+  /** The edit in place's save, under the last card. */
+  private get editSaveButton(): Locator {
+    return this.editForm.getByRole('button', { name: 'Save changes', exact: true });
+  }
+  private get editCancelButton(): Locator {
+    return this.editForm.getByRole('button', { name: 'Cancel', exact: true });
+  }
+  /** Whichever save the open surface offers: Save Assessment (create) or Save changes (edit in place). */
   private get saveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save Assessment' });
+    return this.page.getByRole('button', { name: /^(Save Assessment|Save changes)$/ });
   }
   private get backButton(): Locator {
     return this.page.getByRole('button', { name: 'Back' });
@@ -62,7 +85,7 @@ export abstract class BaseRiskAssessmentFormPage {
     return this.page.getByRole('button', { name: 'Reset' });
   }
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit' });
+    return this.page.getByRole('button', { name: 'Edit Risk Assessment', exact: true });
   }
   private get errorBanner(): Locator {
     return this.page.locator('.cds--inline-notification--error');
@@ -77,7 +100,10 @@ export abstract class BaseRiskAssessmentFormPage {
     await expect(this.field(this.routes.headerFieldId)).toHaveValue(subjectId);
   }
 
-  /** Edit surface for an existing assessment; ready when the Risk Assessment ID field shows the id. */
+  /**
+   * Edit surface for an existing assessment — the view with its editor open; ready when the Risk
+   * Assessment ID field shows the id.
+   */
   async openEdit(assessmentId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, this.routes.editPath(assessmentId));
@@ -169,6 +195,11 @@ export abstract class BaseRiskAssessmentFormPage {
   }
   async clickEdit(): Promise<void> {
     await this.editButton.click();
+    await expect(this.editForm).toBeVisible();
+  }
+  /** Leave the edit in place without saving (replaces the old page-level Reset). */
+  async clickCancel(): Promise<void> {
+    await this.editCancelButton.click();
   }
 
   // ---- assertions ----
@@ -217,28 +248,39 @@ export abstract class BaseRiskAssessmentFormPage {
     await expect(this.commentsInput).toBeDisabled();
   }
 
-  /** View mode shows Back + Edit (no Save/Reset). */
+  /** View mode shows Back + Edit Risk Assessment (no editor, no Save). */
   async expectViewActions(): Promise<void> {
     await expect(this.backButton).toBeVisible();
     await expect(this.editButton).toBeVisible();
+    await expect(this.editForm).toHaveCount(0);
     await expect(this.saveButton).toHaveCount(0);
   }
 
-  /** Edit mode shows Back + Reset + Save (no Edit). */
+  /** Edit in place shows its editor with Cancel + Save changes (Edit Risk Assessment hidden). */
   async expectEditActions(): Promise<void> {
-    await expect(this.saveButton).toBeVisible();
-    await expect(this.resetButton).toBeVisible();
+    await expect(this.editForm).toBeVisible();
+    await expect(this.editSaveButton).toBeVisible();
+    await expect(this.editCancelButton).toBeVisible();
     await expect(this.editButton).toHaveCount(0);
   }
 
-  /** Still on the edit form (a rejected save did NOT navigate to the tab). */
+  /** Still in the edit form (a rejected save did NOT close the editor or leave the edit route). */
   async expectStillOnEditForm(assessmentId: string): Promise<void> {
     await expect(this.page).toHaveURL(this.routes.editUrlPattern(assessmentId));
+    await expect(this.editForm).toBeVisible();
+  }
+
+  /** Back on the read-only view after Cancel / Save changes: the view address, the editor closed. */
+  async expectBackOnView(assessmentId: string): Promise<void> {
+    await expect(this.page).toHaveURL(this.routes.viewUrlPattern(assessmentId));
+    await expect(this.field('risk-questionnaire-id')).toHaveValue(assessmentId);
+    await expect(this.editForm).toHaveCount(0);
+    await expect(this.editButton).toBeVisible();
   }
 
   /** On the create form (used after clicking Add, and to prove a blocked save did not navigate away). */
   async expectOnCreateForm(): Promise<void> {
     await expect(this.page).toHaveURL(/\/risk-assessments\/create$/);
-    await expect(this.saveButton).toBeVisible();
+    await expect(this.createSaveButton).toBeVisible();
   }
 }

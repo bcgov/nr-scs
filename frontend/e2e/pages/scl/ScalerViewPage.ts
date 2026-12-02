@@ -26,12 +26,14 @@ export class ScalerViewPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
-    // The edit modal — a Carbon Modal with heading "Scaler Record - Edit". Scope every edit-form
-    // interaction to it (the confirm-delete modal is a second dialog; the view tabs are behind it).
-    this.editModal = page.locator('.cds--modal').filter({ hasText: 'Scaler Record - Edit' });
-    this.saveRecordButton = this.editModal.getByRole('button', { name: 'Save Record' });
-    this.resetButton = this.editModal.getByRole('button', { name: 'Reset' });
+    // nr-cbr's edit in place: the Summary card's "Edit Summary" turns its values into the form, in the
+    // card (no modal); Cancel / Save changes turn it back. `editModal` is that in-card form — the name
+    // is kept so the steps read as before. The confirm-delete dialog is still a modal of its own.
+    this.editRecordButton = page.getByRole('button', { name: 'Edit Summary' });
+    this.editModal = page.getByTestId('scaler-edit-form');
+    this.saveRecordButton = this.editModal.getByRole('button', { name: 'Save changes' });
+    // nr-cbr has no Reset: Cancel drops what was typed. "Reset" (S08) is Cancel, then Edit again.
+    this.resetButton = this.editModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /** Log in (mock IDIR) then client-side navigate to the scaler view so the in-memory session survives. */
@@ -99,7 +101,9 @@ export class ScalerViewPage {
     await this.saveRecordButton.click();
   }
   async clickReset(): Promise<void> {
+    // Cancel discards the unsaved edit; reopening the card's form seeds it from the persisted record.
     await this.resetButton.click();
+    await this.openEditModal();
   }
 
   /** The edit modal closes on a successful save (ScalerEditModal.onSuccess → onClose). */
@@ -136,9 +140,8 @@ export class ScalerViewPage {
   }
 
   /**
-   * Commit a value into a modal Carbon DatePicker: click, type, blur (onBlur reads the typed value and
-   * closes the flatpickr calendar). NB: NO Escape — a Carbon Modal closes on Escape, which would tear down
-   * the whole edit form (the create-page helper can use Escape because it is not inside a modal).
+   * Commit a value into the edit form's Carbon DatePicker: click, type, blur (onBlur reads the typed value
+   * and closes the flatpickr calendar). No Escape needed: blur closes the calendar.
    */
   private async setModalDate(id: string, value: string): Promise<void> {
     const input = this.editModal.locator(id);

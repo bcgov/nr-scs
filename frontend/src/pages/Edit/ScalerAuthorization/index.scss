@@ -1,0 +1,31 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// The Scaler Authorization's edit in place (ScalerAuthorizationEditForm): every card of the record turned
+// into its inputs on the grey pane (styles/_cbr-layout.scss), grey inputs on the white cards
+// (`.record-edit`, components/core/RecordCard). The field and button classes it shares are the create page's.
+
+.scaler-authorization-edit {
+  // A bare grouping: the pane inside carries the layout.
+  &__fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  // The site # and its Add / Search above the Scale Sites table.
+  &__scale-site-controls {
+    margin-block-end: $spacing-06;
+
+    .scaler-authorization-create__input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: $spacing-04;
+    }
+
+    .scaler-authorization-create__input-row .cds--form-item {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+}

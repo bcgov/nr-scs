@@ -9,9 +9,9 @@
   margin: 0;
 }
 
-/* Match the Date of Scale picker inputs to the white Scale Return # text inputs in the matrix. */
+/* Match the Date of Scale picker inputs to the Scale Return # text inputs in the matrix. */
 .summary-check-scale-form__matrix .cds--date-picker__input {
-  background-color: var(--cds-field-02, #ffffff);
+  background-color: var(--cds-field);
 }
 
 .summary-check-scale-form__matrix td,
@@ -36,7 +36,7 @@
   align-items: flex-start;
   gap: 1rem;
   padding: 1rem;
-  background-color: var(--cds-layer-accent-01, #e8e8e8);
+  background-color: transparent;
   border: 1px solid var(--cds-border-subtle-01, #c6c6c6);
   border-radius: 4px;
 }
@@ -55,4 +55,37 @@
   display: flex;
   align-items: flex-end;
   height: 100%;
+}
+
+/* A field that takes the whole row of the four-column grid (the date/return matrix, the comment). */
+.summary-check-scale-form__full {
+  grid-column: 1 / -1;
+}
+
+/* Starts a new row of the grid: the original/check pairs line up under one another. */
+.summary-check-scale-form__row-start {
+  grid-column-start: 1;
+}
+
+/* The form's buttons at the foot of the last card, right-aligned as nr-cbr's page actions. */
+.summary-check-scale-form__actions.form-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 2rem 0 0;
+}
+
+/* The Update page's Cancel / Save changes (nr-cbr's `record-edit__actions`), under the species table. */
+.summary-check-scale-update__actions {
+  margin-block-start: 2rem;
+}
+
+/* The Update page's species table under its add-row fields. */
+.summary-check-scale-form__table {
+  margin-block-start: 2rem;
+}
+
+/* "Add Species Product Grade": the first thing in its card, so no space above it. */
+.record-card__subtitle.summary-check-scale-form__add-title {
+  margin-block-start: 0;
 }

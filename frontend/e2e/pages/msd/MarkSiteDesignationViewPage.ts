@@ -6,9 +6,11 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Page object for the new Mark Site Designation read-only VIEW screen
  * (route /mark-site-designations/view?haulingMarkAuthorizationId={id}, backed by
  * GET /api/mark-site-designations/{id}). All DOM selectors for the MSD view live here; steps call these
- * methods. The screen renders header fields (read-only Carbon TextInput/TextArea with stable ids),
- * three tables (Scale Sites / Species Content / Conditions via the shared TableResource), and three
- * action buttons (Edit Record, Delete, and a Create Letter / View Letter toggle keyed on letterExists).
+ * methods. The screen renders the header fields as label-over-value read-only fields (each value a
+ * `<span>` with a stable id), the Scale Sites / Species Content / Exemptions / Conditions cards (the
+ * shared TableResource, or a "No … recorded." sentence when empty), "Edit MSD Authorization" in the first
+ * card's header (opens the record's editor in place — see MarkSiteDesignationEditPage), and two page
+ * actions beside the title (Delete, and a Create Letter / View Letter toggle keyed on letterExists).
  *
  * Read-only: opening a record never mutates it, so view tests need no cleanup and are parallel-safe by
  * construction. The one concurrency hazard is the FILED `letterExists` false-positive bug (see
@@ -19,7 +21,7 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * bug keeps its standalone red repro in the MSD suite; this only stops it flaking an unrelated view assert.
  */
 
-/** Header display fields → stable Carbon id (all rendered readOnly). */
+/** Header display fields → stable id of the element holding the value's text. */
 export const VIEW_FIELD_ID = {
   msdNumber: '#msd-number',
   timberMark: '#timber-mark',
@@ -42,7 +44,7 @@ export class MarkSiteDesignationViewPage {
   readonly heading: Locator;
   readonly errorBanner: Locator;
   readonly msdNumber: Locator;
-  readonly editRecordButton: Locator;
+  readonly editButton: Locator;
   readonly deleteButton: Locator;
   readonly createLetterButton: Locator;
   readonly viewLetterButton: Locator;
@@ -52,10 +54,11 @@ export class MarkSiteDesignationViewPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation', exact: true });
+    // The page title names the record ("Mark Site Designation 2681").
+    this.heading = page.getByRole('heading', { level: 1, name: /^Mark Site Designation \d+$/ });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.msdNumber = page.locator(VIEW_FIELD_ID.msdNumber);
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
+    this.editButton = page.getByRole('button', { name: 'Edit MSD Authorization' });
     // Carbon `danger` buttons expose a "danger "-prefixed accessible name, so an exact "Delete" match
     // misses (documented Carbon quirk). Substring match is unambiguous here — only one Delete button.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
@@ -118,9 +121,9 @@ export class MarkSiteDesignationViewPage {
     return message;
   }
 
-  /** Click "Edit Record" → navigates to /mark-site-designations/edit/{id} (edit screen). */
-  async clickEditRecord(): Promise<void> {
-    await this.editRecordButton.click();
+  /** Click "Edit MSD Authorization" → the record's cards turn into its editor in place (no navigation). */
+  async clickEdit(): Promise<void> {
+    await this.editButton.click();
   }
 
   /** Click "Create Letter" (letterless record) → navigates to /mark-site-designations/{id}/letter. */
@@ -143,7 +146,7 @@ export class MarkSiteDesignationViewPage {
     return { filename: download.suggestedFilename(), path: (await download.path()) ?? undefined };
   }
 
-  /** Assert the Scale Sites table has no data rows (the `showEmptyTableWhenNoResults` empty-table state). */
+  /** Assert the Scale Sites card has no data rows (it shows its "No scale sites recorded." sentence). */
   async expectScaleSitesEmpty(): Promise<void> {
     await expect(this.scaleSitesTable.getByRole('cell')).toHaveCount(0);
   }
@@ -153,9 +156,9 @@ export class MarkSiteDesignationViewPage {
     await expect(this.speciesTable.getByRole('cell')).toHaveCount(0);
   }
 
-  /** Assert a read-only header field shows the expected value (Carbon renders readOnly `<input value>`). */
+  /** Assert a read-only header field shows the expected value (the text of its value `<span>`). */
   async expectFieldValue(field: keyof typeof VIEW_FIELD_ID, value: string): Promise<void> {
-    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveValue(value);
+    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveText(value);
   }
 
   /** A cell in the Scale Sites table (scoped so it can't match the other two tables). */

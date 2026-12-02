@@ -123,7 +123,7 @@ describe('AuthorizedScalersTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no authorized scalers found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any authorized scalers/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the request fails', async () => {

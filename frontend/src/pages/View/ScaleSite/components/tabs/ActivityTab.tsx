@@ -1,14 +1,10 @@
-import {
-  InlineNotification,
-  SkeletonText,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from '@carbon/react';
+import { Activity } from '@carbon/icons-react';
+import { InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { type FC } from 'react';
 
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ScaleSiteActivitySummary } from '@/services/scaleSiteActivity.service';
@@ -38,9 +34,7 @@ const ActivityTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 
   return (
     <div className="scs__tab-view__panel">
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Summary</h4>
-
+      <RecordCard title="Summary" icon={Activity} testId="scale-site-section-activity">
         {loadError ? (
           <InlineNotification
             kind="error"
@@ -52,33 +46,28 @@ const ActivityTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
         ) : activityQuery.isLoading ? (
           <SkeletonText paragraph lineCount={4} />
         ) : (
-          <Table
-            size="sm"
-            useZebraStyles
-            className="scs__tab-view__table scs__tab-view__table--wide"
+          <div
+            className="record-card__fields"
+            role="group"
             aria-label="Scale site activity summary"
+            data-testid="scale-site-activity-fields"
           >
-            <TableBody>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Date of Last Return:</TableCell>
-                <TableCell>{asText(activity?.lastScaleDate)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Number of Samples (last 12 months):</TableCell>
-                <TableCell>{asText(activity?.numberOfSamples)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Sample Volume (last 12 months):</TableCell>
-                <TableCell>{asText(activity?.sampleVolume)}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell className="scs__tab-view__label">Scaled Volume (last 12 months):</TableCell>
-                <TableCell>{asText(activity?.scaledVolume)}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
+            <ReadOnlyField label="Date of Last Return" value={asText(activity?.lastScaleDate)} />
+            <ReadOnlyField
+              label="Number of Samples (last 12 months)"
+              value={asText(activity?.numberOfSamples)}
+            />
+            <ReadOnlyField
+              label="Sample Volume (last 12 months)"
+              value={asText(activity?.sampleVolume)}
+            />
+            <ReadOnlyField
+              label="Scaled Volume (last 12 months)"
+              value={asText(activity?.scaledVolume)}
+            />
+          </div>
         )}
-      </section>
+      </RecordCard>
     </div>
   );
 };

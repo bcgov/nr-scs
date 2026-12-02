@@ -3,17 +3,21 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/authNav';
 
 /**
- * Page object for the new Mark Site Designation EDIT screen (route
- * /mark-site-designations/edit/:authorizationId). All DOM selectors for MSD edit live here; steps call
- * these methods. The screen loads an existing record, exposes the same field set as create (read-only
- * MSD #/Timber Mark/Mark Holder, editable dates/Reg-Dist/District Wide/volumes/text areas, Scale Sites
- * when District Wide=No, Species/Exceptions/Conditions), plus Back / Reset / Save Record actions.
+ * Page object for the Mark Site Designation EDITOR — edited in place on the record's view page
+ * (/mark-site-designations/view?haulingMarkAuthorizationId={id}): "Edit MSD Authorization" on the first
+ * card turns every card of the record into its inputs together (the record saves in one PUT), inside the
+ * form `data-testid="msd-edit-form"`. The old address /mark-site-designations/edit/:authorizationId still
+ * opens the record with the editor already open. All DOM selectors for MSD edit live here; steps call
+ * these methods. The editor exposes the same field set as create (read-only MSD #/Timber Mark/Mark
+ * Holder, editable dates/Reg-Dist/District Wide/volumes/text areas, Scale Sites when District Wide=No,
+ * Species/Exceptions/Conditions), plus Cancel / Save changes under the last card.
  *
- * The ONLY write is PUT /api/mark-site-designations/{id} from "Save Record"; adding a scale site and
- * clicking Reset never PUT. When a letter has been issued (letterExists=true) the screen enters a
+ * The ONLY write is PUT /api/mark-site-designations/{id} from "Save changes"; adding a scale site and
+ * clicking Cancel never PUT. When a letter has been issued (letterExists=true) the editor enters a
  * RESTRICTED mode: an info banner shows and every field except Expiry Date is disabled.
  *
- * Field ids are the app's stable Carbon ids (Edit/MarkSiteDesignation/index.tsx + shared components):
+ * Field ids are the app's stable Carbon ids (View/MarkSiteDesignation/components/MarkSiteDesignationEditForm.tsx
+ * + shared components):
  * #msd-number, #timber-mark, #effective-date, #expiry-date, #district (DistrictSelect default id),
  * #district-wide, #population, #estimated-volume, #estimated-truck-loads, #geographic-location,
  * #timber-description, #transportation-date-desc, #other-requirements, #scale-site-number.
@@ -40,7 +44,10 @@ const districtWideFromWord = (word: string): '' | 'Y' | 'N' =>
 
 export class MarkSiteDesignationEditPage {
   readonly page: Page;
-  readonly heading: Locator;
+  /** The in-card editor; gone while the record shows its values. */
+  readonly form: Locator;
+  /** "Edit MSD Authorization", on the record's first card (hidden while the editor is open). */
+  readonly editButton: Locator;
   readonly errorBanner: Locator;
   readonly letterBanner: Locator;
   readonly loadErrorBanner: Locator;
@@ -54,48 +61,61 @@ export class MarkSiteDesignationEditPage {
   readonly speciesSelect: Locator;
   readonly speciesContentInput: Locator;
   readonly speciesAddButton: Locator;
-  readonly saveRecordButton: Locator;
-  readonly resetButton: Locator;
-  readonly backButton: Locator;
+  readonly saveChangesButton: Locator;
+  readonly cancelButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation - Edit' });
+    this.form = page.getByTestId('msd-edit-form');
+    this.editButton = page.getByRole('button', { name: 'Edit MSD Authorization' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     // The restricted-mode ("Letter issued") notice is the info-kind inline notification on the form.
-    this.letterBanner = page.locator('.cds--inline-notification--info');
+    this.letterBanner = this.form.locator('.cds--inline-notification--info');
     // On a load failure the page renders ONLY an error notification (no form) — same error-kind locator.
     this.loadErrorBanner = this.errorBanner;
-    this.geographicLocation = page.locator('#geographic-location');
-    this.estVolume = page.locator('#estimated-volume');
-    this.effectiveDate = page.locator('#effective-date');
-    this.expiryDate = page.locator('#expiry-date');
-    this.districtWide = page.locator('#district-wide');
-    this.scaleSiteInput = page.locator('#scale-site-number');
-    this.scaleSiteAddButton = page
+    this.geographicLocation = this.form.locator('#geographic-location');
+    this.estVolume = this.form.locator('#estimated-volume');
+    this.effectiveDate = this.form.locator('#effective-date');
+    this.expiryDate = this.form.locator('#expiry-date');
+    this.districtWide = this.form.locator('#district-wide');
+    this.scaleSiteInput = this.form.locator('#scale-site-number');
+    this.scaleSiteAddButton = this.form
       .locator('.scale-sites-section__button-group')
       .getByRole('button', { name: 'Add', exact: true });
-    // Species Content controls — the edit screen reuses the same Carbon ids + CSS classes as create.
-    this.speciesSelect = page.locator('#species-input');
-    this.speciesContentInput = page.locator('#species-content-input');
-    this.speciesAddButton = page
+    // Species Content controls — the editor reuses the same Carbon ids + CSS classes as create.
+    this.speciesSelect = this.form.locator('#species-input');
+    this.speciesContentInput = this.form.locator('#species-content-input');
+    this.speciesAddButton = this.form
       .locator('.mark-site-designation-create__species-input-field--add')
       .getByRole('button', { name: 'Add', exact: true });
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
-    this.backButton = page.getByRole('button', { name: 'Back' });
+    this.saveChangesButton = this.form.getByRole('button', { name: 'Save changes' });
+    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
   }
 
-  /** Log in (mock IDIR) then client-side navigate to the edit route so the in-memory session survives. */
+  /**
+   * Log in (mock IDIR), client-side navigate to the record's view (so the in-memory session survives),
+   * then open its editor in place with "Edit MSD Authorization".
+   */
   async goto(authorizationId: string): Promise<void> {
+    await loginAsMockScsUser(this.page);
+    await clientSideNavigate(
+      this.page,
+      `/mark-site-designations/view?haulingMarkAuthorizationId=${encodeURIComponent(authorizationId)}`,
+    );
+    await expect(this.editButton).toBeVisible();
+    await this.editButton.click();
+  }
+
+  /** Open the OLD edit address, which renders the record with its editor already open. */
+  async gotoEditRoute(authorizationId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, `/mark-site-designations/edit/${authorizationId}`);
   }
 
-  /** Wait web-first for the edit form to be ready (the record has loaded). */
+  /** Wait web-first for the editor to be ready (the record has loaded and the form is open). */
   async waitReady(): Promise<void> {
-    await expect(this.heading).toBeVisible();
-    await expect(this.saveRecordButton).toBeVisible();
+    await expect(this.form).toBeVisible();
+    await expect(this.saveChangesButton).toBeVisible();
   }
 
   /** Is the form in restricted ("Letter issued") mode? (banner present.) */
@@ -108,8 +128,8 @@ export class MarkSiteDesignationEditPage {
    * "Letter issued" lock. Under concurrent load the backend intermittently returns letterExists=true for
    * a letterless MSD, so the edit form renders wrongly locked (defects.md Bug #1 — SCS MSD packages are
    * not concurrency-safe; confirmed live: seeded records with zero letter rows render locked ~1-in-8).
-   * When that happens we re-mount the edit page (bounce through the create route client-side, so the mock
-   * session survives) and re-fetch — a fresh load almost always returns the correct unlocked form. This
+   * When that happens we re-open the record and its editor (a fresh login, so the mock session survives)
+   * and re-fetch — a fresh load almost always returns the correct unlocked form. This
    * hardens the functional edit scenarios around a FILED backend bug (mirrors the login reload-once); it
    * never masks it — Bug #1 stays open with a standalone repro, and S04 still asserts REAL letter records
    * lock. If the record is still locked after several attempts, we throw (the bug got dramatically worse).
@@ -121,8 +141,7 @@ export class MarkSiteDesignationEditPage {
       // backend pool connection. That matters because the spurious lock is sticky per pooled connection:
       // a client-side re-mount reuses the same keep-alive → same tainted connection → stays locked. A
       // fresh login breaks that affinity, so a wrongly-locked load recovers on a later attempt.
-      await loginAsMockScsUser(this.page);
-      await clientSideNavigate(this.page, `/mark-site-designations/edit/${authorizationId}`);
+      await this.goto(authorizationId);
       await this.waitReady();
       if (!(await this.isLocked())) return;
     }
@@ -141,7 +160,7 @@ export class MarkSiteDesignationEditPage {
   }
 
   async setDistrictWide(word: string): Promise<void> {
-    await this.page.selectOption('#district-wide', districtWideFromWord(word));
+    await this.districtWide.selectOption(districtWideFromWord(word));
   }
 
   /** Clear (value '') or set one named basic field, so a Scenario Outline can drive the whole matrix. */
@@ -151,9 +170,9 @@ export class MarkSiteDesignationEditPage {
     if (spec.kind === 'date') {
       await setDateField(this.page, spec.id, value);
     } else if (spec.kind === 'select') {
-      await this.page.selectOption(spec.id, value);
+      await this.form.locator(spec.id).selectOption(value);
     } else {
-      await this.page.locator(spec.id).fill(value);
+      await this.form.locator(spec.id).fill(value);
     }
   }
 
@@ -161,7 +180,7 @@ export class MarkSiteDesignationEditPage {
     await this.scaleSiteInput.fill(id);
     await this.scaleSiteAddButton.click();
     // Adding a site is async (search → append row). Wait web-first for the row before any Save.
-    await expect(this.page.getByRole('cell', { name: id, exact: true })).toBeVisible();
+    await expect(this.form.getByRole('cell', { name: id, exact: true })).toBeVisible();
   }
 
   /** Attempt to add a site WITHOUT waiting for a row — the not-found case never appends one (S09). */
@@ -175,7 +194,7 @@ export class MarkSiteDesignationEditPage {
 
   /** Select a species by code from the edit-screen Species dropdown. */
   async selectSpecies(code: string): Promise<void> {
-    await this.page.selectOption('#species-input', code);
+    await this.speciesSelect.selectOption(code);
   }
 
   /** Type a value into the edit-screen species Content field. */
@@ -188,15 +207,22 @@ export class MarkSiteDesignationEditPage {
     await this.speciesAddButton.click();
   }
 
-  async clickSaveRecord(): Promise<void> {
-    await this.saveRecordButton.click();
+  async clickSaveChanges(): Promise<void> {
+    await this.saveChangesButton.click();
   }
 
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  /**
+   * What the old Reset did: Cancel drops what was typed and returns the record to its values, then
+   * "Edit MSD Authorization" opens the editor again, re-seeded from the record.
+   */
+  async cancelAndReopen(): Promise<void> {
+    await this.cancelButton.click();
+    await expect(this.form).toBeHidden();
+    await this.editButton.click();
+    await this.waitReady();
   }
 
-  /** The Geographic Location field's current value — used to prove Reset restored the last-saved state. */
+  /** The Geographic Location field's current value — used to prove Cancel restored the last-saved state. */
   async geographicLocationValue(): Promise<string> {
     return this.geographicLocation.inputValue();
   }
@@ -209,7 +235,7 @@ export class MarkSiteDesignationEditPage {
     await expect(this.letterBanner).toBeVisible();
     await expect(this.expiryDate).toBeEnabled();
     await expect(this.effectiveDate).toBeDisabled();
-    await expect(this.page.locator('#district')).toBeDisabled();
+    await expect(this.form.locator('#district')).toBeDisabled();
     await expect(this.districtWide).toBeDisabled();
     await expect(this.estVolume).toBeDisabled();
     await expect(this.geographicLocation).toBeDisabled();

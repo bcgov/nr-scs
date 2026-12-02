@@ -1,5 +1,5 @@
 import { Column, Form, FormLabel, Grid, InlineNotification, TextInput } from '@carbon/react';
-import { Reset as ResetIcon } from '@carbon/icons-react';
+import { Certificate, Reset as ResetIcon } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type FC, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import Button from '@/components/core/Button';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import ScaleSiteSearchModal from '@/components/Modal/ScaleSiteSearchModal';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import DateInput from '@/components/core/DateInput';
 import { useAuth } from '@/context/auth/useAuth';
 import { validateScaleSiteAuthorizationBasics } from '@/pages/authorizations/authorizationValidation';
@@ -160,115 +161,134 @@ const ScaleSiteAuthorizationCreatePage: FC = () => {
 
   return (
     <>
-      <Grid className="report-grid">
+      {/* Laid out as nr-cbr's Add Site: the title with Back / Reset / Save beside it, the form's
+          sections as cards on a grey pane, grey inputs on the white cards. */}
+      <Grid fullWidth className="default-grid scale-site-authorization-create">
+        <PageTitle title="Scale Site Authorization - Create">
+          {/* Outside the form's fieldset now, so each carries the fieldset's disabled-while-saving. */}
+          <div className="page-title-actions">
+            <Button kind="secondary" onClick={() => navigate(-1)} disabled={isSubmitting}>
+              Back
+            </Button>
+            <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon} disabled={isSubmitting}>
+              Reset
+            </Button>
+            {!showConditions ? (
+              <Button kind="primary" onClick={onAddConditions} disabled={isSubmitting}>
+                Add Conditions
+              </Button>
+            ) : (
+              <Button kind="primary" onClick={onSaveRecord} disabled={isSubmitting}>
+                Save Record
+              </Button>
+            )}
+          </div>
+        </PageTitle>
         <Column lg={16} md={8} sm={4}>
-          <PageTitle title="Scale Site Authorization - Create" />
-
           <Form onSubmit={(e) => e.preventDefault()} className="scale-site-authorization-create-form scs__form">
             <fieldset disabled={isSubmitting} className="scale-site-authorization-create__fieldset">
-              {formError ? (
-                <InlineNotification
-                  kind="error"
-                  lowContrast
-                  hideCloseButton
-                  title="Unable to save scale site authorization"
-                  subtitle={formError}
-                />
-              ) : null}
-              <h4 className="scs__form__section-title">Scale Site Authorization</h4>
-
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorization-number"
-                    value={authorizationNumber}
-                    onChange={() => undefined}
-                    labelText="Authorization #"
-                    disabled
+              <div className="record-page__pane">
+                {formError ? (
+                  <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Unable to save scale site authorization"
+                    subtitle={formError}
                   />
-                </Column>
+                ) : null}
+                <RecordCard title="Scale Site Authorization" icon={Certificate} testId="scale-site-authorization-form">
+                  <div className="criteria-grid">
+                    <div>
+                      <TextInput
+                        id="authorization-number"
+                        value={authorizationNumber}
+                        onChange={() => undefined}
+                        labelText="Authorization #"
+                        disabled
+                      />
+                    </div>
 
-                <Column lg={8} md={8} sm={4}>
-                  <FormLabel style={{ marginBottom: '8px' }}>
-                    {requiredLabel('Scale Site #', 'scale-site-authorization-create__required')}
-                  </FormLabel>
-                  <div className="scale-site-authorization-create__scale-site-row">
-                    <TextInput
-                      id="scale-site-number"
-                      value={scaleSiteNumber}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                        setScaleSiteNumber(e.target.value);
-                        clearFieldError('scaleSiteNumber');
-                      }}
-                      labelText=""
-                      hideLabel
-                      maxLength={4}
-                      invalid={Boolean(fieldErrors.scaleSiteNumber)}
-                      invalidText={fieldErrors.scaleSiteNumber}
-                    />
-                    <Button kind="secondary" className="scs__input-search-button" onClick={onSearchScaleSite}>
-                      Search
-                    </Button>
+                    <div>
+                      <FormLabel style={{ marginBottom: '8px' }}>
+                        {requiredLabel('Scale Site #', 'scale-site-authorization-create__required')}
+                      </FormLabel>
+                      <div className="scale-site-authorization-create__scale-site-row">
+                        <TextInput
+                          id="scale-site-number"
+                          value={scaleSiteNumber}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            setScaleSiteNumber(e.target.value);
+                            clearFieldError('scaleSiteNumber');
+                          }}
+                          labelText=""
+                          hideLabel
+                          maxLength={4}
+                          invalid={Boolean(fieldErrors.scaleSiteNumber)}
+                          invalidText={fieldErrors.scaleSiteNumber}
+                        />
+                        <Button kind="secondary" className="scs__input-search-button" onClick={onSearchScaleSite}>
+                          Search
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <DateInput
+                        id="effective-date"
+                        value={effectiveDate}
+                        onChange={(v: string) => {
+                          setEffectiveDate(v);
+                          clearFieldError('effectiveDate');
+                          clearFieldError('expiryDate');
+                        }}
+                        placeholder="YYYY-MM-DD"
+                        ariaLabel="Effective Date"
+                        labelText={requiredLabel('Effective Date', 'scale-site-authorization-create__required')}
+                        hideLabel={false}
+                        invalid={Boolean(fieldErrors.effectiveDate)}
+                        invalidText={fieldErrors.effectiveDate}
+                      />
+                    </div>
+
+                    <div>
+                      <DateInput
+                        id="expiry-date"
+                        value={expiryDate}
+                        onChange={(v: string) => {
+                          setExpiryDate(v);
+                          clearFieldError('expiryDate');
+                          clearFieldError('effectiveDate');
+                        }}
+                        placeholder="YYYY-MM-DD"
+                        ariaLabel="Expiry Date"
+                        labelText={requiredLabel('Expiry Date', 'scale-site-authorization-create__required')}
+                        hideLabel={false}
+                        invalid={Boolean(fieldErrors.expiryDate)}
+                        invalidText={fieldErrors.expiryDate}
+                      />
+                    </div>
+
+                    <div>
+                      <TextInput
+                        id="expected-annual-scale-volume"
+                        value={expectedAnnualScaleVolume}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                          setExpectedAnnualScaleVolume(e.target.value);
+                          clearFieldError('expectedAnnualScaleVolume');
+                        }}
+                        labelText={requiredLabel('Expected Annual Scale Volume', 'scale-site-authorization-create__required')}
+                        maxLength={10}
+                        invalid={showError('expectedAnnualScaleVolume')}
+                        invalidText={fieldErrors.expectedAnnualScaleVolume}
+                      />
+                    </div>
                   </div>
-                </Column>
+                </RecordCard>
 
-                <Column lg={8} md={8} sm={4}>
-                  <DateInput
-                    id="effective-date"
-                    value={effectiveDate}
-                    onChange={(v: string) => {
-                      setEffectiveDate(v);
-                      clearFieldError('effectiveDate');
-                      clearFieldError('expiryDate');
-                    }}
-                    placeholder="YYYY-MM-DD"
-                    ariaLabel="Effective Date"
-                    labelText={requiredLabel('Effective Date', 'scale-site-authorization-create__required')}
-                    hideLabel={false}
-                    invalid={Boolean(fieldErrors.effectiveDate)}
-                    invalidText={fieldErrors.effectiveDate}
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <DateInput
-                    id="expiry-date"
-                    value={expiryDate}
-                    onChange={(v: string) => {
-                      setExpiryDate(v);
-                      clearFieldError('expiryDate');
-                      clearFieldError('effectiveDate');
-                    }}
-                    placeholder="YYYY-MM-DD"
-                    ariaLabel="Expiry Date"
-                    labelText={requiredLabel('Expiry Date', 'scale-site-authorization-create__required')}
-                    hideLabel={false}
-                    invalid={Boolean(fieldErrors.expiryDate)}
-                    invalidText={fieldErrors.expiryDate}
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="expected-annual-scale-volume"
-                    value={expectedAnnualScaleVolume}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                      setExpectedAnnualScaleVolume(e.target.value);
-                      clearFieldError('expectedAnnualScaleVolume');
-                    }}
-                    labelText={requiredLabel('Expected Annual Scale Volume', 'scale-site-authorization-create__required')}
-                    maxLength={10}
-                    invalid={showError('expectedAnnualScaleVolume')}
-                    invalidText={fieldErrors.expectedAnnualScaleVolume}
-                  />
-                </Column>
-              </Grid>
-
-              {showConditions ? (
-                <>
-                  <div className="scs__form__divider" />
-
+                {showConditions ? (
                   <AuthorizationConditionsSection
+                    asCard
                     conditionClassCode="SIA"
                     templateFilterField="SIA"
                     conditions={conditions}
@@ -278,27 +298,7 @@ const ScaleSiteAuthorizationCreatePage: FC = () => {
                     searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
                     getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
                   />
-                </>
-              ) : null}
-
-              <div className="scs__form__divider scs__form__divider--actions" />
-
-              <div className="form-actions">
-                <Button kind="secondary" onClick={() => navigate(-1)} className="action-btn">
-                  Back
-                </Button>
-                <Button kind="secondary" onClick={onReset} className="action-btn" renderIcon={ResetIcon}>
-                  Reset
-                </Button>
-                {!showConditions ? (
-                  <Button kind="primary" onClick={onAddConditions} className="action-btn">
-                    Add Conditions
-                  </Button>
-                ) : (
-                  <Button kind="primary" onClick={onSaveRecord} className="action-btn">
-                    Save Record
-                  </Button>
-                )}
+                ) : null}
               </div>
             </fieldset>
           </Form>

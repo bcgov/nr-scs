@@ -1,9 +1,10 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { UserFollow } from '@carbon/icons-react';
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FC } from 'react';
 
 import Button from '@/components/core/Button';
+import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
@@ -58,12 +59,6 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
     setBannerMessage(null);
   };
 
-  const handleReset = () => {
-    setFormValues({ ...createEmptyContactFormValues(), primaryContactInd });
-    setFormErrors({});
-    setBannerMessage(null);
-  };
-
   const handleSave = () => {
     const nextErrors = validateContactForm(formValues);
     setFormErrors(nextErrors);
@@ -77,31 +72,36 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
 
   return (
     <div className="scs__tab-view__panel">
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Scale Site Contact - Create</h4>
-        {bannerMessage ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not save contact."
-            subtitle={bannerMessage}
-            className="scs__notification"
+      {/* Laid out as the contact's edit in place: grey inputs on the white card, Cancel / Save changes
+          small at the right under them. Cancel drops what was typed (Add again starts empty). */}
+      <RecordCard title="Scale Site Contact - Create" icon={UserFollow} testId="scale-site-contact-form">
+        <div className="record-edit">
+          {bannerMessage ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Could not save contact."
+              subtitle={bannerMessage}
+              className="scs__notification"
+            />
+          ) : null}
+          <ScaleSiteContactForm
+            values={formValues}
+            onChange={handleFieldChange}
+            errors={formErrors}
+            isSubmitting={isSubmitting}
+            onOpenSearch={() => setSearchOpen(true)}
           />
-        ) : null}
-        <ScaleSiteContactForm
-          values={formValues}
-          onChange={handleFieldChange}
-          errors={formErrors}
-          isSubmitting={isSubmitting}
-          onOpenSearch={() => setSearchOpen(true)}
-        />
-        <div className="scs__form__divider scs__form__divider--actions" />
-        <div className="form-actions">
-          <Button kind="secondary" type="button" onClick={onClose} disabled={isSubmitting}>Back</Button>
-          <Button kind="secondary" type="button" renderIcon={ResetIcon} onClick={handleReset} disabled={isSubmitting}>Reset</Button>
-          <Button kind="primary" type="button" renderIcon={SaveIcon} onClick={handleSave} disabled={isSubmitting}>Save Record</Button>
+          <div className="record-edit__actions">
+            <Button kind="tertiary" size="sm" type="button" noIcon onClick={onClose} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button kind="primary" size="sm" type="button" noIcon onClick={handleSave} disabled={isSubmitting}>
+              {isSubmitting ? 'Saving…' : 'Save changes'}
+            </Button>
+          </div>
         </div>
-      </section>
+      </RecordCard>
 
       <ContactSearchModal
         open={searchOpen}

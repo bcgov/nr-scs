@@ -4,6 +4,7 @@
 @use './risk-level-pill';
 @use './query-accordion';
 @use './default-grid';
+@use './cbr-layout';
 @use "./variables" as variables;
 @use '@carbon/type';
 @use '@carbon/react/scss/spacing' as *;

@@ -110,9 +110,11 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
   });
 
   it('saves the header through the update endpoint', async () => {
@@ -120,7 +122,7 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
@@ -134,7 +136,7 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
@@ -291,13 +293,13 @@ describe('Update Summary Check Scale — record actions', () => {
     expect(navigate).toHaveBeenCalledWith('/check-scales/5/advisory-letter');
   });
 
-  it('reloads the persisted record on reset rather than clearing the form', async () => {
+  it('Cancel, opened with nowhere to go back to, reloads the persisted record rather than clearing the form', async () => {
     const { container } = renderPage();
 
     await loaded(container);
     await waitFor(() => expect(apiMock.summaryCheckScale.getSummaryCheckScale).toHaveBeenCalledTimes(1));
     fireEvent.change(controlById(container, 'load-arrival-number'), { target: { value: 'CHANGED' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.getSummaryCheckScale.mock.calls.length).toBeGreaterThan(1),
@@ -318,7 +320,7 @@ describe('Update Summary Check Scale — record actions', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect((await screen.findAllByText('Timber Mark is not active.')).length).toBeGreaterThan(0);
   });

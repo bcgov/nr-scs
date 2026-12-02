@@ -8,7 +8,7 @@ vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMoc
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
 
-import EditCheckScale from './index';
+import ViewCheckScale from './index';
 
 const model = (overrides: Record<string, unknown> = {}) => ({
   checkScaleId: 5,
@@ -32,11 +32,16 @@ beforeEach(() => {
   apiMock.lov.getStaticLov.mockResolvedValue([{ code: 'F', description: 'Field' }]);
 });
 
-const renderPage = () => renderWithProviders(<EditCheckScale />, { route: '/check-scales/5/edit', path: '/check-scales/:checkScaleId/edit' });
-const loaded = (container: HTMLElement) => waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-const save = () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const renderPage = () =>
+  renderWithProviders(<ViewCheckScale />, { route: '/check-scales/view/5', path: '/check-scales/view/:checkScaleId' });
+/** Loaded, with the edit in place opened. */
+const loaded = async (container: HTMLElement) => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale Details' }));
+  await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+};
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-describe('Edit Check Scale — validation', () => {
+describe('Check Scale edit in place — validation', () => {
   it.each([
     ['check-scale-type', 'Check Scale Type is required.'],
     ['followed-good-practices', 'Followed Good Practices is required.'],

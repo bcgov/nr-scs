@@ -1,4 +1,3 @@
-import { Grid, Column } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -126,6 +125,7 @@ const RegDistDateRangeReport: FC<Props> = ({
 
   return (
     <ReportPage
+      variant="criteria"
       title={title}
       subtitle={subtitle}
       formClassName={formClassName}
@@ -140,49 +140,42 @@ const RegDistDateRangeReport: FC<Props> = ({
         showHeading: true,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={16} md={8} sm={4}>
-          <RegDistSelect
-            value={regDist}
-            onChange={setRegDist}
-            hideLabel={false}
-            labelText="Reg / Dist"
-            disabled={isLoading}
-            grouped
-          />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect
+          value={regDist}
+          onChange={setRegDist}
+          hideLabel={false}
+          labelText="Reg / Dist"
+          disabled={isLoading}
+          grouped
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText={datesRequired ? requiredLabel('From Date') : 'From Date'}
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="from-date"
+          value={fromDate}
+          onChange={(v: string) => setFromDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Date"
+          labelText={datesRequired ? requiredLabel('From Date') : 'From Date'}
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText={datesRequired ? requiredLabel('To Date') : 'To Date'}
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="to-date"
+          value={toDate}
+          onChange={(v: string) => setToDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Date"
+          labelText={datesRequired ? requiredLabel('To Date') : 'To Date'}
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

@@ -10,6 +10,9 @@ import {
 } from '@carbon/react';
 
 import EmptySection from '@/components/core/EmptySection';
+import { SortHeaderCell } from '@/components/core/SortableHeader';
+import { describeSingleClick } from '@/utils/headerSort';
+import type { ReactNode } from 'react';
 import './index.scss';
 
 import { type TableHeaderType, type PageableResponse, renderCell } from './types';
@@ -48,6 +51,11 @@ type TableResourceProps<T> = {
   rowOnClick?: (row: T & { id: string | number }) => void;
   // If true, render an empty table (headers + no rows) instead of the empty "No results" state when there are zero results.
   showEmptyTableWhenNoResults?: boolean;
+  /**
+   * A list on a record (inside a RecordCard): with no rows, this sentence in place of the search
+   * pages' "No results — Consider adjusting your search term(s)" panel, as nr-cbr's empty lists.
+   */
+  emptyText?: string;
   // Optional sort props
   sortKey?: string | null;
   sortDirection?: 'ASC' | 'DESC' | 'NONE';
@@ -57,7 +65,7 @@ type TableResourceProps<T> = {
    * search tables: "Clients — 23 matches"). Keeps the `table-resource__total` class.
    */
   title?: string;
-  /** Carbon row size. Defaults to the compact `sm` the other lists use. */
+  /** Carbon row size. Defaults to `md`, as nr-cbr's tables in cards. */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** Page-size choices. The current page size must be one of them. */
   pageSizes?: number[];
@@ -81,24 +89,36 @@ const TableResource = <T,>({
   onPageChange,
   rowOnClick,
   showEmptyTableWhenNoResults = false,
+  emptyText,
   sortKey = null,
   sortDirection = 'NONE',
   onSortChange,
   title,
-  size = 'sm',
+  size = 'md',
   pageSizes = [10, 25, 50],
 }: TableResourceProps<T>) => {
-  const totalResults = content?.page?.totalElements ?? 0;
+  // A titled table is a search's results, framed as nr-cbr's: a bordered box with the title bar
+  // ("Scale Sites — 12 matches") over the table. An untitled one is a list on a record, in a card,
+  // with no count line (legacy's "Result List: N records" is gone, as in nr-cbr).
   const totalLine = title ? (
-    <h2 className="table-resource__total table-resource__title">{title}</h2>
-  ) : (
-    <div className="table-resource__total">Result List: {totalResults} records</div>
-  );
+    <div className="cds--data-table-header table-resource__header">
+      <h2 className="cds--data-table-header__title table-resource__total table-resource__title">{title}</h2>
+    </div>
+  ) : null;
+  const framed = (body: ReactNode) =>
+    title ? (
+      <div className="cds--data-table-container bordered-table table-resource__frame">
+        {totalLine}
+        {body}
+      </div>
+    ) : (
+      body
+    );
+  const visibleHeaders = headers.filter((header) => header.selected);
 
   if (loading)
     {return (
       <div className="table-resource">
-        {totalResults > 0 && totalLine}
         <DataTableSkeleton
           className="default-table-skeleton"
           aria-label="loading table data"
@@ -132,6 +152,37 @@ const TableResource = <T,>({
       </div>
     );}
 
+  if (content?.page?.totalElements === 0 && !showEmptyTableWhenNoResults && emptyText) {
+    return <p className="record-card__empty table-resource__empty-text">{emptyText}</p>;
+  }
+
+  // A search that matched nothing: its table, headers and all, with one row saying so — as nr-cbr's
+  // results ("No sites found."). The wording stays "No results", which the E2E suite reads.
+  if (content?.page?.totalElements === 0 && !showEmptyTableWhenNoResults && title) {
+    return (
+      <div className="table-resource">
+        {framed(
+          <Table size={size} useZebraStyles>
+            <TableHead>
+              <TableRow>
+                {visibleHeaders.map((header) => (
+                  <TableHeader key={`header-${String(header.key)}`}>{header.header}</TableHeader>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              <TableRow>
+                <TableCell colSpan={visibleHeaders.length} className="table-resource__no-results">
+                  No results
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>,
+        )}
+      </div>
+    );
+  }
+
   if (content?.page?.totalElements === 0 && !showEmptyTableWhenNoResults) {
     return (
       <div className="table-resource">
@@ -152,7 +203,7 @@ const TableResource = <T,>({
 
   return (
     <div className="table-resource">
-      {totalLine}
+      {framed(
       <Table size={size} useZebraStyles>
         {hideHeader ? null : (
           <TableHead>
@@ -163,31 +214,20 @@ const TableResource = <T,>({
                   const keyStr = String(header.key);
                   const isSortable = Boolean(header.sortable && typeof onSortChange === 'function');
                   const isActive = sortKey === keyStr;
-                  return (
+                  const direction = isActive ? sortDirection : 'NONE';
+                  return isSortable ? (
+                    // Carbon's sortable header — arrows, aria-sort — as nr-cbr's tables.
+                    <SortHeaderCell
+                      key={`header-${keyStr}`}
+                      label={String(header.header)}
+                      direction={direction}
+                      description={describeSingleClick(String(header.header), direction)}
+                      onClick={() => onSortChange?.(keyStr)}
+                      className={`table-resource__header-${keyStr}`}
+                    />
+                  ) : (
                     <TableHeader key={`header-${keyStr}`} className={`table-resource__header-${keyStr}`}>
-                      {isSortable ? (
-                        <button
-                          type="button"
-                          onClick={() => onSortChange?.(keyStr)}
-                          className="table-resource__header-button"
-                          title={`Sort by ${header.header}`}
-                          style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'pointer', font: 'inherit', display: 'inline-flex', alignItems: 'baseline', position: 'relative' }}
-                        >
-                          <span>{header.header}</span>
-                          {/* Always show a sort cue on sortable columns (legacy parity: every sortable
-                              header carried a visible arrow) — dimmed neutral when inactive, solid +
-                              directional when this is the active sort column. The glyph is drawn by a
-                              CSS ::after so it stays out of the header's text content and accessible
-                              name (see index.scss). */}
-                          <span
-                            className="table-resource__sort-indicator"
-                            data-direction={isActive ? sortDirection : 'NONE'}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      ) : (
-                        <span>{header.header}</span>
-                      )}
+                      <span>{header.header}</span>
                     </TableHeader>
                   );
                 })}
@@ -224,7 +264,8 @@ const TableResource = <T,>({
             </TableRow>
           ))}
         </TableBody>
-      </Table>
+      </Table>,
+      )}
       {onPageChange && (
         <Pagination
           page={content.page.number + 1}

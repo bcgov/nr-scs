@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +54,7 @@ describe('View Scaler Authorization', () => {
     const { container } = renderPage();
 
     await waitFor(() =>
-      expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'),
+      expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'),
     );
   });
 
@@ -62,7 +62,7 @@ describe('View Scaler Authorization', () => {
     const { container } = renderPage();
 
     await waitFor(() =>
-      expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'),
+      expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'),
     );
     expect(controlById(container, 'effective-date')).toBeInTheDocument();
     expect(controlById(container, 'expiry-date')).toBeInTheDocument();
@@ -82,21 +82,28 @@ describe('View Scaler Authorization', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
   });
 
-  it('navigates to the edit screen', async () => {
+  it('edits in place: the cards turn into the form, and Cancel turns them back', async () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Edit Scaler Authorization/i }));
 
-    expect(navigate).toHaveBeenCalled();
+    expect(screen.getByTestId('scaler-authorization-edit-form')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit Scaler Authorization/i })).not.toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    expect(screen.queryByTestId('scaler-authorization-edit-form')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument();
   });
 
   it('surfaces a load failure', async () => {
@@ -119,7 +126,7 @@ describe('View Scaler Authorization', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument(),
     );
 
     expect(apiMock.scalerAuthorizations.deleteScalerAuthorization).not.toHaveBeenCalled();
@@ -128,7 +135,7 @@ describe('View Scaler Authorization', () => {
 
 describe('View Scaler Authorization — delete and letter', () => {
   const ready = async () =>
-    waitFor(() => expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument());
+    waitFor(() => expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument());
 
   it('does nothing when the delete confirmation is declined', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -211,8 +218,8 @@ describe('View Scaler Authorization — sparse and fully populated records', () 
     });
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'));
-    expect(controlById(container, 'cancellation-date')).toHaveValue('');
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
+    expect(controlById(container, 'cancellation-date')).toHaveTextContent('—');
   });
 
   it('renders an authorization carrying every collection and a cancellation', async () => {
@@ -231,9 +238,50 @@ describe('View Scaler Authorization — sparse and fully populated records', () 
     );
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'));
-    expect(controlById(container, 'cancellation-date')).toHaveValue('2026-06-01');
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
+    expect(controlById(container, 'cancellation-date')).toHaveTextContent('2026-06-01');
     expect(container.textContent ?? '').toContain('SS-77');
     expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+  });
+});
+
+describe('View Scaler Authorization — edit in place', () => {
+  const openEdit = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /Edit Scaler Authorization/i }));
+    return screen.getByTestId('scaler-authorization-edit-form');
+  };
+
+  it('re-seeds the form from the record when Edit is opened again after Cancel', async () => {
+    const { container } = renderPage();
+
+    await openEdit();
+    await userEvent.clear(controlById(container, 'authorized-scaler-licence'));
+    await userEvent.type(controlById(container, 'authorized-scaler-licence'), 'X9');
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+    await openEdit();
+
+    expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234');
+    expect(apiMock.scalerAuthorizations.updateScalerAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('saves, then returns to the values with the record fetched afresh', async () => {
+    // A letter leaves only the cancellation pair to validate, so the record saves as it stands.
+    apiMock.scalerAuthorizations.getScalerAuthorization.mockResolvedValue(authorization({ letterExists: true }));
+    apiMock.scalerAuthorizations.updateScalerAuthorization.mockResolvedValue({ scalerAuthorizationId: 5 });
+    renderPage();
+
+    const form = await openEdit();
+    await userEvent.click(within(form).getByRole('button', { name: /^Save changes$/ }));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('scaler-authorization-edit-form')).not.toBeInTheDocument(),
+    );
+    expect(apiMock.scalerAuthorizations.updateScalerAuthorization).toHaveBeenCalledWith(
+      5,
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(apiMock.scalerAuthorizations.getScalerAuthorization).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

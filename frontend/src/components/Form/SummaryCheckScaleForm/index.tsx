@@ -1,6 +1,4 @@
 import {
-  Column,
-  Grid,
   RadioButton,
   RadioButtonGroup,
   Select,
@@ -85,8 +83,8 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
     onChange(field, e.target.value);
 
   return (
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
+    <div className="criteria-grid">
+      <div className="criteria-grid__wide">
         <RadioButtonGroup
           legendText={requiredLabel('Return Type', REQUIRED_CLASS)}
           aria-label="Return Type"
@@ -108,9 +106,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
             {errors.returnType}
           </div>
         ) : null}
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="check-scale-type"
           value={values.checkScaleType}
@@ -128,9 +126,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
             />
           ))}
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="check-scaler-licence"
           maxLength={4}
@@ -140,9 +138,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('checkScalerLicence')}
           invalidText={errors.checkScalerLicence}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="original-scaler-licence"
           maxLength={4}
@@ -152,9 +150,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('originalScalerLicence')}
           invalidText={errors.originalScalerLicence}
         />
-      </Column>
+      </div>
 
-      <Column lg={16} md={8} sm={4}>
+      <div className="criteria-grid__wide">
         <div className="summary-check-scale-form__load-or-weigh">
           <TextInput
             id="load-arrival-number"
@@ -180,9 +178,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
             }
           />
         </div>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="timber-mark"
           maxLength={6}
@@ -192,9 +190,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('timberMark')}
           invalidText={errors.timberMark}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="scale-site-number"
           maxLength={4}
@@ -204,9 +202,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('scaleSiteNumber')}
           invalidText={errors.scaleSiteNumber}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="followed-good-practices"
           value={values.followedGoodPractices}
@@ -219,9 +217,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           <SelectItem value="Yes" text="Yes" />
           <SelectItem value="No" text="No" />
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="original-within-standard"
           value={values.originalWithinStandard}
@@ -234,9 +232,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           <SelectItem value="Yes" text="Yes" />
           <SelectItem value="No" text="No" />
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="check-replaces-original"
           value={values.checkReplacesOriginal}
@@ -249,10 +247,10 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           <SelectItem value="Yes" text="Yes" />
           <SelectItem value="No" text="No" />
         </Select>
-      </Column>
+      </div>
 
       {partialVisible ? (
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <Select
             id="partial-load"
             value={values.partialLoad}
@@ -265,10 +263,10 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
             <SelectItem value="Yes" text="Yes" />
             <SelectItem value="No" text="No" />
           </Select>
-        </Column>
+        </div>
       ) : null}
 
-      <Column lg={16} md={8} sm={4}>
+      <div className="summary-check-scale-form__full">
         <div className="summary-check-scale-form__matrix" aria-label="Date of Scale and Scale Return matrix">
           <Table size="md" useZebraStyles={false}>
             <TableHead>
@@ -336,9 +334,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
             </TableBody>
           </Table>
         </div>
-      </Column>
+      </div>
 
-      <Column lg={16} md={8} sm={4}>
+      <div className="summary-check-scale-form__full">
         <TextArea
           id="check-scaler-comment"
           value={values.checkScalerComment}
@@ -349,8 +347,8 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('checkScalerComment')}
           invalidText={errors.checkScalerComment}
         />
-      </Column>
-    </Grid>
+      </div>
+    </div>
   );
 };
 

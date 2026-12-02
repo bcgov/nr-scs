@@ -51,8 +51,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/WhoDidIt', () => ({
@@ -179,15 +185,15 @@ describe('ScalerAuthorizationViewPage', () => {
   it('renders the record with the district and job-function codes resolved to labels', async () => {
     await renderView();
 
-    expect(field('authorized-scaler-licence')).toHaveValue('8437');
-    expect(field('authorization-number')).toHaveValue('4001');
-    expect(field('effective-date')).toHaveValue('2026-01-01');
-    expect(field('expiry-date')).toHaveValue('2026-12-31');
-    expect(field('status')).toHaveValue('Active');
+    expect(field('authorized-scaler-licence')).toHaveTextContent('8437');
+    expect(field('authorization-number')).toHaveTextContent('4001');
+    expect(field('effective-date')).toHaveTextContent('2026-01-01');
+    expect(field('expiry-date')).toHaveTextContent('2026-12-31');
+    expect(field('status')).toHaveTextContent('Active');
 
     // orgUnitNo 1234 resolved through the region/district LOV, not shown raw.
-    expect(field('reg-dist')).toHaveValue('Cariboo');
-    expect(field('district-wide')).toHaveValue('Yes');
+    expect(field('reg-dist')).toHaveTextContent('Cariboo');
+    expect(field('district-wide')).toHaveTextContent('Yes');
 
     // Job function code 'P' resolved through SCALE_METHOD_TYPE_CODE.
     await waitFor(() => expect(screen.getByText('Piece Scaling')).toBeInTheDocument());
@@ -196,9 +202,9 @@ describe('ScalerAuthorizationViewPage', () => {
   it('fills the scaler header from the tombstone', async () => {
     await renderView();
 
-    await waitFor(() => expect(field('authorized-scaler-name')).toHaveValue('Tremblay, Alex'));
-    expect(field('authorized-scaler-region')).toHaveValue('Cariboo Region');
-    expect(field('authorized-scaler-district')).toHaveValue('Quesnel District');
+    await waitFor(() => expect(field('authorized-scaler-name')).toHaveTextContent('Tremblay, Alex'));
+    expect(field('authorized-scaler-region')).toHaveTextContent('Cariboo Region');
+    expect(field('authorized-scaler-district')).toHaveTextContent('Quesnel District');
   });
 
   it('falls back to the scaler summary org unit when the tombstone has no region or district', async () => {
@@ -206,8 +212,8 @@ describe('ScalerAuthorizationViewPage', () => {
 
     await renderView();
 
-    await waitFor(() => expect(field('authorized-scaler-region')).toHaveValue('Summary Org'));
-    expect(field('authorized-scaler-district')).toHaveValue('Summary Org');
+    await waitFor(() => expect(field('authorized-scaler-region')).toHaveTextContent('Summary Org'));
+    expect(field('authorized-scaler-district')).toHaveTextContent('Summary Org');
   });
 
   it('renders the Scale Sites and Special Forest Products sections when District Wide is No', async () => {
@@ -218,7 +224,7 @@ describe('ScalerAuthorizationViewPage', () => {
       scaleSites: [{ scaleSiteIdNmbr: 'A12345', siteName: 'Quesnel Yard' }],
     });
 
-    expect(field('district-wide')).toHaveValue('No');
+    expect(field('district-wide')).toHaveTextContent('No');
     await waitFor(() => expect(screen.getByText('Scale Sites')).toBeInTheDocument());
     expect(screen.getByText('A12345')).toBeInTheDocument();
     expect(screen.getByText('Quesnel Yard')).toBeInTheDocument();

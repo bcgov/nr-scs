@@ -1,7 +1,9 @@
 import { Column, Grid } from '@carbon/react';
+import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
 import { type FC, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
 import ScaleSiteForm, { type ScaleSiteFormErrors, type ScaleSiteFormValues, type ScaleSiteSiteTypeOption } from '@/components/Form/ScaleSiteForm';
 import { buildCreateRequest, createEmptyScaleSiteFormValues, mapServerErrorToFormErrors, validateScaleSiteForm } from '@/components/Form/ScaleSiteForm/logic';
@@ -86,25 +88,55 @@ const ScaleSiteCreatePage: FC = () => {
     }
   };
 
-  return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Scale Site - Create"/>
+  const saveLabel = isSubmitting ? 'Saving…' : 'Save Record';
 
-        <ScaleSiteForm
-          mode="create"
-          values={values}
-          onChange={handleFieldChange}
-          errors={fieldErrors}
-          submitAttempted={submitAttempted}
-          isSubmitting={isSubmitting}
-          formError={formError}
-          loadError={scaleMethodTypesError}
-          onSave={handleSave}
-          onReset={handleReset}
-          siteTypeOptions={siteTypeOptions}
-          isLoadingSiteTypes={isLoadingScaleMethodTypes}
-        />
+  return (
+    // Laid out as nr-cbr's Add Site: the title with Reset / Save Record beside it, the form's sections
+    // as white cards on a grey pane (styles/_cbr-layout.scss).
+    <Grid fullWidth className="default-grid create-scale-site">
+      <PageTitle title="Scale Site - Create" breadCrumbs={[{ name: 'Create' }]}>
+        <div className="page-title-actions">
+          <Button
+            kind="secondary"
+            type="button"
+            onClick={handleReset}
+            renderIcon={ResetIcon}
+            disabled={isSubmitting}
+            data-testid="scale-site-create-reset"
+          >
+            Reset
+          </Button>
+          <Button
+            kind="primary"
+            type="button"
+            onClick={handleSave}
+            renderIcon={SaveIcon}
+            disabled={isSubmitting}
+            data-testid="scale-site-create-save"
+          >
+            {saveLabel}
+          </Button>
+        </div>
+      </PageTitle>
+
+      <Column sm={4} md={8} lg={16}>
+        <div className="record-page__pane">
+          <ScaleSiteForm
+            card
+            mode="create"
+            values={values}
+            onChange={handleFieldChange}
+            errors={fieldErrors}
+            submitAttempted={submitAttempted}
+            isSubmitting={isSubmitting}
+            formError={formError}
+            loadError={scaleMethodTypesError}
+            onSave={handleSave}
+            onReset={handleReset}
+            siteTypeOptions={siteTypeOptions}
+            isLoadingSiteTypes={isLoadingScaleMethodTypes}
+          />
+        </div>
       </Column>
     </Grid>
   );

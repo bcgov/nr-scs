@@ -1,21 +1,36 @@
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
+import StatusTag from '@/components/core/StatusTag';
 import PageTitle from '@/components/core/PageTitle';
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
+import ScaleSiteAuthorizationEditForm from '@/pages/Edit/ScaleSiteAuthorization/ScaleSiteAuthorizationEditForm';
 import API from '@/services/APIs';
 import type { ScaleSiteAuthCondition, ScaleSiteAuthorizationDetail } from '@/services/scaleSiteAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
-import { Column, Form, Grid, InlineNotification, SkeletonText, TextArea, TextInput } from '@carbon/react';
+import { Certificate, Edit, Location } from '@carbon/icons-react';
+import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import Button from '@/components/core/Button';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import WhoDidIt from '@/components/core/WhoDidIt';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
-const ScaleSiteAuthorizationViewPage: React.FC = () => {
+import './index.scss';
+
+type Props = {
+  /**
+   * Open with the edit in place already showing: the old `/scale-site-authorizations/edit/:id` route
+   * (pages/Edit/ScaleSiteAuthorization). Cancel and Save changes then go to the view's own route.
+   */
+  initialEditing?: boolean;
+};
+
+const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }) => {
   const { scaleSiteAuthorizationId } = useParams<{ scaleSiteAuthorizationId: string }>();
   const { userToken } = useAuth();
   const navigate = useNavigate();
@@ -25,6 +40,9 @@ const ScaleSiteAuthorizationViewPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // nr-cbr's edit in place: "Edit Scale Site Authorization" turns every card into its inputs (one PUT
+  // saves the whole record), Cancel / Save changes turn them back.
+  const [editing, setEditing] = useState(initialEditing);
   const isGeneratingReport = statusMessage !== null;
   const resolvedNumericId = useMemo(() => Number(scaleSiteAuthorizationId ?? 0), [scaleSiteAuthorizationId]);
   const downloadLetter = useReportDownload('PDF', `scale-site-authorization-letter-${resolvedNumericId}`);
@@ -88,6 +106,37 @@ const ScaleSiteAuthorizationViewPage: React.FC = () => {
     loadScaleSite();
     return () => { mounted = false; };
   }, [record?.scaleSiteIdNmbr, userToken]);
+
+  /** The record again, quietly (no skeleton), after a save: the cards show what was stored. */
+  const reloadRecord = useCallback(async () => {
+    try {
+      const token = await userToken();
+      const detail = await API.scaleSiteAuthorizations.getScaleSiteAuthorization(resolvedNumericId, token);
+      setRecord(detail ?? null);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not load record.');
+    }
+  }, [resolvedNumericId, userToken]);
+
+  const viewPath = `/scale-site-authorizations/view/${resolvedNumericId}`;
+
+  const cancelEdit = useCallback(() => {
+    if (initialEditing) {
+      navigate(viewPath);
+      return;
+    }
+    setEditing(false);
+  }, [initialEditing, navigate, viewPath]);
+
+  const onSaved = useCallback(async () => {
+    if (initialEditing) {
+      // The old edit route: the view's own route loads the saved record.
+      navigate(viewPath);
+      return;
+    }
+    await reloadRecord();
+    setEditing(false);
+  }, [initialEditing, navigate, reloadRecord, viewPath]);
 
   const textValue = useCallback((value?: string | number | null) => {
     if (value === null || value === undefined) {
@@ -181,202 +230,171 @@ const ScaleSiteAuthorizationViewPage: React.FC = () => {
     }
   }, [downloadLetter, navigate, record?.letterExists, record?.scaleSiteAuthorizationId, record?.status, userToken]);
 
+  const title = scaleSiteAuthorizationId
+    ? `Scale Site Authorization ${scaleSiteAuthorizationId}`
+    : 'Scale Site Authorization';
+
+  // The search, then the site the authorization belongs to (its Site Authorizations tab, where Back goes).
+  const breadCrumbs = [
+    { name: 'Scale Sites', path: '/scale-sites' },
+    ...(record?.scaleSiteIdNmbr
+      ? [{ name: `Scale Site ${record.scaleSiteIdNmbr}`, path: `/scale-sites/view/${record.scaleSiteIdNmbr}?tab=authorizations` }]
+      : []),
+  ];
+
   return (
-    <Grid className="report-grid scale-site-authorization-view">
+    // Laid out as nr-cbr's Structure page without tabs: the title with the record's actions beside it,
+    // then each section a card on a grey pane.
+    <Grid fullWidth className="default-grid scale-site-authorization-view">
+      <PageTitle title={title} breadCrumbs={breadCrumbs}>
+        {record && !loading ? (
+          <div className="page-title-actions">
+            <Button kind="secondary" onClick={goBack} disabled={isGeneratingReport}>
+              Back
+            </Button>
+            <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
+              <Button kind="danger" onClick={handleDelete} disabled={isGeneratingReport}>
+                Delete
+              </Button>
+            </PermissionGate>
+            {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
+            <PermissionGate
+              permission={
+                record?.letterExists
+                  ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
+                  : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
+              }
+            >
+              <Button kind="secondary" onClick={handleLetterClick} disabled={isGeneratingReport}>
+                {letterLabel}
+              </Button>
+            </PermissionGate>
+            <WhoDidIt audit={record} />
+          </div>
+        ) : null}
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        <PageTitle
-          title="Scale Site Authorization"
-          breadCrumbs={[
-            { name: 'Scale Sites', path: '/scale-sites' },
-            { name: scaleSiteAuthorizationId ? `Authorization ${scaleSiteAuthorizationId}` : 'Authorization' },
-          ]}
-        />
         {error ? (
-          <InlineNotification kind="error" title="Error" subtitle={error} />
+          <InlineNotification
+            kind="error"
+            title="Error"
+            subtitle={error}
+            className="scale-site-authorization-view__notification"
+          />
         ) : null}
         {statusMessage ? (
-          <InlineNotification kind="info" title="Downloading letter" subtitle={statusMessage} />
+          <InlineNotification
+            kind="info"
+            title="Downloading letter"
+            subtitle={statusMessage}
+            className="scale-site-authorization-view__notification"
+          />
         ) : null}
         {loading ? (
           <SkeletonText paragraph lineCount={6} />
         ) : null}
-        {record && !loading ? (
-          <Form className="scs__form">
-            <fieldset className="scale-site-authorization-view__fieldset">
-              <h4 className="scs__form__section-title">Scale Site</h4>
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="scale-site-number"
-                    labelText="Scale Site #"
-                    value={textValue(record.scaleSiteIdNmbr)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="scale-site-name"
-                    labelText="Scale Site Name"
-                    value={textValue(scaleSite?.siteName)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="scale-site-region"
-                    labelText="Region"
-                    value={textValue(scaleSite?.region)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="scale-site-district"
-                    labelText="District"
-                    value={textValue(scaleSite?.district)}
-                    readOnly
-                  />
-                </Column>
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="scale-site-type"
-                    labelText="Site Type"
-                    value={textValue(scaleSite?.methodTypeCodeName)}
-                    readOnly
-                  />
-                </Column>
-              </Grid>
+        {record && !loading && editing ? (
+          <ScaleSiteAuthorizationEditForm
+            scaleSiteAuthorizationId={resolvedNumericId}
+            record={record}
+            scaleSite={scaleSite}
+            onCancel={cancelEdit}
+            onSaved={onSaved}
+          />
+        ) : null}
+        {record && !loading && !editing ? (
+          <div className="record-page__pane">
+            {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
+            <RecordCard title="Scale Site" icon={Location} testId="scale-site-authorization-site">
+              <div className="record-card__fields">
+                <ReadOnlyField
+                  label="Scale Site #"
+                  valueId="scale-site-number"
+                  value={textValue(record.scaleSiteIdNmbr)}
+                />
+                <ReadOnlyField label="Scale Site Name" valueId="scale-site-name" value={textValue(scaleSite?.siteName)} />
+                <ReadOnlyField label="Region" valueId="scale-site-region" value={textValue(scaleSite?.region)} />
+                <ReadOnlyField label="District" valueId="scale-site-district" value={textValue(scaleSite?.district)} />
+                <ReadOnlyField
+                  label="Site Type"
+                  valueId="scale-site-type"
+                  value={textValue(scaleSite?.methodTypeCodeName)}
+                />
+              </div>
+            </RecordCard>
 
-              <div className="scs__form__divider" />
-
-              <h4 className="scs__form__section-title">Scale Site Authorization</h4>
-              <Grid className="scs__form__grid">
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="authorization-number"
-                    labelText="Authorization #"
-                    value={textValue(record.scaleSiteAuthorizationId)}
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="status"
-                    labelText="Status"
-                    value={textValue(record.status)}
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="effective-date"
-                    value={textValue(record.authorizationEffectiveDate)}
-                    labelText="Effective Date"
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="expiry-date"
-                    value={textValue(record.authorizationExpiryDate)}
-                    labelText="Expiry Date"
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="expected-volume"
-                    value={expectedVolume}
-                    labelText="Expected Annual Scale Volume"
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={8} md={8} sm={4}>
-                  <TextInput
-                    id="cancellation-date"
-                    value={textValue(record.cancellationDate)}
-                    labelText="Cancellation Date"
-                    readOnly
-                  />
-                </Column>
-
-                <Column lg={16} md={8} sm={4}>
-                  <TextArea
-                    id="cancellation-reason"
-                    labelText="Cancellation Reason"
+            <RecordCard
+              title="Scale Site Authorization"
+              icon={Certificate}
+              testId="scale-site-authorization-details"
+              action={
+                // Gated as the old "Edit Record" page action was.
+                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
+                  <Button
+                    kind="tertiary"
+                    type="button"
+                    size="sm"
+                    renderIcon={Edit}
+                    onClick={() => setEditing(true)}
+                    disabled={isGeneratingReport}
+                  >
+                    Edit Scale Site Authorization
+                  </Button>
+                </PermissionGate>
+              }
+            >
+              <div className="record-card__fields">
+                <ReadOnlyField
+                  label="Authorization #"
+                  valueId="authorization-number"
+                  value={textValue(record.scaleSiteAuthorizationId)}
+                />
+                <ReadOnlyField
+                  label="Status"
+                  valueId="status"
+                  value={record.status ? <StatusTag status={record.status} /> : null}
+                />
+                <ReadOnlyField
+                  label="Effective Date"
+                  valueId="effective-date"
+                  value={textValue(record.authorizationEffectiveDate)}
+                />
+                <ReadOnlyField
+                  label="Expiry Date"
+                  valueId="expiry-date"
+                  value={textValue(record.authorizationExpiryDate)}
+                />
+                <ReadOnlyField label="Expected Annual Scale Volume" valueId="expected-volume" value={expectedVolume} />
+                <ReadOnlyField
+                  label="Cancellation Date"
+                  valueId="cancellation-date"
+                  value={textValue(record.cancellationDate)}
+                />
+                <div className="record-card__field--wide record-card__comment">
+                  <ReadOnlyField
+                    label="Cancellation Reason"
+                    valueId="cancellation-reason"
                     value={textValue(record.cancellationReasonTxt)}
-                    readOnly
-                    rows={3}
                   />
-                </Column>
-              </Grid>
+                </div>
+              </div>
+            </RecordCard>
 
-              <div className="scs__form__divider" />
-
-              <AuthorizationConditionsSection
-                conditionClassCode="SIA"
-                templateFilterField="SIA"
-                conditions={record.conditions ?? []}
-                setConditions={conditionSetNoop}
-                disabled
-                readOnly
-                showControls={false}
-                loadDefaults={false}
-                conditionLinkPath="/maintenance/conditions"
-                searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
-                getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
-              />
-            </fieldset>
-
-            <div className="form-actions">
-              <Button
-                kind="secondary"
-                className="action-btn"
-                onClick={goBack}
-                disabled={isGeneratingReport}
-              >
-                Back
-              </Button>
-              <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
-                <Button
-                  kind="primary"
-                  onClick={() => navigate(`/scale-site-authorizations/edit/${record.scaleSiteAuthorizationId}`)}
-                  className="action-btn"
-                  disabled={isGeneratingReport}
-                >
-                  Edit Record
-                </Button>
-              </PermissionGate>
-              <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
-                <Button
-                  kind="danger"
-                  className="action-btn"
-                  onClick={handleDelete}
-                  disabled={isGeneratingReport}
-                >
-                  Delete
-                </Button>
-              </PermissionGate>
-              {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
-              <PermissionGate
-                permission={
-                  record?.letterExists
-                    ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
-                    : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
-                }
-              >
-                <Button kind="secondary" className="action-btn" onClick={handleLetterClick} disabled={isGeneratingReport}>
-                  {letterLabel}
-                </Button>
-              </PermissionGate>
-              <WhoDidIt audit={record} />
-            </div>
-          </Form>
+            <AuthorizationConditionsSection
+              asCard
+              conditionClassCode="SIA"
+              templateFilterField="SIA"
+              conditions={record.conditions ?? []}
+              setConditions={conditionSetNoop}
+              disabled
+              readOnly
+              showControls={false}
+              loadDefaults={false}
+              conditionLinkPath="/maintenance/conditions"
+              searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
+              getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
+            />
+          </div>
         ) : null}
       </Column>
     </Grid>

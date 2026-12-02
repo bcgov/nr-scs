@@ -31,8 +31,8 @@ beforeEach(() => {
 
 const renderPage = () => renderWithProviders(<QueriesScaleSites />);
 const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
+// The Inspection # is a field of the form (nr-cbr layout): filled in, Search looks the inspection up.
 const toInspectionMode = async (container: HTMLElement) => {
-  await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
   await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
 };
 const lookup = () => apiMock.scaleSiteInspections.searchScaleSiteInspection;

@@ -8,6 +8,8 @@ vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMoc
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
 
+import ViewMarkSiteDesignation from '@/pages/View/MarkSiteDesignation';
+
 import EditMarkSiteDesignation from './index';
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -92,7 +94,7 @@ describe('Edit Mark Site Designation', () => {
     await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
     await userEvent.clear(controlById(container, 'effective-date'));
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
+    const actions = container.querySelector('.record-edit__actions') as HTMLElement;
     const save = within(actions).getAllByRole('button')
       .find((b) => /save/i.test(b.textContent ?? ''));
     if (!save) {
@@ -112,7 +114,7 @@ describe('Edit Mark Site Designation', () => {
     await userEvent.clear(expiry);
     await userEvent.type(expiry, '2025-01-01');
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
+    const actions = container.querySelector('.record-edit__actions') as HTMLElement;
     const save = within(actions).getAllByRole('button')
       .find((b) => /save/i.test(b.textContent ?? ''));
     if (!save) {
@@ -125,33 +127,41 @@ describe('Edit Mark Site Designation', () => {
     });
   });
 
-  it('restores the loaded values on reset', async () => {
-    const { container } = renderPage();
+  it('drops what was typed on Cancel, and opening Edit again re-seeds from the record', async () => {
+    // Opened from the record's own page (not the old edit address), Cancel closes the editor in place.
+    const { container } = renderWithProviders(<ViewMarkSiteDesignation />, {
+      route: '/?haulingMarkAuthorizationId=55',
+    });
 
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit MSD Authorization' }));
     await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
     const input = controlById(container, 'geographic-location');
     await userEvent.clear(input);
     await userEvent.type(input, 'Elsewhere');
     expect(input).toHaveValue('Elsewhere');
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(actions).getByRole('button', { name: /^Reset$/i }));
+    const actions = container.querySelector('.record-edit__actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: /^Cancel$/i }));
 
+    expect(screen.queryByTestId('msd-edit-form')).toBeNull();
+    expect(container.querySelector('#geographic-location')).toHaveTextContent('Somewhere');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit MSD Authorization' }));
     await waitFor(() => {
       expect(controlById(container, 'geographic-location')).toHaveValue('Somewhere');
     });
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
   });
 
-  it('goes back through history', async () => {
-    const back = vi.spyOn(globalThis.history, 'back').mockImplementation(() => undefined);
+  it('leaves the editor on Cancel when opened from the old edit address', async () => {
     const { container } = renderPage();
 
     await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(actions).getByRole('button', { name: /^Back$/i }));
+    const actions = container.querySelector('.record-edit__actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: /^Cancel$/i }));
 
-    expect(back).toHaveBeenCalled();
-    back.mockRestore();
+    await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
   });
 
   it('locks the form once a letter has been issued', async () => {
@@ -168,7 +178,7 @@ describe('Edit Mark Site Designation', () => {
 });
 
 describe('Edit Mark Site Designation — through to save', () => {
-  const saveButton = () => screen.getByRole('button', { name: /Save Record/i });
+  const saveButton = () => screen.getByRole('button', { name: /Save changes/i });
 
   const loaded = async (container: HTMLElement) =>
     waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));

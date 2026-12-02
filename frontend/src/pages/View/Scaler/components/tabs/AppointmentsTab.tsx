@@ -1,4 +1,4 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Calendar, Edit as EditIcon, Reset as ResetIcon, Save as SaveIcon, TrashCan } from '@carbon/icons-react';
 import {
   InlineNotification,
   Modal,
@@ -16,6 +16,7 @@ import { type FC, useMemo, useState } from 'react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -117,7 +118,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (appointmentTypeLovQuery.data ?? [])
         .filter((item) => item.code)
-        .map((item) => [String(item.code), String(item.description ?? item.code)])
+        .map((item) => [String(item.code), String(item.description ?? item.code)]),
     );
   }, [appointmentTypeLovQuery.data]);
 
@@ -125,7 +126,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (gradingSystemLovQuery.data ?? [])
         .filter((item: StaticLov) => item.code)
-        .map((item: StaticLov) => [String(item.code), String(item.description ?? item.code)])
+        .map((item: StaticLov) => [String(item.code), String(item.description ?? item.code)]),
     );
   }, [gradingSystemLovQuery.data]);
 
@@ -133,7 +134,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (districtLovQuery.data ?? [])
         .filter((item) => item.code)
-        .map((item) => [String(item.code).trim().toUpperCase(), String(item.description ?? item.code)])
+        .map((item) => [String(item.code).trim().toUpperCase(), String(item.description ?? item.code)]),
     );
   }, [districtLovQuery.data]);
 
@@ -238,7 +239,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setFormValues(
       editorMode === 'edit'
         ? toAppointmentFormValues(editingAppointment, appointmentOptions)
-        : createEmptyAppointmentFormValues()
+        : createEmptyAppointmentFormValues(),
     );
     setFormErrors({});
     setEditorError(null);
@@ -308,157 +309,163 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return districtDescriptions.get(key) ?? String(appointment.orgUnitNo);
   };
 
+  // In the card's header, as nr-cbr's "Add …" buttons.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_CREATE}>
+      <Button
+        kind="tertiary"
+        size="sm"
+        type="button"
+        onClick={openCreateEditor}
+        disabled={Boolean(loadError) || isLovLoading}
+      >
+        Add Appointment
+      </Button>
+    </PermissionGate>
+  );
+
   return (
     <div className="scs__tab-view__panel">
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_CREATE}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            onClick={openCreateEditor}
-            disabled={Boolean(loadError) || isLovLoading}
-          >
-            Add Appointment
-          </Button>
-        </PermissionGate>
-      </div>
+      <RecordCard title="Appointments" icon={Calendar} testId="scaler-section-appointments" action={addAction}>
+        {loadError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Appointments unavailable."
+            subtitle={loadError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      {loadError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Appointments unavailable."
-          subtitle={loadError}
-          className="view-scaler__notification"
-        />
-      ) : null}
+        {bannerError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Appointments action failed."
+            subtitle={bannerError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      {bannerError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Appointments action failed."
-          subtitle={bannerError}
-          className="view-scaler__notification"
-        />
-      ) : null}
+        {loading ? <SkeletonText paragraph lineCount={6} /> : null}
 
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
+        {!loading && appointments.length === 0 ? (
+          <p className="record-card__empty">No appointments found for this scaler.</p>
+        ) : null}
 
-      {!loading && appointments.length === 0 ? (
-        <p>No appointments found for this scaler.</p>
-      ) : null}
-
-      {!loading && appointments.length > 0 ? (
-        <Table size="sm" useZebraStyles>
-          <TableHead>
-            <TableRow>
-              <SortableTableHeader
-                label="Appointment Type"
-                sortKeyName="scalerAppointmentType"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Grading System"
-                sortKeyName="scaleGradingSystemCode"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Reg / Dist"
-                sortKeyName="orgUnitNo"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Province Wide?"
-                sortKeyName="provinceWideInd"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Effective Date"
-                sortKeyName="issuedDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Expiry Date"
-                sortKeyName="expiryDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Cancellation Date"
-                sortKeyName="cancellationDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Cancellation Reason"
-                sortKeyName="cancellationReasonTxt"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <TableHeader>Actions</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortedRows.map((appointment: ScalerAppointmentDetail) => {
-              const appointmentId = appointment.scalerLicenceAttributeId ?? `${appointment.scalerLicenceNo}-${appointment.issuedDate}`;
-              return (
-                <TableRow key={String(appointmentId)}>
-                  <TableCell>{appointmentTypeLabel(appointment)}</TableCell>
-                  <TableCell>{gradingSystemLabel(appointment)}</TableCell>
-                  <TableCell>{districtLabel(appointment)}</TableCell>
-                  <TableCell>{ynToDisplay(appointment.provinceWideInd)}</TableCell>
-                  <TableCell>{asText(appointment.issuedDate)}</TableCell>
-                  <TableCell>{asText(appointment.expiryDate)}</TableCell>
-                  <TableCell>{asText(appointment.cancellationDate)}</TableCell>
-                  <TableCell>{asText(appointment.cancellationReasonTxt)}</TableCell>
-                  <TableCell>
-                    <div className="scs__table-actions">
-                      <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_UPDATE}>
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          type="button"
-                          noIcon
-                          onClick={() => openEditEditor(appointment)}
-                          disabled={isLovLoading}
-                        >
-                          Edit
-                        </Button>
-                      </PermissionGate>
-                      <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_DELETE}>
-                        <Button
-                          kind="danger--ghost"
-                          size="sm"
-                          type="button"
-                          noIcon
-                          onClick={() => setDeleteCandidate(appointment)}
-                        >
-                          Delete
-                        </Button>
-                      </PermissionGate>
-                    </div>
-                  </TableCell>
+        {!loading && appointments.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <Table size="md" useZebraStyles aria-label="Appointments">
+              <TableHead>
+                <TableRow>
+                  <SortableTableHeader
+                    label="Appointment Type"
+                    sortKeyName="scalerAppointmentType"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Grading System"
+                    sortKeyName="scaleGradingSystemCode"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Reg / Dist"
+                    sortKeyName="orgUnitNo"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Province Wide?"
+                    sortKeyName="provinceWideInd"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Effective Date"
+                    sortKeyName="issuedDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Expiry Date"
+                    sortKeyName="expiryDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Cancellation Date"
+                    sortKeyName="cancellationDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Cancellation Reason"
+                    sortKeyName="cancellationReasonTxt"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <TableHeader>Actions</TableHeader>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      ) : null}
+              </TableHead>
+              <TableBody>
+                {sortedRows.map((appointment: ScalerAppointmentDetail) => {
+                  const appointmentId =
+                    appointment.scalerLicenceAttributeId ?? `${appointment.scalerLicenceNo}-${appointment.issuedDate}`;
+                  return (
+                    <TableRow key={String(appointmentId)}>
+                      <TableCell>{appointmentTypeLabel(appointment)}</TableCell>
+                      <TableCell>{gradingSystemLabel(appointment)}</TableCell>
+                      <TableCell>{districtLabel(appointment)}</TableCell>
+                      <TableCell>{ynToDisplay(appointment.provinceWideInd)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.issuedDate)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.expiryDate)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.cancellationDate)}</TableCell>
+                      <TableCell>{asText(appointment.cancellationReasonTxt)}</TableCell>
+                      <TableCell className="record-card__nowrap">
+                        <div className="record-card__row-actions">
+                          <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_UPDATE}>
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              type="button"
+                              renderIcon={EditIcon}
+                              onClick={() => openEditEditor(appointment)}
+                              disabled={isLovLoading}
+                            >
+                              Edit
+                            </Button>
+                          </PermissionGate>
+                          <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_DELETE}>
+                            <Button
+                              kind="danger--ghost"
+                              size="sm"
+                              type="button"
+                              renderIcon={TrashCan}
+                              onClick={() => setDeleteCandidate(appointment)}
+                            >
+                              Delete
+                            </Button>
+                          </PermissionGate>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </RecordCard>
 
       <Modal
         open={editorOpen}
@@ -489,7 +496,13 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         <div className="scs__form__divider scs__form__divider--actions" />
 
         <div className="form-actions">
-          <Button kind="secondary" type="button" className="action-btn" onClick={closeEditor} disabled={isEditorSubmitting}>
+          <Button
+            kind="secondary"
+            type="button"
+            className="action-btn"
+            onClick={closeEditor}
+            disabled={isEditorSubmitting}
+          >
             Back
           </Button>
           <Button
@@ -530,7 +543,4 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   );
 };
 
-
 export default AppointmentsTab;
-
-

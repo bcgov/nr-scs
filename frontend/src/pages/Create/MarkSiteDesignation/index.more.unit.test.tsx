@@ -53,7 +53,7 @@ const siteInput = (container: HTMLElement) => container.querySelector('#scale-si
 const siteAdd = (container: HTMLElement) =>
   within(container.querySelector('.scale-sites-section__button-group') as HTMLElement).getByRole('button', { name: /^Add$/ });
 const speciesAdd = (container: HTMLElement) =>
-  within(controlById(container, 'species-input').closest('.scs__form__grid, form') as HTMLElement).getAllByRole('button', { name: /^Add$/ }).at(-1)!;
+  within(controlById(container, 'species-input').closest('.mark-site-designation-create__species-input-row') as HTMLElement).getByRole('button', { name: /^Add$/ });
 
 describe('Create Mark Site Designation — before the conditions open', () => {
   it.each([

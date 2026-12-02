@@ -97,7 +97,7 @@ When('I reset the scale site risk assessment search', async ({ scaleSiteRiskAsse
 // A UI-triggered read (the search fires async after the click), so use a web-first assertion with a
 // generous timeout rather than a single-shot read.
 Then('the scale site risk assessment results should show {int} records', async ({ scaleSiteRiskAssessmentSearchPage }, count) => {
-  await expect(scaleSiteRiskAssessmentSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 30000 });
+  await expect(scaleSiteRiskAssessmentSearchPage.resultsTotal).toHaveText(`Scale Site Risk Assessments — ${count} match${count === 1 ? '' : 'es'}`, { timeout: 30000 });
 });
 
 Then('the scale site risk assessment results should list assessment {string}', async ({ scaleSiteRiskAssessmentSearchPage }, id) => {
@@ -112,7 +112,7 @@ Then('the scale site risk assessment results should not list assessment {string}
   await expect(scaleSiteRiskAssessmentSearchPage.assessmentLink(id)).toHaveCount(0, { timeout: 30000 });
 });
 
-// A tolerant lower-bound on the "Result List: N records" total. Used for the Level=High whole-extract arm,
+// A tolerant lower-bound on the "Scale Site Risk Assessments — N matches" total. Used for the Level=High whole-extract arm,
 // whose count is exposed to parallel create-seeds on the SHARED DB (a create on site 520 rates 90 = High and
 // surfaces in this search view, so the total can transiently exceed the known base count). Asserting ">= N"
 // keeps the Level-filter coverage without flaking; the exact base count is pinned by preflight (which runs
@@ -122,7 +122,7 @@ Then('the scale site risk assessment results should show at least {int} records'
     .poll(
       async () => {
         const text = await scaleSiteRiskAssessmentSearchPage.resultsTotal.textContent();
-        const match = text?.match(/Result List:\s*(\d+)\s*records/);
+        const match = text?.match(/—\s*(\d+)\s*match/);
         return match ? Number(match[1]) : -1;
       },
       { timeout: 30000 },
@@ -131,9 +131,9 @@ Then('the scale site risk assessment results should show at least {int} records'
 });
 
 Then('the scale site risk assessment results should not be empty', async ({ scaleSiteRiskAssessmentSearchPage }) => {
-  // Blank submit = browse all: a "Result List: N records" count renders (proves the unfiltered query ran
+  // Blank submit = browse all: a "Scale Site Risk Assessments — N matches" count renders (proves the unfiltered query ran
   // and returned rows), without pinning the exact browse-all total (which grows with the extract).
-  await expect(scaleSiteRiskAssessmentSearchPage.resultsTotal).toContainText('records', { timeout: 30000 });
+  await expect(scaleSiteRiskAssessmentSearchPage.resultsTotal).toContainText('match', { timeout: 30000 });
 });
 
 Then('the scale site risk assessment search should show no results', async ({ scaleSiteRiskAssessmentSearchPage }) => {
@@ -202,7 +202,7 @@ Then(
 );
 
 Then('the scale site risk assessment results should be empty', async ({ scaleSiteRiskAssessmentSearchPage }) => {
-  // After Reset the page returns to its initial "Nothing to show yet!" state — no "Result List" total.
+  // After Clear the page returns to its initial state: no results at all until the next search.
   await expect(scaleSiteRiskAssessmentSearchPage.resultsTotal).toHaveCount(0);
 });
 

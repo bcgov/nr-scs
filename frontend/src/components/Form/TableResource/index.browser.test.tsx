@@ -125,6 +125,53 @@ describe('TableResource', () => {
     expect(screen.queryByTestId('empty-section')).not.toBeInTheDocument();
   });
 
+  it('frames a titled table as nr-cbr\'s results, with no legacy "Result List" line', () => {
+    render(
+      <TableResource headers={headers} content={content} loading={false} error={false} title="People — 2 matches" />,
+    );
+    const title = screen.getByRole('heading', { name: 'People — 2 matches' });
+    expect(title).toHaveClass('table-resource__total');
+    expect(title.closest('.bordered-table')).not.toBeNull();
+    expect(screen.queryByText(/Result List/)).not.toBeInTheDocument();
+  });
+
+  it('shows no count line on an untitled table (a list on a record)', () => {
+    render(<TableResource headers={headers} content={content} loading={false} error={false} />);
+    expect(screen.queryByText(/Result List/)).not.toBeInTheDocument();
+  });
+
+  it('shows a titled search that matched nothing as its table with one "No results" row', () => {
+    render(
+      <TableResource
+        headers={headers}
+        content={{ content: [], page: { number: 0, size: 10, totalElements: 0 } }}
+        loading={false}
+        error={false}
+        title="People — 0 matches"
+      />,
+    );
+    expect(screen.getByTestId('table')).toBeInTheDocument();
+    expect(screen.getByText('No results')).toBeInTheDocument();
+    expect(screen.queryByTestId('empty-section')).not.toBeInTheDocument();
+  });
+
+  it('draws a sortable header as Carbon\'s, named by its label alone, with aria-sort', () => {
+    render(
+      <TableResource
+        headers={[{ key: 'name', header: 'Name', selected: true, sortable: true } as any]}
+        content={content}
+        loading={false}
+        error={false}
+        sortKey="name"
+        sortDirection="DESC"
+        onSortChange={vi.fn()}
+      />,
+    );
+    const header = screen.getByRole('columnheader', { name: 'Name' });
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+    expect(header.querySelector('.cds--table-sort--descending')).not.toBeNull();
+  });
+
   it('invokes onSortChange when a sortable header is clicked', () => {
     const onSortChange = vi.fn();
     render(

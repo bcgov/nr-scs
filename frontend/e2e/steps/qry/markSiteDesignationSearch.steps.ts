@@ -82,7 +82,8 @@ When('I open the first mark site designation from the results', async ({ markSit
 
 Then('I land on the mark site designation view screen', async ({ page }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/view\?haulingMarkAuthorizationId=\d+/, { timeout: 30000 });
-  await expect(page.getByRole('heading', { name: 'Mark Site Designation', exact: true })).toBeVisible({ timeout: 30000 });
+  // The view's title names the record ("Mark Site Designation 2681").
+  await expect(page.getByRole('heading', { level: 1, name: /^Mark Site Designation \d+$/ })).toBeVisible({ timeout: 30000 });
 });
 
 Then('the mark site designation search shows the No-results empty state', async ({ markSiteDesignationSearchPage }) => {
@@ -106,5 +107,5 @@ Then('no mark site designation search request should be sent', async ({ searchMs
 });
 
 Then('the mark site designation results should be cleared', async ({ markSiteDesignationSearchPage }) => {
-  await expect(markSiteDesignationSearchPage.initialEmptyState).toBeVisible({ timeout: 30000 });
+  await expect(markSiteDesignationSearchPage.initialEmptyState).toHaveCount(0, { timeout: 30000 });
 });

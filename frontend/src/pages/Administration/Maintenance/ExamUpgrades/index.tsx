@@ -1,3 +1,4 @@
+import { Education } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useState } from 'react';
 
@@ -203,11 +204,9 @@ const ExamUpgradesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Exams / Upgrades"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Exam / Upgrades', path: '/maintenance/exam-upgrades' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Exams / Upgrades"
+      cardIcon={Education}
       error={crud.error}
       errorTitle="Unable to load Exam / Upgrades"
       headers={headers}

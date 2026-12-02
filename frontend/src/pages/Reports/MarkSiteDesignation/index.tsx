@@ -1,9 +1,4 @@
-import {
-  Column,
-  Grid,
-  Select,
-  SelectItem
-} from '@carbon/react';
+import { Select, SelectItem } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -213,6 +208,7 @@ const MarkSiteDesignationPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Mark Site Designation Report"
       subtitle="Description: This report lists all designations by Timber Mark and or Scale Sites"
       formClassName="mark-site-designation-form"
@@ -227,113 +223,96 @@ const MarkSiteDesignationPage: FC = () => {
         showHeading: true,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="mark-or-site"
-            value={markOrSite}
-            onChange={(e) => setMarkOrSite(e.target.value as 'MARK' | 'SITE')}
-            labelText="Timber Mark or Scale Site #"
-            disabled={isLoading}
-          >
-            <SelectItem value="MARK" text="Mark" />
-            <SelectItem value="SITE" text="Site" />
-          </Select>
-        </Column>
+        <Select
+          id="mark-or-site"
+          value={markOrSite}
+          onChange={(e) => setMarkOrSite(e.target.value as 'MARK' | 'SITE')}
+          labelText="Timber Mark or Scale Site #"
+          disabled={isLoading}
+        >
+          <SelectItem value="MARK" text="Mark" />
+          <SelectItem value="SITE" text="Site" />
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <MultiValueInput
-            id="specific-values"
-            label={specificLabel}
-            values={specificValues}
-            onChange={setSpecificValues}
-            placeholder={markOrSite === 'MARK' ? 'Enter a timber mark' : 'Enter a scale site #'}
-            maxItems={6}
-            maxLength={MARK_SITE_MAX_LENGTH}
-            disabled={isLoading}
-            invalidValues={invalidSiteMarks}
-            invalidText={siteMarkInvalidText}
-          />
-        </Column>
+        <MultiValueInput
+          id="specific-values"
+          label={specificLabel}
+          values={specificValues}
+          onChange={setSpecificValues}
+          placeholder={markOrSite === 'MARK' ? 'Enter a timber mark' : 'Enter a scale site #'}
+          maxItems={6}
+          maxLength={MARK_SITE_MAX_LENGTH}
+          disabled={isLoading}
+          invalidValues={invalidSiteMarks}
+          invalidText={siteMarkInvalidText}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="mark-exceptions"
-            value={markExceptions}
-            onChange={(e) => setMarkExceptions(e.target.value)}
-            labelText="Mark Exemptions"
-            disabled={isLoading || isLoadingStaticLovs}
-          >
-            <SelectItem value="" text="All" />
-            {markExceptionOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} text={opt.text} />
-            ))}
-          </Select>
-        </Column>
+        <Select
+          id="mark-exceptions"
+          value={markExceptions}
+          onChange={(e) => setMarkExceptions(e.target.value)}
+          labelText="Mark Exemptions"
+          disabled={isLoading || isLoadingStaticLovs}
+        >
+          <SelectItem value="" text="All" />
+          {markExceptionOptions.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} text={opt.text} />
+          ))}
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="effective-from"
-            value={effectiveFrom}
-            onChange={(v: string) => setEffectiveFrom(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="Effective From Date"
-            labelText="Effective Date (From)"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(effectiveErrors.fromError)}
-            invalidText={effectiveErrors.fromError ?? undefined}
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="effective-to"
-            value={effectiveTo}
-            onChange={(v: string) => setEffectiveTo(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="Effective To Date"
-            labelText="Effective Date (To)"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(effectiveErrors.toError)}
-            invalidText={effectiveErrors.toError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="effective-from"
+          value={effectiveFrom}
+          onChange={(v: string) => setEffectiveFrom(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="Effective From Date"
+          labelText="Effective Date (From)"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(effectiveErrors.fromError)}
+          invalidText={effectiveErrors.fromError ?? undefined}
+        />
+        <DateInput
+          id="effective-to"
+          value={effectiveTo}
+          onChange={(v: string) => setEffectiveTo(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="Effective To Date"
+          labelText="Effective Date (To)"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(effectiveErrors.toError)}
+          invalidText={effectiveErrors.toError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="expiry-from"
-            value={expiryFrom}
-            onChange={(v: string) => setExpiryFrom(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="Expiry From Date"
-            labelText="Expiry Date (From)"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(expiryErrors.fromError)}
-            invalidText={expiryErrors.fromError ?? undefined}
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="expiry-to"
-            value={expiryTo}
-            onChange={(v: string) => setExpiryTo(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="Expiry To Date"
-            labelText="Expiry Date (To)"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(expiryErrors.toError)}
-            invalidText={expiryErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="expiry-from"
+          value={expiryFrom}
+          onChange={(v: string) => setExpiryFrom(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="Expiry From Date"
+          labelText="Expiry Date (From)"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(expiryErrors.fromError)}
+          invalidText={expiryErrors.fromError ?? undefined}
+        />
+        <DateInput
+          id="expiry-to"
+          value={expiryTo}
+          onChange={(v: string) => setExpiryTo(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="Expiry To Date"
+          labelText="Expiry Date (To)"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(expiryErrors.toError)}
+          invalidText={expiryErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

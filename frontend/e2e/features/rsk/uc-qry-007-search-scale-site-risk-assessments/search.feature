@@ -91,8 +91,9 @@ Feature: Search Scale Site Risk Assessments — Happy Path
     And I search scale site risk assessments by "Assessment ID" of "18%"
     Then the scale site risk assessment results appear in assessment-id order "1850, 1846, 1844, 1848, 1861, 1822"
 
-  # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load; the new app
-  # renders the same text as the filter-accordion heading (index.tsx:349). A page-load anchor — no search.
+  # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load; the new app,
+  # laid out as nr-cbr's searches (no filter accordion), carries that prompt in the page subtitle "Search scale
+  # site risk assessments by parameters." (re-grounded 2026-12-02). A page-load anchor — no search.
   @S02 @p2 @MSG-001
   Scenario: The search-parameters heading is shown on page load
     Given I am on the Scale Site Risk Assessment Search page

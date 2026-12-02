@@ -2,10 +2,8 @@ import PermissionLink from '@/components/core/PermissionLink';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
-import { Reset as ResetIcon, Search as SearchIcon } from '@carbon/icons-react';
+import { Search as SearchIcon } from '@carbon/icons-react';
 import {
-    Accordion,
-    AccordionItem,
     Column,
     Form,
     Grid,
@@ -24,6 +22,7 @@ import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
 import SortOptions from '@/components/core/SortOptions';
 import { useAuth } from '@/context/auth/useAuth';
+import { usePermissions } from '@/context/auth/usePermissions';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
@@ -110,10 +109,15 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
   const isModal = Boolean(modalMode);
   const persist = !isModal;
 
-  // searchMode is intentionally NOT persisted: the inspection path navigates away rather than
-  // producing list results, so restoring it on return would open a mode that mismatches the
-  // restored parameter results. Defaulting to 'parameters' always matches the persisted results.
+  // Which search ran last — the inspection # lookup or the parameter search — so the error banner
+  // shows that one's failure. Set by Search: a filled-in Inspection # runs the lookup (as Scaler
+  // Search's Check Scale #). Intentionally NOT persisted: the inspection path navigates away rather
+  // than producing list results.
   const [searchMode, setSearchMode] = useState<SearchMode>('parameters');
+  const { can } = usePermissions();
+  // The Inspection # box is the page's only (not the picker dialog's), and only for a role that can
+  // open the inspection it jumps to.
+  const canSearchInspection = !isModal && can(PERMISSIONS.SCALE_SITE_INSPECTION_QUERY);
   const [formData, setFormData] = usePersistentState<ScaleSiteSearchForm>('scaleSiteQuery.formData', DEFAULT_FORM, persist);
   const [selectedMethodOptions, setSelectedMethodOptions] = usePersistentState<MethodTypeOption[]>(
     'scaleSiteQuery.selectedMethodOptions',
@@ -221,13 +225,6 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     return extractApiError(activeError, 'An error occurred while searching. Please try again.');
   }, [clientError, inspectionMutation.error, inspectionMutation.isError, mutation.error, mutation.isError, searchMode]);
 
-  const switchSearchMode = (mode: SearchMode) => {
-    setSearchMode(mode);
-    setClientError(null);
-    mutation.reset();
-    inspectionMutation.reset();
-  };
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setClientError(null);
@@ -237,12 +234,13 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
 
   const doSearch = () => {
     setClientError(null);
-    if (searchMode === 'inspection') {
-      const inspectionIdValue = trimToUndefined(formData.inspectionId);
-      if (!inspectionIdValue) {
-        setClientError('Inspection id is required.');
-        return;
-      }
+    // A filled-in Inspection # opens that inspection directly and the other criteria are ignored; left
+    // blank, Search runs the criteria (as Scaler Search's Check Scale #).
+    const inspectionIdValue = canSearchInspection ? trimToUndefined(formData.inspectionId) : undefined;
+    if (inspectionIdValue) {
+      setSearchMode('inspection');
+      mutation.reset();
+      inspectionMutation.reset();
       const inspectionId = Number(inspectionIdValue);
       if (!Number.isInteger(inspectionId) || inspectionId <= 0) {
         setClientError('Inspection id must be a positive whole number.');
@@ -251,6 +249,8 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
       inspectionMutation.mutate(inspectionId);
       return;
     }
+    setSearchMode('parameters');
+    inspectionMutation.reset();
     setHasSearched(true);
     setPage(0);
     const params: ScaleSiteSearchParams = {
@@ -330,135 +330,183 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
 
   const headersWithRender: TableHeaderType<ScaleSiteRow>[] = useMemo(() => TABLE_HEADERS.map((h) => (h.key === 'scaleSiteIdNmbr' ? { ...h, renderAs: renderScaleSiteCell } : h)), [renderScaleSiteCell]);
 
-  return (
-    <Grid className="scale-site-search-page">
-      <Column lg={16} md={8} sm={4}>
-        {isModal ? null : (
-          <PageTitle title="Queries - Scale Sites" subtitle="Search scale sites by parameters or inspection number." breadCrumbs={[{ name: 'Scale Sites' }]} />
-        )}
+  const total = results?.page?.totalElements ?? 0;
 
-        {isMultiClient && (
-          <InlineNotification
-            kind="warning"
-            lowContrast
-            hideCloseButton
-            title="Multiple clients not supported"
-            subtitle="Your account is associated with more than one forest client. A single client per login is required; multi-client access isn't available yet."
-            className="scale-site-search__notification"
+  const errorBanner = serverError ? (
+    <InlineNotification
+      kind="error"
+      lowContrast
+      title="Search failed"
+      subtitle={serverError}
+      onCloseButtonClick={() => mutation.reset()}
+      className="scale-site-search__notification"
+    />
+  ) : null;
+
+  const multiClientNotice = isMultiClient ? (
+    <InlineNotification
+      kind="warning"
+      lowContrast
+      hideCloseButton
+      title="Multiple clients not supported"
+      subtitle="Your account is associated with more than one forest client. A single client per login is required; multi-client access isn't available yet."
+      className="scale-site-search__notification"
+    />
+  ) : null;
+
+  const setSort = (field: 'primarySort' | 'secondarySort') => (value: string) =>
+    setFormData((prev) => ({ ...prev, [field]: Number(value) }));
+
+  // Four criteria per row, as Scaler Search and nr-cbr's Site Search.
+  const formFields = (
+    <>
+      <div className="criteria-grid">
+        <TextInput id="scaleSiteIdNmbr" name="scaleSiteIdNmbr" labelText="Scale Site #" value={formData.scaleSiteIdNmbr} onChange={handleInputChange} maxLength={8} disabled={isBusy} />
+
+        <DistrictSelect id="orgUnitNo" value={formData.orgUnitNo} onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))} hideLabel={false} labelText="Reg / Dist" disabled={isBusy} />
+
+        <TextInput id="siteName" name="siteName" labelText="Scale Site Name" value={formData.siteName} onChange={handleInputChange} maxLength={40} disabled={isBusy} />
+
+        <div>
+          {scaleMethodTypesError ? (<InlineNotification kind="error" lowContrast hideCloseButton title="Could not load site types" subtitle={scaleMethodTypesError} className="scale-site-search__inline-notification" />) : null}
+          <ActiveMultiSelect<MethodTypeOption>
+            id="method-types"
+            items={methodTypeOptions}
+            itemToString={(item) => (item?.description ? String(item.description) : '')}
+            titleText="Site Type"
+            selectedItems={selectedMethodOptions}
+            onChange={(event) => setSelectedMethodOptions(event.selectedItems ?? [])}
           />
-        )}
+        </div>
 
-        {isModal ? (
+        {/* ClientLocSearch renders its label and its row as siblings: one wrapper keeps them in one cell,
+            two columns wide for the client, location and Search button. */}
+        <div className="criteria-grid__wide scale-site-search__client-loc">
+          <ClientLocSearch labelText="Site Owner (Client / Loc)" client={formData.ownerClientNumber} loc={formData.ownerClientLocnCode} onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))} onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))} showSearchButton={!isClientRestricted} clientId="ownerClientNumber" locId="ownerClientLocnCode" clientReadOnly={isClientRestricted} />
+        </div>
+
+        {/* Legacy's "OR enter inspection #": a filled-in Inspection # opens that inspection directly and the
+            criteria are ignored; left blank, Search runs the criteria. Page only, and gated on the
+            permission behind the record it opens: it resolves an arbitrary inspection id and jumps
+            straight to it, so a role without inspection access would otherwise get a search that always
+            fails. (The server is scoped independently — `ScaleSiteInspectionService` guards the resolved
+            site — so this gate is the usability half, not the containment half.) */}
+        {canSearchInspection ? (
+          <TextInput
+            id="inspectionId"
+            name="inspectionId"
+            labelText="Inspection #"
+            helperText="Opens that inspection directly; the other criteria are ignored."
+            value={formData.inspectionId}
+            onChange={handleInputChange}
+            maxLength={10}
+            disabled={isBusy}
+          />
+        ) : null}
+      </div>
+
+      {/* The order is the search's own (sent with it), so it stays a pair of selects on a row of their own
+          rather than the results' column headers. */}
+      <div className="criteria-grid scale-site-search__sort">
+        <SortOptions layout="cells" options={SORT_OPTIONS} primarySort={String(formData.primarySort)} onPrimarySortChange={setSort('primarySort')} secondarySort={String(formData.secondarySort)} onSecondarySortChange={setSort('secondarySort')} disabled={isBusy} />
+      </div>
+    </>
+  );
+
+  // Clear / Search on a row of their own, right-aligned (nr-cbr, Scaler Search).
+  const actions = (
+    <div className="criteria-actions scale-site-search__actions">
+      <Button type="button" kind="ghost" onMouseDown={preventFocusScroll} onClick={handleReset} disabled={isBusy}>Clear</Button>
+      <Button
+        type={isModal ? 'button' : 'submit'}
+        onMouseDown={preventFocusScroll}
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+          e.preventDefault();
+          doSearch();
+        }}
+        renderIcon={SearchIcon}
+        disabled={isBusy}
+      >
+        Search
+      </Button>
+    </div>
+  );
+
+  const resultsTable = (
+    <TableResource
+      title={`Scale Sites — ${total} match${total === 1 ? '' : 'es'}`}
+      headers={headersWithRender}
+      content={results}
+      loading={mutation.isPending || (hasSearched && !lastData && !mutation.isError)}
+      error={mutation.isError}
+      onPageChange={({ page, pageSize }) => {
+        setPage(page - 1);
+        setPageSize(pageSize);
+      }}
+    />
+  );
+
+  // The picker dialog (choosing a scale site from another screen): no page title or breadcrumb, and
+  // results under the form once a search has been run.
+  if (isModal) {
+    return (
+      <Grid className="scale-site-search-page scale-site-search-page--modal">
+        <Column lg={16} md={8} sm={4}>
+          {multiClientNotice}
           <div className="scale-site-search-form scs__form" role="form">
             <h4 className="scs__form__section-title">Choose your search parameters.</h4>
-            {serverError ? (<InlineNotification kind="error" lowContrast title="Search failed" subtitle={serverError} onCloseButtonClick={() => mutation.reset()} className="scale-site-search__notification" />) : null}
-
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <TextInput id="scaleSiteIdNmbr" name="scaleSiteIdNmbr" labelText="Scale Site #" value={formData.scaleSiteIdNmbr} onChange={handleInputChange} maxLength={8} disabled={isBusy} />
-              </Column>
-
-              <Column lg={8} md={8} sm={4}>
-                <DistrictSelect id="orgUnitNo" value={formData.orgUnitNo} onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))} hideLabel={false} labelText="Reg / Dist" disabled={isBusy} />
-              </Column>
-
-              <Column lg={8} md={8} sm={4}>
-                <TextInput id="siteName" name="siteName" labelText="Scale Site Name" value={formData.siteName} onChange={handleInputChange} maxLength={40} disabled={isBusy} />
-              </Column>
-
-                <Column lg={8} md={8} sm={4} className="scale-site-search__client-loc">
-                <ClientLocSearch labelText="Site Owner (Client / Loc)" client={formData.ownerClientNumber} loc={formData.ownerClientLocnCode} onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))} onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))} showSearchButton={!isClientRestricted} clientId="ownerClientNumber" locId="ownerClientLocnCode" clientReadOnly={isClientRestricted} />
-              </Column>
-
-              <Column lg={8} md={8} sm={4}>
-                {scaleMethodTypesError ? (<InlineNotification kind="error" lowContrast hideCloseButton title="Could not load site types" subtitle={scaleMethodTypesError} className="scale-site-search__inline-notification" />) : null}
-                <ActiveMultiSelect<MethodTypeOption>
-                  id="method-types"
-                  items={methodTypeOptions}
-                  itemToString={(item) => (item?.description ? String(item.description) : '')}
-                  titleText="Site Type"
-                  selectedItems={selectedMethodOptions}
-                  onChange={(event) => setSelectedMethodOptions(event.selectedItems ?? [])}
-                />
-              </Column>
-            </Grid>
-
-            <div className="scs__form__divider" />
-
-            <SortOptions layout="form" showHeading options={SORT_OPTIONS} primarySort={String(formData.primarySort)} onPrimarySortChange={(value) => setFormData((prev) => ({ ...prev, primarySort: Number(value) }))} secondarySort={String(formData.secondarySort)} onSecondarySortChange={(value) => setFormData((prev) => ({ ...prev, secondarySort: Number(value) }))} disabled={isBusy} />
-
-            <div className="scale-site-search__actions form-actions">
-              <Button type="button" onMouseDown={preventFocusScroll} onClick={() => { doSearch(); }} renderIcon={SearchIcon} disabled={isBusy}>Search</Button>
-              <Button type="button" kind="secondary" onMouseDown={preventFocusScroll} onClick={handleReset} renderIcon={ResetIcon} disabled={isBusy}>Reset</Button>
-            </div>
+            {errorBanner}
+            {formFields}
+            {actions}
           </div>
-        ) : (
-          <Form onSubmit={handleSubmit} className="scale-site-search-form scs__form">
-            {serverError ? (<InlineNotification kind="error" lowContrast title="Search failed" subtitle={serverError} onCloseButtonClick={() => mutation.reset()} className="scale-site-search__notification" />) : null}
+        </Column>
+        {hasSearched ? (
+          <Column lg={16} md={8} sm={4} className="scale-site-search-results">
+            {resultsTable}
+          </Column>
+        ) : null}
+      </Grid>
+    );
+  }
 
-            <Accordion className="scs-query-accordion">
-              <AccordionItem title={<h4 style={{ margin: 0 }}>Choose your search parameters.</h4>} open={searchMode === 'parameters'} onHeadingClick={() => switchSearchMode('parameters')}>
-                <Grid className="scs__form__grid">
-                  <Column lg={8} md={8} sm={4}><TextInput id="scaleSiteIdNmbr" name="scaleSiteIdNmbr" labelText="Scale Site #" value={formData.scaleSiteIdNmbr} onChange={handleInputChange} maxLength={8} disabled={isBusy} /></Column>
-
-                  <Column lg={8} md={8} sm={4}><DistrictSelect id="orgUnitNo" value={formData.orgUnitNo} onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))} hideLabel={false} labelText="Reg / Dist" disabled={isBusy} /></Column>
-
-                  <Column lg={8} md={8} sm={4}><TextInput id="siteName" name="siteName" labelText="Scale Site Name" value={formData.siteName} onChange={handleInputChange} maxLength={40} disabled={isBusy} /></Column>
-
-                  <Column lg={8} md={8} sm={4} className="scale-site-search__client-loc"><ClientLocSearch labelText="Site Owner (Client / Loc)" client={formData.ownerClientNumber} loc={formData.ownerClientLocnCode} onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))} onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))} showSearchButton={!isClientRestricted} clientId="ownerClientNumber" locId="ownerClientLocnCode" clientReadOnly={isClientRestricted} /></Column>
-
-                  <Column lg={8} md={8} sm={4}>
-                    {scaleMethodTypesError ? (<InlineNotification kind="error" lowContrast hideCloseButton title="Could not load site types" subtitle={scaleMethodTypesError} className="scale-site-search__inline-notification" />) : null}
-                    <ActiveMultiSelect<MethodTypeOption>
-                      id="method-types"
-                      items={methodTypeOptions}
-                      itemToString={(item) => (item?.description ? String(item.description) : '')}
-                      titleText="Site Type"
-                      selectedItems={selectedMethodOptions}
-                      onChange={(event) => setSelectedMethodOptions(event.selectedItems ?? [])}
-                    />
-                  </Column>
-                </Grid>
-
-                <div className="scs__form__divider" />
-
-                <SortOptions layout="form" showHeading options={SORT_OPTIONS} primarySort={String(formData.primarySort)} onPrimarySortChange={(value) => setFormData((prev) => ({ ...prev, primarySort: Number(value) }))} secondarySort={String(formData.secondarySort)} onSecondarySortChange={(value) => setFormData((prev) => ({ ...prev, secondarySort: Number(value) }))} disabled={isBusy} />
-              </AccordionItem>
-
-              {/* Gated on the permission behind the record it navigates to. This is a lookup-by-number
-                  box: it resolves an arbitrary inspection id and jumps straight to that inspection's
-                  record, so a role without inspection access would otherwise get a search that always
-                  fails. (The server is scoped independently — `ScaleSiteInspectionService` guards the
-                  resolved site — so this gate is the usability half, not the containment half.) */}
-              <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_QUERY}>
-                <AccordionItem title={<h4 style={{ margin: 0 }}>OR enter inspection #</h4>} open={searchMode === 'inspection'} onHeadingClick={() => switchSearchMode('inspection')}>
-                  <Grid className="scs__form__grid"><Column lg={8} md={8} sm={4}><TextInput id="inspectionId" name="inspectionId" labelText="Inspection #" value={formData.inspectionId} onChange={handleInputChange} maxLength={10} disabled={isBusy} /></Column></Grid>
-                </AccordionItem>
-              </PermissionGate>
-            </Accordion>
-
-            <div className="scale-site-search__actions form-actions"><Button type="submit" onMouseDown={preventFocusScroll} onClick={(e) => {
-              e.preventDefault();
-              doSearch();
-            }} renderIcon={SearchIcon} disabled={isBusy}>Search</Button><Button type="button" kind="secondary" onMouseDown={preventFocusScroll} onClick={handleReset} renderIcon={ResetIcon} disabled={isBusy}>Reset</Button></div>
-          </Form>
-        )}
-      </Column>
-
-      <Column lg={16} md={8} sm={4} className="scale-site-search-results">
-        <TableResource headers={headersWithRender} content={results} loading={mutation.isPending || (hasSearched && !lastData && !mutation.isError)} error={mutation.isError} onPageChange={({ page, pageSize }) => {
-          setPage(page - 1);
-          setPageSize(pageSize);
-        }} />
-        {!isModal && hasSearched && !mutation.isPending && lastData !== undefined ? (
-          <PermissionGate permission={PERMISSIONS.SCALE_SITE_CREATE}>
-            <Button type="button" kind="primary" onClick={() => navigate('/scale-sites/create')} style={{ marginTop: '16px' }}>
+  return (
+    // Laid out as Scaler Search / nr-cbr's Site Search: title, criteria, then the results, which
+    // appear only once a search has been run.
+    <Grid fullWidth className="default-grid scale-site-search-page">
+      <PageTitle
+        title="Scale Site Search"
+        subtitle="Find a scale site by number, district, name, site type or owner, or open an inspection by its number."
+        breadCrumbs={[{ name: 'Queries', path: '/client' }]}
+      >
+        {/* A page action, at the right of the title: available whether or not a search has run. */}
+        <PermissionGate permission={PERMISSIONS.SCALE_SITE_CREATE}>
+          <div className="page-title-actions">
+            <Button type="button" kind="primary" onClick={() => navigate('/scale-sites/create')}>
               Create Scale Site
             </Button>
-          </PermissionGate>
-        ) : null}
+          </div>
+        </PermissionGate>
+      </PageTitle>
+
+      {multiClientNotice || errorBanner ? (
+        <Column sm={4} md={8} lg={16}>
+          {multiClientNotice}
+          {errorBanner}
+        </Column>
+      ) : null}
+
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={handleSubmit} className="scale-site-search-form">
+          {formFields}
+          {actions}
+        </Form>
       </Column>
 
+      {hasSearched ? (
+        <Column sm={4} md={8} lg={16} className="scale-site-search-results">
+          {resultsTable}
+        </Column>
+      ) : null}
     </Grid>
   );
 };

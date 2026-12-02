@@ -1,5 +1,4 @@
 import {
-  Column,
   TextInput
 } from '@carbon/react';
 
@@ -156,9 +155,6 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
   const [lastData, setLastData] = useState<ScaleSiteRiskAssessmentSearchResult[] | undefined>(undefined);
   const [page, setPage] = usePersistentState('scaleSiteRiskQuery.page', 0);
   const [pageSize, setPageSize] = usePersistentState('scaleSiteRiskQuery.pageSize', 10);
-  // Filter-section open/closed. Intentionally NOT persisted: it is a transient view preference,
-  // and defaulting to open on every mount matches the other query pages (Scalers, Scale Sites).
-  const [filtersOpen, setFiltersOpen] = useState(true);
 
   const searchMutation = useMutation({
     mutationFn: async (params: ScaleSiteRiskAssessmentSearchParams) => {
@@ -289,7 +285,6 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
     setLastData(undefined);
     setPage(0);
     setPageSize(10);
-    setFiltersOpen(true);
     searchMutation.reset();
   };
 
@@ -299,14 +294,14 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
       formClassName="scale-site-risk-assessment-form"
       notificationClassName="scale-site-risk-assessment-notification"
       resultsClassName="scale-site-risk-assessment-results"
-      title="Queries - Scale Site Risk Assessment"
+      title="Scale Site Risk Assessment Search"
       subtitle="Search scale site risk assessments by parameters."
-      breadCrumbs={[{ name: 'Scale Site Risk Assessment' }]}
+      breadCrumbs={[{ name: 'Queries', path: '/client' }]}
       lovError={lovError}
       serverError={serverError}
       onDismissServerError={() => searchMutation.reset()}
-      filtersOpen={filtersOpen}
-      onToggleFilters={() => setFiltersOpen((prev) => !prev)}
+      hasSearched={hasSearched}
+      resultsTitle="Scale Site Risk Assessments"
       disabled={isLovLoading || searchMutation.isPending}
       riskQuestionnaireId={formData.riskQuestionnaireId}
       riskTypeCode={formData.riskTypeCode}
@@ -336,65 +331,58 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
         setPageSize(nextPageSize);
       }}
     >
+      <TextInput
+        id="scaleSiteIdNmbr"
+        name="scaleSiteIdNmbr"
+        labelText="Scale Site #"
+        value={formData.scaleSiteIdNmbr}
+        onChange={handleInputChange}
+        maxLength={8}
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <TextInput
-                  id="scaleSiteIdNmbr"
-                  name="scaleSiteIdNmbr"
-                  labelText="Scale Site #"
-                  value={formData.scaleSiteIdNmbr}
-                  onChange={handleInputChange}
-                  maxLength={8}
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
+      <DistrictSelect
+        id="orgUnitNo"
+        value={formData.orgUnitNo}
+        onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
+        hideLabel={false}
+        labelText="Reg / Dist"
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <DistrictSelect
-                  id="orgUnitNo"
-                  value={formData.orgUnitNo}
-                  onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
-                  hideLabel={false}
-                  labelText="Reg / Dist"
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
+      <ActiveMultiSelect<MethodTypeOption>
+        id="method-types"
+        items={methodTypeOptions}
+        itemToString={(item) => (item?.description ? String(item.description) : '')}
+        titleText="Site Type"
+        selectedItems={formData.methodTypes}
+        onChange={(event) => setFormData((prev) => ({ ...prev, methodTypes: event.selectedItems ?? [] }))}
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <ActiveMultiSelect<MethodTypeOption>
-                  id="method-types"
-                  items={methodTypeOptions}
-                  itemToString={(item) => (item?.description ? String(item.description) : '')}
-                  titleText="Site Type"
-                  selectedItems={formData.methodTypes}
-                  onChange={(event) => setFormData((prev) => ({ ...prev, methodTypes: event.selectedItems ?? [] }))}
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
+      <TextInput
+        id="siteName"
+        name="siteName"
+        labelText="Scale Site Name"
+        value={formData.siteName}
+        onChange={handleInputChange}
+        disabled={isLovLoading || searchMutation.isPending}
+      />
 
-              <Column lg={8} md={8} sm={4}>
-                <TextInput
-                  id="siteName"
-                  name="siteName"
-                  labelText="Scale Site Name"
-                  value={formData.siteName}
-                  onChange={handleInputChange}
-                  disabled={isLovLoading || searchMutation.isPending}
-                />
-              </Column>
-
-              <Column lg={8} md={8} sm={4}>
-                <ClientLocSearch
-                  labelText="Site Owner (Client / Loc)"
-                  client={formData.ownerClientNumber}
-                  loc={formData.ownerClientLocnCode}
-                  onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
-                  onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
-                  showSearchButton
-                  clientId="ownerClientNumber"
-                  locId="ownerClientLocnCode"
-                />
-              </Column>
+      {/* ClientLocSearch renders a label and a row as siblings: one wrapper keeps them in one cell,
+          two columns wide for the client, location and Search button. */}
+      <div className="criteria-grid__wide">
+        <ClientLocSearch
+          labelText="Site Owner (Client / Loc)"
+          client={formData.ownerClientNumber}
+          loc={formData.ownerClientLocnCode}
+          onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
+          onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
+          showSearchButton
+          clientId="ownerClientNumber"
+          locId="ownerClientLocnCode"
+        />
+      </div>
     </RiskAssessmentSearchLayout>
   );
 };
