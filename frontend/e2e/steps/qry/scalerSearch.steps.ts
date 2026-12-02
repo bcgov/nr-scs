@@ -27,7 +27,10 @@ When('I reset the scaler search', async ({ scalerSearchPage }) => {
 });
 
 Then('the scaler results should show {int} records', async ({ scalerSearchPage }, count) => {
-  await expect(scalerSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 30000 });
+  // The results heading, as nr-cbr's search tables word it (was legacy's "Result List: N records").
+  await expect(scalerSearchPage.resultsTotal).toHaveText(`Scalers — ${count} match${count === 1 ? '' : 'es'}`, {
+    timeout: 30000,
+  });
 });
 
 Then('the scaler results should list licence {string}', async ({ scalerSearchPage }, licence) => {

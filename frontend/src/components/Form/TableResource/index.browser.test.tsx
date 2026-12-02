@@ -53,9 +53,12 @@ describe('TableResource', () => {
     expect(screen.getByTestId('empty-section')).toHaveTextContent('Nothing to show yet!');
   });
 
-  it('renders error empty section if error and no content', () => {
-    render(<TableResource headers={headers} content={{} as any} loading={false} error={true} />);
-    expect(screen.getByTestId('empty-section')).toHaveTextContent('Something went wrong!');
+  it('renders nothing on error, leaving the page its own error banner', () => {
+    const { container } = render(
+      <TableResource headers={headers} content={{} as any} loading={false} error={true} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText('Something went wrong!')).not.toBeInTheDocument();
   });
 
   it('renders no results empty section if totalElements is 0', () => {

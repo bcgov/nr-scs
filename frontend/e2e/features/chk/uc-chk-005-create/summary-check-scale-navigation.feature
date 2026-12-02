@@ -14,7 +14,7 @@ Feature: Create Summary Check Scale — navigation and Back button
 
   @S04 @p2
   Scenario: S04 With a scaler tombstone Back is shown and returns to the referring screen
-    Given I am on the Summary Check Scale create form arrived from scaler "Test Scaler" returning to "/welcome"
+    Given I am on the Summary Check Scale create form arrived from scaler "Test Scaler" returning to "/dashboard"
     Then the Back button should be visible
     When I click Back
-    Then I should be returned to "/welcome"
+    Then I should be returned to "/dashboard"

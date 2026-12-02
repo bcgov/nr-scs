@@ -1,3 +1,4 @@
+@use '@carbon/type';
 /* Shared styles for the summary check scale header form + SPG row fields (Create + Update). */
 
 .summary-check-scale-form__matrix {
@@ -21,7 +22,7 @@
 
 .summary-check-scale-form__field-error {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 

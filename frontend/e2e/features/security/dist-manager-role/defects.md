@@ -53,9 +53,9 @@ none /api/scalers/001B         403
 
 The deployed exploded WAR (`backend/target/scs-war-2.21.0-SNAPSHOT/WEB-INF/classes/`, stamped 09:50) had
 **none** of `districtScalingManager`, `regionalScalingManager`, `districtManager` or `ceTechnician` in its
-compiled `RolePermissions.class`, while `backend/target/classes/` (10:25) had all four. `/welcome`
+compiled `RolePermissions.class`, while `backend/target/classes/` (10:25) had all four. `/dashboard`
 answering 200 while everything else answered 403 is the signature of a build in which these roles map to
-`welcomeOnly()` — not of a build that has never heard of them, which would refuse `/welcome` too because
+`welcomeOnly()` — not of a build that has never heard of them, which would refuse `/dashboard` too because
 `forRole` returns `Set.of()` for an unknown name.
 
 **This is the third occurrence.** See the read-only suite's V2 for the first. Diagnose it before trusting

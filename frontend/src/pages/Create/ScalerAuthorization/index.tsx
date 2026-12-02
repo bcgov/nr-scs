@@ -531,7 +531,7 @@ const ScalerAuthorizationCreatePage: FC = () => {
           </fieldset>
 
           <div className="form-actions">
-            <Button kind="secondary" onClick={() => navigate('/welcome')} className="action-btn">
+            <Button kind="secondary" onClick={() => navigate('/dashboard')} className="action-btn">
               Back
             </Button>
             <Button kind="secondary" onClick={onReset} className="action-btn" renderIcon={ResetIcon}>

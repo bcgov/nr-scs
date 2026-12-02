@@ -89,7 +89,7 @@ Then('the welcome message field should show the original text', async ({ systemP
 });
 
 Then('I should be returned to the welcome page', async ({ page }) => {
-  await expect(page).toHaveURL(/\/welcome(\/|$)/);
+  await expect(page).toHaveURL(/\/dashboard(\/|$)/);
 });
 
 Then('no system setting update should be sent', async ({ updateSystemSettingCalls }) => {

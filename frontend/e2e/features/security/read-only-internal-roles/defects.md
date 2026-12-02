@@ -88,7 +88,7 @@ rather than changed from here.
 ### V2 — the deployed WAR lagged the source, and two roles read as `welcomeOnly()`
 
 While authoring, `SCS_DIST_MANAGER` and `SCS_CE_TECHNICIAN` answered **403 on every endpoint except
-`/welcome`** — the exact signature of a role mapped to `welcomeOnly()`, and initially convincing as a
+`/dashboard`** — the exact signature of a role mapped to `welcomeOnly()`, and initially convincing as a
 finding that the roles had been enabled incorrectly.
 
 They had not. The exploded WAR Tomcat serves
@@ -104,7 +104,7 @@ from a stale build look identical from the outside. Compare the compiled class, 
 grep -c districtManager backend/target/scs-war-*/WEB-INF/classes/ca/bc/gov/nrs/scs/backend/security/RolePermissions.class
 ```
 
-A role the build has never heard of at all would instead be refused `/welcome` too, because
+A role the build has never heard of at all would instead be refused `/dashboard` too, because
 `forRole` returns `Set.of()` for an unrecognised name.
 
 **Consequence:** those two roles are deferred to CG-4 rather than guessed at. No assertion in this suite
@@ -167,7 +167,7 @@ set, and any role picked today is a candidate for being widened tomorrow.
 
 **The fix, and the general rule:** use the **roleless sentinel**. `apiAs([], [])` sends
 `X-Mock-Roles: none`, which `MockRequestFilter` treats as "no authorities at all" — measured 403 on every
-endpoint including `/welcome` (2026-08-26, 8 endpoints). An unrecognised role name (`SCS_NOT_A_REAL_ROLE`)
+endpoint including `/dashboard` (2026-08-26, 8 endpoints). An unrecognised role name (`SCS_NOT_A_REAL_ROLE`)
 behaves identically, because `forRole` returns `Set.of()` for an unknown name, but the sentinel is the
 documented mechanism and is kept in sync with the frontend's `MOCK_ROLES_NONE`.
 

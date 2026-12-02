@@ -1,5 +1,5 @@
-# From UC-QRY-003 S04 (check-scale branch — valid) + S05 (invalid/not found). The "OR enter check scale #"
-# accordion looks the number up before leaving the search form, as legacy QueriesScalersSearchAction did:
+# From UC-QRY-003 S04 (check-scale branch — valid) + S05 (invalid/not found). The "Check Scale #" field
+# (formerly the "OR enter check scale #" accordion) looks the number up before leaving the search form, as legacy QueriesScalersSearchAction did:
 # a matching id opens /check-scales/view/{id}; otherwise the form stays put with a field-level error on
 # "Check Scale #" — "No records were found." (errors.no.recs) for a numeric miss, "Check Scale # must be a
 # number." (errors.long) for a non-numeric entry. The S05 Gherkin lists "No records were found." for both;

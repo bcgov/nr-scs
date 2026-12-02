@@ -52,6 +52,15 @@ type TableResourceProps<T> = {
   sortKey?: string | null;
   sortDirection?: 'ASC' | 'DESC' | 'NONE';
   onSortChange?: (key: string) => void;
+  /**
+   * A heading for the results, in place of the legacy "Result List: N records" line (as nr-cbr's
+   * search tables: "Clients — 23 matches"). Keeps the `table-resource__total` class.
+   */
+  title?: string;
+  /** Carbon row size. Defaults to the compact `sm` the other lists use. */
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  /** Page-size choices. The current page size must be one of them. */
+  pageSizes?: number[];
 };
 
 /**
@@ -75,13 +84,21 @@ const TableResource = <T,>({
   sortKey = null,
   sortDirection = 'NONE',
   onSortChange,
+  title,
+  size = 'sm',
+  pageSizes = [10, 25, 50],
 }: TableResourceProps<T>) => {
   const totalResults = content?.page?.totalElements ?? 0;
+  const totalLine = title ? (
+    <h2 className="table-resource__total table-resource__title">{title}</h2>
+  ) : (
+    <div className="table-resource__total">Result List: {totalResults} records</div>
+  );
 
   if (loading)
     {return (
       <div className="table-resource">
-        {totalResults > 0 && <div className="table-resource__total">Result List: {totalResults} records</div>}
+        {totalResults > 0 && totalLine}
         <DataTableSkeleton
           className="default-table-skeleton"
           aria-label="loading table data"
@@ -97,18 +114,20 @@ const TableResource = <T,>({
       </div>
     );}
 
+  // A failed load renders nothing here: every caller that can fail shows its own error banner with
+  // the server's reason, and a second "Something went wrong!" panel under it only repeated it.
+  if (error) {
+    return null;
+  }
+
   if (!content || !content.content)
     {return (
       <div className="table-resource">
         <EmptySection
           className="initial-empty-section"
           pictogram="Summit"
-          title={error ? 'Something went wrong!' : 'Nothing to show yet!'}
-          description={
-            error
-              ? 'Error occured while searching for results.'
-              : 'Enter at least one criteria to start the search. The list will display here.'
-          }
+          title="Nothing to show yet!"
+          description="Enter at least one criteria to start the search. The list will display here."
         />
       </div>
     );}
@@ -133,8 +152,8 @@ const TableResource = <T,>({
 
   return (
     <div className="table-resource">
-      <div className="table-resource__total">Result List: {totalResults} records</div>
-      <Table size="sm" useZebraStyles>
+      {totalLine}
+      <Table size={size} useZebraStyles>
         {hideHeader ? null : (
           <TableHead>
             <TableRow>
@@ -210,7 +229,7 @@ const TableResource = <T,>({
         <Pagination
           page={content.page.number + 1}
           pageSize={content.page.size}
-          pageSizes={[10, 25, 50]}
+          pageSizes={pageSizes}
           totalItems={content.page.totalElements}
           onChange={onPageChange}
           itemRangeText={displayRange ? itemRangeText : noItemRangeText}

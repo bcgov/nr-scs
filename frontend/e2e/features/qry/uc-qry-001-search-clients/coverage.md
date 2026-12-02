@@ -16,7 +16,7 @@ re-grounds to a **"No results"** empty state. The "Result List: N records" count
 |---|---|---|---|---|---|
 | S01 search by a single criterion → matching rows | S01.feature; slices.md:66-67,120 | `Client/index.tsx doSearch` → `GET /clients/search` | `search.feature` Outline `@S01 @p0` (last name / company name / client number) | covered | — |
 | S01 results table columns render | S01.feature; slices.md:72-75 | `TableResource` headers | `search.feature` `@S01 @p1` (columns + cell data) | covered | — |
-| CNT-001 "Result List: N records" count | slices.md:176 | `TableResource.__total` | `search.feature` `@S01 @p0` (`should show N records`) | covered | — |
+| CNT-001 "Result List: N records" count — now worded "Clients — N matches" (nr-cbr layout, 2026-12-01) | slices.md:176 | `TableResource.__total` | `search.feature` `@S01 @p0` (`should show N records`) | covered | — |
 | Field search: clientNumber / companyName / lastName | slices.md:66-67,120 | `GET /clients/search` params | `search.feature` Outline `@S01` (all three asserted) | covered | — |
 | Field search: firstName / clientLocnCode | slices.md:24,121-123 | same input path (`handleInputChange` → same params object) | — (mechanism identical to the 3 asserted arms) | covered (symmetry) | — |
 | S04 zero results → empty results view | S04.feature | `TableResource` `totalElements===0` → "No results" | `zero-results.feature` `@S04 @p1` | covered (re-grounded) | — |

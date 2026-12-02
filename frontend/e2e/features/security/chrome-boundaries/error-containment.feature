@@ -67,13 +67,13 @@ Feature: Cross-cutting — failures are contained, reported, and disclose nothin
     Then I should be returned to the welcome page to sign in again
 
   # The loop-prevention branch. The redirect TARGET is the welcome page, so a 401 raised BY the welcome
-  # page would redirect to the page that raised it — forever. `!isAlreadyOnWelcome` is what stops that,
-  # and this is the only scenario that can tell the guard from its absence.
+  # page could redirect to the page that raised it — forever. Since 2026-12-02 the session ending is what
+  # stops that (a signed-out page makes no call that could 401 again; see context/auth/refreshSession).
   @p1
   Scenario: A 401 raised by the welcome page does not redirect to itself
     Given I am signed in as a system administrator for the chrome pages
     And the session has expired and the welcome read is the one that notices
-    When I open the chrome route "/welcome"
+    When I open the chrome route "/dashboard"
     Then I should be left on the welcome page rather than redirected in a loop
 
   # ---------------------------------------------------------------- /error: SEC-4's page never renders

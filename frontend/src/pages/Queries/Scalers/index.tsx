@@ -1,7 +1,5 @@
-import { Reset as ResetIcon, Search as SearchIcon } from '@carbon/icons-react';
+import { Search as SearchIcon } from '@carbon/icons-react';
 import {
-  Accordion,
-  AccordionItem,
   Column,
   Form,
   Grid,
@@ -18,12 +16,10 @@ import { useMutation } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import TableResource from '@/components/Form/TableResource';
-import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
+import ClientCombo from '@/components/core/ClientCombo';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
-import SortOptions from '@/components/core/SortOptions';
+import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
 import { useActiveClient } from '@/context/activeClient/useActiveClient';
 import { useAuth } from '@/context/auth/useAuth';
 import { useLovOptions } from '@/hooks/useLovOptions';
@@ -32,72 +28,78 @@ import API from '@/services/APIs';
 import type { AppointmentTypeLov, ScalerTrainingTypeLov, StaticLov } from '@/services/lov.service';
 import type { Scaler, ScalerSearchParams } from '@/services/scalers.service';
 
+import { clientLabel } from '@/utils/clientSearch';
 import { extractApiError } from '@/utils/extractApiError';
 import { APPOINTMENT_TYPE_LOV } from '@/utils/lovCache';
 
-import './index.scss';
+import { sortRows, type SortOrder, type SortValue } from '@/utils/headerSort';
 
-import { toPagedResponse } from '@/utils/toPagedResponse';
+import './index.scss';
 interface ScalerSearchForm {
   scalerLicenceNo: string;
   orgUnitNo: string;
   clientNumber: string;
   clientLocnCode: string;
+  /** The picked client's label in the type-ahead ('' when none is picked). Display only. */
+  clientLabel: string;
   scalerLicenceTypeCode: string;
   clientName: string;
   legalFirstName: string;
   scalerAppointmentType: string;
   scalarTrainingType: string;
   checkScaleIdDisplay: string;
-  primarySort: number;
-  secondarySort: number;
 }
-
-type SortOption = {
-  label: string;
-  value: string;
-};
 
 const DEFAULT_FORM: ScalerSearchForm = {
   scalerLicenceNo: '',
   orgUnitNo: '',
   clientNumber: '',
   clientLocnCode: '00',
+  clientLabel: '',
   scalerLicenceTypeCode: '',
   clientName: '',
   legalFirstName: '',
   scalerAppointmentType: '',
   scalarTrainingType: '',
   checkScaleIdDisplay: '',
-  primarySort: 1,
-  secondarySort: 0,
 };
 
-type ScalerRow = Scaler & { id: string };
+/** Page sizes, as nr-cbr's search tables (and Client Search). */
+const PAGE_SIZES = [20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
 
-const EMPTY_RESPONSE: PageableResponse<ScalerRow> = {
-  content: [],
-  page: {
-    size: 10,
-    number: 0,
-    totalElements: 0,
-    totalPages: 1,
-  },
+/** The results' sortable columns. Sorted in the browser over the rows the search returns. */
+type ScalerSortColumn =
+  | 'LICENCE'
+  | 'REG_DIST'
+  | 'LAST_NAME'
+  | 'FIRST_NAME'
+  | 'MIDDLE_NAME'
+  | 'LICENCE_TYPE'
+  | 'SCALER_CLIENT_LOC';
+
+/** What each column sorts on. Licence # is a number, so 9 comes before 10. */
+const sortValue = (scaler: Scaler, column: ScalerSortColumn): SortValue => {
+  switch (column) {
+    case 'LICENCE': {
+      const n = Number(scaler.scalerLicenceNo);
+      return Number.isFinite(n) && scaler.scalerLicenceNo ? n : scaler.scalerLicenceNo;
+    }
+    case 'REG_DIST':
+      return scaler.orgUnitName;
+    case 'LAST_NAME':
+      return scaler.clientName;
+    case 'FIRST_NAME':
+      return scaler.legalFirstName;
+    case 'MIDDLE_NAME':
+      return scaler.legalMiddleName;
+    case 'LICENCE_TYPE':
+      return scaler.licenceType;
+    case 'SCALER_CLIENT_LOC':
+      return scaler.scalerClientLoc;
+  }
 };
 
-const TABLE_HEADERS: TableHeaderType<ScalerRow>[] = [
-  {
-    key: 'scalerLicenceNo',
-    header: 'Licence #',
-    selected: true,
-  },
-  { key: 'orgUnitName', header: 'Reg / Dist', selected: true },
-  { key: 'clientName', header: 'Last Name', selected: true },
-  { key: 'legalFirstName', header: 'First Name', selected: true },
-  { key: 'legalMiddleName', header: 'Middle Name', selected: true },
-  { key: 'licenceType', header: 'Licence Type', selected: true },
-  { key: 'scalerClientLoc', header: 'Scaler (Client / Loc)', selected: true },
-];
 
 type ScalerSearchPageProps = {
   // When true, this page is rendered in a modal; infer modal-specific UI like no breadcrumbs and no gutters.
@@ -124,10 +126,6 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const persist = !isModal;
 
   const [formData, setFormData] = usePersistentState<ScalerSearchForm>('scalerQuery.formData', DEFAULT_FORM, persist);
-  // searchMode is intentionally NOT persisted: the check-scale path never produces list results (it
-  // navigates to the check scale or stays with a field error), so restoring it on return would open a
-  // mode that mismatches the restored parameter results. 'parameters' always matches them.
-  const [searchMode, setSearchMode] = useState<'parameters' | 'checkScale'>('parameters');
 
   const [hasSearched, setHasSearched] = usePersistentState('scalerQuery.hasSearched', false, persist);
   // Cache the submitted search params (not the result rows) so returning to the page re-fetches
@@ -141,7 +139,11 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const [lastData, setLastData] = useState<Scaler[] | undefined>(undefined);
 
   const [page, setPage] = usePersistentState('scalerQuery.page', 0, persist);
-  const [pageSize, setPageSize] = usePersistentState('scalerQuery.pageSize', 10, persist);
+  const [storedPageSize, setPageSize] = usePersistentState('scalerQuery.pageSize', DEFAULT_PAGE_SIZE, persist);
+  // A size saved before the choices changed (10 or 25) falls back to the default.
+  const pageSize = PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
+  // Header sort (nr-cbr's combination sort). Kept across new searches; cleared by Clear.
+  const [sort, setSort] = usePersistentState<SortOrder<ScalerSortColumn>>('scalerQuery.sortOrder', [], persist);
 
   const mutation = useMutation({
     mutationFn: async (params: ScalerSearchParams) => {
@@ -187,30 +189,19 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     }
   }, [isClientRestricted, restrictedClient, formData.clientNumber, setFormData]);
 
-  const results: PageableResponse<ScalerRow> = useMemo(() => {
-    // A failed search clears the table: the previous run's rows are dropped so they can't be read as
-    // the (failed) query's results, and TableResource falls to its error state while the banner
-    // carries the specific reason.
-    if (mutation.isError) {
-      return {} as PageableResponse<ScalerRow>;
-    }
-    const data = lastData;
-    if (!data) {
-      return hasSearched ? EMPTY_RESPONSE : ({} as PageableResponse<ScalerRow>);
-    }
-
-    const mapped: ScalerRow[] = data.map((row, idx) => {
-      const id = row.scalerLicenceNo ?? row.scalerClientLoc ?? String(idx);
-      return { ...row, id };
-    });
-
-    return toPagedResponse(mapped, page, pageSize);
-  }, [lastData, hasSearched, page, pageSize, mutation.isError]);
+  // The search returns every match (up to the system maximum), so sorting and paging happen here, over
+  // those rows. With no header sort they stay in the search's own order (by licence #).
+  const sortedRows = useMemo(
+    () => (lastData ? sortRows(lastData, sort, sortValue) : []),
+    [lastData, sort],
+  );
+  const pageRows = useMemo(
+    () => sortedRows.slice(page * pageSize, page * pageSize + pageSize),
+    [sortedRows, page, pageSize],
+  );
 
   // Surface a failed search as an error banner. Without this, an errored request left the prior
-  // successful results on screen unchanged — the stale-results-instead-of-error bug: `mutation.error`
-  // was never rendered, and TableResource only shows its error state when it has no content to fall
-  // back to, so the previous run's rows kept showing.
+  // successful results on screen unchanged — the stale-results-instead-of-error bug.
   const serverError = useMemo(() => {
     // doSearch clears the other search's error before running one, so at most one of these is set.
     const error = checkScaleLookup.isError ? checkScaleLookup.error : mutation.isError ? mutation.error : null;
@@ -260,20 +251,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     cacheKey: 'static-lov-scaler-licence-type-code',
   });
 
-  const sortOptions: SortOption[] = useMemo(
-    () => [
-      { label: 'Licence #', value: '1' },
-      { label: 'Reg / Dist', value: '2' },
-      { label: 'Last Name', value: '3' },
-      { label: 'First Name', value: '4' },
-      { label: 'Middle Name', value: '5' },
-      { label: 'Licence Type', value: '6' },
-      { label: 'Scaler (Client / Loc)', value: '7' },
-    ],
-    [],
-  );
 
-  const SECTION_HEADING = 'Choose your search parameters.';
 
   const stopModalSelectEvent = useCallback((e: React.SyntheticEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -305,53 +283,54 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     onScalerSelect?.(scaler);
   }, [onScalerSelect, stopModalSelectEvent]);
 
-  const renderScalerCell = useCallback((value: unknown, row?: ScalerRow) => {
-    const display = typeof value === 'string' || typeof value === 'number'
-      ? String(value)
-      : String(row?.scalerLicenceNo ?? '');
-
-    if (isModal && onScalerSelect && row) {
+  // The Licence # cell: in the picker dialog a button that chooses that scaler; on the page a link to
+  // the scaler's record.
+  const renderLicence = useCallback(
+    (scaler: Scaler) => {
+      const display = String(scaler.scalerLicenceNo ?? '');
+      if (isModal && onScalerSelect) {
+        return (
+          <button
+            type="button"
+            className="scaler-search__choose"
+            onPointerDown={stopModalSelectEvent}
+            onMouseDown={stopModalSelectEvent}
+            onTouchStart={stopModalSelectEvent}
+            onClick={(e) => handleModalScalerSelect(e, scaler)}
+          >
+            {display}
+          </button>
+        );
+      }
       return (
-        <button
-          type="button"
-          onPointerDown={stopModalSelectEvent}
-          onMouseDown={stopModalSelectEvent}
-          onTouchStart={stopModalSelectEvent}
-          onClick={(e) => handleModalScalerSelect(e, row)}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            margin: 0,
-            color: 'var(--cds-text-link, #0f62fe)',
-            textDecoration: 'underline',
-            cursor: 'pointer',
-            font: 'inherit',
-          }}
+        <PermissionLink
+          permission={PERMISSIONS.SCALER_READ}
+          to={`/scalers/view/${encodeURIComponent(display)}`}
+          title="Scaler Record"
         >
           {display}
-        </button>
+        </PermissionLink>
       );
-    }
+    },
+    [handleModalScalerSelect, isModal, onScalerSelect, stopModalSelectEvent],
+  );
 
-    return (
-      <PermissionLink permission={PERMISSIONS.SCALER_READ} to={`/scalers/view/${encodeURIComponent(display)}`} title="Scaler Record">
-        {display}
-      </PermissionLink>
-    );
-  }, [handleModalScalerSelect, isModal, onScalerSelect, stopModalSelectEvent]);
+  const columns: SearchResultsColumn<Scaler, ScalerSortColumn>[] = [
+    { column: 'LICENCE', label: 'Licence #', value: renderLicence },
+    { column: 'REG_DIST', label: 'Reg / Dist', value: (s) => s.orgUnitName },
+    { column: 'LAST_NAME', label: 'Last Name', value: (s) => s.clientName },
+    { column: 'FIRST_NAME', label: 'First Name', value: (s) => s.legalFirstName },
+    { column: 'MIDDLE_NAME', label: 'Middle Name', value: (s) => s.legalMiddleName },
+    { column: 'LICENCE_TYPE', label: 'Licence Type', value: (s) => s.licenceType },
+    { column: 'SCALER_CLIENT_LOC', label: 'Scaler (Client / Loc)', value: (s) => s.scalerClientLoc },
+  ];
 
-  const headersWithRender: TableHeaderType<ScalerRow>[] = useMemo(() => {
-    return TABLE_HEADERS.map((h) => {
-      if (h.key === 'scalerLicenceNo') {
-        return {
-          ...h,
-          renderAs: renderScalerCell,
-        };
-      }
-      return h;
-    });
-  }, [renderScalerCell]);
+  /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
+  const handleSortChange = (next: SortOrder<ScalerSortColumn>) => {
+    setSort(next);
+    // Back to the first page: page 4 in one order is a different twenty scalers in another.
+    setPage(0);
+  };
 
   const handleElementChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -368,7 +347,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const doSearch = () => {
     // An empty check scale # falls through to the parameter search, as it did in legacy.
     const checkScaleId = formData.checkScaleIdDisplay.trim();
-    if (!isModal && searchMode === 'checkScale' && checkScaleId) {
+    if (!isModal && checkScaleId) {
       checkScaleLookup.reset();
       // Drop a failed parameter search's banner so it can't sit beside the check scale # result.
       if (mutation.isError) {
@@ -397,8 +376,9 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       scalarTrainingType: formData.scalarTrainingType || undefined,
       scalerLicenceTypeCode: formData.scalerLicenceTypeCode || undefined,
       scalerAppointmentType: formData.scalerAppointmentType || undefined,
-      primarySort: formData.primarySort,
-      secondarySort: formData.secondarySort,
+      // The search's own order (licence #); the results' headers re-sort it.
+      primarySort: 1,
+      secondarySort: 0,
     };
 
     setLastSearchParams(params);
@@ -416,161 +396,194 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         ? { ...DEFAULT_FORM, clientNumber: restrictedClient }
         : DEFAULT_FORM,
     );
-    if (!isModal) {
-      setSearchMode('parameters');
-    }
     setHasSearched(false);
     setLastSearchParams(undefined);
     setLastData(undefined);
     setPage(0);
-    setPageSize(10);
+    setPageSize(DEFAULT_PAGE_SIZE);
+    setSort([]);
     mutation.reset();
     checkScaleLookup.reset();
     setCheckScaleError(null);
   };
 
+  const busy = mutation.isPending || checkScaleLookup.isPending;
+
   const formFields = (
-    <>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="scalerLicenceNo"
-            name="scalerLicenceNo"
-            labelText="Licence #"
-            value={formData.scalerLicenceNo}
-            onChange={handleElementChange}
-            disabled={mutation.isPending}
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <DistrictSelect
-            id="orgUnitNo"
-            value={formData.orgUnitNo}
-            onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
-            hideLabel={false}
-            labelText="Reg / Dist"
-            disabled={mutation.isPending}
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4} className="scaler-search__client-loc">
-          <ClientLocSearch
-            labelText="Scaler (Client / Loc)"
-            client={formData.clientNumber}
-            loc={formData.clientLocnCode}
-            onClientChange={(value) => setFormData((prev) => ({ ...prev, clientNumber: value ?? '' }))}
-            onLocChange={(value) => setFormData((prev) => ({ ...prev, clientLocnCode: value ?? '' }))}
-            showSearchButton={!isClientRestricted}
-            clientId="clientNumber"
-            locId="clientLocnCode"
-            clientReadOnly={isClientRestricted}
-            locReadOnly
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="scalerLicenceTypeCode"
-            name="scalerLicenceTypeCode"
-            labelText="Licence Type"
-            value={formData.scalerLicenceTypeCode}
-            onChange={handleElementChange}
-            disabled={mutation.isPending}
-          >
-            <SelectItem value="" text="" />
-            {(licenceTypes ?? [])
-              .filter((lov) => lov.code && lov.description)
-              .map((lov) => (
-                <SelectItem key={String(lov.code)} value={String(lov.code)} text={String(lov.description)} />
-              ))}
-          </Select>
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="clientName"
-            name="clientName"
-            labelText="Last Name"
-            value={formData.clientName}
-            onChange={handleElementChange}
-            disabled={mutation.isPending}
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="legalFirstName"
-            name="legalFirstName"
-            labelText="First Name"
-            value={formData.legalFirstName}
-            onChange={handleElementChange}
-            disabled={mutation.isPending}
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="scalerAppointmentType"
-            name="scalerAppointmentType"
-            labelText="Appointment Type"
-            value={formData.scalerAppointmentType}
-            onChange={handleElementChange}
-            disabled={isLoadingAppointmentTypes || mutation.isPending}
-            invalid={Boolean(appointmentTypesError)}
-            invalidText={appointmentTypesError ?? undefined}
-          >
-            <SelectItem value="" text="" />
-            {(appointmentTypes ?? [])
-              .filter((t) => t.code)
-              .map((t) => (
-                <SelectItem
-                  key={String(t.code)}
-                  value={String(t.code)}
-                  text={String(t.description)}
-                />
-              ))}
-          </Select>
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="scalarTrainingType"
-            name="scalarTrainingType"
-            labelText="Exam / Upgrade"
-            value={formData.scalarTrainingType}
-            onChange={handleElementChange}
-            disabled={isLoadingTrainingTypes || mutation.isPending}
-            invalid={Boolean(trainingTypesError)}
-            invalidText={trainingTypesError ?? undefined}
-          >
-            <SelectItem value="" text="" />
-            {(trainingTypes ?? [])
-              .filter((t) => t.code)
-              .map((t) => (
-                <SelectItem
-                  key={String(t.code)}
-                  value={String(t.code)}
-                  text={String(t.description ?? t.code)}
-                />
-              ))}
-          </Select>
-        </Column>
-      </Grid>
-
-      <div className="scs__form__divider" />
-
-      <SortOptions
-        layout="form"
-        showHeading
-        options={sortOptions}
-        primarySort={String(formData.primarySort)}
-        onPrimarySortChange={(value) => setFormData((prev) => ({ ...prev, primarySort: Number(value) }))}
-        secondarySort={String(formData.secondarySort)}
-        onSecondarySortChange={(value) => setFormData((prev) => ({ ...prev, secondarySort: Number(value) }))}
+    // Four criteria per row, as Client Search and nr-cbr's Site Search. Ordering is by the results'
+    // column headers.
+    <div className="scaler-search__criteria">
+      <TextInput
+        id="scalerLicenceNo"
+        name="scalerLicenceNo"
+        labelText="Licence #"
+        value={formData.scalerLicenceNo}
+        onChange={handleElementChange}
         disabled={mutation.isPending}
       />
-    </>
+      <DistrictSelect
+        id="orgUnitNo"
+        value={formData.orgUnitNo}
+        onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
+        hideLabel={false}
+        labelText="Reg / Dist"
+        emptyText="Any district"
+        disabled={mutation.isPending}
+      />
+      <div className="scaler-search__client-loc">
+        {isClientRestricted ? (
+          // An external user only ever searches their own client (the API enforces it too).
+          <TextInput
+            id="scalerClient"
+            labelText="Scaler (Client)"
+            value={formData.clientNumber}
+            readOnly
+          />
+        ) : (
+          // nr-cbr's type-ahead client picker. A scaler is always client location 00, so only
+          // location-00 clients are suggested.
+          <ClientCombo
+            // Not "clientNumber": the client-search dialog (also mounted on this page) uses that id.
+            id="scalerClient"
+            titleText="Scaler (Client)"
+            placeholder="Search for a client"
+            clientLocnCode="00"
+            selectedLabel={formData.clientLabel}
+            disabled={mutation.isPending}
+            onSelect={(client) =>
+              setFormData((prev) => ({
+                ...prev,
+                clientNumber: client?.clientNumber ?? '',
+                clientLabel: client ? clientLabel(client) : '',
+              }))
+            }
+            // A client number typed in full (all digits) still searches by number, as the old
+            // client box allowed; other text that matches no suggestion filters nothing.
+            onTermChange={(term) =>
+              setFormData((prev) => ({
+                ...prev,
+                clientNumber: /^\d{1,8}$/.test(term.trim()) ? term.trim() : '',
+                clientLabel: '',
+              }))
+            }
+          />
+        )}
+      </div>
+      <Select
+        id="scalerLicenceTypeCode"
+        name="scalerLicenceTypeCode"
+        labelText="Licence Type"
+        value={formData.scalerLicenceTypeCode}
+        onChange={handleElementChange}
+        disabled={mutation.isPending}
+      >
+        <SelectItem value="" text="Any licence type" />
+        {(licenceTypes ?? [])
+          .filter((lov) => lov.code && lov.description)
+          .map((lov) => (
+            <SelectItem key={String(lov.code)} value={String(lov.code)} text={String(lov.description)} />
+          ))}
+      </Select>
+      <TextInput
+        id="clientName"
+        name="clientName"
+        labelText="Last Name"
+        value={formData.clientName}
+        onChange={handleElementChange}
+        disabled={mutation.isPending}
+      />
+      <TextInput
+        id="legalFirstName"
+        name="legalFirstName"
+        labelText="First Name"
+        value={formData.legalFirstName}
+        onChange={handleElementChange}
+        disabled={mutation.isPending}
+      />
+      <Select
+        id="scalerAppointmentType"
+        name="scalerAppointmentType"
+        labelText="Appointment Type"
+        value={formData.scalerAppointmentType}
+        onChange={handleElementChange}
+        disabled={isLoadingAppointmentTypes || mutation.isPending}
+        invalid={Boolean(appointmentTypesError)}
+        invalidText={appointmentTypesError ?? undefined}
+      >
+        <SelectItem value="" text="Any appointment type" />
+        {(appointmentTypes ?? [])
+          .filter((t) => t.code)
+          .map((t) => (
+            <SelectItem key={String(t.code)} value={String(t.code)} text={String(t.description)} />
+          ))}
+      </Select>
+      <Select
+        id="scalarTrainingType"
+        name="scalarTrainingType"
+        labelText="Exam / Upgrade"
+        value={formData.scalarTrainingType}
+        onChange={handleElementChange}
+        disabled={isLoadingTrainingTypes || mutation.isPending}
+        invalid={Boolean(trainingTypesError)}
+        invalidText={trainingTypesError ?? undefined}
+      >
+        <SelectItem value="" text="Any exam / upgrade" />
+        {(trainingTypes ?? [])
+          .filter((t) => t.code)
+          .map((t) => (
+            <SelectItem key={String(t.code)} value={String(t.code)} text={String(t.description ?? t.code)} />
+          ))}
+      </Select>
+
+      {/* Legacy's "OR enter check scale #": a filled-in Check Scale # opens that check scale directly
+          and the criteria above are ignored; left blank, Search runs the criteria. Page only — the
+          picker dialog chooses a scaler. */}
+      {!isModal && (
+        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_QUERY}>
+          <div className="scaler-search__check-scale">
+            <TextInput
+              id="checkScaleIdDisplay"
+              name="checkScaleIdDisplay"
+              labelText="Check Scale #"
+              helperText="Opens that check scale directly; the other criteria are ignored."
+              value={formData.checkScaleIdDisplay}
+              onChange={handleElementChange}
+              maxLength={15}
+              invalid={Boolean(checkScaleError)}
+              invalidText={checkScaleError ?? undefined}
+              readOnly={checkScaleLookup.isPending}
+            />
+          </div>
+        </PermissionGate>
+      )}
+    </div>
+  );
+
+  // Clear / Search on a row of their own, right-aligned (nr-cbr, Client Search).
+  const actions = (
+    <div className="scaler-search__actions">
+      <Button
+        type="button"
+        kind="ghost"
+        onMouseDown={preventFocusScroll}
+        onClick={handleReset}
+        disabled={busy}
+      >
+        Clear
+      </Button>
+      <Button
+        type="submit"
+        onMouseDown={preventFocusScroll}
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+          e.preventDefault();
+          doSearch();
+        }}
+        renderIcon={SearchIcon}
+        disabled={busy}
+      >
+        Search
+      </Button>
+    </div>
   );
 
   const errorBanner = serverError ? (
@@ -587,148 +600,91 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     />
   ) : null;
 
-  const formInnerModal = (
-    <>
-      <h4 className="scs__form__section-title">{SECTION_HEADING}</h4>
-      {errorBanner}
-      {formFields}
-
-      <div className="scaler-search__actions form-actions">
-        <Button
-          type="submit"
-          onMouseDown={preventFocusScroll}
-          onClick={(e) => {
-            e.preventDefault();
-            doSearch();
-          }}
-          renderIcon={SearchIcon}
-          disabled={mutation.isPending || checkScaleLookup.isPending}
-        >
-          Search
-        </Button>
-
-        <Button
-          type="button"
-          kind="secondary"
-          onMouseDown={preventFocusScroll}
-          onClick={handleReset}
-          renderIcon={ResetIcon}
-          disabled={mutation.isPending || checkScaleLookup.isPending}
-        >
-          Reset
-        </Button>
-      </div>
-    </>
+  const resultsTable = mutation.isError ? null : (
+    <SearchResultsTable
+      title="Scalers"
+      emptyText="No scalers found."
+      testId="scaler-search"
+      columns={columns}
+      rows={pageRows}
+      rowKey={(scaler) => String(scaler.scalerLicenceNo ?? scaler.scalerClientLoc ?? '')}
+      totalItems={sortedRows.length}
+      loading={mutation.isPending || (hasSearched && !lastData)}
+      // Carbon's Pagination is one-based.
+      page={page + 1}
+      pageSize={pageSize}
+      pageSizes={PAGE_SIZES}
+      onPageChange={({ page: nextPage, pageSize: nextPageSize }) => {
+        // A new page size starts again at page one.
+        setPage(nextPageSize !== pageSize ? 0 : nextPage - 1);
+        setPageSize(nextPageSize);
+      }}
+      sort={sort}
+      onSortChange={handleSortChange}
+    />
   );
 
-  const formInnerPage = (
-    <>
-      {errorBanner}
-      <Accordion className="scs-query-accordion">
-        <AccordionItem
-          title={<h4 style={{ margin: 0 }}>{SECTION_HEADING}</h4>}
-          open={searchMode === 'parameters'}
-          onHeadingClick={() => setSearchMode('parameters')}
-        >
-          {formFields}
-        </AccordionItem>
-
-        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_QUERY}>
-          <AccordionItem
-            title={<h4 style={{ margin: 0 }}>OR enter check scale #</h4>}
-            open={searchMode === 'checkScale'}
-            onHeadingClick={() => setSearchMode('checkScale')}
-          >
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <TextInput
-                  id="checkScaleIdDisplay"
-                  name="checkScaleIdDisplay"
-                  labelText="Check Scale #"
-                  value={formData.checkScaleIdDisplay}
-                  onChange={handleElementChange}
-                  maxLength={15}
-                  invalid={Boolean(checkScaleError)}
-                  invalidText={checkScaleError ?? undefined}
-                  readOnly={checkScaleLookup.isPending}
-                />
-              </Column>
-            </Grid>
-          </AccordionItem>
-        </PermissionGate>
-      </Accordion>
-
-      <div className="scaler-search__actions form-actions">
-        <Button
-          type="submit"
-          onMouseDown={preventFocusScroll}
-          onClick={(e) => {
-            e.preventDefault();
-            doSearch();
-          }}
-          renderIcon={SearchIcon}
-          disabled={mutation.isPending || checkScaleLookup.isPending}
-        >
-          Search
-        </Button>
-
-        <Button
-          type="button"
-          kind="secondary"
-          onMouseDown={preventFocusScroll}
-          onClick={handleReset}
-          renderIcon={ResetIcon}
-          disabled={mutation.isPending || checkScaleLookup.isPending}
-        >
-          Reset
-        </Button>
-      </div>
-    </>
-  );
+  // The picker dialog (choosing a scaler from another screen): no page title or breadcrumb, and
+  // results under the form once a search has been run.
+  if (isModal) {
+    return (
+      <Grid className="scaler-search-page scaler-search-page--modal">
+        <Column lg={16} md={8} sm={4}>
+          {!hidePageTitle ? <PageTitle title="Queries - Scalers" noGutter useColumn={false} /> : null}
+          <div className="scaler-search-form scs__form" role="form">
+            <h4 className="scs__form__section-title">Choose your search parameters.</h4>
+            {errorBanner}
+            {formFields}
+            {actions}
+          </div>
+        </Column>
+        {hasSearched && (
+          <Column lg={16} md={8} sm={4} className="scaler-search-results">
+            {resultsTable}
+          </Column>
+        )}
+      </Grid>
+    );
+  }
 
   return (
-    <Grid className="scaler-search-page">
-      <Column lg={16} md={8} sm={4}>
-        {isModal ? (
-          <>
-            {!hidePageTitle ? <PageTitle title="Queries - Scalers" noGutter useColumn={false} /> : null}
-            <div className="scaler-search-form scs__form" role="form">{formInnerModal}</div>
-          </>
-        ) : (
-          <>
-            <PageTitle
-              title="Queries - Scalers"
-              breadCrumbs={[{ name: 'Scalers' }]}
-              noGutter={false}
-            />
-            <Form onSubmit={handleSubmit} className="scaler-search-form scs__form">{formInnerPage}</Form>
-          </>
-        )}
-      </Column>
-      <Column lg={16} md={8} sm={4} className="scaler-search-results">
-        <TableResource
-          headers={headersWithRender}
-          content={results}
-          loading={mutation.isPending || (hasSearched && !lastData && !mutation.isError)}
-          error={mutation.isError}
-          onPageChange={({ page, pageSize }) => {
-            setPage(page - 1);
-            setPageSize(pageSize);
-          }}
-        />
-        {!isModal && hasSearched && !mutation.isPending && !mutation.isError && lastData !== undefined ? (
-          <PermissionGate permission={PERMISSIONS.SCALER_CREATE}>
-            <Button
-              type="button"
-              kind="primary"
-              onClick={() => navigate('/scalers/create')}
-              style={{ marginTop: '16px' }}
-            >
+    // Laid out as Client Search / nr-cbr's Site Search: title, criteria, then the results, which
+    // appear only once a search has been run.
+    <Grid fullWidth className="default-grid scaler-search-page">
+      <PageTitle
+        title="Scaler Search"
+        subtitle="Find a scaler by licence, district, client, name, licence type, appointment or exam."
+        // A link, as nr-cbr's "Inventory": the Queries section opens on its first screen.
+        breadCrumbs={[{ name: 'Queries', path: '/client' }]}
+      >
+        {/* A page action, at the right of the title: available whether or not a search has run. */}
+        <PermissionGate permission={PERMISSIONS.SCALER_CREATE}>
+          <div className="page-title-actions">
+            <Button type="button" kind="primary" onClick={() => navigate('/scalers/create')}>
               Create Scaler
             </Button>
-          </PermissionGate>
-        ) : null}
+          </div>
+        </PermissionGate>
+      </PageTitle>
+
+      {errorBanner && (
+        <Column sm={4} md={8} lg={16}>
+          {errorBanner}
+        </Column>
+      )}
+
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={handleSubmit} className="scaler-search-form">
+          {formFields}
+          {actions}
+        </Form>
       </Column>
+
+      {hasSearched && (
+        <Column sm={4} md={8} lg={16} className="scaler-search-results">
+          {resultsTable}
+        </Column>
+      )}
     </Grid>
   );
 };

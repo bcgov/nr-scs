@@ -92,6 +92,7 @@ class ControllerPermissionMapTest {
       Map.entry("GET /check-scales/search", "CHECK_SCALE_QUERY"),
       Map.entry("GET /client-contacts/search", "SCALE_SITE_CONTACT_CREATE"),
       Map.entry("GET /clients/search", "CLIENT_QUERY"),
+      Map.entry("GET /clients/suggest", "CLIENT_QUERY"),
       Map.entry("GET /conditions", "MAINTAIN_CONDITIONS_QUERY"),
       Map.entry("GET /conditions/{scaleConditionClassCode}/{scaleAuthConditionId}", "MAINTAIN_CONDITIONS_READ"),
       Map.entry("GET /exam-upgrades", "MAINTAIN_EXAM_UPGRADES_QUERY"),

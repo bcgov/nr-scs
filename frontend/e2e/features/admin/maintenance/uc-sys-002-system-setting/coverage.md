@@ -25,7 +25,7 @@ concurrent access.)
 |---|---|---|---|---|
 | S01 / STA-001 — page pre-populated with the stored message | S01; technical.md STA-001 | `GET /system-settings/WMSG` → textarea; Save disabled until changed | `system.feature` @S01 @p0 (asserts Save disabled on load) | covered |
 | S01 — edit the message and save | S01; slices.md §S01 | `PUT /system-settings/WMSG` → success banner + field shows saved text | `system.feature` @S01 @p0 | covered |
-| S03 — Back without saving → welcome page, nothing saved | S03 | Back → `navigate('/welcome')`; no PUT | `system.feature` @S03 @p2 (returned to /welcome + zero update calls + stored value unchanged) | covered |
+| S03 — Back without saving → welcome page, nothing saved | S03 | Back → `navigate('/dashboard')`; no PUT | `system.feature` @S03 @p2 (returned to /dashboard + zero update calls + stored value unchanged) | covered |
 | S04 — Reset discards unsaved edits | S04 | `handleReset()` restores `initialNews` (client-side) | `system.feature` @S04 @p2 (field back to original + zero update calls) | covered |
 | S05 / ERR-001 — blank Current News rejected with a required message | S05; technical.md ERR-001 | `SystemSettingService.validateValue` → clean 400 "Current News is required." | `system.feature` @S05 @p1 | covered (Divergence #1 fixed) |
 | S06 / ERR-004 — Current News > 4000 chars rejected with a length message | S06; technical.md ERR-004 | `SystemSettingService.validateValue` → clean 400 "…4000 characters." | `system.feature` @S06 @p1 | covered (Divergence #2 fixed) |

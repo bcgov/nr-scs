@@ -68,7 +68,7 @@ describe('ProtectedRoute', () => {
     );
 
     expect(screen.getByText('Redirecting to login...')).toBeInTheDocument();
-    expect(mockNavigate).toHaveBeenCalledWith('/welcome', { replace: true });
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true });
   });
 
   it('navigates to the unauthorized page when the user holds no SCS role at all', () => {

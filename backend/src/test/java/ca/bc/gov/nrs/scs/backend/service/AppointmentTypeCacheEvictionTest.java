@@ -1,5 +1,7 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -12,7 +14,10 @@ import ca.bc.gov.nrs.scs.backend.model.AppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.AppointmentTypeUpdateRequest;
 import ca.bc.gov.nrs.scs.backend.model.GradingCodeAppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.repository.AppointmentTypeRepository;
+import ca.bc.gov.nrs.scs.backend.entity.code.ScalerAppointmentTypeEntity;
+import ca.bc.gov.nrs.scs.backend.repository.CodeTableRepository;
 import ca.bc.gov.nrs.scs.backend.repository.LovRepository;
+import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +41,8 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
  * Queries - Scalers dropdowns" bug. Wires a real cache manager + both real services (mocked repos)
  * so the {@code @Cacheable}/{@code @CacheEvict} proxies actually run.
  *
- * <p>The three caches asserted here are each backed by a distinct repository method, so an
+ * <p>The three caches asserted here are each backed by a distinct repository call (appointment types
+ * now come from Hibernate, CodeTableRepository; the grading-code list still from its package), so an
  * invocation count cleanly proves the miss/hit/re-miss cycle. The fourth annotated cache,
  * {@code lov-grading-code-appointment-type-map}, shares its repository method with the grading-code
  * list cache and is cleared by the same {@code allEntries=true} eviction.
@@ -67,8 +73,13 @@ class AppointmentTypeCacheEvictionTest {
     }
 
     @Bean
-    LovService lovService(LovRepository repo) {
-      return new LovService(repo);
+    CodeTableRepository codeTableRepository() {
+      return mock(CodeTableRepository.class);
+    }
+
+    @Bean
+    LovService lovService(LovRepository repo, CodeTableRepository codeTables) {
+      return new LovService(repo, codeTables);
     }
 
     @Bean
@@ -82,6 +93,8 @@ class AppointmentTypeCacheEvictionTest {
   @Autowired
   private LovRepository lovRepository;
   @Autowired
+  private CodeTableRepository codeTableRepository;
+  @Autowired
   private AppointmentTypeRepository appointmentTypeRepository;
   @Autowired
   private LovService lovService;
@@ -92,11 +105,12 @@ class AppointmentTypeCacheEvictionTest {
   void setUp() {
     // The Spring context (and its mock beans) is reused across test methods, so reset invocation
     // counts and re-stub for each test; also start each test with a cold cache.
-    reset(lovRepository, appointmentTypeRepository);
+    reset(lovRepository, codeTableRepository, appointmentTypeRepository);
     cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
-    when(lovRepository.getAppointmentTypeLov(null, null))
-        .thenReturn(List.of(new AppointmentTypeLov().code("A").description("Alpha")));
-    when(lovRepository.getAppointmentTypeActingMap()).thenReturn(Map.of("A", "N"));
+    ScalerAppointmentTypeEntity alpha = new ScalerAppointmentTypeEntity(
+        "A", "Alpha", "N", LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(9999, 12, 31, 0, 0));
+    when(codeTableRepository.findCurrent(eq(ScalerAppointmentTypeEntity.class), any())).thenReturn(List.of(alpha));
+    when(codeTableRepository.findAllAppointmentTypes()).thenReturn(List.of(alpha));
     when(lovRepository.getGradingCodeAppointmentTypeLov())
         .thenReturn(List.of(new GradingCodeAppointmentTypeLov()
             .code("A").description("Alpha").scaleGradingSystemCode("C").scalerAppointmentType("A")));
@@ -126,8 +140,8 @@ class AppointmentTypeCacheEvictionTest {
     lovService.getAppointmentTypeActingMap();
     lovService.getGradingCodeAppointmentTypeLov();
     lovService.getGradingCodeAppointmentTypeLov();
-    verify(lovRepository, times(1)).getAppointmentTypeLov(null, null);
-    verify(lovRepository, times(1)).getAppointmentTypeActingMap();
+    verify(codeTableRepository, times(1)).findCurrent(eq(ScalerAppointmentTypeEntity.class), any());
+    verify(codeTableRepository, times(1)).findAllAppointmentTypes();
     verify(lovRepository, times(1)).getGradingCodeAppointmentTypeLov();
   }
 
@@ -135,8 +149,8 @@ class AppointmentTypeCacheEvictionTest {
     lovService.getAppointmentTypeLov(null, null); // must miss again -> second repo hit
     lovService.getAppointmentTypeActingMap();
     lovService.getGradingCodeAppointmentTypeLov();
-    verify(lovRepository, times(2)).getAppointmentTypeLov(null, null);
-    verify(lovRepository, times(2)).getAppointmentTypeActingMap();
+    verify(codeTableRepository, times(2)).findCurrent(eq(ScalerAppointmentTypeEntity.class), any());
+    verify(codeTableRepository, times(2)).findAllAppointmentTypes();
     verify(lovRepository, times(2)).getGradingCodeAppointmentTypeLov();
   }
 

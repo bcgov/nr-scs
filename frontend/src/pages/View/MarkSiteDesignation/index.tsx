@@ -253,7 +253,7 @@ const MarkSiteDesignationViewPage: React.FC = () => {
       setIsDeleting(true);
       const token = await userToken();
       await API.markSiteDesignation.removeMarkSiteDesignationFromWorkbench(record.haulingMarkAuthorizationId, token);
-      navigate('/welcome');
+      navigate('/dashboard');
     } catch (deleteError) {
       setError(extractApiError(deleteError, 'Could not delete mark site designation.'));
     } finally {

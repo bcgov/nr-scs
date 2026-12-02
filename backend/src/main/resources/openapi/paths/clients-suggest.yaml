@@ -1,0 +1,43 @@
+get:
+  tags:
+    - Client
+  summary: Client type-ahead suggestions
+  description: |
+    Suggestions for a client picker (nr-cbr's type-ahead): one term, at least 3 characters. All digits
+    match a client number containing them; anything else matches company name, last name, first name
+    or city, case-insensitively. Each suggestion is a client location; `clientLocnCode` limits them to
+    one location (scaler fields pass `00`). At most 50, by name. A client-restricted caller is only
+    offered their own client.
+  operationId: suggestClients
+  parameters:
+    - name: term
+      in: query
+      description: The text typed into the picker.
+      required: false
+      schema:
+        type: string
+        maxLength: 60
+        default: ""
+    - name: clientLocnCode
+      in: query
+      description: Only suggest this client location (e.g. `00` for a scaler).
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]{1,2}$'
+        maxLength: 2
+  responses:
+    '200':
+      description: Matching client locations (empty when the term is shorter than 3 characters)
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '../root.yaml#/components/schemas/Client'
+    '400':
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '../root.yaml#/components/schemas/Error'

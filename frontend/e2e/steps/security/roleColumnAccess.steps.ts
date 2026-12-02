@@ -43,10 +43,10 @@ async function openTo(roleSession: { openNavGroup: (n: string) => Promise<void> 
 
 // =============================================================================== GUI — navigation
 
-// Distinct from `guiAccess.steps.ts`'s `I open the side navigation`, which visits /welcome without
+// Distinct from `guiAccess.steps.ts`'s `I open the side navigation`, which visits /dashboard without
 // waiting for the route guard to commit.
 When('I open the side navigation as that role', async ({ roleSession }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
   await roleSession.waitForRouteDecision();
 });
 

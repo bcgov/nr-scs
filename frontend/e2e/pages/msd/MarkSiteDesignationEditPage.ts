@@ -116,7 +116,7 @@ export class MarkSiteDesignationEditPage {
    */
   async openForEditingUnlocked(authorizationId: string): Promise<void> {
     for (let attempt = 1; attempt <= 8; attempt += 1) {
-      // Each attempt re-logs-in through a FRESH /welcome load (loginAsMockScsUser does page.goto), which
+      // Each attempt re-logs-in through a FRESH /dashboard load (loginAsMockScsUser does page.goto), which
       // drops the browser's keep-alive connections and typically maps the next request to a DIFFERENT
       // backend pool connection. That matters because the spurious lock is sticky per pooled connection:
       // a client-side re-mount reuses the same keep-alive → same tainted connection → stays locked. A

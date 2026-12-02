@@ -92,6 +92,8 @@ paths:
     $ref: ./paths/system-status.yaml
   /clients/search:
     $ref: ./paths/clients-search.yaml
+  /clients/suggest:
+    $ref: ./paths/clients-suggest.yaml
   /haul-mark-authorizations/search:
     $ref: ./paths/haul-mark-authorizations-search.yaml
   /timber-marks/exists:
@@ -319,6 +321,12 @@ components:
       $ref: ./schemas/SystemStatus.yaml
     Client:
       $ref: ./schemas/Client.yaml
+    ClientSearchPage:
+      $ref: ./schemas/ClientSearchPage.yaml
+    ClientSortColumn:
+      $ref: ./schemas/ClientSortColumn.yaml
+    SortDirection:
+      $ref: ./schemas/SortDirection.yaml
     HaulMarkAuthorization:
       $ref: ./schemas/HaulMarkAuthorization.yaml
     TimberMarkExistsResponse:

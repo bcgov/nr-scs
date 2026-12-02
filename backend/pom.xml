@@ -139,6 +139,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
+        <!-- Read-only searches on views (Spring Data JPA + Specifications), as nr-cbr's searches.
+             Writes stay on the PL/SQL packages through JdbcTemplate. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
@@ -402,6 +408,8 @@
                         <configuration>
                             <inputSpec>${project.basedir}/src/main/resources/openapi/root.yaml</inputSpec>
                             <generatorName>spring</generatorName>
+                            <!-- Template overrides (see src/main/openapi-templates/README.md). -->
+                            <templateDirectory>${project.basedir}/src/main/openapi-templates</templateDirectory>
                             <output>${project.basedir}/generated</output>
                             <apiPackage>ca.bc.gov.nrs.scs.backend.api</apiPackage>
                             <modelPackage>ca.bc.gov.nrs.scs.backend.model</modelPackage>

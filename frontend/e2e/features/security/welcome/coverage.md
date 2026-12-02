@@ -16,7 +16,7 @@ page every authorized user lands on.
 
 ## Why this page had no suite
 
-Eleven role suites assert `/welcome` is **reachable** and stop at the URL. `../chrome-boundaries/`
+Eleven role suites assert `/dashboard` is **reachable** and stop at the URL. `../chrome-boundaries/`
 asserts where a user who *cannot* reach it lands instead. Neither asks what the page renders once an
 authorized user arrives — so SEC-1's own acceptance criteria, which are entirely about that, had no
 home.
@@ -52,7 +52,7 @@ failure mode a security test is most likely to hide.
 reads `true` when an `onerror` payload is injected into the same page by hand. So DOMPurify is being
 credited for stopping something the harness can actually see.
 
-### 2. The Organization row has three outcomes, and only the set of them means anything
+### 2. (Historical — the Organization row was removed on 2026-12-01) The Organization row had three outcomes, and only the set of them means anything
 
 | Identity | Renders | Why |
 |---|---|---|
@@ -67,13 +67,13 @@ would pass on a build that never resolved one. Asserted as a set, neither readin
 
 | Source item | Source citation | App enforcement / render point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| S01 — page renders the system details (version / environment / server) | UC-SYS-004-S01 | `WelcomeService` `@Value` config → grid | `welcome-summary` @S01 @p0 | covered | — |
-| S01 — the grid reflects the signed-in identity's roles | UC-SYS-004-S01 | `user?.roles?.join(', ')` | `welcome-summary` @S01 @p0 | covered | — |
-| UC-SEC-001-S02 — external user's Organization is `{companyName} - {clientNumber}` | SEC-1 / SEC-7 AC | `WelcomeService.resolveClientOrganization` → `scs_client_vw_pkg.search_recs` | `welcome-summary` @S02 @p0 | covered | — |
-| Fallback when the client has no company name | `WelcomeService:84` | same method's `notBlank` branch | `welcome-summary` @S02 @p1 | covered | Verified V1 |
-| S01 — internal user's **org unit** is displayed | UC-SYS-004 goal ("and user org-unit") | `resolveUserOrganization(orgUnitNo)` — never invoked by the frontend | `welcome-summary` @S01 @p1 (pins the empty cell) | **covered (divergence pinned)** | Divergence #1 |
+| S01 — page renders the system details (version / environment / server) | UC-SYS-004-S01 | `WelcomeService` `@Value` config → grid | `welcome-summary` @S01 @p0 | **removed from the page** (2026-12-01) | Summary grid dropped when the page became the Dashboard |
+| S01 — the grid reflects the signed-in identity's roles | UC-SYS-004-S01 | `user?.roles?.join(', ')` | `welcome-summary` @S01 @p0 | **removed from the page** (2026-12-01) | Summary grid dropped when the page became the Dashboard |
+| UC-SEC-001-S02 — external user's Organization is `{companyName} - {clientNumber}` | SEC-1 / SEC-7 AC | `WelcomeService.resolveClientOrganization` → `scs_client_vw_pkg.search_recs` | `welcome-summary` @S02 @p0 | **removed from the page** (2026-12-01) | Summary grid dropped when the page became the Dashboard |
+| Fallback when the client has no company name | `WelcomeService:84` | same method's `notBlank` branch | `welcome-summary` @S02 @p1 | **removed from the page** (2026-12-01) | Summary grid dropped when the page became the Dashboard |
+| S01 — internal user's **org unit** is displayed | UC-SYS-004 goal ("and user org-unit") | `resolveUserOrganization(orgUnitNo)` — never invoked by the frontend | `welcome-summary` @S01 @p1 (pins the empty cell) | **removed from the page** (2026-12-01) | Summary grid dropped when the page became the Dashboard |
 | S04 — a failed summary read is reported, not shown as empty news | UC-SYS-004-S04/S05 | `welcomeQuery.isError` → `'Current news is unavailable.'` | `welcome-summary` @S04 @p1 | covered | — |
-| S02 — the stored welcome message renders on the page | UC-SYS-004-S02 | `summary?.currentNews` → `.welcome-grid__news` | `current-news` (all) + `current-news-round-trip` | covered | — |
+| S02 — the stored welcome message renders on the page | UC-SYS-004-S02 | `summary?.currentNews` → `.welcome-section__news` | `current-news` (all) + `current-news-round-trip` | covered | — |
 | Stored HTML is sanitized before rendering — script element | UC-SYS-004-S02; `pages/Landing:114` | `DOMPurify.sanitize` | `current-news` @S02 @p0 outline + @p1 | covered | — |
 | … attribute-borne handler (`onerror`) | same | same | `current-news` @S02 @p0 outline + @p1 | covered | — |
 | … attribute-borne handler (`onload` on SVG) | same | same | `current-news` @S02 @p0 outline + @p1 | covered | — |

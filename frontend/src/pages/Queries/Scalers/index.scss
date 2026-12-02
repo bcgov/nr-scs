@@ -1,27 +1,53 @@
-@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/spacing' as *;
 
-.scaler-search-page {
-  .scaler-search-form {
-    // Match Client search page spacing
-    margin-top: spacing.$spacing-05;
-    margin-bottom: spacing.$spacing-09;
+// Laid out as Client Search / nr-cbr's Site Search.
+
+// Four criteria per row; fixed columns so rows don't reflow with the window. Top-aligned so the
+// inputs line up even when one has helper or error text.
+.scaler-search__criteria {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $spacing-05;
+  align-items: start;
+
+  @media (max-width: 1055px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  // Filter accordion styling is global — see src/styles/_query-accordion.scss (.scs-query-accordion).
+  @media (max-width: 671px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Clear / Search on a row of their own, right-aligned.
+.scaler-search__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-block-start: $spacing-06;
+}
+
+
+// The picker dialog's Licence # cell: a link-styled button that chooses that scaler.
+.scaler-search__choose {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--cds-link-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+// The picker dialog keeps its compact spacing.
+.scaler-search-page--modal {
+  .scaler-search-form {
+    margin-top: $spacing-05;
+    margin-bottom: $spacing-07;
+  }
 
   .scaler-search__notification {
-    margin-bottom: spacing.$spacing-05;
-  }
-
-  .scaler-search__client-lookup {
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-start;
-  }
-
-  .scaler-search-results {
-    .cds--pagination {
-      margin-bottom: spacing.$spacing-07;
-    }
+    margin-bottom: $spacing-05;
   }
 }

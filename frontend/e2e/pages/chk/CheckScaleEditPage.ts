@@ -33,7 +33,7 @@ export class CheckScaleEditPage {
   }
 
   private async navigate(id: string): Promise<void> {
-    // Mock auth is in-memory: log in on /welcome, then CLIENT-SIDE navigate (a full goto reloads the
+    // Mock auth is in-memory: log in on /dashboard, then CLIENT-SIDE navigate (a full goto reloads the
     // app and drops the session).
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, `/check-scales/edit/${id}`);

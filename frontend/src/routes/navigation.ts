@@ -1,4 +1,5 @@
 import {
+  Dashboard,
   Document,
   DocumentAdd,
   Location,
@@ -49,6 +50,8 @@ export const isNavGroup = (item: NavItem): item is NavGroupItem => 'children' in
  * `getIndScalerMenus()` the Queries menu and nothing else.
  */
 export const NAVIGATION_ITEMS: NavItem[] = [
+  // Where a signed-in user lands, first in the menu as in nr-cbr. Every SCS role holds WELCOME_READ.
+  { name: 'Dashboard', path: '/dashboard', icon: Dashboard, permission: PERMISSIONS.WELCOME_READ },
   {
     name: 'Queries',
     icon: Search,

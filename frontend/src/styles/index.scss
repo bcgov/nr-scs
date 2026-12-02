@@ -3,6 +3,7 @@
 @use './tab-view';
 @use './risk-level-pill';
 @use './query-accordion';
+@use './default-grid';
 @use "./variables" as variables;
 @use '@carbon/type';
 @use '@carbon/react/scss/spacing' as *;
@@ -15,7 +16,6 @@
   height: 2rem !important;
   min-height: 2rem !important;
   line-height: 1.5 !important;
-  font-size: 0.875rem !important;
   box-sizing: border-box;
 }
 
@@ -352,7 +352,8 @@
   color: var(--cds-text-link, #0f62fe);
   text-decoration: underline;
   cursor: pointer;
-  font-size: 0.875rem;
+  // The size of the text it sits in (a table cell, a paragraph), not a fixed size of its own.
+  font-size: inherit;
 }
 
 .scs__submitting {
@@ -535,14 +536,48 @@
   color: var(--cds-text-disabled, #8d8d8d);
 }
 
-/* Normalize all inline validation / helper/error text size across the app.
-   The project uses "Effective Date is required." as the standard message;
-   enforce a consistent font size so all helpers and invalid messages match. */
+/* All inline validation and helper text at one size across the app: helper-text-01. */
 .cds--form-requirement,
 .cds--form__helper-text,
 .scaler-authorization-create__field-error,
 .field-error,
 .inline-error {
-  font-size: 0.875rem !important;
-  line-height: 1.25 !important;
+  // helper-text-01 (team standard): quieter than the label, the same size Carbon gives its own
+  // invalid text. !important because page-level styles used to pin these to 14px.
+  @include type.type-style('helper-text-01');
+  // helper-text-01's own values, restated with !important to beat any leftover page-level pin.
+  font-size: 0.75rem !important;
+  line-height: 1.33333 !important;
+}
+
+/* ---- Results tables, as nr-cbr (pages/SiteSearch) ----------------------------------------------
+   Wrap a Carbon Table in `bordered-table` (on its TableContainer) for a subtle outer border, rounded
+   corners and nr-cbr's striping: white rows with a faint grey alternate, hover re-asserted over the
+   stripe. Scoped to `bordered-table` so tables not yet restyled keep their current look. */
+.bordered-table {
+  border: 1px solid var(--cds-border-subtle-01, #c6c6c6);
+  border-radius: 0.25rem;
+  overflow: hidden;
+
+  // Flush the table head against the border (Carbon pads the container's top).
+  &.cds--data-table-container {
+    padding-block-start: 0;
+  }
+
+  .cds--data-table tbody {
+    background-color: var(--cds-layer-02);
+  }
+
+  .cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected):nth-child(even) {
+    background-color: var(--cds-layer-01);
+  }
+
+  .cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected) td {
+    background-color: inherit;
+  }
+
+  .cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected):hover,
+  .cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected):hover td {
+    background-color: var(--cds-layer-hover);
+  }
 }

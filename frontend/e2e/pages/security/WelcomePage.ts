@@ -14,21 +14,21 @@ const WELCOME_ROUTE = '**/api/welcome*';
  * The welcome / landing page an authorized user lands on (Epic SEC story SEC-1 / UC-SYS-004).
  *
  * **What makes this page worth its own suite** rather than a row in a role ledger: the eleven role
- * suites all assert `/welcome` is *reachable* and stop at the URL. Nothing asks what it renders. And one
+ * suites all assert `/dashboard` is *reachable* and stop at the URL. Nothing asks what it renders. And one
  * of the things it renders is administrator-authored HTML — `Current News`, maintained through
  * `/maintenance/system` (UC-SYS-002) and injected here with `dangerouslySetInnerHTML` after a single
  * `DOMPurify.sanitize` call. The backend does not sanitize (`WelcomeService` passes the stored value
  * through untouched), so that one client-side call is the whole of the defence, on a value one role can
  * set and every role reads.
  *
- * The grid is label/value **sibling divs**, not rows — `welcome-grid__label` followed immediately by
- * `welcome-grid__value` — so a value is addressed as the first following sibling of its label. Reading
- * `.welcome-grid__value` by index instead would silently re-point at a different field the moment a row
- * is added.
+ * The page (the Dashboard) renders one thing from the welcome summary: the Current News section, which
+ * shows the sanitized news, "There is no current news at the moment.", or "Current news is
+ * unavailable." once the read has settled.
  */
 export class WelcomePage {
   readonly page: Page;
-  readonly grid: Locator;
+  /** The Current News section — present for any authorized user. */
+  readonly section: Locator;
   /** The sanitized Current News container. Absent (not empty) when the value is blank or errored. */
   readonly news: Locator;
   readonly newsUnavailable: Locator;
@@ -38,41 +38,20 @@ export class WelcomePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.grid = page.locator('.welcome-grid');
-    this.news = page.locator('.welcome-grid__news');
+    this.section = page.getByTestId('welcome-current-news');
+    this.news = page.locator('.welcome-section__news');
     this.newsUnavailable = page.getByText('Current news is unavailable.', { exact: true });
   }
 
-  /**
-   * The value rendered beside one grid label (`'Organization:'`, `'Roles:'`, …).
-   *
-   * While the query is in flight `valueOrFallback` renders `'Loading...'`, which would otherwise be
-   * read as the field's value — so the read waits that out rather than racing it.
-   */
-  async fieldValue(label: string): Promise<string> {
-    const value = this.grid
-      .locator('.welcome-grid__label', { hasText: label })
-      .locator('xpath=following-sibling::div[1]');
-    await expect(
-      value,
-      `the welcome grid must render a value cell beside "${label}"`,
-    ).toHaveCount(1);
-    await expect(
-      value,
-      `"${label}" was still loading — a value read mid-flight is the placeholder, not the field`,
-    ).not.toHaveText('Loading...', { timeout: 15_000 });
-    return (await value.innerText()).trim();
-  }
-
-  /** Block until the summary has resolved, so a field read is reading the answer. */
+  /** Block until the summary read has settled, so the news section shows its answer. */
   async waitForSummary(): Promise<void> {
-    await expect(this.grid, 'the welcome grid must render for an authorized user').toBeVisible({
+    await expect(this.section, 'the Current News section must render for an authorized user').toBeVisible({
       timeout: 30_000,
     });
     await expect(
-      this.grid.getByText('Loading...', { exact: true }),
-      'the welcome summary must resolve before its fields are judged',
-    ).toHaveCount(0, { timeout: 30_000 });
+      this.section.locator('.welcome-section__news, .welcome-section__none'),
+      'the welcome summary must settle (news, no news, or unavailable) before the page is judged',
+    ).not.toHaveCount(0, { timeout: 30_000 });
   }
 
   /**

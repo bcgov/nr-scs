@@ -23,7 +23,7 @@ import './index.scss';
  *
  *   No welcome access — an unrecognised role, or a client-scoped role provisioned without a forest
  *     client (the fail-closed state for a misprovisioned BCeID account). Every route in the app
- *     refuses them, `/welcome` included, so "Go to home page" would send them straight back here with
+ *     refuses them, `/dashboard` included, so "Go to home page" would send them straight back here with
  *     nothing to explain why, and Back leaves the application entirely. Neither is a way out, so
  *     they are replaced by Log out — the only action that can actually change their situation, since
  *     signing in as someone else is the whole remedy.
@@ -55,7 +55,7 @@ const RoleErrorPage: FC = () => {
             <Button kind="secondary" type="button" onClick={() => navigate(-1)}>
               Back
             </Button>
-            <Button kind="primary" type="button" onClick={() => navigate('/welcome')}>
+            <Button kind="primary" type="button" onClick={() => navigate('/dashboard')}>
               Go to home page
             </Button>
           </>

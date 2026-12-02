@@ -25,7 +25,6 @@ export class ScalerSearchPage {
   readonly licenceInput: Locator;
   readonly searchButton: Locator;
   readonly resetButton: Locator;
-  readonly checkScaleAccordionHeader: Locator;
   readonly checkScaleInput: Locator;
   readonly checkScaleError: Locator;
   readonly createScalerButton: Locator;
@@ -34,7 +33,6 @@ export class ScalerSearchPage {
   readonly noResults: Locator;
   readonly clientLocLabel: Locator;
   readonly clientInput: Locator;
-  readonly clientLocInput: Locator;
 
   private static readonly FIELD_ID: Record<string, string> = {
     licence: 'scalerLicenceNo',
@@ -48,22 +46,25 @@ export class ScalerSearchPage {
     this.results = page.locator('.scaler-search-results');
     this.licenceInput = page.locator('#scalerLicenceNo');
     this.searchButton = actions.getByRole('button', { name: 'Search' });
-    this.resetButton = actions.getByRole('button', { name: 'Reset' });
+    // Laid out as Client Search / nr-cbr (2026-12-01): "Clear" rather than Reset, and the check scale #
+    // is a field of the form rather than an accordion panel.
+    this.resetButton = actions.getByRole('button', { name: 'Clear' });
     // The check-scale accordion + Create Scaler button exist ONLY on the standalone scaler page.
-    this.checkScaleAccordionHeader = page.getByRole('button', { name: /OR enter check scale/ });
     this.checkScaleInput = page.locator('#checkScaleIdDisplay');
     // Carbon renders a TextInput's invalidText as `#<id>-error-msg`.
     this.checkScaleError = page.locator('#checkScaleIdDisplay-error-msg');
-    this.createScalerButton = this.results.getByRole('button', { name: 'Create Scaler' });
-    this.resultsTotal = this.results.locator('.table-resource__total');
-    this.noResults = this.results.getByText('No results', { exact: true });
-    // The "Scaler (Client / Loc)" field (`ClientLocSearch`, index.tsx:363). Scope to the field's own
-    // column: the embedded client-picker modal portals a SECOND `#clientNumber` to document.body, so a
-    // bare `#clientNumber` is ambiguous — `.scaler-search__client-loc` excludes the portaled modal.
+    // Beside the page title (2026-12-01; was under the results), shown before any search.
+    this.createScalerButton = page.locator('.page-title-actions').getByRole('button', { name: 'Create Scaler' });
+    // nr-cbr's results table: the TableContainer title "Scalers — N matches", and a "No scalers found." row.
+    this.resultsTotal = this.results.locator('.cds--data-table-header__title');
+    this.noResults = this.results.getByText('No scalers found.', { exact: true });
+    // The "Scaler (Client)" field (2026-12-02): nr-cbr's type-ahead (`ClientCombo`, #scalerClient) for
+    // internal users, a read-only box holding their own client for client-restricted ones. It replaced
+    // `ClientLocSearch` (a Client # box, a read-only "/ 00" box and a Search button opening the client
+    // picker). Scoped to the field's column all the same.
     const clientLoc = page.locator('.scaler-search__client-loc');
-    this.clientLocLabel = clientLoc.locator('.client-loc-label');
-    this.clientInput = clientLoc.locator('#clientNumber');
-    this.clientLocInput = clientLoc.locator('#clientLocnCode');
+    this.clientLocLabel = clientLoc.locator('label.cds--label').first();
+    this.clientInput = clientLoc.locator('#scalerClient');
   }
 
   async goto(): Promise<void> {
@@ -92,9 +93,11 @@ export class ScalerSearchPage {
     await this.resetButton.click();
   }
 
-  /** Open the "OR enter check scale #" accordion (switches to check-scale search mode); wait for its input. */
+  /**
+   * The check scale # used to sit in its own "OR enter check scale #" accordion panel; it is a field of
+   * the form now, used whenever it is filled in. Kept so the step reads the same: wait for the field.
+   */
   async enterCheckScaleMode(): Promise<void> {
-    await this.checkScaleAccordionHeader.click();
     await expect(this.checkScaleInput).toBeVisible();
   }
 
@@ -109,22 +112,33 @@ export class ScalerSearchPage {
 
   /** A scaler results-table cell by column key containing text (scoped to the scaler results column). */
   cell(key: string, text: string): Locator {
-    return this.results.locator(`.table-resource__cell-content--${key}`, { hasText: text });
+    // Cells carry their sort column (nr-cbr's results table); map the old field keys onto them.
+    const column: Record<string, string> = {
+      scalerLicenceNo: 'LICENCE',
+      orgUnitName: 'REG_DIST',
+      clientName: 'LAST_NAME',
+      legalFirstName: 'FIRST_NAME',
+      legalMiddleName: 'MIDDLE_NAME',
+      licenceType: 'LICENCE_TYPE',
+      scalerClientLoc: 'SCALER_CLIENT_LOC',
+    };
+    return this.results.locator(`.scaler-search__cell-${column[key] ?? key}`, { hasText: text });
   }
 
   columnHeader(name: string): Locator {
-    return this.results.getByRole('columnheader', { name, exact: true });
+    // Sortable headers wrap the label in a button with a sort icon, so match the header's text.
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return this.results.locator('thead th').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
   }
 
   /**
-   * Assert the "Scaler (Client / Loc)" field is rendered with the given label and an EDITABLE client-#
-   * input. The Loc half is read-only by design (`locReadOnly`), populated via the client picker — asserted
-   * too so the field's real shape is pinned, not just its presence.
+   * Assert the scaler client field is rendered with the given label as an editable type-ahead (Carbon
+   * combobox), where a client number, name or city can be entered.
    */
   async expectClientLocFieldEditable(label: string): Promise<void> {
-    await expect(this.clientLocLabel).toHaveText(label);
+    await expect(this.clientLocLabel).toContainText(label);
     await expect(this.clientInput).toBeVisible();
     await expect(this.clientInput).toBeEditable();
-    await expect(this.clientLocInput).not.toBeEditable();
+    await expect(this.clientInput).toHaveAttribute('role', 'combobox');
   }
 }

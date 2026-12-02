@@ -35,7 +35,7 @@ Geographic Location = `geographicLocation`, Population = `population`, Est. Truc
 | Exemptions section (STA-009, S01) | slices.md S01; technical.md:55,79 | `MarkSiteDesignationDetail.exceptions` + `View/…index.tsx` Exemptions section (wired 2026-09-02) | — | deferred | Coverage gap #1 (was not-applicable; now writable) |
 | Scale-site # hyperlink → scale-site view (STA-001, S04) | slices.md S04; technical.md:71 | `ScaleSiteLink` → `PermissionLink` (`SCALE_SITE_READ`), MSD view index.tsx:53 | view.feature `@S01` asserts the link + href | covered (re-ground) | Divergence #2 CLOSED 2026-08-13; plain-text arm = Coverage gap #5 |
 | Delete blocking alerts — scale-sites-exist / letter-exists (STA-005/006, S02/S03) | slices.md S02,S03; technical.md:75-76 | (none — Delete = `window.confirm` → workbench-remove) | — | not-applicable | Divergence #1 (log-only) |
-| Delete confirm dialog when deletable (STA-004) | technical.md:74 | `handleDelete` → `POST …/workbench/remove` → /welcome | — | not-applicable | Divergence #1 (delete belongs to UC-MSD-004) |
+| Delete confirm dialog when deletable (STA-004) | technical.md:74 | `handleDelete` → `POST …/workbench/remove` → /dashboard | — | not-applicable | Divergence #1 (delete belongs to UC-MSD-004) |
 | Edit Record hidden without `markSiteUpdate` (STA-003, S05) | slices.md S05; technical.md:73 | (no per-button role gating; single mock role) | — | blocked | Coverage gap #2 |
 | Not authorized → notAuthorized page (ERR-002, S07) | slices.md S07; technical.md:339 | `ProtectedRoute` (route-level `SCS_SYS_ADMIN`) | — | blocked | Coverage gap #3 |
 | Who Did It audit affordance | technical.md:63,93 | `<WhoDidIt>` component (cross-cutting) | — | deferred | Coverage gap #4 |

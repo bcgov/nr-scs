@@ -38,9 +38,9 @@ export class SummaryCheckScaleCreatePage {
   async goto(): Promise<void> {
     // Mock auth (VITE_MOCK_USER=true) is IN-MEMORY only: MockAuthProvider starts logged out and
     // login() just sets React state (no persistence). ProtectedRoute redirects a logged-out user
-    // to /welcome. So we must (1) land on the public welcome page, (2) click the mock login, then
+    // to /dashboard. So we must (1) land on the public welcome page, (2) click the mock login, then
     // (3) navigate to the protected route CLIENT-SIDE — a full page.goto() would reload the app and
-    // drop the in-memory session, bouncing us back to /welcome.
+    // drop the in-memory session, bouncing us back to /dashboard.
     await loginAsMockScsUser(this.page);
     await this.openRoute({});
   }

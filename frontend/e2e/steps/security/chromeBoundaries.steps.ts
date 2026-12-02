@@ -88,13 +88,13 @@ Then('I should reach the home page', async ({ roleSession }) => {
   expect(
     roleSession.landedPath(),
     'the escape hatch must actually escape',
-  ).toBe('/welcome');
+  ).toBe('/dashboard');
 });
 
 /**
  * Written fix-AGNOSTIC while defects.md D1 was open, and kept that way now it is fixed.
  *
- * The defect: the page offered "Go to home page" to a user who has no home — `/welcome` needs
+ * The defect: the page offered "Go to home page" to a user who has no home — `/dashboard` needs
  * `WELCOME_READ`, so the guard bounced them straight back with nothing to explain why.
  *
  * It passes if EITHER resolution holds: the control is not offered to a user who cannot use it (which
@@ -117,7 +117,7 @@ Then('the way out should not lead back to the refusal page', async ({ chromeBoun
 Then('the refusal page should offer a way to log out', async ({ chromeBoundary }) => {
   await expect(
     chromeBoundary.logoutButton,
-    'a user with no welcome access is refused every route including /welcome, so signing in as ' +
+    'a user with no welcome access is refused every route including /dashboard, so signing in as ' +
       'someone else is the only action that can change their situation — the page must offer it',
   ).toBeVisible();
 });
@@ -208,8 +208,8 @@ Given('the server answers the record read with the wrong shape', async ({ chrome
  * Open a record page WITHOUT the usual settle wait.
  *
  * `roleSession.visit` waits for `networkidle`, which cannot be reached in one of the three scenarios
- * that use this step: on a 401 the Axios interceptor calls `window.location.replace('/welcome')`, and
- * that replacement ABORTS the navigation still in flight (`net::ERR_ABORTED`). The abort is the
+ * that use this step: on a 401 the Axios interceptor ends the session (`context/auth/refreshSession`) and
+ * reloads the app at `/`, which lands on `/dashboard`; that reload ABORTS the navigation still in flight (`net::ERR_ABORTED`). The abort is the
  * behaviour under test, not a failure, so it is tolerated here and every assertion is left to the Then
  * — each of which waits on its own outcome.
  */
@@ -237,21 +237,23 @@ Then('I should be returned to the welcome page to sign in again', async ({ chrom
         'services/APIs.ts signs out and replaces the location, so a user whose token expired mid-' +
         'session is not left on a screen that will never load',
     })
-    .toBe('/welcome');
+    .toBe('/dashboard');
 });
 
 /**
- * The loop-prevention branch, and the reason it exists: the interceptor's redirect target IS `/welcome`,
- * so a 401 raised BY the welcome page would redirect to the page that just raised it, forever. The
- * guard is `!isAlreadyOnWelcome`, and this asserts it holds.
+ * The loop-prevention branch. A 401 raised BY the welcome page ends the session and reloads to the sign-in
+ * page — which is the welcome page. Since 2026-12-02 (nr-cbr's flow) the loop is prevented by the session
+ * having ENDED: signed out, the page makes no call that could 401 again, and handleUnauthorized ignores an
+ * unsigned 401 with no session stored. (It was an `isAlreadyOnWelcome` exception, which also meant a 401
+ * on the dashboard never signed anyone out.) This asserts the user settles there.
  */
 Then('I should be left on the welcome page rather than redirected in a loop', async ({ chromeBoundary, roleSession }) => {
   await chromeBoundary.assertFaultStubServed();
   expect(
     roleSession.landedPath(),
-    'a 401 raised by the welcome page must not trigger the redirect TO the welcome page — that is an ' +
-      'infinite reload, which is what the interceptor\'s isAlreadyOnWelcome guard prevents',
-  ).toBe('/welcome');
+    'a 401 raised by the welcome page must settle on the (signed-out) welcome page, not reload forever — ' +
+      'the session ends once, and a signed-out page makes no call that could 401 again',
+  ).toBe('/dashboard');
 });
 
 Then('a server error should be reported to the user', async ({ chromeBoundary }) => {

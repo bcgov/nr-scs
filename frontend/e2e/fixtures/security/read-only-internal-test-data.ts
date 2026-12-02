@@ -36,7 +36,7 @@ export const READ_ONLY_INTERNAL_ROLES = [
  * the pairing needs a caller that holds NOTHING.
  *
  * **It is the roleless sentinel, not a role.** `apiAs([], [])` sends `X-Mock-Roles: none`, which is
- * refused 403 on every endpoint including `/welcome` (measured 2026-08-26).
+ * refused 403 on every endpoint including `/dashboard` (measured 2026-08-26).
  *
  * Deliberately not a real role, and that is the lesson of this suite rather than a detail. Two attempts
  * at a role-based baseline were invalidated within a day: the check-scaler suite pinned `SCS_CLERICAL`

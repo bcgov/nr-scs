@@ -5,12 +5,30 @@ import { Outlet } from 'react-router-dom';
 import { isSystemAdministrator } from '@/context/auth/authUtils';
 import { useAuth } from '@/context/auth/useAuth';
 import { LayoutProvider } from '@/context/layout/LayoutProvider';
+import { useLayout } from '@/context/layout/useLayout';
 import SystemDisabled from '@/pages/SystemDisabled';
 import API from '@/services/APIs';
 
 import { LayoutHeader } from './LayoutHeader';
 
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
+
+import './index.scss';
+
+/** The page area. Its left margin tracks the side nav (rail or expanded), as in nr-cbr. */
+const LayoutContent: FC<{ children: ReactNode; isLoggedIn: boolean }> = ({
+  children,
+  isLoggedIn,
+}) => {
+  const { isSideNavExpanded } = useLayout();
+  const classes = ['app-content'];
+  if (!isLoggedIn) {
+    classes.push('app-content--no-sidenav');
+  } else if (isSideNavExpanded) {
+    classes.push('layout-content--side-nav-expanded');
+  }
+  return <Content className={classes.join(' ')}>{children}</Content>;
+};
 
 const Layout: FC = () => {
   const { isLoading, isLoggedIn, user } = useAuth();
@@ -46,12 +64,10 @@ const Layout: FC = () => {
     <>
       <LayoutProvider>
         {isLoggedIn && <HeaderContainer render={LayoutHeader} />}
-        <Content
-          className={`app-content${isLoggedIn ? '' : ' app-content--no-sidenav'}`}
-        >
+        <LayoutContent isLoggedIn={isLoggedIn}>
           {/* The Outlet component renders the matched child route's element */}
           <Outlet />
-        </Content>
+        </LayoutContent>
       </LayoutProvider>
     </>
   );

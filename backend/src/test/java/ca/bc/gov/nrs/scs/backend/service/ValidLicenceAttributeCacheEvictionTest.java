@@ -11,6 +11,7 @@ import ca.bc.gov.nrs.scs.backend.dto.ValidLicenceAttributeRow;
 import ca.bc.gov.nrs.scs.backend.model.GradingCodeAppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeUpdateRequest;
+import ca.bc.gov.nrs.scs.backend.repository.CodeTableRepository;
 import ca.bc.gov.nrs.scs.backend.repository.LovRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ValidLicenceAttributeRepository;
 import java.time.LocalDate;
@@ -67,7 +68,7 @@ class ValidLicenceAttributeCacheEvictionTest {
 
     @Bean
     LovService lovService(LovRepository repo) {
-      return new LovService(repo);
+      return new LovService(repo, mock(CodeTableRepository.class));
     }
 
     @Bean

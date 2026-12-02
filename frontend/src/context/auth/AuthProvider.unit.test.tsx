@@ -13,6 +13,8 @@ vi.mock('@/services/keycloak', () => ({
   getUserManager: () => manager,
   decodeTokenClaims: vi.fn((token: string) => ({ token })),
   ensureFreshUser: vi.fn(),
+  clearLocalSession: vi.fn(),
+  forceRenew: vi.fn(),
   signIn: vi.fn(),
   signOutRedirect: vi.fn(),
 }));
@@ -84,6 +86,8 @@ describe('AuthProvider (Keycloak)', () => {
   it('returns the fresh ACCESS token for API calls', async () => {
     const { ensureFreshUser } = await import('@/services/keycloak');
     (ensureFreshUser as any).mockResolvedValue({ access_token: 'fresh-access' });
+    // A token is only renewed for a stored session (refreshSession.freshAccessToken).
+    manager.getUser.mockResolvedValue({ access_token: 'stored-access' });
     const getCtx = renderAuth();
     await waitFor(() => expect(getCtx()).toBeDefined());
     await expect(getCtx().userToken()).resolves.toBe('fresh-access');

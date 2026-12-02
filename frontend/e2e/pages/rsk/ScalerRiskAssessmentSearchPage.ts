@@ -136,7 +136,7 @@ export class ScalerRiskAssessmentSearchPage {
    *  usePersistentState store survives, then assert this page's form is gone. A full `goto()` would reload
    *  the SPA and drop both the mock session AND the store — the whole point of the restore test. */
   async navigateAway(): Promise<void> {
-    await clientSideNavigate(this.page, '/welcome');
+    await clientSideNavigate(this.page, '/dashboard');
     await expect(this.assessmentIdInput).toBeHidden({ timeout: 30000 });
   }
 

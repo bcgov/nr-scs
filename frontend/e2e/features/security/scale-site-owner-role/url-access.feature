@@ -8,8 +8,8 @@
 # The route list below was DERIVED, not hand-written: every `path:` in routePaths.tsx was matched to its
 # `ProtectedRoute permission=` and classified by whether `SCALE_SITE_OWNER_PERMISSIONS` contains it. That
 # is what makes the split auditable — **9 permission-gated routes resolve** for this role, 49 are refused,
-# and 5 carry no permission at all (of which `/welcome` is exercised below). The refused set samples every
-# area; the allowed set lists all 9 plus `/welcome`, so it is complete.
+# and 5 carry no permission at all (of which `/dashboard` is exercised below). The refused set samples every
+# area; the allowed set lists all 9 plus `/dashboard`, so it is complete.
 #
 # Two of those nine are reachable without any navigation entry pointing at them — `/scale-site-authorizations`
 # has no side-nav leaf at all — so this file is the ONLY level that can catch them regressing.
@@ -36,7 +36,7 @@ Feature: Scale Site Owner — URL access
 
     Examples: screens the OWN column grants
       | route                                     |
-      | /welcome                                  |
+      | /dashboard                                  |
       | /client                                   |
       | /scalers                                  |
       | /scalers/summary                          |
@@ -118,7 +118,7 @@ Feature: Scale Site Owner — URL access
   @p1
   Scenario: A scale site owner with no forest client reaches nothing at all
     Given I am signed in as a scale site owner with no forest client
-    When I browse directly to "/welcome"
+    When I browse directly to "/dashboard"
     Then I should be refused with the unauthorized page
 
   # Contrast: the refused routes above are real, working screens — they resolve for a role that holds the

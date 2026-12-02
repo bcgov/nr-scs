@@ -160,7 +160,7 @@ const SystemAdminPage: FC = () => {
 
             <Column lg={16} md={8} sm={4}>
               <div className="form-actions">
-                <Button kind="secondary" type="button" onClick={() => navigate('/welcome')}>
+                <Button kind="secondary" type="button" onClick={() => navigate('/dashboard')}>
                   Back
                 </Button>
                 <Button kind="secondary" onClick={handleReset} disabled={isLoading || currentNews === initialNews}>

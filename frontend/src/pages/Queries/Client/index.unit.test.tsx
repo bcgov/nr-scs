@@ -5,11 +5,26 @@ vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesClient from './index';
 
 beforeEach(() => {
   resetApiMock();
+  // The page keeps its search in a module-level store (usePersistentState), which outlives a test:
+  // without this, an earlier test's search re-runs on mount and leaves Search/Clear disabled.
+  ['formData', 'hasSearched', 'lastSearchParams', 'page', 'pageSize'].forEach((key) =>
+    clearPersistentState(`clientQuery.${key}`),
+  );
+});
+
+/** A page of results, as GET /clients/search returns it. */
+const pageOf = (content: unknown[]) => ({
+  content,
+  totalElements: content.length,
+  totalPages: 1,
+  pageNumber: 0,
+  pageSize: 20,
 });
 
 const renderPage = () => renderWithProviders(<QueriesClient />);
@@ -19,8 +34,9 @@ describe('Queries — Clients', () => {
   it('renders the client criteria', () => {
     const { container } = renderPage();
 
+    // One client type-ahead (number, name or city; a pick sets client and location).
     expect(controlById(container, 'clientNumber')).toBeInTheDocument();
-    expect(controlById(container, 'clientLocnCode')).toBeInTheDocument();
+    expect(container.querySelector('#clientLocnCode')).toBeNull();
     expect(controlById(container, 'companyName')).toBeInTheDocument();
   });
 
@@ -31,18 +47,89 @@ describe('Queries — Clients', () => {
     expect(controlById(container, 'firstName')).toBeInTheDocument();
   });
 
-  it('renders the sort order controls', () => {
+  it('offers no sort fields, and asks for the first page in the default order', async () => {
+    apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
     const { container } = renderPage();
 
-    expect(controlById(container, 'primary-sort')).toBeInTheDocument();
-    expect(controlById(container, 'secondary-sort')).toBeInTheDocument();
+    expect(container.querySelector('#primary-sort')).toBeNull();
+    expect(container.querySelector('#secondary-sort')).toBeNull();
+
+    search();
+
+    // No sortBy: the backend orders by client by default.
+    await waitFor(() =>
+      expect(apiMock.client.searchClients).toHaveBeenCalledWith(
+        expect.anything(),
+        { pageNumber: 0, pageSize: 20 },
+        expect.anything(),
+      ),
+    );
   });
 
-  it('offers Search and Reset', () => {
+  it('sorts by clicked headers in combination, as nr-cbr, in the database', async () => {
+    apiMock.client.searchClients.mockResolvedValue(
+      pageOf([{ client: '00012345 / 00', clientNumber: '00012345', clientLocnCode: '00', companyName: 'ACME' }]) as never,
+    );
+    renderPage();
+    search();
+    const header = async (column: string) => screen.findByTestId(`client-search-sort-${column}`);
+    const lastPaging = () => apiMock.client.searchClients.mock.lastCall?.[1];
+
+    // First click: that column, ascending.
+    fireEvent.click(await header('COMPANY_NAME'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20, sortBy: ['COMPANY_NAME'], sortDirection: ['ASC'] }),
+    );
+
+    // A second column is added after it, not instead of it.
+    fireEvent.click(await header('CITY'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({
+        pageNumber: 0,
+        pageSize: 20,
+        sortBy: ['COMPANY_NAME', 'CITY'],
+        sortDirection: ['ASC', 'ASC'],
+      }),
+    );
+
+    // Clicking a sorted column flips it to descending, keeping its place in the order...
+    fireEvent.click(await header('COMPANY_NAME'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({
+        pageNumber: 0,
+        pageSize: 20,
+        sortBy: ['COMPANY_NAME', 'CITY'],
+        sortDirection: ['DESC', 'ASC'],
+      }),
+    );
+
+    // ...and once more drops it, leaving the rest.
+    fireEvent.click(await header('COMPANY_NAME'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20, sortBy: ['CITY'], sortDirection: ['ASC'] }),
+    );
+
+    // Clear sort returns to the default order (client).
+    fireEvent.click(await screen.findByTestId('client-search-clear-sort'));
+    await waitFor(() => expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20 }));
+  });
+
+  it('titles the results with the match count, where the E2E suite reads it', async () => {
+    apiMock.client.searchClients.mockResolvedValue({ ...pageOf([]), totalElements: 327 } as never);
+    renderPage();
+    search();
+
+    const results = await screen.findByTestId('client-search-results');
+    expect(results.querySelector('.cds--data-table-header__title')).toHaveTextContent('Clients — 327 matches');
+    expect(screen.getByText('No clients found.')).toBeInTheDocument();
+  });
+
+
+  it('offers Search and Clear', () => {
     renderPage();
 
     expect(screen.getAllByRole('button', { name: /^Search$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^Reset$/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /^Clear$/i }).length).toBeGreaterThan(0);
   });
 
   it('keeps a typed client number', () => {
@@ -64,7 +151,7 @@ describe('Queries — Clients', () => {
   });
 
   it('searches with the criteria that were entered', async () => {
-    apiMock.client.searchClients.mockResolvedValue([]);
+    apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'clientNumber'), { target: { value: '00012345' } });
@@ -74,9 +161,9 @@ describe('Queries — Clients', () => {
   });
 
   it('shows the rows a search returns', async () => {
-    apiMock.client.searchClients.mockResolvedValue([
-      { clientNumber: '00012345', clientName: 'Acme Forestry', clientLocnCode: '01' },
-    ]);
+    apiMock.client.searchClients.mockResolvedValue(
+      pageOf([{ clientNumber: '00012345', clientName: 'Acme Forestry', clientLocnCode: '01' }]) as never,
+    );
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'clientNumber'), { target: { value: '00012345' } });
@@ -95,18 +182,19 @@ describe('Queries — Clients', () => {
     await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
   });
 
-  it('offers a reset that does not trigger a search', async () => {
+  it('clears the criteria without running a search', async () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'companyName'), { target: { value: 'Acme' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Clear$/i })[0]);
 
-    await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
+    await waitFor(() => expect(controlById(container, 'companyName')).toHaveValue(''));
+    expect(container.querySelector('.client-search-results')).toBeNull();
   });
 
-  it('renders its search panel', () => {
+  it('renders its page title', () => {
     const { container } = renderPage();
 
-    expect(container.textContent ?? '').toContain('Choose your search parameters.');
+    expect(container.textContent ?? '').toContain('Client Search');
   });
 });

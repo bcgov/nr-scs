@@ -1,3 +1,4 @@
+@use '@carbon/type';
 
 .scale-site-authorization-create__required {
   margin-left: 0.25rem;
@@ -6,7 +7,7 @@
 
 .scale-site-authorization-create__field-error {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 
@@ -47,7 +48,7 @@
 .scale-site-authorization-create-form :global(.cds--form-requirement),
 .scs-date-input :global(.cds--form-requirement) {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 

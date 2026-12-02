@@ -44,7 +44,7 @@ import {
 // =============================================================================== GUI — navigation
 
 When('I open the side navigation as an internal reader', async ({ roleSession }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
   await roleSession.waitForRouteDecision();
 });
 

@@ -30,7 +30,7 @@ Feature: C&E Technician — URL access
 
     Examples: general and queries — §A home, §B clients, §C/§D registers, §F MSD query
       | route                       |
-      | /welcome                    |
+      | /dashboard                    |
       | /client                     |
       | /scalers                    |
       | /scalers/summary            |

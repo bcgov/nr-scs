@@ -34,7 +34,7 @@ allow/restrict example.
 
 | Source item (matrix cell) | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| SCS Home Page — `R` | §3.A | `routePaths.tsx` `/welcome` (no permission) | url-access `@p0` outline | covered | — |
+| SCS Home Page — `R` | §3.A | `routePaths.tsx` `/dashboard` (no permission) | url-access `@p0` outline | covered | — |
 | Work Bench — `-` | §3.A | `WORKBENCH_QUERY` withheld | url-access `@p0` outline (`/workbench`); api-access `@p0` outline | covered | — |
 | Queries – Clients (+ Results) — `R (ltd)` | §3.B | `CLIENT_QUERY` | gui-access `@p0`; url-access `@p0`; api-access `@p0` | covered | — |
 | Queries – Scalers (+ Results) — `R (ltd)` | §3.C | `SCALER_QUERY` | gui-access `@p0`; url-access `@p0`; api-access `@p0` | covered | — |

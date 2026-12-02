@@ -91,7 +91,7 @@ export class MarkSiteDesignationViewPage {
   /**
    * Click Delete and ACCEPT the browser confirm (`window.confirm`). Returns the confirm's message text so
    * the caller can assert it (legacy CNF-001 "Are you sure you want to delete this record?"). Accepting
-   * triggers the app's `POST …/{id}/workbench/remove` then navigation to /welcome (a soft workbench-remove
+   * triggers the app's `POST …/{id}/workbench/remove` then navigation to /dashboard (a soft workbench-remove
    * — NOT a hard delete; see uc-msd-004-delete/defects.md Divergence #1). Mirrors CheckScaleViewPage.
    */
   async confirmDelete(): Promise<string | undefined> {
@@ -208,7 +208,7 @@ export class MarkSiteDesignationViewPage {
   async reopenUntilLetterState(authorizationId: string, expected: 'create' | 'view'): Promise<void> {
     const wanted = expected === 'create' ? this.createLetterButton : this.viewLetterButton;
     for (let attempt = 1; attempt <= 8; attempt += 1) {
-      // A fresh /welcome login (loginAsMockScsUser does page.goto) drops keep-alive connections, so the
+      // A fresh /dashboard login (loginAsMockScsUser does page.goto) drops keep-alive connections, so the
       // next request typically lands on a different backend pool connection — the spurious lock is sticky
       // per pooled connection, so this breaks its affinity and a later load renders the true state.
       await this.goto(authorizationId);

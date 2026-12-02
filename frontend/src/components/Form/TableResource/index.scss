@@ -1,6 +1,13 @@
+@use '@carbon/type';
 
 .table-resource { max-width: 110rem; }
 .table-resource__total { margin-bottom: 0.5rem; }
+
+/* A results heading (the `title` prop): a section of the page, so heading-03 on the visual ladder. */
+.table-resource__title {
+	@include type.type-style('heading-03');
+	margin-bottom: 1rem;
+}
 
 .table-resource table td:last-child button { display: inline-flex !important; visibility: visible !important; }
 

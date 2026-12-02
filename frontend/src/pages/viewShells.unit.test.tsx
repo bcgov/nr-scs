@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMock'));
+vi.mock('@/context/theme/useTheme', () => ({
+  useTheme: () => ({ theme: 'white', setTheme: () => undefined }),
+}));
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
@@ -22,7 +25,7 @@ describe('Landing', () => {
   it('renders', async () => {
     const { container } = renderWithProviders(<Landing />);
 
-    await waitFor(() => expect(container.querySelector('.landing-grid-container')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('.welcome-page')).not.toBeNull());
   });
 
   it('asks for the welcome summary', async () => {

@@ -1,7 +1,8 @@
+@use '@carbon/type';
 
 .mark-site-designation-create__field-error {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 

@@ -1,3 +1,4 @@
+@use '@carbon/type';
 // Who Did It audit popup — a simple borderless label/value list for the five
 // audit fields (no horizontal rules between rows).
 .who-did-it__list {
@@ -13,10 +14,12 @@
 }
 
 .who-did-it__label {
+  @include type.type-style('label-02');
   font-weight: 600;
 }
 
 .who-did-it__value {
+  @include type.type-style('body-02');
   margin: 0;
 }
 

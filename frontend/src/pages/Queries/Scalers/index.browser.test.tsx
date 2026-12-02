@@ -56,14 +56,15 @@ vi.mock('@/components/core/DistrictSelect', () => ({
   default: () => <div>District Select</div>,
 }));
 
-// Renders the client value it is given so the tests can assert what the page seeded the filter with.
-vi.mock('@/components/core/ClientLocSearch', () => ({
-  default: ({ client, clientReadOnly }: { client: string; clientReadOnly?: boolean }) => (
-    <div data-testid="client-loc-search" data-readonly={String(Boolean(clientReadOnly))}>
-      {client}
-    </div>
+// The client type-ahead (internal users); an external user gets a read-only box instead.
+vi.mock('@/components/core/ClientCombo', () => ({
+  default: ({ selectedLabel }: { selectedLabel: string }) => (
+    <div data-testid="client-combo">{selectedLabel}</div>
   ),
 }));
+
+/** The read-only client box an external (client-restricted) user sees in place of the type-ahead. */
+const lockedClient = () => document.querySelector<HTMLInputElement>('#scalerClient');
 
 /**
  * Focused on the permission gating of this page's two entry points, which are separate matrix rows:
@@ -144,7 +145,7 @@ describe('ScalersSearchPage — permission gating', () => {
     renderPage();
 
     // The parameter search is still there — this role holds SCALER_QUERY.
-    expect(screen.getByText('Queries - Scalers')).toBeInTheDocument();
+    expect(screen.getByText('Scaler Search')).toBeInTheDocument();
     expect(screen.queryByLabelText('Check Scale #')).not.toBeInTheDocument();
   });
 
@@ -178,9 +179,9 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00002000', ['00001074', '00002000', '00003111']);
 
-      const clientField = screen.getByTestId('client-loc-search');
-      expect(clientField).toHaveTextContent('00002000');
-      expect(clientField).toHaveAttribute('data-readonly', 'true');
+      expect(lockedClient()).toHaveValue('00002000');
+      expect(lockedClient()).toHaveAttribute('readonly');
+      expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
     });
 
     it('seeds a single-client user with their only client', () => {
@@ -188,15 +189,15 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00001074', ['00001074']);
 
-      expect(screen.getByTestId('client-loc-search')).toHaveTextContent('00001074');
+      expect(lockedClient()).toHaveValue('00001074');
     });
 
     it('leaves the filter free for an internal user', () => {
       renderPage();
 
-      const clientField = screen.getByTestId('client-loc-search');
-      expect(clientField).toHaveTextContent('');
-      expect(clientField).toHaveAttribute('data-readonly', 'false');
+      // The type-ahead, nothing picked, and no locked box.
+      expect(screen.getByTestId('client-combo')).toHaveTextContent('');
+      expect(lockedClient()).toBeNull();
     });
 
     /**
@@ -222,9 +223,8 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00001074', ['00001074']);
 
-      const clientField = screen.getByTestId('client-loc-search');
-      expect(clientField).toHaveTextContent('00001074');
-      expect(clientField).toHaveAttribute('data-readonly', 'true');
+      expect(lockedClient()).toHaveValue('00001074');
+      expect(lockedClient()).toHaveAttribute('readonly');
     });
   });
 

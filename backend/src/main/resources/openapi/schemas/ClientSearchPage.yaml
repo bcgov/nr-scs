@@ -1,0 +1,27 @@
+type: object
+description: One page of client search results, and the total across all pages.
+required:
+  - content
+  - totalElements
+  - totalPages
+  - pageNumber
+  - pageSize
+properties:
+  content:
+    type: array
+    items:
+      $ref: '../root.yaml#/components/schemas/Client'
+  totalElements:
+    type: integer
+    format: int64
+    description: Every client matching the criteria, not just this page.
+  totalPages:
+    type: integer
+    format: int32
+  pageNumber:
+    type: integer
+    format: int32
+    description: Zero-based.
+  pageSize:
+    type: integer
+    format: int32

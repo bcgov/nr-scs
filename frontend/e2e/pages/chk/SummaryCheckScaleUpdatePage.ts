@@ -17,7 +17,7 @@ import {
  * add-row + per-row delete, and the Carbon confirmation Modal.
  *
  * Mock-auth gotcha (see loginAsMockScsUser): a full page.goto() to the protected edit route bounces
- * to /welcome, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
+ * to /dashboard, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
  * session survives.
  */
 export class SummaryCheckScaleUpdatePage {

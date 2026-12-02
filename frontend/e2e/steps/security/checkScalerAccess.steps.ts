@@ -62,7 +62,7 @@ Given('I am signed in as a check scaler', async ({ roleSession }) => {
 // =============================================================================== GUI — navigation
 
 When('I open the side navigation as a check scaler', async ({ roleSession }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
   await roleSession.waitForRouteDecision();
 });
 

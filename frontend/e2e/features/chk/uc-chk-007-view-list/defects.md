@@ -65,5 +65,5 @@ spec gap is raised.
   *section renders*, not specific numbers. (Verified 2026-07-13.)
 - **Shared login hardened (test-infra, not an app defect).** During the parallel stress run the shared
   `loginAsMockScsUser` occasionally timed out because the Vite **dev** server was slow/failed to paint
-  `/welcome` on a cold start under load. Fixed by making the helper web-first (explicit visibility wait)
+  `/dashboard` on a cold start under load. Fixed by making the helper web-first (explicit visibility wait)
   with a single reload-retry — no app change, benefits every UC. Recorded for traceability.

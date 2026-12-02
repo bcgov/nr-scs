@@ -26,7 +26,7 @@ Feature: Cross-cutting — the system-disabled interstitial
   Scenario: A non-administrator is shown the interstitial instead of the app
     Given I am signed in as an industry scaler with a forest client
     And the system reports itself disabled
-    When I open the chrome route "/welcome"
+    When I open the chrome route "/dashboard"
     Then the disabled interstitial should be shown
     And the application shell should not be mounted
 
@@ -40,7 +40,7 @@ Feature: Cross-cutting — the system-disabled interstitial
   Scenario: An administrator still reaches the app while the system is disabled
     Given I am signed in as a system administrator for the chrome pages
     And the system reports itself disabled
-    When I open the chrome route "/welcome"
+    When I open the chrome route "/dashboard"
     Then the application should load normally
     And the system status should never have been consulted
 
@@ -49,5 +49,5 @@ Feature: Cross-cutting — the system-disabled interstitial
   @p1
   Scenario: The same non-administrator reaches the app when the system is enabled
     Given I am signed in as an industry scaler with a forest client
-    When I open the chrome route "/welcome"
+    When I open the chrome route "/dashboard"
     Then the application should load normally

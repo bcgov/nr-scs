@@ -16,7 +16,8 @@
   }
 
   &__question-table {
-    @include type.type-style('body-compact-01');
+    // A plain <table>, not DataTable, so it takes the larger page size (team standard).
+    @include type.type-style('body-compact-02');
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;

@@ -31,7 +31,7 @@ export type PageableResponse<T> = {
 
 export type SortDirectionType = 'ASC' | 'DESC' | 'NONE';
 
-const formatPhoneNumber = (value: string): string => {
+export const formatPhoneNumber = (value: string): string => {
   const digits = value.replace(/\D/g, '');
   if (digits.length !== 10) {
     return value;

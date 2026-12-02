@@ -1,3 +1,4 @@
+import { freshAccessToken, handleUnauthorized } from '@/context/auth/refreshSession';
 import axios from 'axios';
 import { notify } from '@/context/notification/notificationBridge';
 import { CheckScalesService } from '@/services/checkScales.service';
@@ -24,7 +25,6 @@ import { ScaleSitesService } from '@/services/scaleSites.service';
 import { ScalerRiskAssessmentsService } from '@/services/scalerRiskAssessments.service';
 import { SignatureBlocksService } from '@/services/signatureBlocks.service';
 import { WelcomeService } from '@/services/welcome.service';
-import { clearLocalSession, ensureFreshUser } from '@/services/keycloak';
 import { getApiBasePath } from '@/utils/appBasePath';
 
 import type { APIConfig } from '@/config/api/types';
@@ -46,10 +46,10 @@ export const BackendApiConfig: APIConfig = {
   CREDENTIALS: 'include',
   // The Keycloak ACCESS token (renewed first if near expiry): the API validates its issuer and
   // that it was issued to this integration (azp), and reads the roles from it.
+  // If it cannot be renewed the session is ended (sign-in page) rather than the request sent unsigned.
   TOKEN: async () => {
     try {
-      const current = await ensureFreshUser();
-      return current?.access_token ?? '';
+      return (await freshAccessToken()) ?? '';
     } catch {
       return '';
     }
@@ -60,42 +60,19 @@ export const BackendApiConfig: APIConfig = {
   ENCODE_PATH: undefined,
 };
 
-let isSigningOut = false;
-
-// Sign out and redirect to the landing page on any 401 response so
-// expired or revoked tokens don't leave the user on a broken screen.
-// We only trigger this when the request was authenticated (contains Authorization header)
-// and we are not already on the landing page, to prevent infinite reload loops.
-// This is protected against SSR/non-browser contexts and concurrent request storms.
+// A 401 means the server no longer honours the session: end it and return to sign-in, as nr-cbr does
+// (context/auth/refreshSession). It acts when a Keycloak session is stored — whether or not this
+// request carried a token: an expired session's requests went out unsigned, and skipping those (and
+// the dashboard, as this used to) left the app looking signed in while every call failed — or when
+// the request was signed with no session stored (the in-memory mock session). A signed-out visitor's
+// unsigned 401 is ignored, so the sign-in page cannot loop.
 axios.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       const headers = error.config?.headers;
-      const hasAuthHeader = !!(
-        headers?.['Authorization'] ||
-        headers?.['authorization'] ||
-        headers?.Authorization ||
-        headers?.authorization
-      );
-
-      const isWindowAvailable = typeof window !== 'undefined';
-      const isAlreadyOnWelcome =
-        isWindowAvailable &&
-        (window.location.pathname === '/welcome' ||
-          window.location.pathname.startsWith('/welcome/'));
-
-      if (hasAuthHeader && !isAlreadyOnWelcome && !isSigningOut) {
-        isSigningOut = true;
-        try {
-          await clearLocalSession();
-        } finally {
-          if (isWindowAvailable) {
-            window.location.replace('/welcome');
-          }
-          isSigningOut = false;
-        }
-      }
+      const signed = Boolean(headers?.Authorization ?? headers?.authorization);
+      void handleUnauthorized(signed);
     }
 
     // Surface server-side (5xx) errors consistently via a global toast, rather than relying on each

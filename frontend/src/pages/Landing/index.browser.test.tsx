@@ -22,6 +22,14 @@ vi.mock('@/context/auth/useAuth', () => ({
   useAuth: vi.fn(),
 }));
 
+vi.mock('@/context/pageTitle/usePageTitle', () => ({
+  usePageTitle: () => ({ setPageTitle: vi.fn() }),
+}));
+
+vi.mock('@/context/theme/useTheme', () => ({
+  useTheme: () => ({ theme: 'white', setTheme: vi.fn() }),
+}));
+
 vi.mock('@/hooks/useBreakpoint', () => ({
   default: vi.fn(() => 'md'),
 }));
@@ -73,8 +81,25 @@ describe('LandingPage role gating', () => {
 
     renderPage();
 
+    expect(screen.getByTestId('landing-title')).toHaveTextContent('SCS');
+    expect(screen.getByTestId('landing-subtitle')).toHaveTextContent(
+      'Scale Administration and Control System',
+    );
     expect(screen.getByTestId('landing-button__idir')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-button__bceid')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('explains, once, that an expired session signed the user out', () => {
+    sessionStorage.setItem('scs.sessionExpired', '1');
+    mockUseAuth.mockReturnValue(authState({ isLoggedIn: false, user: undefined }));
+
+    renderPage();
+
+    expect(screen.getByTestId('landing-session-expired')).toBeInTheDocument();
+    expect(screen.getByText("You've been logged out")).toBeInTheDocument();
+    // Read-and-clear: a refresh does not repeat it.
+    expect(sessionStorage.getItem('scs.sessionExpired')).toBeNull();
   });
 
   it('redirects a logged-in user without the required role to /unauthorized', () => {

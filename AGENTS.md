@@ -8,7 +8,7 @@ Repository facts for automated coding assistants. Teams may edit or remove this 
 - Workflows: `.github/workflows/` (PR deploys via `reusable-deploy.yml`, smoke tests via `reusable-tests.yml`)
 
 ## Build, test, run
-- Backend (`cd backend`): `mvn clean install` (regenerates OpenAPI code), `mvn test`, `mvn spring-boot:run` (env from `backend/.env.example`)
+- Backend (`cd backend`): `mvn clean install` (regenerates OpenAPI code), `mvn test`, `SPRING_PROFILES_ACTIVE=local mvn spring-boot:run` (values in the gitignored `src/main/resources/application-local.yml`; keys listed in `backend/.env.example`)
 - Frontend (`cd frontend`): `npm ci`, `npm start` (Vite on :3000, proxies `/api` to :8080), `npm run build`, `npm run lint`, `npm run test:unit`
 - E2E (`cd frontend`): `npm run test:e2e` against a running local stack and seeded Oracle; see `frontend/e2e/README.md`
 - Containers: `docker compose up` builds and runs both images (Oracle is external)
@@ -29,7 +29,7 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
 - SCS is a split app: a Java 21 Spring Boot backend in `backend/` and a React 19 + Vite frontend in `frontend/`, deployed as two containers.
 - This repo is a modernization of the legacy Struts/Java/JSP SCS application; the original code is in `nr-scs-original/nr-scs-main/`.
 - Backend is **Spring Boot (jar, embedded Undertow)**. Entry point: `backend/src/main/java/ca/bc/gov/nrs/scs/backend/ScsApiApplication.java`. Everything is one application context (the WAR's root/servlet split is gone).
-- API requests live under `/api/*`. In deployed zones the frontend's Caddy serves the SPA (falling back to `index.html` for client routes) and proxies `/api` to the backend; the backend's own SPA forwarding (`WebConfig`, `GlobalApiExceptionHandler`) is now only a fallback.
+- API requests live under `/api/*` (`ApiBasePathConfig` prefixes every `@RestController`). The SPA is served by the frontend's Caddy in deployed zones (falling back to `index.html` for client routes) and by Vite locally; both send only `/api` to the backend. The backend serves no SPA routes: any address it doesn't handle is a 404 in the `{ code, message }` shape (`GlobalApiExceptionHandler`), and `/` redirects to its placeholder `index.html`.
 
 ### Legacy modernization context
 - legacy code is git ignored but should be saved locally by the developer under nr-scs-original/ for analysis and comparison while developing
@@ -43,7 +43,10 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
 - Treat `backend/src/main/resources/openapi/root.yaml` plus `openapi/paths/*.yaml` and `openapi/schemas/*.yaml` as the source of truth.
 - Controllers typically implement generated interfaces, e.g. `backend/src/main/java/.../controller/ScalerController.java` implements `ScalerApi`.
 - Normal backend flow is controller -> service -> repository -> Oracle PL/SQL package calls; see `ScalerController.java`, `ScalerService.java`, `ScalerRepository.java`.
-- Repositories use `JdbcTemplate` + `CallableStatement` against Oracle packages/functions; do not introduce JPA-style data access.
+- Writes, and reads with business logic in PL/SQL, go through the Oracle packages: `JdbcTemplate` + `CallableStatement` (`AbstractRepository`). Don't write data through JPA.
+- Read-only search screens use Spring Data JPA, as nr-cbr's searches do: an `@Immutable` entity on the view (`entity/`), a bare `Repository` + `JpaSpecificationExecutor` (no save/delete), and a Specification for the criteria (`specification/`), paged, sorted and counted in the database. Example: Client search — `ClientViewEntity`, `ClientViewRepository`, `ClientSearchSpecifications`, `ClientService`; tested against H2 with `@DataJpaTest` (`ClientSearchJpaTest`). This replaces package searches capped at MAXR rows, whose cap applied before their ORDER BY. `spring.jpa.hibernate.ddl-auto` stays `none`: SCS owns no tables.
+- Code tables (`THE.*_CODE`, `SCALER_APPOINTMENT_TYPE`, `SCALER_TRAINING_TYPE`) are read through Hibernate too: `@Immutable` entities in `entity/code/` extending `CodeTableEntity`, one generic query in `CodeTableRepository` (rows in effect now, by description), cached with `@Cacheable` in `LovService` (Caffeine, 24 h, `CacheConfig`). Static-LOV table keys map to entities in `CodeTable`; add a table there, not a package call. Maintenance screens that write a code table through its package must `@CacheEvict` the matching cache (see `AppointmentTypeService`, `ExamUpgradeService`). Region/district, the grading-code and species/product/grade cross-references and authorization templates are not code tables and still come from their view packages (`LovRepository`).
+- One transaction manager covers both: `JpaTransactionManager` (`DataSourceConfig`), which also binds the JdbcTemplate connection, so a `@Transactional` method mixing the two is one Oracle transaction.
 - DB writes commonly pass the authenticated user from `SecurityContextHolder`; see `ScalerRepository.currentUserId()`.
 - Keep API errors in the OpenAPI shape `{ code, message }` via `backend/src/main/java/.../exception/GlobalApiExceptionHandler.java`.
 - `backend/generated/` is disposable generator output and should not be committed; if you promote a generated class into `src/main/java`, add it to `backend/generated/.openapi-generator-ignore`.
@@ -53,7 +56,7 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
 ### Backend workflow
 - Backend config is `backend/src/main/resources/application.yml`; every deploy-time value is an environment variable (documented in `backend/.env.example`). Local credentials go in a gitignored `application-local.yml` or `backend/.env`, never in `application.yml`.
 - The DB is a HikariCP pool (`config/DataSourceConfig.java`, bean `scsDataSource`) built from `spring.datasource.*`: Oracle over TCPS in deployed zones (trust store from the init container in `backend/openshift.deploy.yml`), or `DATABASE_URL` for a plain-TCP local/E2E database.
-- Local auth is controlled by `SECURITY_JWT_ENABLED` (`security.jwt.enabled`). Mock auth is refused at startup unless `APP_ENVIRONMENT` is `LOCAL` or `DEV`; never set those on OpenShift.
+- Local runs sign in through BC Gov SSO like every deployed zone (dev `KEYCLOAK_*` values, `http://localhost:3000/authCallback` registered on the CSS integration). Mock auth (`SECURITY_JWT_ENABLED=false`) exists only for the E2E suite and is refused at startup unless `APP_ENVIRONMENT` is `LOCAL` or `DEV`; never set those on OpenShift.
 - From `backend/`, use `mvn clean install` to regenerate/build OpenAPI-backed code, `mvn test` for tests, and `mvn spring-boot:run` to run locally.
 
 ### Frontend patterns
@@ -101,8 +104,9 @@ Migrated from FAM/Cognito following nr-cbr's pattern.
 
 ### Frontend Integration
 - **oidc-client-ts**: `frontend/src/services/keycloak.ts` runs Authorization Code + PKCE against the realm (`VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_CLIENT_ID`), with `kc_idp_hint` `azureidir` (IDIR) / `bceidbusiness`. The redirect is `<origin>/authCallback`, handled by `pages/AuthCallback`; every zone's exact URL must be registered on the CSS integration. The API gets the **access** token.
+- **Session expiry** (nr-cbr's flow): `userToken()` renews the access token before each call and, if it cannot be renewed (the Keycloak session timed out), ends the session — clears it and returns to sign-in — rather than sending the call unsigned (`context/auth/refreshSession.ts`). Any 401 does the same when a session is stored (`services/APIs.ts`). `components/SessionTimeout` warns after 20 minutes idle and signs out at 25 ("Stay logged in" renews); the landing page then says why ("You've been logged out").
 - **Runtime Config**: `config.js` (`window.config`), merged over `import.meta.env` by `src/env.ts`. Written at container start by `frontend/docker-entrypoint.sh` from the Deployment's env vars; locally the values come from `.env.local`.
-- **Mock Auth**: Enabled via `VITE_MOCK_USER=true` in `.env.development`.
+- **Mock Auth (E2E only)**: `VITE_MOCK_USER=true` in `frontend/.env.local`, honoured only by the Vite dev server; see `frontend/e2e/README.md`.
 
 ### Backend Security
 - **JWT Validation**: `JWTService` validates the Keycloak access token: signature against `<KEYCLOAK_ISSUER_URI>/protocol/openid-connect/certs`, issuer, and `azp` == `KEYCLOAK_CLIENT_ID` (the realm is shared, so issuer + signature alone do not prove the token was minted for SCS). Identity: `idir_user_guid` / `bceid_user_guid` (principal), `idir_username` / `bceid_username` (audit user id, never a GUID). The CSS integration must map these into the access token.

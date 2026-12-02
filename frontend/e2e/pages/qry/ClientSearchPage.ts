@@ -36,22 +36,22 @@ export class ClientSearchPage {
 
   constructor(page: Page) {
     this.page = page;
-    // `exact: true`: the form now sits inside a Carbon Accordion whose heading button is named
-    // "Choose your search parameters." — a non-exact name match for "Search" would also match that
-    // heading (case-insensitive substring "…search…") and violate strict mode. Exact names hit only
-    // the real submit/reset buttons.
+    // `exact: true` so "Search" matches only the submit button. The page is laid out as nr-cbr's
+    // Site Search (2026-12-01): no filter accordion, and the reset button is labelled "Clear".
     this.searchButton = page.getByRole('button', { name: 'Search', exact: true });
-    this.resetButton = page.getByRole('button', { name: 'Reset', exact: true });
-    this.resultsTotal = page.locator('.table-resource__total');
-    this.noResults = page.getByText('No results', { exact: true });
+    this.resetButton = page.getByRole('button', { name: 'Clear', exact: true });
+    // nr-cbr's results table (2026-12-01): the TableContainer title "Clients — N matches", and a
+    // "No clients found." row rather than an empty-state panel.
+    this.resultsTotal = page.getByTestId('client-search-results').locator('.cds--data-table-header__title');
+    this.noResults = page.getByText('No clients found.', { exact: true });
   }
 
   /** Log in (mock auth) and client-side navigate to the standalone Client Search route; wait until ready. */
   async goto(): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, '/client');
-    // The Search button proves the form has painted; the section heading disambiguates the screen.
-    await expect(this.page.getByText('Choose your search parameters.')).toBeVisible({ timeout: 30000 });
+    // The Search button proves the form has painted; the page title disambiguates the screen.
+    await expect(this.page.getByRole('heading', { level: 1, name: 'Client Search' })).toBeVisible({ timeout: 30000 });
     await expect(this.searchButton).toBeVisible({ timeout: 30000 });
   }
 
@@ -76,16 +76,20 @@ export class ClientSearchPage {
 
   /** The results-table "client" cell for a given "{num} / {loc}" value (its presence proves the row rendered). */
   clientCell(client: string): Locator {
-    return this.page.locator('.table-resource__cell-content--client', { hasText: client });
+    return this.page.locator('.client-search__cell-CLIENT', { hasText: client });
   }
 
   /** A results-table cell by column key (client|companyName|lastName|firstName|city|…) containing text. */
   cell(key: string, text: string): Locator {
-    return this.page.locator(`.table-resource__cell-content--${key}`, { hasText: text });
+    // Cells carry the backend sort column: companyName -> COMPANY_NAME.
+    const column = key.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase();
+    return this.page.locator(`.client-search__cell-${column}`, { hasText: text });
   }
 
   /** A results-table column header by visible name (Carbon renders `<th>` = columnheader). */
   columnHeader(name: string): Locator {
-    return this.page.getByRole('columnheader', { name, exact: true });
+    // Sortable headers wrap the label in a button with a sort icon, so match the header's text.
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return this.page.locator('thead th').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
   }
 }

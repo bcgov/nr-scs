@@ -157,7 +157,7 @@ describe('View Mark Site Designation — delete and letter', () => {
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(5, expect.anything()),
     );
-    expect(navigate).toHaveBeenCalledWith('/welcome');
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
     confirm.mockRestore();
   });
 
@@ -170,7 +170,7 @@ describe('View Mark Site Designation — delete and letter', () => {
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
 
     expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
-    expect(navigate).not.toHaveBeenCalledWith('/welcome');
+    expect(navigate).not.toHaveBeenCalledWith('/dashboard');
     confirm.mockRestore();
   });
 

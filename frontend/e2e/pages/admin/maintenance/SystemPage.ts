@@ -8,7 +8,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * A single-setting form (no list / create / delete): one "Current News" textarea (#current-news) bound to
  * the `WMSG` welcome-message setting, plus Back / Reset / Save Record. Save is DISABLED until the text is
  * changed (`currentNews === initialNews`); Reset restores the loaded value client-side; Back navigates to
- * /welcome. There is no client-side required/length validation — those are enforced (as generic 500s) by
+ * /dashboard. There is no client-side required/length validation — those are enforced (as generic 500s) by
  * the DB, see defects.md.
  */
 export class SystemPage {

@@ -177,7 +177,7 @@ describe('MarkSiteDesignationViewPage', () => {
     await waitFor(() => {
       expect(confirmSpy).toHaveBeenCalled();
       expect(mockRemoveMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(12345, 'token');
-      expect(mockNavigate).toHaveBeenCalledWith('/welcome');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
     });
 
     confirmSpy.mockRestore();
@@ -202,7 +202,7 @@ describe('MarkSiteDesignationViewPage', () => {
 
     await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
     expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalledWith('/welcome');
+    expect(mockNavigate).not.toHaveBeenCalledWith('/dashboard');
 
     confirmSpy.mockRestore();
   });

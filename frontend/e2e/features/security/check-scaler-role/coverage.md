@@ -51,7 +51,7 @@ Two structural differences drove most of the design decisions in this suite:
 
 | Matrix cell | Spec | Enforcement | Scenario | Verdict |
 |---|---|---|---|---|
-| SCS Home Page `R` | §3.A | `WELCOME_READ` | `url`: `/welcome` reachable; `api`: `GET /api/welcome` allowed | ✅ |
+| SCS Home Page `R` | §3.A | `WELCOME_READ` | `url`: `/dashboard` reachable; `api`: `GET /api/welcome` allowed | ✅ |
 | Work Bench `CRU (ltd)` — the `R` | §3.A | `WORKBENCH_QUERY` | `gui`: Administration offers Work Bench; `url`: `/workbench`; `api`: all three queues | ✅ |
 | Work Bench `CRU (ltd)` — the `C`/`U` (renew) | §3.A + judgement call (1) | `WORKBENCH_CREATE/UPDATE` | — | ⛔ CG-2 |
 | Work Bench `(ltd)` = district scoping | §1, §3.A | *(none)* | `org-unit`: asserted **inert** | ⚠️ SG-1 |
