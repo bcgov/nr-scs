@@ -299,11 +299,11 @@ test('preflight: SCL anchors resolve (edit anchor + training rows exist; seed cl
   // Contract re-verified after the sweep: every pinned client must now be scaler-free. This still fails loud
   // if something occupies a slot that the sweep was not entitled to remove.
   for (const client of sclSeedClients) {
-    const rows = (await jsonOrThrow(
+    const rows = ((await jsonOrThrow(
       request,
       `/api/scalers/search?clientNumber=${client}`,
       `SCL seed client ${client} scaler-free check`,
-    )) as unknown[];
+    )) as { content: unknown[] }).content;
     expect(
       rows.length,
       `[preflight] SCL seed client ${client} still owns a scaler after the residue sweep (${rows.length} found; ` +

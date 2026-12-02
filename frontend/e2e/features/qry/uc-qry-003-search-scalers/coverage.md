@@ -46,3 +46,11 @@ covered. **P0 100% · P1 100% · overall 100%.** Excluded items (Back button, S0
 ordering) are handed off as Coverage gaps.
 
 **Status values:** `covered` · `covered (symmetry)` · `covered (re-grounded)` · `not-applicable` · `deferred` · `blocked` · `divergence` (here the open divergence, #1, is **log-only** — a plausibly-intentional change, so no `@discovered-divergence` red; #2 is RESOLVED; see `defects.md`).
+
+**2026-12-02 — search moved off the package.** `GET /api/scalers/search` now returns one page
+(`{ content, totalElements, totalPages, pageNumber, pageSize }`), paged and sorted in the database via JPA
+(`ScalerSearchService`), replacing `scs_queries_scalars_vw_pkg.search_recs`. Its rows were checked against the
+package on DEV for every criterion (13 cases, all identical and in the same order). Header sort is server-side
+(`sortBy` / `sortDirection`, repeated); `primarySort` / `secondarySort` are gone. The scenarios above are unchanged:
+they read the rendered table, and the three API steps that read the body (`ownerAccess.steps.ts`,
+`scalerResidueSweep.ts`, `preflight/anchors.setup.ts`) now read `.content`.

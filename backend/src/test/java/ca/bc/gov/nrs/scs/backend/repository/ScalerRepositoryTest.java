@@ -113,47 +113,6 @@ class ScalerRepositoryTest {
     verify(licInsert).setString(3, "SCS");
   }
 
-  /** clientNumber criterion: padded without a wildcard, raw with one (scs_queries_scalars_vw_pkg does LIKE). */
-  @Test
-  void searchScalers_padsClientNumberUnlessWildcard() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerRepository repository = new ScalerRepository(jdbcTemplate);
-    var captured = stubAndCaptureBySql(jdbcTemplate, java.util.Map.of());
-
-    repository.searchScalers(null, "21855", null, null, null, null, null, null, 1, 0);
-    CallableStatement search = byFragment(captured, "scs_queries_scalars_vw_pkg.search_recs");
-    assertNotNull(search);
-    verify(search).setString(3, "00021855");
-
-    captured.clear();
-    repository.searchScalers(null, "00021%", null, null, null, null, null, null, 1, 0);
-    CallableStatement wildcardSearch = byFragment(captured, "scs_queries_scalars_vw_pkg.search_recs");
-    assertNotNull(wildcardSearch);
-    verify(wildcardSearch).setString(3, "00021%");
-  }
-
-  /**
-   * {@code p_scalar_training_type} (index 7) is a VARCHAR2, not a number — legacy
-   * {@code QueriesScalarsVwMapper} binds it with {@code java.lang.String.class}, and the sibling
-   * {@code ScalerRiskAssessmentRepository} nulls it as a string. Binding it as a NUMBER made every
-   * Exam / Upgrade selection on the scalers query page fail with a 500. Training type ids look
-   * numeric ("1", "2"), which is exactly why the wrong binding is easy to reach for — hence the
-   * explicit never()-setLong assertion on a numeric-looking value.
-   */
-  @Test
-  void searchScalers_bindsTrainingTypeAsString() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerRepository repository = new ScalerRepository(jdbcTemplate);
-    var captured = stubAndCaptureBySql(jdbcTemplate, java.util.Map.of());
-
-    repository.searchScalers(null, null, null, null, null, "2", null, null, 1, 0);
-
-    CallableStatement search = byFragment(captured, "scs_queries_scalars_vw_pkg.search_recs");
-    assertNotNull(search);
-    verify(search).setString(7, "2");
-    verify(search, never()).setLong(eq(7), anyLong());
-  }
-
   /** delete_rec is a procedure — the single IN param binds at index 1 (verified scs_scaler_pkg.pks:67). */
   @Test
   void deleteScaler_bindsLicenceNoToDeleteRec() throws Exception {

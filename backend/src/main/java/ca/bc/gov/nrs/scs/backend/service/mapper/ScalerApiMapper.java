@@ -10,7 +10,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.Scaler;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceType;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceTypeEntry;
-import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
@@ -20,7 +19,6 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerAppointmentInput;
 import ca.bc.gov.nrs.scs.backend.model.ScalerCreate;
 import ca.bc.gov.nrs.scs.backend.model.ScalerDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScalerExamRequest;
-import ca.bc.gov.nrs.scs.backend.model.ScalerResult;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummaryLicenceType;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
@@ -180,18 +178,6 @@ public final class ScalerApiMapper {
     lt.setCode(JsonNullable.of(entry.code()));
     lt.setDescription(JsonNullable.of(entry.description()));
     return lt;
-  }
-
-  public static ScalerResult toSearchResult(ScalerSearchEntry entry) {
-    ScalerResult r = new ScalerResult();
-    r.setScalerLicenceNo(JsonNullable.of(entry.scalerLicenceNo()));
-    r.setOrgUnitName(JsonNullable.of(entry.orgUnitName()));
-    r.setClientName(JsonNullable.of(entry.clientName()));
-    r.setLegalFirstName(JsonNullable.of(entry.legalFirstName()));
-    r.setLegalMiddleName(JsonNullable.of(entry.legalMiddleName()));
-    r.setLicenceType(JsonNullable.of(entry.licenceType()));
-    r.setScalerClientLoc(JsonNullable.of(entry.scalerClientLoc()));
-    return r;
   }
 
   public static ScalerTombstone toTombstone(ScalerTombstoneRecord tombstone) {

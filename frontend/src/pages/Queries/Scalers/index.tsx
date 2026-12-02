@@ -12,7 +12,7 @@ import PermissionLink from '@/components/core/PermissionLink';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -26,13 +26,13 @@ import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
 import type { AppointmentTypeLov, ScalerTrainingTypeLov, StaticLov } from '@/services/lov.service';
-import type { Scaler, ScalerSearchParams } from '@/services/scalers.service';
+import type { Scaler, ScalerSearchParams, ScalerSortColumn } from '@/services/scalers.service';
 
 import { clientLabel } from '@/utils/clientSearch';
 import { extractApiError } from '@/utils/extractApiError';
 import { APPOINTMENT_TYPE_LOV } from '@/utils/lovCache';
 
-import { sortRows, type SortOrder, type SortValue } from '@/utils/headerSort';
+import { sortParams, type SortOrder } from '@/utils/headerSort';
 
 import './index.scss';
 interface ScalerSearchForm {
@@ -68,37 +68,6 @@ const DEFAULT_FORM: ScalerSearchForm = {
 const PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 20;
 
-/** The results' sortable columns. Sorted in the browser over the rows the search returns. */
-type ScalerSortColumn =
-  | 'LICENCE'
-  | 'REG_DIST'
-  | 'LAST_NAME'
-  | 'FIRST_NAME'
-  | 'MIDDLE_NAME'
-  | 'LICENCE_TYPE'
-  | 'SCALER_CLIENT_LOC';
-
-/** What each column sorts on. Licence # is a number, so 9 comes before 10. */
-const sortValue = (scaler: Scaler, column: ScalerSortColumn): SortValue => {
-  switch (column) {
-    case 'LICENCE': {
-      const n = Number(scaler.scalerLicenceNo);
-      return Number.isFinite(n) && scaler.scalerLicenceNo ? n : scaler.scalerLicenceNo;
-    }
-    case 'REG_DIST':
-      return scaler.orgUnitName;
-    case 'LAST_NAME':
-      return scaler.clientName;
-    case 'FIRST_NAME':
-      return scaler.legalFirstName;
-    case 'MIDDLE_NAME':
-      return scaler.legalMiddleName;
-    case 'LICENCE_TYPE':
-      return scaler.licenceType;
-    case 'SCALER_CLIENT_LOC':
-      return scaler.scalerClientLoc;
-  }
-};
 
 
 type ScalerSearchPageProps = {
@@ -127,33 +96,45 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
 
   const [formData, setFormData] = usePersistentState<ScalerSearchForm>('scalerQuery.formData', DEFAULT_FORM, persist);
 
-  const [hasSearched, setHasSearched] = usePersistentState('scalerQuery.hasSearched', false, persist);
-  // Cache the submitted search params (not the result rows) so returning to the page re-fetches
-  // fresh data — any create/edit/delete done elsewhere is reflected instead of a stale cached list.
-  const [lastSearchParams, setLastSearchParams] = usePersistentState<ScalerSearchParams | undefined>(
+  // The criteria the current results belong to — a snapshot taken when Search was pressed, so editing
+  // a field after a search neither runs a query per keystroke nor changes what the visible results
+  // claim to be. `undefined` means no search has been run, which keeps the table off the screen.
+  // Persisted (not the rows), so returning to the page re-fetches fresh data.
+  const [submitted, setSubmitted] = usePersistentState<ScalerSearchParams | undefined>(
     'scalerQuery.lastSearchParams',
     undefined,
     persist,
   );
-  // Result rows are ephemeral: re-fetched on mount from the cached params, never persisted.
-  const [lastData, setLastData] = useState<Scaler[] | undefined>(undefined);
+  const hasSearched = submitted !== undefined;
 
   const [page, setPage] = usePersistentState('scalerQuery.page', 0, persist);
   const [storedPageSize, setPageSize] = usePersistentState('scalerQuery.pageSize', DEFAULT_PAGE_SIZE, persist);
   // A size saved before the choices changed (10 or 25) falls back to the default.
   const pageSize = PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
-  // Header sort (nr-cbr's combination sort). Kept across new searches; cleared by Clear.
+  // The headers the results are sorted by, most significant first (nr-cbr's multi-column header
+  // sort, done in the database). Kept across new searches; cleared by Clear.
   const [sort, setSort] = usePersistentState<SortOrder<ScalerSortColumn>>('scalerQuery.sortOrder', [], persist);
+  // Bumped by Search, so pressing it again with the same criteria re-runs the query.
+  const [searchRun, setSearchRun] = useState(0);
 
-  const mutation = useMutation({
-    mutationFn: async (params: ScalerSearchParams) => {
+  // One page at a time, paged, sorted and counted in the database (as nr-cbr's useSiteSearch and
+  // Client Search): any change of criteria, page, page size or sort is a different query.
+  const query = useQuery({
+    queryKey: ['scalerSearch', submitted, page, pageSize, sort, searchRun],
+    queryFn: async () => {
       const token = await userToken();
-      return API.scalers.searchScalers(params, token);
+      return API.scalers.searchScalers(
+        submitted ?? {},
+        { pageNumber: page, pageSize, ...sortParams(sort) },
+        token,
+      );
     },
-    onSuccess: (data) => {
-      setLastData(data);
-    },
+    enabled: hasSearched,
+    retry: false,
   });
+  // A failed search is cleared from view by its banner's close button, until the next search.
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const searchFailed = query.isError && !errorDismissed;
 
   // The check scale # search looks the record up before leaving the form, as legacy
   // QueriesScalersSearchAction.search() did: a miss is a field error here, not the view's generic one.
@@ -173,15 +154,6 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     },
   });
 
-  // On return to the page (remount), re-run the last search so the list reflects any changes
-  // made elsewhere. Mount-only: a fresh page with no prior search leaves this inert.
-  useEffect(() => {
-    if (hasSearched && lastSearchParams) {
-      mutation.mutate(lastSearchParams);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Seed + lock the client filter to a restricted user's own client (the server enforces this too).
   useEffect(() => {
     if (isClientRestricted && restrictedClient && formData.clientNumber !== restrictedClient) {
@@ -189,27 +161,16 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     }
   }, [isClientRestricted, restrictedClient, formData.clientNumber, setFormData]);
 
-  // The search returns every match (up to the system maximum), so sorting and paging happen here, over
-  // those rows. With no header sort they stay in the search's own order (by licence #).
-  const sortedRows = useMemo(
-    () => (lastData ? sortRows(lastData, sort, sortValue) : []),
-    [lastData, sort],
-  );
-  const pageRows = useMemo(
-    () => sortedRows.slice(page * pageSize, page * pageSize + pageSize),
-    [sortedRows, page, pageSize],
-  );
-
   // Surface a failed search as an error banner. Without this, an errored request left the prior
   // successful results on screen unchanged — the stale-results-instead-of-error bug.
   const serverError = useMemo(() => {
     // doSearch clears the other search's error before running one, so at most one of these is set.
-    const error = checkScaleLookup.isError ? checkScaleLookup.error : mutation.isError ? mutation.error : null;
+    const error = checkScaleLookup.isError ? checkScaleLookup.error : searchFailed ? query.error : null;
     if (!error) {
       return null;
     }
     return extractApiError(error, 'An error occurred while searching. Please try again.');
-  }, [mutation.isError, mutation.error, checkScaleLookup.isError, checkScaleLookup.error]);
+  }, [searchFailed, query.error, checkScaleLookup.isError, checkScaleLookup.error]);
 
   const loadAppointmentTypes = useCallback(async () => {
     const token = await userToken();
@@ -350,9 +311,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     if (!isModal && checkScaleId) {
       checkScaleLookup.reset();
       // Drop a failed parameter search's banner so it can't sit beside the check scale # result.
-      if (mutation.isError) {
-        mutation.reset();
-      }
+      setErrorDismissed(true);
       if (!/^-?\d+$/.test(checkScaleId)) {
         setCheckScaleError('Check Scale # must be a number.');
         return;
@@ -364,7 +323,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
 
     checkScaleLookup.reset();
     setCheckScaleError(null);
-    setHasSearched(true);
+    setErrorDismissed(false);
     setPage(0);
 
     const params: ScalerSearchParams = {
@@ -376,13 +335,11 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       scalarTrainingType: formData.scalarTrainingType || undefined,
       scalerLicenceTypeCode: formData.scalerLicenceTypeCode || undefined,
       scalerAppointmentType: formData.scalerAppointmentType || undefined,
-      // The search's own order (licence #); the results' headers re-sort it.
-      primarySort: 1,
-      secondarySort: 0,
     };
 
-    setLastSearchParams(params);
-    mutation.mutate(params);
+    // The rows are ordered by the results' headers (licence # when none is chosen).
+    setSubmitted(params);
+    setSearchRun((run) => run + 1);
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -396,18 +353,16 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         ? { ...DEFAULT_FORM, clientNumber: restrictedClient }
         : DEFAULT_FORM,
     );
-    setHasSearched(false);
-    setLastSearchParams(undefined);
-    setLastData(undefined);
+    setSubmitted(undefined);
     setPage(0);
     setPageSize(DEFAULT_PAGE_SIZE);
     setSort([]);
-    mutation.reset();
+    setErrorDismissed(false);
     checkScaleLookup.reset();
     setCheckScaleError(null);
   };
 
-  const busy = mutation.isPending || checkScaleLookup.isPending;
+  const busy = query.isFetching || checkScaleLookup.isPending;
 
   const formFields = (
     // Four criteria per row, as Client Search and nr-cbr's Site Search. Ordering is by the results'
@@ -419,7 +374,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="Licence #"
         value={formData.scalerLicenceNo}
         onChange={handleElementChange}
-        disabled={mutation.isPending}
+        disabled={query.isFetching}
       />
       <DistrictSelect
         id="orgUnitNo"
@@ -428,7 +383,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         hideLabel={false}
         labelText="Reg / Dist"
         emptyText="Any district"
-        disabled={mutation.isPending}
+        disabled={query.isFetching}
       />
       <div className="scaler-search__client-loc">
         {isClientRestricted ? (
@@ -449,7 +404,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
             placeholder="Search for a client"
             clientLocnCode="00"
             selectedLabel={formData.clientLabel}
-            disabled={mutation.isPending}
+            disabled={query.isFetching}
             onSelect={(client) =>
               setFormData((prev) => ({
                 ...prev,
@@ -475,7 +430,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="Licence Type"
         value={formData.scalerLicenceTypeCode}
         onChange={handleElementChange}
-        disabled={mutation.isPending}
+        disabled={query.isFetching}
       >
         <SelectItem value="" text="Any licence type" />
         {(licenceTypes ?? [])
@@ -490,7 +445,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="Last Name"
         value={formData.clientName}
         onChange={handleElementChange}
-        disabled={mutation.isPending}
+        disabled={query.isFetching}
       />
       <TextInput
         id="legalFirstName"
@@ -498,7 +453,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="First Name"
         value={formData.legalFirstName}
         onChange={handleElementChange}
-        disabled={mutation.isPending}
+        disabled={query.isFetching}
       />
       <Select
         id="scalerAppointmentType"
@@ -506,7 +461,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="Appointment Type"
         value={formData.scalerAppointmentType}
         onChange={handleElementChange}
-        disabled={isLoadingAppointmentTypes || mutation.isPending}
+        disabled={isLoadingAppointmentTypes || query.isFetching}
         invalid={Boolean(appointmentTypesError)}
         invalidText={appointmentTypesError ?? undefined}
       >
@@ -523,7 +478,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         labelText="Exam / Upgrade"
         value={formData.scalarTrainingType}
         onChange={handleElementChange}
-        disabled={isLoadingTrainingTypes || mutation.isPending}
+        disabled={isLoadingTrainingTypes || query.isFetching}
         invalid={Boolean(trainingTypesError)}
         invalidText={trainingTypesError ?? undefined}
       >
@@ -593,23 +548,24 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       title="Search failed"
       subtitle={serverError}
       onCloseButtonClick={() => {
-        mutation.reset();
+        setErrorDismissed(true);
         checkScaleLookup.reset();
       }}
       className="scaler-search__notification"
     />
   ) : null;
 
-  const resultsTable = mutation.isError ? null : (
+  // A failed search shows its banner, not the previous search's rows as if they answered it.
+  const resultsTable = query.isError ? null : (
     <SearchResultsTable
       title="Scalers"
       emptyText="No scalers found."
       testId="scaler-search"
       columns={columns}
-      rows={pageRows}
+      rows={query.data?.content ?? []}
       rowKey={(scaler) => String(scaler.scalerLicenceNo ?? scaler.scalerClientLoc ?? '')}
-      totalItems={sortedRows.length}
-      loading={mutation.isPending || (hasSearched && !lastData)}
+      totalItems={query.data?.totalElements ?? 0}
+      loading={query.isFetching}
       // Carbon's Pagination is one-based.
       page={page + 1}
       pageSize={pageSize}

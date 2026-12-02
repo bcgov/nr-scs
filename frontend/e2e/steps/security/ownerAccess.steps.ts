@@ -468,10 +468,10 @@ Then('the API should return only my own scale sites', async ({ world }) => {
 When("I search the API for another client's scalers", async ({ apiAs, world }) => {
   const probe = await apiAs([SCALE_SITE_OWNER_ROLE], [ownClientNumber]);
   world.scopedScalerLicences = (
-    await probe.json<{ scalerLicenceNo?: string }[]>(
+    await probe.json<{ content: { scalerLicenceNo?: string }[] }>(
       `/api/scalers/search?clientNumber=${otherClientNumber}`,
     )
-  ).map((row) => String(row.scalerLicenceNo));
+  ).content.map((row) => String(row.scalerLicenceNo));
 });
 
 Then("the API should return only my own client's scalers", async ({ world }) => {

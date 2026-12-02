@@ -1,0 +1,90 @@
+package ca.bc.gov.nrs.scs.backend.specification;
+
+import ca.bc.gov.nrs.scs.backend.entity.ScalerSearchCriterionEntity;
+import ca.bc.gov.nrs.scs.backend.entity.ScalerSearchEntity;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.data.jpa.domain.Specification;
+
+/**
+ * The scaler search's WHERE clause, as a JPA Specification (nr-cbr's pattern).
+ *
+ * <p>Reproduces {@code scs_queries_scalars_vw_pkg.search_recs}, established against it on DEV
+ * (2026-12-02):
+ * <ul>
+ *   <li>a blank criterion does not filter;</li>
+ *   <li>licence #, client #, last name and first name: {@code LIKE} on the value as given — the service
+ *       upper-cases the names and licence and zero-pads the client number — so {@code %} / {@code _}
+ *       wildcards work and a plain value is an exact match ("WENT" finds nothing, "WENT%" finds
+ *       WENTZEL);</li>
+ *   <li>Reg / Dist: the scaler's org unit, exactly (a region number matches none);</li>
+ *   <li>licence type, appointment type, exam/upgrade: the scaler has one of that code.</li>
+ * </ul>
+ */
+public final class ScalerSearchSpecifications {
+
+  private ScalerSearchSpecifications() {}
+
+  /** Search criteria, already normalised by the service. */
+  public record Criteria(
+      String scalerLicenceNo,
+      String clientNumber,
+      Long orgUnitNo,
+      String clientName,
+      String legalFirstName,
+      String trainingType,
+      String licenceTypeCode,
+      String appointmentType) {}
+
+  public static Specification<ScalerSearchEntity> matching(Criteria criteria) {
+    return (Root<ScalerSearchEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) -> {
+      List<Predicate> where = new ArrayList<>();
+
+      like(where, cb, root.get("scalerLicenceNo"), criteria.scalerLicenceNo());
+      like(where, cb, root.get("clientNumber"), criteria.clientNumber());
+      like(where, cb, root.get("clientName"), criteria.clientName());
+      like(where, cb, root.get("legalFirstName"), criteria.legalFirstName());
+      if (criteria.orgUnitNo() != null) {
+        where.add(cb.equal(root.get("orgUnitNo"), criteria.orgUnitNo()));
+      }
+      hasAny(where, root, query, cb, ScalerSearchCriterionEntity.LICENCE_TYPE, criteria.licenceTypeCode());
+      hasAny(where, root, query, cb, ScalerSearchCriterionEntity.APPOINTMENT_TYPE, criteria.appointmentType());
+      hasAny(where, root, query, cb, ScalerSearchCriterionEntity.TRAINING_TYPE, criteria.trainingType());
+
+      return cb.and(where.toArray(Predicate[]::new));
+    };
+  }
+
+  private static void like(
+      List<Predicate> where, CriteriaBuilder cb, Expression<String> column, String value) {
+    if (value != null && !value.isBlank()) {
+      where.add(cb.like(column, value));
+    }
+  }
+
+  /** EXISTS a criterion row of this kind and code for the scaler. */
+  private static void hasAny(
+      List<Predicate> where,
+      Root<ScalerSearchEntity> root,
+      CriteriaQuery<?> query,
+      CriteriaBuilder cb,
+      String kind,
+      String code) {
+    if (code == null || code.isBlank()) {
+      return;
+    }
+    Subquery<Integer> exists = query.subquery(Integer.class);
+    Root<ScalerSearchCriterionEntity> criterion = exists.from(ScalerSearchCriterionEntity.class);
+    exists.select(cb.literal(1)).where(
+        cb.equal(criterion.get("scalerLicenceNo"), root.get("scalerLicenceNo")),
+        cb.equal(criterion.get(ScalerSearchCriterionEntity.KIND), kind),
+        cb.equal(criterion.get("code"), code.trim()));
+    where.add(cb.exists(exists));
+  }
+}

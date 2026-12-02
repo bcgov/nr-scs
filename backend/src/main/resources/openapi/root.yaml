@@ -327,6 +327,10 @@ components:
       $ref: ./schemas/ClientSortColumn.yaml
     SortDirection:
       $ref: ./schemas/SortDirection.yaml
+    ScalerSearchPage:
+      $ref: ./schemas/ScalerSearchPage.yaml
+    ScalerSortColumn:
+      $ref: ./schemas/ScalerSortColumn.yaml
     HaulMarkAuthorization:
       $ref: ./schemas/HaulMarkAuthorization.yaml
     TimberMarkExistsResponse:

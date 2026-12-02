@@ -91,15 +91,29 @@ describe('ScalersService', () => {
     expect(axiosGet).toHaveBeenCalledWith('/api/scalers/S1234/tombstone', expect.anything());
   });
 
-  it('searches with the params object', async () => {
-    const params = { scalerLicenceNo: 'S1234' } as never;
-    axiosGet.mockResolvedValue({ data: [] });
+  it('searches one page: criteria (blanks dropped), paging and repeated sort params', async () => {
+    const page = { content: [], totalElements: 0, totalPages: 0, pageNumber: 1, pageSize: 50 };
+    axiosGet.mockResolvedValue({ data: page });
 
-    await service.searchScalers(params);
+    const result = await service.searchScalers(
+      { scalerLicenceNo: 'S1234', clientName: '' },
+      { pageNumber: 1, pageSize: 50, sortBy: ['LAST_NAME', 'LICENCE'], sortDirection: ['ASC', 'DESC'] },
+    );
 
+    expect(result).toEqual(page);
     expect(axiosGet).toHaveBeenCalledWith(
       '/api/scalers/search',
-      expect.objectContaining({ params }),
+      expect.objectContaining({
+        params: {
+          scalerLicenceNo: 'S1234',
+          pageNumber: 1,
+          pageSize: 50,
+          sortBy: ['LAST_NAME', 'LICENCE'],
+          sortDirection: ['ASC', 'DESC'],
+        },
+        // sortBy=A&sortBy=B, the form Spring binds to a list.
+        paramsSerializer: { indexes: null },
+      }),
     );
   });
 

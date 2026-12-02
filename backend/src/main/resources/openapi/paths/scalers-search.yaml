@@ -3,14 +3,14 @@ get:
     - Scaler
   summary: Search for scalers
   description: |
-    Search for scaler records in the SCS system using various criteria.
-    Based on `scs_queries_scalars_vw_pkg.search_recs`.
+    Search for scalers, one page at a time, ordered in the database (nr-cbr's search pattern). The
+    matching is legacy `scs_queries_scalars_vw_pkg.search_recs`'s, which this replaces.
 
     Notes:
-    * Text fields support partial matching (SQL LIKE semantics with % wildcard).
-    * `orgUnitNo` is an exact match.
-    * `scalerLicenceTypeCode` filters by licence type ('SCS' or 'WA').
-    * `scalerAppointmentType` and `scalarTrainingType` use multiset intersection logic.
+    * Licence #, client #, last and first name: SQL LIKE, so `%` / `_` wildcards work and a plain
+      value is an exact match. Names and licence are upper-cased.
+    * `orgUnitNo` is an exact match on the scaler's district.
+    * `scalerLicenceTypeCode`, `scalerAppointmentType` and `scalarTrainingType`: the scaler has one.
     * Multiple criteria are combined with AND logic.
   operationId: searchScalers
   parameters:
@@ -100,42 +100,50 @@ get:
         maxLength: 10
         example: "CS"
 
-    - name: primarySort
+    - name: pageNumber
       in: query
-      description: |
-        Primary sort field:
-        * `1` - Scaler Licence Number
-        * `2` - Org Unit Name
-        * `3` - Client Name
-        * `4` - Legal First Name
-        * `5` - Legal Middle Name
-        * `6` - Legal First Name
-        * `7` - Licence Type
-        * `8` - Scaler Client Location
+      description: Zero-based page number.
       required: false
       schema:
         type: integer
-        enum: [1, 2, 3, 4, 5, 6, 7, 8]
-        default: 1
-
-    - name: secondarySort
-      in: query
-      description: |
-        Secondary sort field:
-        * `0` - No secondary sort
-        * `1` - Scaler Licence Number
-        * `2` - Org Unit Name
-        * `3` - Client Name
-        * `4` - Legal First Name
-        * `5` - Legal Middle Name
-        * `6` - Legal First Name
-        * `7` - Licence Type
-        * `8` - Scaler Client Location
-      required: false
-      schema:
-        type: integer
-        enum: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        format: int32
+        minimum: 0
         default: 0
+
+    - name: pageSize
+      in: query
+      description: Rows per page (bounded to 200).
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+
+    - name: sortBy
+      in: query
+      description: >-
+        Columns to order by, most significant first. Repeat the parameter for more than one. With
+        none, results are ordered by licence #, as the legacy default.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/ScalerSortColumn'
+
+    - name: sortDirection
+      in: query
+      description: Direction for each `sortBy` column, by position. A missing direction is ASC.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/SortDirection'
 
   responses:
     '200':
@@ -143,24 +151,20 @@ get:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '../root.yaml#/components/schemas/ScalerResult'
+            $ref: '../root.yaml#/components/schemas/ScalerSearchPage'
           example:
-            - scalerLicenceNo: "LIC12345"
-              orgUnitName: "Vancouver Forest District"
-              clientName: "Smith Logging Ltd."
-              legalFirstName: "John"
-              legalMiddleName: "Michael"
-              licenceType: "Scale Administration and Control System, Waste Assessment"
-              scalerClientLoc: "12345678 / 00"
-            - scalerLicenceNo: "LIC67890"
-              orgUnitName: "Victoria Forest District"
-              clientName: "Johnson Timber Co."
-              legalFirstName: "Jane"
-              legalMiddleName: null
-              licenceType: "Scale Administration and Control System"
-              scalerClientLoc: "87654321 / 00"
+            content:
+              - scalerLicenceNo: "001B"
+                orgUnitName: "Quesnel Natural Resource District"
+                clientName: "FINONA"
+                legalFirstName: "VENITA"
+                legalMiddleName: "Madeleine"
+                licenceType: "Scaling, Waste"
+                scalerClientLoc: "00048273 / 00"
+            totalElements: 1
+            totalPages: 1
+            pageNumber: 0
+            pageSize: 20
 
     '400':
       description: Bad request
@@ -170,7 +174,7 @@ get:
             $ref: '../root.yaml#/components/schemas/Error'
           example:
             code: "INVALID_PARAMETER"
-            message: "Invalid primarySort value"
+            message: "Invalid sortBy value"
 
     '500':
       description: Server error

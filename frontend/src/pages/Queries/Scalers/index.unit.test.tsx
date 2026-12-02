@@ -21,6 +21,10 @@ beforeEach(() => {
 
 const renderPage = () => renderWithProviders(<QueriesScalers />);
 
+/** A page of results, as GET /scalers/search returns it. */
+const pageOf = (content: unknown[], totalElements = content.length) =>
+  ({ content, totalElements, totalPages: 1, pageNumber: 0, pageSize: 20 }) as never;
+
 /**
  * The page keeps a client-search modal mounted, which puts `cds--body--with-modal-open` on the
  * body; userEvent refuses to click through that, so this file drives the DOM with fireEvent.
@@ -90,7 +94,7 @@ describe('Queries — Scalers — searching', () => {
   const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
 
   it('runs the search with the criteria that were entered', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([]);
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
@@ -102,7 +106,9 @@ describe('Queries — Scalers — searching', () => {
   });
 
   it('shows the rows the search returns', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([{ scalerLicenceNo: 'S1234', clientName: 'Acme Forestry', legalFirstName: 'Jane', legalLastName: 'Smith', orgUnitName: 'DCK' }]);
+    apiMock.scalers.searchScalers.mockResolvedValue(
+      pageOf([{ scalerLicenceNo: 'S1234', clientName: 'Acme Forestry', legalFirstName: 'Jane', orgUnitName: 'DCK' }]),
+    );
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
@@ -112,7 +118,7 @@ describe('Queries — Scalers — searching', () => {
   });
 
   it('shows an empty result without crashing', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([]);
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'NOPE' } });
@@ -143,27 +149,48 @@ describe('Queries — Scalers — results', () => {
   const licences = (container: HTMLElement) =>
     [...container.querySelectorAll('.scaler-search__cell-LICENCE')].map((cell) => cell.textContent);
 
-  it('titles the results and sorts them by headers in combination, in the browser', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue(rows as never);
+  it('titles the results with the database total, and asks for the first page in licence order', async () => {
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf(rows, 327));
     const { container } = renderPage();
     fireEvent.submit(container.querySelector('form')!);
 
     const results = await screen.findByTestId('scaler-search-results');
-    expect(results.querySelector('.cds--data-table-header__title')).toHaveTextContent('Scalers — 3 matches');
+    expect(results.querySelector('.cds--data-table-header__title')).toHaveTextContent('Scalers — 327 matches');
     expect(licences(container)).toEqual(['9', '10', '100']);
+    // No sortBy: the backend orders by licence # by default.
+    expect(apiMock.scalers.searchScalers.mock.lastCall?.[1]).toEqual({ pageNumber: 0, pageSize: 20 });
+  });
 
-    // Last Name ascending, then Licence # descending within it — licence # compared as a number.
-    fireEvent.click(screen.getByTestId('scaler-search-sort-LAST_NAME'));
-    fireEvent.click(screen.getByTestId('scaler-search-sort-LICENCE'));
-    fireEvent.click(screen.getByTestId('scaler-search-sort-LICENCE'));
-    await waitFor(() => expect(licences(container)).toEqual(['100', '10', '9']));
+  it('sorts by clicked headers in combination, as nr-cbr, in the database', async () => {
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf(rows));
+    const { container } = renderPage();
+    fireEvent.submit(container.querySelector('form')!);
+    const header = async (column: string) => screen.findByTestId(`scaler-search-sort-${column}`);
+    const lastPaging = () => apiMock.scalers.searchScalers.mock.lastCall?.[1];
 
-    fireEvent.click(screen.getByTestId('scaler-search-clear-sort'));
-    await waitFor(() => expect(licences(container)).toEqual(['9', '10', '100']));
+    // Last Name ascending, then Licence # added after it, then flipped to descending.
+    fireEvent.click(await header('LAST_NAME'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20, sortBy: ['LAST_NAME'], sortDirection: ['ASC'] }),
+    );
+    fireEvent.click(await header('LICENCE'));
+    fireEvent.click(await header('LICENCE'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({
+        pageNumber: 0,
+        pageSize: 20,
+        sortBy: ['LAST_NAME', 'LICENCE'],
+        sortDirection: ['ASC', 'DESC'],
+      }),
+    );
+
+    // Clear sort returns to the default order (licence #).
+    fireEvent.click(await screen.findByTestId('scaler-search-clear-sort'));
+    await waitFor(() => expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20 }));
   });
 
   it('shows "No scalers found." when nothing matches', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([] as never);
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
     fireEvent.submit(container.querySelector('form')!);
 

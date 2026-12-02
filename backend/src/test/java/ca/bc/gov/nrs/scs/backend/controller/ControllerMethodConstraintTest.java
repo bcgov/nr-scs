@@ -23,7 +23,7 @@ class ControllerMethodConstraintTest {
 
   @Test
   void updateScalerBuildsMethodMetadataWithoutConstraintRedefinition() throws Exception {
-    ScalerController controller = new ScalerController(null);
+    ScalerController controller = new ScalerController(null, null);
     Method method = ScalerController.class.getMethod("updateScaler", String.class, ScalerCreate.class);
 
     try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
@@ -36,7 +36,7 @@ class ControllerMethodConstraintTest {
 
   @Test
   void createScalerBuildsMethodMetadataWithoutConstraintRedefinition() throws Exception {
-    ScalerController controller = new ScalerController(null);
+    ScalerController controller = new ScalerController(null, null);
     Method method = ScalerController.class.getMethod("createScaler", ScalerCreate.class);
 
     try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {

@@ -63,6 +63,9 @@ vi.mock('@/components/core/ClientCombo', () => ({
   ),
 }));
 
+/** A page of results, as GET /scalers/search returns it. */
+const pageOf = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, pageNumber: 0, pageSize: 20 });
+
 /** The read-only client box an external (client-restricted) user sees in place of the type-ahead. */
 const lockedClient = () => document.querySelector<HTMLInputElement>('#scalerClient');
 
@@ -82,6 +85,7 @@ describe('ScalersSearchPage — permission gating', () => {
     login: vi.fn(),
     logout: vi.fn(),
     userToken: vi.fn().mockResolvedValue('token'),
+    forceRefreshSession: vi.fn(),
   });
 
   const signInAs = (roles: string[]) =>
@@ -94,7 +98,7 @@ describe('ScalersSearchPage — permission gating', () => {
     clearAllPersistentState();
     mockNavigate.mockReset();
     mockSearchScalers.mockReset();
-    mockSearchScalers.mockResolvedValue([]);
+    mockSearchScalers.mockResolvedValue(pageOf([]));
     mockUseAuth.mockReturnValue(createAuthContextValue());
     mockUseLovOptions.mockReturnValue({
       data: [{ code: 'A', description: 'Acting' }],
@@ -249,9 +253,12 @@ describe('ScalersSearchPage — permission gating', () => {
       await userEvent.selectOptions(screen.getByLabelText('Exam / Upgrade'), 'A');
       await userEvent.click(screen.getAllByRole('button', { name: /^search$/i })[0]);
 
-      expect(mockSearchScalers).toHaveBeenCalledWith(
-        expect.objectContaining({ scalarTrainingType: 'A' }),
-        expect.anything(),
+      await waitFor(() =>
+        expect(mockSearchScalers).toHaveBeenCalledWith(
+          expect.objectContaining({ scalarTrainingType: 'A' }),
+          expect.anything(),
+          expect.anything(),
+        ),
       );
     });
   });
@@ -265,9 +272,9 @@ describe('ScalersSearchPage — permission gating', () => {
   describe('invalid search after a valid one', () => {
     it('replaces stale results with an error banner when the follow-up search fails', async () => {
       mockSearchScalers.mockReset();
-      mockSearchScalers.mockResolvedValueOnce([
-        { scalerLicenceNo: '12345', clientName: 'Smith', legalFirstName: 'John' },
-      ]);
+      mockSearchScalers.mockResolvedValueOnce(
+        pageOf([{ scalerLicenceNo: '12345', clientName: 'Smith', legalFirstName: 'John' }]),
+      );
 
       renderPage();
 
