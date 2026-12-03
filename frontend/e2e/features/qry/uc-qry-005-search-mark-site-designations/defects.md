@@ -12,7 +12,7 @@ difference from the legacy spec is a plausibly-intentional re-grounding the buil
 
 ## Divergence
 
-_None kept as a red test._ The single-page layout (no Back button), the "No results" empty state, the
+_None kept as a red test._ The single-page layout (no Back button), the "No mark site designations found." empty row, the
 client-side field validation with re-grounded wording, and the always-rendered MSD # link / Create MSD
 button are all plausibly-intentional redesigns consistent with the sibling QRY search screens (UC-QRY-001/003/004)
 — logged as re-groundings in `coverage.md`, not as suspected defects. If a BA later rules any of them a
@@ -77,5 +77,5 @@ _None identified._ The authored `.feature` scenarios cover every S01/S02/S05/S06
 
 ### V3 — empty search result is a valid success state (no error)
 
-- A search matching nothing (`ZZZQ999` → `[]`) renders the "No results" empty state with no error banner,
+- A search matching nothing (`ZZZQ999` → an empty page) renders the "No mark site designations found." row with no error banner,
   matching legacy S02's "empty is a valid success". Asserted green (`zero-results.feature`). Correct.

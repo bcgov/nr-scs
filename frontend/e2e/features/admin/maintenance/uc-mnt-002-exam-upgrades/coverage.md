@@ -16,7 +16,7 @@ ConfirmDeleteModal.
 | S01 — forwards to view showing new record | re-grounded | `setModalMode('view')` | create.feature `@S01` | covered |
 | S02 edit | slices S02 | `onSave` update (Type read-only in edit); PUT | update.feature `@S02 @p0` | covered |
 | S02 — read-only detail view | slices S02 entry | view modal | view.feature `@S02 @p1` | covered |
-| S03 delete without dependents | slices S03 | ConfirmDeleteModal → DELETE | delete.feature `@S03 @p0` | covered |
+| S03 delete without dependents | slices S03 | row Delete → ConfirmDeleteModal → DELETE | delete.feature `@S03 @p0` | covered |
 | S04 delete blocked by dependents | slices S04 | FK `SRTR_SCTY_FK` → `ExamUpgradeService` translates to a clean 400 "…cannot be deleted." (row survives) | delete.feature `@S04 @p1` | covered (Divergence #1 FIXED — was a generic 500) |
 | S05 filter list by class code | slices S05 | list Select + Refresh | — | deferred (@p2 list filter; Coverage gap #1) |
 | S06 required — Type | slices S06 | `validateForm`: "Type is required." | create.feature `@S06` outline | covered |
@@ -38,3 +38,11 @@ ConfirmDeleteModal.
 ## Role / permission coverage
 - Automated: none (mock auth = single `SCS_SYS_ADMIN`).
 - Blocked: S12 unauthorized access. Logged in Coverage gaps.
+
+## Row actions (2026-12-03)
+
+Delete moved out of the record dialog onto the list row (nr-cbr's monitoring items table): each row's
+Actions column has a ghost **Edit** (opens the dialog straight into the edit form) and a danger-ghost
+**Delete** (opens the shared ConfirmDeleteModal). The dialog's view now offers Edit only. The scenarios
+in `update.feature` and `delete.feature` now use the row's actions (`I open the exam upgrade edit form from its row`, `I delete the exam upgrade from its row and confirm`); every outcome assertion is unchanged.
+S04's refused delete is reported in an error banner on the list (`listMessage`), as no dialog is open.

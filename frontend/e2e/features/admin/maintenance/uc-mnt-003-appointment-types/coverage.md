@@ -14,8 +14,8 @@ by code). Single route: list + Carbon Modal (create/edit/view) + confirm-delete 
 | S01 view list + read-only detail | slices S01 | `openView` → view modal (read-only fields) | view.feature `@S01 @p1` | covered |
 | S02 create happy path | slices S02 | `onSave` create → forwards to view; POST `/appointment-types` | create.feature `@S02 @p0` | covered |
 | S02 — forwards to view after save | re-grounded (aligned) | `setModalMode('view')` in `onSave` | create.feature `@S02` (view shown) | covered |
-| S03 edit existing | slices S03 | `onSave` update (PK disabled in edit); PUT `/appointment-types/{code}` | update.feature `@S03 @p0` | covered |
-| S04 delete without dependents | slices S04 | confirm-delete → DELETE; row removed | delete.feature `@S04 @p0` | covered |
+| S03 edit existing | slices S03 | row Edit → edit form; `onSave` update (PK disabled in edit); PUT `/appointment-types/{code}` | update.feature `@S03 @p0` | covered |
+| S04 delete without dependents | slices S04 | row Delete → confirm-delete → DELETE; row removed | delete.feature `@S04 @p0` | covered |
 | S05 required missing — Code (ERR-001) | slices S05 | `validateForm`: "Code is required." | create.feature `@S05` outline | covered |
 | S05 required missing — Description (ERR-003) | slices S05 | "Description is required." | create.feature `@S05` outline | covered |
 | S05 required missing — Acting (ERR-005) | slices S05 | "Acting indicator is required." | create.feature `@S05` outline | covered |
@@ -40,3 +40,11 @@ by code). Single route: list + Carbon Modal (create/edit/view) + confirm-delete 
 - Automated: none (mock auth grants only `SCS_SYS_ADMIN`).
 - Blocked: S11 unauthorized-access and the create/delete button-hiding (STA-001/002) — single-role mock
   auth cannot reach a non-admin session. Logged in Coverage gaps.
+
+## Row actions (2026-12-03)
+
+Delete moved out of the record dialog onto the list row (nr-cbr's monitoring items table): each row's
+Actions column has a ghost **Edit** (opens the dialog straight into the edit form) and a danger-ghost
+**Delete** (opens the shared ConfirmDeleteModal). The dialog's view now offers Edit only. The scenarios
+in `update.feature` and `delete.feature` now use the row's actions (`I open the appointment type edit form from its row`, `I delete the appointment type from its row and confirm`); every outcome assertion is unchanged.
+S09's refused delete is reported in an error banner on the list (`listMessage`), as no dialog is open.

@@ -2,13 +2,15 @@ import { type Locator, type Page, expect } from '@playwright/test';
 
 import { CHECK_SCALE_VIEW_FIELD_IDS } from './checkScaleDetailShared';
 import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
+import { previousCrumb } from '../common/breadcrumb';
 
 /**
  * Page Object for the DETAIL Check Scale — View screen (route: /check-scales/view/{id}).
  *
  * The screen renders `CheckScaleForm mode="view"` (all fields read-only) + a Check Scale Summary table
  * (Original / Check / Difference / Variance %) + the Species Product Grade Summary, each a card, with the
- * page actions beside the title (Back, Create Letter, Add Check Scale, Delete) and the record's Edit in the
+ * page actions beside the title (Create Letter, Add Check Scale, then Delete last; no Back — the breadcrumb
+ * is the way back, as nr-cbr) and the record's Edit in the
  * details card's header ("Edit Check Scale Details", nr-cbr's edit in place — see CheckScaleEditPage).
  * Edit and Delete are DISABLED for a legacy (LGCS) record.
  *
@@ -19,7 +21,10 @@ export class CheckScaleViewPage {
   readonly page: Page;
   readonly heading: Locator;
   readonly checkScaleIdText: Locator;
+  /** A Back button, if one were rendered — record pages have none (asserted absent). */
   readonly backButton: Locator;
+  /** The breadcrumb crumb for the page the user came from: the way back. */
+  readonly previousCrumb: Locator;
   readonly editButton: Locator;
   readonly createLetterButton: Locator;
   readonly addCheckScaleButton: Locator;
@@ -47,6 +52,7 @@ export class CheckScaleViewPage {
     // list-tab button and "Delete" can't collide with the confirm dialog's own Delete.
     const actions = page.locator('.page-title-actions');
     this.backButton = actions.getByRole('button', { name: 'Back', exact: true });
+    this.previousCrumb = previousCrumb(page);
     // The record's Edit is the details card's own, in its header (nr-cbr's edit in place).
     this.editButton = page
       .getByTestId('check-scale-details')
@@ -63,7 +69,7 @@ export class CheckScaleViewPage {
     this.errorMessage = page.getByText('Could not retrieve check scale data.');
     // Delete confirmation is nr-cbr's confirm dialog ("Delete Check Scale"): the legacy window.confirm's
     // sentence, then "Cancel" (tertiary) / "Delete" (danger). Scoped to the dialog so its buttons never
-    // collide with the action-row Delete/Back. The dialog is mounted only while open, so
+    // collide with the action-row Delete. The dialog is mounted only while open, so
     // toBeVisible()/toBeHidden() reflect the open state.
     this.deleteModal = page
       .locator('.cds--modal')

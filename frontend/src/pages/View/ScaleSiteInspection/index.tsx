@@ -1,4 +1,4 @@
-import { Edit } from "@carbon/icons-react";
+import { Edit, Report, TrashCan } from "@carbon/icons-react";
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -19,7 +19,6 @@ import { extractApiError } from "@/utils/extractApiError";
 import ScaleSiteInspectionEditForm from "./ScaleSiteInspectionEditForm";
 
 import "./index.scss";
-import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 type DisplayFieldValue = string | number | null;
 
@@ -45,8 +44,6 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
     inspectionId: string;
   }>();
   const navigate = useNavigate();
-  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
-  const trailNavigate = useTrailNavigate();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -184,15 +181,13 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
         ]}
       >
         <div className="page-title-actions">
-          <Button
-            kind="secondary"
-            onClick={() => trailNavigate(returnToScaleSitePath)}
-          >
-            Back
-          </Button>
+          {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
+              No Back button — the breadcrumb is the way back. */}
           <PermissionGate permission={PERMISSIONS.REPORT_READ}>
-            <Button
+            <CarbonButton
               kind="tertiary"
+              size="md"
+              renderIcon={Report}
               onClick={() =>
                 navigate(
                   `/reports/scale-site-compliance/${encodeURIComponent(String(numericInspectionId))}`,
@@ -200,12 +195,17 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
               }
             >
               Send / View Report
-            </Button>
+            </CarbonButton>
           </PermissionGate>
           <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_DELETE}>
-            <Button kind="danger" onClick={() => setDeleteConfirmOpen(true)}>
+            <CarbonButton
+              kind="danger--tertiary"
+              size="md"
+              renderIcon={TrashCan}
+              onClick={() => setDeleteConfirmOpen(true)}
+            >
               Delete
-            </Button>
+            </CarbonButton>
           </PermissionGate>
         </div>
       </PageTitle>

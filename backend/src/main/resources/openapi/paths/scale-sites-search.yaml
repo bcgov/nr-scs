@@ -3,13 +3,15 @@ get:
     - ScaleSite
   summary: Search for scale sites
   description: |
-    Search for scale site records in the SCS system using the same legacy package as the original
-    Scale Sites query page.
-    Based on `scs_scale_site_search_vw_pkg.search_recs`.
+    Search for scale sites, one page at a time, ordered in the database (nr-cbr's search pattern,
+    as the scaler search). Read through JPA from `SCS_SCALE_SITE_SEARCH_VW`; the matching is legacy
+    `scs_scale_site_search_vw_pkg.search_recs`'s, which this replaces.
 
     Notes:
-    * Text fields support partial matching using the legacy package's existing behavior.
-    * `methodTypes` are mapped to the legacy `ws`, `ps`, `sf`, and `cb` flags.
+    * Site #, site name, owner client # and location: SQL LIKE, so `%` / `_` wildcards work and a
+      plain value is an exact match. Site # and name are upper-cased.
+    * `orgUnitNo` is an exact match on the site's district.
+    * `methodTypes`: the site has every type asked for (the legacy `ws` / `ps` / `sf` / `cb` flags).
     * Multiple criteria are combined with AND logic.
   operationId: searchScaleSites
   parameters:
@@ -75,38 +77,50 @@ get:
           type: string
           enum: [W, P, S, C]
 
-    - name: primarySort
+    - name: pageNumber
       in: query
-      description: |
-        Primary sort field:
-        * `1` - Scale Site #
-        * `11` - Region
-        * `10` - District
-        * `3` - Site Type
-        * `8` - Scale Site Name
-        * `7` - Site Owner
+      description: Zero-based page number.
       required: false
       schema:
         type: integer
-        enum: [1, 11, 10, 3, 8, 7]
-        default: 1
-
-    - name: secondarySort
-      in: query
-      description: |
-        Secondary sort field:
-        * `0` - No secondary sort
-        * `1` - Scale Site #
-        * `11` - Region
-        * `10` - District
-        * `3` - Site Type
-        * `8` - Scale Site Name
-        * `7` - Site Owner
-      required: false
-      schema:
-        type: integer
-        enum: [0, 1, 11, 10, 3, 8, 7]
+        format: int32
+        minimum: 0
         default: 0
+
+    - name: pageSize
+      in: query
+      description: Rows per page (bounded to 200).
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+
+    - name: sortBy
+      in: query
+      description: >-
+        Columns to order by, most significant first. Repeat the parameter for more than one. With
+        none, results are ordered by scale site #, as the legacy default.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/ScaleSiteSortColumn'
+
+    - name: sortDirection
+      in: query
+      description: Direction for each `sortBy` column, by position. A missing direction is ASC.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/SortDirection'
 
   responses:
     '200':
@@ -114,17 +128,20 @@ get:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '../root.yaml#/components/schemas/ScaleSiteSearchResult'
+            $ref: '../root.yaml#/components/schemas/ScaleSiteSearchPage'
           example:
-            - scaleSiteIdNmbr: "SITE001"
-              siteName: "MAIN YARD"
-              region: "South Coast Natural Resource Region"
-              district: "South Island District"
-              methodTypeCodeName: "Weight Scale"
-              ownerClientNumber: "12345678"
-              ownerClientLocnCode: "00"
+            content:
+              - scaleSiteIdNmbr: "SITE001"
+                siteName: "MAIN YARD"
+                region: "South Coast Natural Resource Region"
+                district: "South Island District"
+                methodTypeCodeName: "Weight Scale"
+                ownerClientNumber: "12345678"
+                ownerClientLocnCode: "00"
+            totalElements: 1
+            totalPages: 1
+            pageNumber: 0
+            pageSize: 20
 
     '400':
       description: Bad request
@@ -134,7 +151,7 @@ get:
             $ref: '../root.yaml#/components/schemas/Error'
           example:
             code: "BAD_REQUEST"
-            message: "Invalid primarySort value"
+            message: "Invalid sortBy value"
 
     '500':
       description: Server error

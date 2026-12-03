@@ -34,6 +34,10 @@ When('I open the condition for view', async ({ conditionsPage, world }) => {
   await conditionsPage.openViewInClass(world.conditionClassCode, world.conditionId);
 });
 
-When('I open the condition edit form', async ({ conditionsPage }) => {
-  await conditionsPage.openEdit();
+// The row's Edit opens the record straight into its form — no view in between.
+When('I open the condition edit form from its row', async ({ conditionsPage, world }) => {
+  if (!world.conditionClassCode || !world.conditionId) {
+    throw new Error('[step] no condition key in world — seed one first');
+  }
+  await conditionsPage.openEditFromRow(world.conditionClassCode, world.conditionId);
 });

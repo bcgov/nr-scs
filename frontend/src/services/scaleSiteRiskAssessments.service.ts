@@ -58,8 +58,36 @@ export type ScaleSiteRiskAssessmentSearchParams = {
   siteName?: string;
   ownerClientNumber?: string;
   ownerClientLocnCode?: string;
-  primarySort?: number;
-  secondarySort?: number;
+};
+
+/** A column the scale site risk assessment search can be ordered by (the results table's sortable headers). */
+export type ScaleSiteRiskAssessmentSortColumn =
+  | "ASSESSMENT_ID"
+  | "RATING"
+  | "RESPONSES"
+  | "LEVEL"
+  | "RANGE"
+  | "VERSION"
+  | "SITE_NUMBER"
+  | "SITE_NAME"
+  | "REG_DIST"
+  | "SITE_TYPE"
+  | "SITE_OWNER";
+
+/** One page of scale site risk assessments, and the total across all pages. `pageNumber` is zero-based. */
+export interface ScaleSiteRiskAssessmentSearchPage {
+  content: ScaleSiteRiskAssessmentSearchResult[];
+  totalElements: number;
+  totalPages: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+export type ScaleSiteRiskAssessmentSearchPaging = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: ScaleSiteRiskAssessmentSortColumn[];
+  sortDirection?: ("ASC" | "DESC")[];
 };
 
 export class ScaleSiteRiskAssessmentsService {
@@ -87,14 +115,27 @@ export class ScaleSiteRiskAssessmentsService {
     return response.data;
   }
 
-  async searchScaleSiteRiskAssessments(
+  /**
+   * Calls GET /api/scale-site-risk-assessments/search — one page, paged and sorted in the database (as
+   * the scale site search). Blank criteria are dropped rather than sent as empty filters.
+   */
+  async searchScaleSiteRiskAssessmentsPage(
     params: ScaleSiteRiskAssessmentSearchParams,
+    paging: ScaleSiteRiskAssessmentSearchPaging,
     token?: string,
-  ): Promise<ScaleSiteRiskAssessmentSearchResult[]> {
-    const response = await axios.get<ScaleSiteRiskAssessmentSearchResult[]>(
+  ): Promise<ScaleSiteRiskAssessmentSearchPage> {
+    const criteria = Object.fromEntries(
+      Object.entries(params).filter(
+        ([, value]) => value !== undefined && value !== "" && !(Array.isArray(value) && value.length === 0),
+      ),
+    );
+    const response = await axios.get<ScaleSiteRiskAssessmentSearchPage>(
       `${BackendApiConfig.BASE}/scale-site-risk-assessments/search`,
       {
-        params,
+        params: { ...criteria, ...paging },
+        // methodTypes=W&methodTypes=P / sortBy=A&sortBy=B, which Spring binds to a list (axios' default
+        // is methodTypes[]=W).
+        paramsSerializer: { indexes: null },
         headers: jsonHeaders(token),
       },
     );

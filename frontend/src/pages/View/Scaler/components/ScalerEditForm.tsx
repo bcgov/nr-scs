@@ -1,9 +1,7 @@
-import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
+import { InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
-import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ScalerForm, { type ScalerFormValues } from '@/components/Form/ScalerForm';
 import { buildUpdateRequest, createEmptyScalerFormValues, toScalerFormValues, validateScalerForm } from '@/components/Form/ScalerForm/logic';
 import {
@@ -14,7 +12,6 @@ import {
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ScalerDetail } from '@/services/scalers.service';
-import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
@@ -27,22 +24,20 @@ interface Props {
  * The Summary card's edit in place (legacy updateScaler.jsp, tile P009), as nr-cbr edits a card:
  * "Edit Summary" turns the card's values into the form, Cancel / Save changes turn it back. Fetches
  * the record when opened — the cached summary can't seed the form (the appointment/exam gate and raw
- * licence type codes only exist on the detail). Delete Record still confirms in a dialog.
+ * licence type codes only exist on the detail). Delete is not part of the edit: it is the record's
+ * title-bar action (`useScalerDelete`).
  */
 const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
   const open = true;
   const onClose = onDone;
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const [values, setValues] = useState<ScalerFormValues>(createEmptyScalerFormValues);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isResetting, setIsResetting] = useState(false);
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const detailQuery = useQuery<ScalerDetail, Error>({
     queryKey: ['scaler-detail-edit', scalerLicenceNo],
@@ -67,7 +62,6 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
       setSubmitAttempted(false);
       setFormError(null);
       setFieldErrors({});
-      setDeleteError(null);
     }
   }, [open, detailQuery.data]);
 
@@ -117,33 +111,6 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
     },
   });
 
-  // Legacy ScalerDelegate.deleteScaler cascade; legacy forwards delete → .scalerCreate.
-  const deleteMutation = useMutation({
-    mutationFn: async () => {
-      const token = await userToken();
-      await API.scalers.deleteScaler(scalerLicenceNo, token);
-    },
-    onSuccess: () => {
-      setConfirmDeleteOpen(false);
-      onClose();
-      // Record is gone — drop the per-scaler caches (off-route return pattern) then navigate to Create.
-      queryClient.removeQueries({ queryKey: ['scaler-summary', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-tombstone', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-detail-edit', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-detail-audit', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-exams', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-appointments', scalerLicenceNo] });
-      queryClient.removeQueries({ queryKey: ['scaler-summary-check-scales', scalerLicenceNo] });
-      navigate('/scalers/create');
-    },
-    onError: (error: unknown) => {
-      // Dependent records block the delete (ORA-02292 → 400): keep the edit modal open and surface
-      // the legacy child-record message as a modal banner (legacy DbExceptionValidator errors.db.child).
-      setConfirmDeleteOpen(false);
-      setDeleteError(extractApiError(error, 'Could not delete scaler.'));
-    },
-  });
-
   // Legacy Reset is a DB reload (viewUpdate) — refetch, then re-seed
   const handleReset = () => {
     setSubmitAttempted(false);
@@ -172,22 +139,8 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
     updateMutation.mutate();
   };
 
-  const handleDelete = () => {
-    setDeleteError(null);
-    setConfirmDeleteOpen(true);
-  };
-
   return (
     <>
-      {deleteError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Could not delete the scaler."
-          subtitle={deleteError}
-          onCloseButtonClick={() => setDeleteError(null)}
-        />
-      ) : null}
       {detailQuery.isLoading ? (
         <SkeletonText paragraph lineCount={6} />
       ) : detailQuery.isError || !detailQuery.data ? (
@@ -206,7 +159,7 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
           fieldErrors={fieldErrors}
           formError={formError}
           submitAttempted={submitAttempted}
-          isSubmitting={updateMutation.isPending || deleteMutation.isPending}
+          isSubmitting={updateMutation.isPending}
           appointmentOptions={appointmentOptions}
           trainingOptions={trainingOptions}
           appointmentTypesError={appointmentTypesError}
@@ -215,35 +168,9 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
           onReset={handleReset}
           isResetting={isResetting}
           scalerLicenceNo={scalerLicenceNo}
-          onDelete={handleDelete}
           onCancel={onDone}
         />
       )}
-      {confirmDeleteOpen ? (
-        <Dialog
-          open
-          heading="Delete Scaler Record"
-          variant="confirm"
-          data-testid="scaler-delete-dialog"
-          onRequestClose={() => setConfirmDeleteOpen(false)}
-        >
-          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
-          <DialogActions>
-            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setConfirmDeleteOpen(false)}>
-              Cancel
-            </CarbonButton>
-            <CarbonButton
-              kind="danger"
-              size="md"
-              type="button"
-              onClick={() => deleteMutation.mutate()}
-              disabled={deleteMutation.isPending}
-            >
-              Delete
-            </CarbonButton>
-          </DialogActions>
-        </Dialog>
-      ) : null}
     </>
   );
 };

@@ -1,8 +1,9 @@
 # Re-grounded from UC-QRY-005 S01 (Search by Timber Mark — Results Returned). The legacy two-screen flow
 # .markSiteDesignationSearch (P066) → .markSiteDesignationSearchResults (P067) with a "Back" button
 # collapses to the new app's SINGLE page /mark-site-designations (pages/Queries/MarkSiteDesignations):
-# form + results together, no Back button. Read path: searchMarkSiteDesignationsByTimberMark →
-# GET /api/mark-site-designations/search?timberMark=. The result columns match the legacy set (MSD #,
+# form + results together, no Back button. Read path: searchMarkSiteDesignationsPage →
+# GET /api/mark-site-designations/search?timberMark= (paged and sorted on the server since 2026-12-03; the
+# header sort is sort.feature). The result columns match the legacy set (MSD #,
 # Timber Mark, Effective Date, Expiry Date, Designated District); the MSD # is a link to the MSD view;
 # a "Create MSD" button renders after a search. Because the search is entirely `?timberMark=` URL-driven,
 # arriving via a link (the Scale Site MSD tab's `?timberMark=` link) auto-searches — the same path the form

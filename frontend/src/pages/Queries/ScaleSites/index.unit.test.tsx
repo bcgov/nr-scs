@@ -5,11 +5,18 @@ vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearAllPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesScaleSites from './index';
 
+/** A page of results, as GET /scale-sites/search returns it. */
+const pageOf = (content: unknown[], totalElements = content.length) =>
+  ({ content, totalElements, totalPages: 1, pageNumber: 0, pageSize: 20 }) as never;
+
 beforeEach(() => {
   resetApiMock();
+  // The page keeps its last search in module-level state; start each test without one.
+  clearAllPersistentState();
 });
 
 const renderPage = () => renderWithProviders(<QueriesScaleSites />);
@@ -39,11 +46,19 @@ describe('Queries — Scale Sites', () => {
     expect(controlById(container, 'inspectionId')).toBeInTheDocument();
   });
 
-  it('renders the sort order controls', () => {
+  it('has no primary / secondary sort selects (the results sort by their headers)', () => {
     const { container } = renderPage();
 
-    expect(controlById(container, 'primary-sort')).toBeInTheDocument();
-    expect(controlById(container, 'secondary-sort')).toBeInTheDocument();
+    expect(container.querySelector('#primary-sort')).toBeNull();
+    expect(container.querySelector('#secondary-sort')).toBeNull();
+  });
+
+  it('lays the site owner out in one grid column, as the other criteria', () => {
+    const { container } = renderPage();
+
+    const owner = container.querySelector('.scale-site-search__client-loc');
+    expect(owner).not.toBeNull();
+    expect(owner).not.toHaveClass('criteria-grid__wide');
   });
 
   it('renders the scaling method type multi-select', () => {
@@ -93,19 +108,19 @@ describe('Queries — Scale Sites — searching', () => {
   const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
 
   it('runs the search with the criteria that were entered', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS-1' } });
     submit(container);
 
-    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
-    const [params] = apiMock.scaleSites.searchScaleSites.mock.calls[0];
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSitesPage).toHaveBeenCalled());
+    const [params] = apiMock.scaleSites.searchScaleSitesPage.mock.calls[0];
     expect(JSON.stringify(params)).toContain('SS-1');
   });
 
   it('shows the rows the search returns', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([{ scaleSiteIdNmbr: 'SS-1', siteName: 'North Yard', region: 'Coast', district: 'DCK' }]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([{ scaleSiteIdNmbr: 'SS-1', siteName: 'North Yard', region: 'Coast', district: 'DCK' }]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS-1' } });
@@ -115,18 +130,18 @@ describe('Queries — Scale Sites — searching', () => {
   });
 
   it('shows an empty result without crashing', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'NOPE' } });
     submit(container);
 
-    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSitesPage).toHaveBeenCalled());
     expect(screen.queryByText('North Yard')).not.toBeInTheDocument();
   });
 
   it('reports a failed search', async () => {
-    apiMock.scaleSites.searchScaleSites.mockRejectedValue(new Error('Search unavailable.'));
+    apiMock.scaleSites.searchScaleSitesPage.mockRejectedValue(new Error('Search unavailable.'));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS-1' } });
@@ -137,6 +152,73 @@ describe('Queries — Scale Sites — searching', () => {
 
 });
 
+describe('Queries — Scale Sites — results, paging and header sort', () => {
+  const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
+  const rows = [
+    { scaleSiteIdNmbr: 'SS-1', siteName: 'North Yard' },
+    { scaleSiteIdNmbr: 'SS-2', siteName: 'South Yard' },
+  ];
+  const lastPaging = () => apiMock.scaleSites.searchScaleSitesPage.mock.lastCall?.[1];
+
+  it('titles the results with the database total, and asks for the first page in site # order', async () => {
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf(rows, 327));
+    const { container } = renderPage();
+    submit(container);
+
+    const results = await screen.findByTestId('scale-site-search-results');
+    expect(results.querySelector('.cds--data-table-header__title')).toHaveTextContent('Scale Sites — 327 matches');
+    const sites = [...container.querySelectorAll('.scale-site-search__cell-SITE_NUMBER')].map((c) => c.textContent);
+    expect(sites).toEqual(['SS-1', 'SS-2']);
+    // No sortBy: the backend orders by site # by default.
+    expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20 });
+  });
+
+  it('sorts by clicked headers in combination, in the database', async () => {
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf(rows));
+    const { container } = renderPage();
+    submit(container);
+    const header = async (column: string) => screen.findByTestId(`scale-site-search-sort-${column}`);
+
+    // Region ascending, then Site Owner added after it, then flipped to descending.
+    fireEvent.click(await header('REGION'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20, sortBy: ['REGION'], sortDirection: ['ASC'] }),
+    );
+    fireEvent.click(await header('SITE_OWNER'));
+    fireEvent.click(await header('SITE_OWNER'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({
+        pageNumber: 0,
+        pageSize: 20,
+        sortBy: ['REGION', 'SITE_OWNER'],
+        sortDirection: ['ASC', 'DESC'],
+      }),
+    );
+
+    // Clear sort returns to the default order (site #).
+    fireEvent.click(await screen.findByTestId('scale-site-search-clear-sort'));
+    await waitFor(() => expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20 }));
+  });
+
+  it('offers a sortable header for every column', async () => {
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf(rows));
+    const { container } = renderPage();
+    submit(container);
+
+    for (const column of ['SITE_NUMBER', 'SITE_NAME', 'REGION', 'DISTRICT', 'SITE_TYPE', 'SITE_OWNER']) {
+      expect(await screen.findByTestId(`scale-site-search-sort-${column}`)).toBeInTheDocument();
+    }
+  });
+
+  it('shows "No scale sites found." when nothing matches', async () => {
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
+    const { container } = renderPage();
+    submit(container);
+
+    expect(await screen.findByText('No scale sites found.')).toBeInTheDocument();
+  });
+});
+
 describe('Queries — Scale Sites — search by inspection #', () => {
   // The Inspection # is a field of the form: filled in, Search looks the inspection up.
   const toInspectionMode = async (container: HTMLElement) => {
@@ -145,14 +227,14 @@ describe('Queries — Scale Sites — search by inspection #', () => {
   const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
 
   it('runs the parameter search when the inspection # is blank', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     await toInspectionMode(container);
     fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '' } });
     submit(container);
 
-    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSitesPage).toHaveBeenCalled());
     expect(apiMock.scaleSiteInspections.searchScaleSiteInspection).not.toHaveBeenCalled();
   });
 
@@ -210,7 +292,7 @@ describe('Queries — Scale Sites — switching modes and inspection results', (
 
   it('switches back to the parameter search once the inspection # is emptied', async () => {
     apiMock.scaleSiteInspections.searchScaleSiteInspection.mockRejectedValue(new Error('Inspection lookup down.'));
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
@@ -221,6 +303,6 @@ describe('Queries — Scale Sites — switching modes and inspection results', (
     fireEvent.change(controlById(container, 'inspectionId'), { target: { value: '' } });
     submit(container);
 
-    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSitesPage).toHaveBeenCalled());
   });
 });

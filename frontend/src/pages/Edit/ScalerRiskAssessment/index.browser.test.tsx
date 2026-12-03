@@ -37,10 +37,26 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
-// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`),
+// and its breadcrumbs as links, which are the way back (there is no Back button).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+  default: ({
+    title,
+    breadCrumbs,
+    children,
+  }: {
+    title: string;
+    breadCrumbs?: { name: string; path?: string }[];
+    children?: import('react').ReactNode;
+  }) => (
     <div>
+      {breadCrumbs?.map((crumb) =>
+        crumb.path ? (
+          <a key={crumb.name} href={crumb.path}>
+            {crumb.name}
+          </a>
+        ) : null,
+      )}
       {title}
       {children}
     </div>
@@ -422,13 +438,14 @@ describe('ScalerRiskAssessmentEditPage', () => {
       expect(queryClient.getQueryData(ratingsKey)).toBeUndefined();
     });
   });
-  it('back button navigates to the record risk rating tab', async () => {
+  it('has no Back button in view mode: the breadcrumb leads back', async () => {
     renderPage();
 
-    // Wait for the assessment (and its owning record) to load, so Back has the record id.
     await screen.findByDisplayValue('LIC123');
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-
-    expect(mockNavigate).toHaveBeenCalledWith('/scalers/view/LIC123?tab=risk-rating');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Scaler Risk Assessments' }).getAttribute('href')).toBe(
+      '/scaler-risk-assessments',
+    );
   });
+
 });

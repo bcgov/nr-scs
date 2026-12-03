@@ -1,41 +1,36 @@
-import PermissionLink from '@/components/core/PermissionLink';
-import PermissionGate from '@/components/PermissionGate';
-import { PERMISSIONS } from '@/context/auth/permissions';
-import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import { Search as SearchIcon } from '@carbon/icons-react';
-import {
-    Column,
-    Form,
-    Grid,
-    InlineNotification,
-    TextInput
-} from '@carbon/react';
-import { useMutation } from '@tanstack/react-query';
+import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
-import TableResource from '@/components/Form/TableResource';
-import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import ClientLocSearch from '@/components/core/ClientLocSearch';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
-import SortOptions from '@/components/core/SortOptions';
+import PermissionLink from '@/components/core/PermissionLink';
+import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
+import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
+import PermissionGate from '@/components/PermissionGate';
+import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import { usePermissions } from '@/context/auth/usePermissions';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
-import type { ScaleSiteSearchParams, ScaleSiteSearchResult } from '@/services/scaleSites.service';
-
+import type {
+  ScaleSiteSearchParams,
+  ScaleSiteSearchResult,
+  ScaleSiteSortColumn,
+} from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
+import { sortParams, type SortOrder } from '@/utils/headerSort';
 import { trimToUndefined } from '@/utils/queryUtils';
 
 import './index.scss';
 
-import { toPagedResponse } from '@/utils/toPagedResponse';
 type SearchMode = 'parameters' | 'inspection';
 
 type ScaleSiteSearchForm = {
@@ -45,11 +40,8 @@ type ScaleSiteSearchForm = {
   ownerClientNumber: string;
   ownerClientLocnCode: string;
   inspectionId: string;
-  primarySort: number;
-  secondarySort: number;
 };
 
-type ScaleSiteRow = ScaleSiteSearchResult & { id: string; ownerClientDisplay: string };
 type MethodTypeOption = { code: string; description: string };
 
 const DEFAULT_FORM: ScaleSiteSearchForm = {
@@ -59,46 +51,50 @@ const DEFAULT_FORM: ScaleSiteSearchForm = {
   ownerClientNumber: '',
   ownerClientLocnCode: '',
   inspectionId: '',
-  primarySort: 1,
-  secondarySort: 0,
 };
 
-const TABLE_HEADERS: TableHeaderType<ScaleSiteRow>[] = [
-  { key: 'scaleSiteIdNmbr', header: 'Scale Site #', selected: true },
-  { key: 'siteName', header: 'Scale Site Name', selected: true },
-  { key: 'region', header: 'Region', selected: true },
-  { key: 'district', header: 'District', selected: true },
-  { key: 'methodTypeCodeName', header: 'Site Type', selected: true },
-  { key: 'ownerClientDisplay', header: 'Site Owner (Client / Loc)', selected: true },
-];
+/** Page sizes, as nr-cbr's search tables (and Scaler Search). */
+const PAGE_SIZES = [20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
 
-const SORT_OPTIONS = [
-  { label: 'Scale Site #', value: '1' },
-  { label: 'Region', value: '11' },
-  { label: 'District', value: '10' },
-  { label: 'Site Type', value: '3' },
-  { label: 'Scale Site Name', value: '8' },
-  { label: 'Site Owner', value: '7' },
-];
-
-const EMPTY_RESPONSE: PageableResponse<ScaleSiteRow> = {
-  content: [],
-  page: { size: 10, number: 0, totalElements: 0, totalPages: 1 },
-};
-
-const toOwnerClientDisplay = (ownerClientNumber?: string | null, ownerClientLocnCode?: string | null): string => {
+const toOwnerClientDisplay = (
+  ownerClientNumber?: string | null,
+  ownerClientLocnCode?: string | null,
+): string => {
   if (!ownerClientNumber && !ownerClientLocnCode) {
     return '';
   }
   return `${ownerClientNumber ?? ''}/${ownerClientLocnCode ?? ''}`;
 };
 
-type ScaleSitesSearchPageProps = {
-  modalMode?: boolean;
-  onScaleSiteSelect?: (site: ScaleSiteSearchResult) => void;
+const renderScaleSiteLink = (site: ScaleSiteSearchResult) => {
+  const display = String(site.scaleSiteIdNmbr ?? '');
+  return (
+    <PermissionLink
+      permission={PERMISSIONS.SCALE_SITE_READ}
+      to={`/scale-sites/view/${encodeURIComponent(display)}`}
+      title="Scale Site Record"
+    >
+      {display}
+    </PermissionLink>
+  );
 };
 
-const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, onScaleSiteSelect }) => {
+/** The results' columns, each sorted in the database by its `ScaleSiteSortColumn`. */
+const COLUMNS: SearchResultsColumn<ScaleSiteSearchResult, ScaleSiteSortColumn>[] = [
+  { column: 'SITE_NUMBER', label: 'Scale Site #', value: renderScaleSiteLink },
+  { column: 'SITE_NAME', label: 'Scale Site Name', value: (s) => s.siteName },
+  { column: 'REGION', label: 'Region', value: (s) => s.region },
+  { column: 'DISTRICT', label: 'District', value: (s) => s.district },
+  { column: 'SITE_TYPE', label: 'Site Type', value: (s) => s.methodTypeCodeName },
+  {
+    column: 'SITE_OWNER',
+    label: 'Site Owner (Client / Loc)',
+    value: (s) => toOwnerClientDisplay(s.ownerClientNumber, s.ownerClientLocnCode),
+  },
+];
+
+const ScaleSitesSearchPage: React.FC = () => {
   const { userToken, user } = useAuth();
   const navigate = useNavigate();
 
@@ -106,38 +102,62 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
   const restrictedClient = user?.clientNumbers?.[0];
   const isMultiClient = isClientRestricted && (user?.clientNumbers?.length ?? 0) > 1;
 
-  // Persist list state across navigation only for the standalone route, never for the modal picker.
-  const isModal = Boolean(modalMode);
-  const persist = !isModal;
-
   // Which search ran last — the inspection # lookup or the parameter search — so the error banner
   // shows that one's failure. Set by Search: a filled-in Inspection # runs the lookup (as Scaler
   // Search's Check Scale #). Intentionally NOT persisted: the inspection path navigates away rather
   // than producing list results.
   const [searchMode, setSearchMode] = useState<SearchMode>('parameters');
   const { can } = usePermissions();
-  // The Inspection # box is the page's only (not the picker dialog's), and only for a role that can
-  // open the inspection it jumps to.
-  const canSearchInspection = !isModal && can(PERMISSIONS.SCALE_SITE_INSPECTION_QUERY);
-  const [formData, setFormData] = usePersistentState<ScaleSiteSearchForm>('scaleSiteQuery.formData', DEFAULT_FORM, persist);
+  // The Inspection # box is only for a role that can open the inspection it jumps to.
+  const canSearchInspection = can(PERMISSIONS.SCALE_SITE_INSPECTION_QUERY);
+  const [formData, setFormData] = usePersistentState<ScaleSiteSearchForm>(
+    'scaleSiteQuery.formData',
+    DEFAULT_FORM,
+  );
   const [selectedMethodOptions, setSelectedMethodOptions] = usePersistentState<MethodTypeOption[]>(
     'scaleSiteQuery.selectedMethodOptions',
     [],
-    persist,
   );
-  const [hasSearched, setHasSearched] = usePersistentState('scaleSiteQuery.hasSearched', false, persist);
-  // Cache the submitted search params (not the result rows) so returning to the page re-fetches
-  // fresh data — any create/edit/delete done elsewhere is reflected instead of a stale cached list.
-  const [lastSearchParams, setLastSearchParams] = usePersistentState<ScaleSiteSearchParams | undefined>(
+
+  // The criteria the current results belong to — a snapshot taken when Search was pressed, so editing
+  // a field after a search neither runs a query per keystroke nor changes what the visible results
+  // claim to be. `undefined` means no search has been run, which keeps the table off the screen.
+  // Persisted (not the rows), so returning to the page re-fetches fresh data.
+  const [submitted, setSubmitted] = usePersistentState<ScaleSiteSearchParams | undefined>(
     'scaleSiteQuery.lastSearchParams',
     undefined,
-    persist,
   );
-  // Result rows are ephemeral: re-fetched on mount from the cached params, never persisted.
-  const [lastData, setLastData] = useState<ScaleSiteSearchResult[] | undefined>(undefined);
-  const [page, setPage] = usePersistentState('scaleSiteQuery.page', 0, persist);
-  const [pageSize, setPageSize] = usePersistentState('scaleSiteQuery.pageSize', 10, persist);
+  const hasSearched = submitted !== undefined;
+
+  const [page, setPage] = usePersistentState('scaleSiteQuery.page', 0);
+  const [storedPageSize, setPageSize] = usePersistentState('scaleSiteQuery.pageSize', DEFAULT_PAGE_SIZE);
+  // A size saved before the choices changed (10 or 25) falls back to the default.
+  const pageSize = PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
+  // The headers the results are sorted by, most significant first (nr-cbr's multi-column header
+  // sort, done in the database). Kept across new searches; cleared by Clear.
+  const [sort, setSort] = usePersistentState<SortOrder<ScaleSiteSortColumn>>('scaleSiteQuery.sortOrder', []);
+  // Bumped by Search, so pressing it again with the same criteria re-runs the query.
+  const [searchRun, setSearchRun] = useState(0);
   const [clientError, setClientError] = useState<string | null>(null);
+
+  // One page at a time, paged, sorted and counted in the database (as Scaler Search): any change of
+  // criteria, page, page size or sort is a different query.
+  const query = useQuery({
+    queryKey: ['scaleSiteSearch', submitted, page, pageSize, sort, searchRun],
+    queryFn: async () => {
+      const token = await userToken();
+      return API.scaleSites.searchScaleSitesPage(
+        submitted ?? {},
+        { pageNumber: page, pageSize, ...sortParams(sort) },
+        token,
+      );
+    },
+    enabled: hasSearched,
+    retry: false,
+  });
+  // A failed search is cleared from view by its banner's close button, until the next search.
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const searchFailed = query.isError && !errorDismissed;
 
   const loadMethodTypes = useCallback(async () => {
     const token = await userToken();
@@ -151,26 +171,11 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
 
   const methodTypeOptions = useMemo(() => {
     return (scaleMethodTypes ?? [])
-      .filter((m): m is Required<Pick<ScaleMethodTypeLov, 'code' | 'description'>> => Boolean(m.code && m.description))
+      .filter((m): m is Required<Pick<ScaleMethodTypeLov, 'code' | 'description'>> =>
+        Boolean(m.code && m.description),
+      )
       .map((m) => ({ code: String(m.code).trim(), description: String(m.description).trim() }));
   }, [scaleMethodTypes]);
-
-  const mutation = useMutation({
-    mutationFn: async (params: ScaleSiteSearchParams) => {
-      const token = await userToken();
-      return API.scaleSites.searchScaleSites(params, token);
-    },
-    onSuccess: (data) => setLastData(data),
-  });
-
-  // On return to the page (remount), re-run the last parameter search so the list reflects any
-  // changes made elsewhere. Mount-only: a fresh page with no prior search leaves this inert.
-  useEffect(() => {
-    if (hasSearched && lastSearchParams) {
-      mutation.mutate(lastSearchParams);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Seed + lock the owner-client filter to a restricted user's own client (the server enforces this too).
   useEffect(() => {
@@ -193,38 +198,38 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
         setClientError('Inspection search did not return a scale site number.');
         return;
       }
-      navigate(`/scale-sites/${encodeURIComponent(data.scaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(data.inspectionId))}`);
+      navigate(
+        `/scale-sites/${encodeURIComponent(data.scaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(data.inspectionId))}`,
+      );
     },
   });
 
-  const isBusy = mutation.isPending || inspectionMutation.isPending;
-
-  const results: PageableResponse<ScaleSiteRow> = useMemo(() => {
-    const data = lastData;
-    if (!data) {
-      return hasSearched ? EMPTY_RESPONSE : ({} as PageableResponse<ScaleSiteRow>);
-    }
-
-    const mapped: ScaleSiteRow[] = data.map((row, idx) => ({
-      ...row,
-      id: row.scaleSiteIdNmbr ?? `${row.siteName ?? 'scale-site'}-${idx}`,
-      ownerClientDisplay: toOwnerClientDisplay(row.ownerClientNumber, row.ownerClientLocnCode),
-    }));
-
-    return toPagedResponse(mapped, page, pageSize);
-  }, [hasSearched, lastData, page, pageSize]);
+  const isBusy = query.isFetching || inspectionMutation.isPending;
 
   const serverError = useMemo(() => {
     if (clientError) {
       return clientError;
     }
-    const activeIsError = searchMode === 'inspection' ? inspectionMutation.isError : mutation.isError;
-    const activeError = searchMode === 'inspection' ? inspectionMutation.error : mutation.error;
-    if (!activeIsError) {
+    const activeError =
+      searchMode === 'inspection'
+        ? inspectionMutation.isError
+          ? inspectionMutation.error
+          : null
+        : searchFailed
+          ? query.error
+          : null;
+    if (!activeError) {
       return null;
     }
     return extractApiError(activeError, 'An error occurred while searching. Please try again.');
-  }, [clientError, inspectionMutation.error, inspectionMutation.isError, mutation.error, mutation.isError, searchMode]);
+  }, [
+    clientError,
+    inspectionMutation.error,
+    inspectionMutation.isError,
+    query.error,
+    searchFailed,
+    searchMode,
+  ]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -232,6 +237,12 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
+  const handleSortChange = (next: SortOrder<ScaleSiteSortColumn>) => {
+    setSort(next);
+    // Back to the first page: page 4 in one order is a different twenty sites in another.
+    setPage(0);
+  };
 
   const doSearch = () => {
     setClientError(null);
@@ -240,7 +251,7 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     const inspectionIdValue = canSearchInspection ? trimToUndefined(formData.inspectionId) : undefined;
     if (inspectionIdValue) {
       setSearchMode('inspection');
-      mutation.reset();
+      setErrorDismissed(true);
       inspectionMutation.reset();
       const inspectionId = Number(inspectionIdValue);
       if (!Number.isInteger(inspectionId) || inspectionId <= 0) {
@@ -252,86 +263,43 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     }
     setSearchMode('parameters');
     inspectionMutation.reset();
-    setHasSearched(true);
+    setErrorDismissed(false);
     setPage(0);
+    const methodTypes = (selectedMethodOptions ?? []).map((o) => o.code).filter(Boolean);
     const params: ScaleSiteSearchParams = {
       scaleSiteIdNmbr: trimToUndefined(formData.scaleSiteIdNmbr),
       orgUnitNo: formData.orgUnitNo ? Number(formData.orgUnitNo) : undefined,
       siteName: trimToUndefined(formData.siteName),
       ownerClientNumber: trimToUndefined(formData.ownerClientNumber),
       ownerClientLocnCode: trimToUndefined(formData.ownerClientLocnCode),
-      methodTypes: (selectedMethodOptions ?? []).map((o) => o.code).filter(Boolean).length > 0 ? (selectedMethodOptions ?? []).map((o) => o.code) : undefined,
-      primarySort: formData.primarySort,
-      secondarySort: formData.secondarySort,
+      methodTypes: methodTypes.length > 0 ? methodTypes : undefined,
     };
-    setLastSearchParams(params);
-    mutation.mutate(params);
+    // The rows are ordered by the results' headers (site # when none is chosen).
+    setSubmitted(params);
+    setSearchRun((run) => run + 1);
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     doSearch();
   };
+
   const handleReset = () => {
     setSearchMode('parameters');
     setFormData(
-      isClientRestricted && restrictedClient ? { ...DEFAULT_FORM, ownerClientNumber: restrictedClient } : DEFAULT_FORM,
+      isClientRestricted && restrictedClient
+        ? { ...DEFAULT_FORM, ownerClientNumber: restrictedClient }
+        : DEFAULT_FORM,
     );
     setSelectedMethodOptions([]);
-    setHasSearched(false);
-    setLastSearchParams(undefined);
-    setLastData(undefined);
+    setSubmitted(undefined);
     setPage(0);
-    setPageSize(10);
+    setPageSize(DEFAULT_PAGE_SIZE);
+    setSort([]);
+    setErrorDismissed(false);
     setClientError(null);
-    mutation.reset();
     inspectionMutation.reset();
   };
-
-  const stopModalSelectEvent = useCallback((e: React.SyntheticEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-  }, []);
-  // In the modal picker the action buttons sit inside Carbon's scrollable modal body. When the
-  // body overflows (small screens), Carbon's Modal focus-trap `handleBlur` calls
-  // `scrollIntoView({ block: 'center' })` on whatever element receives focus. Clicking a button
-  // focuses it on mousedown, so Carbon re-centers it mid-click — moving it out from under the
-  // pointer before mouseup, so `click` never fires (the press is "eaten" and the modal scrolls).
-  // Preventing the mousedown default stops the button taking focus via pointer, so Carbon's
-  // scroll never triggers and the click lands first time. Keyboard focus (Tab) is unaffected.
-  const preventFocusScroll = useCallback((e: React.MouseEvent<HTMLButtonElement>) => { e.preventDefault(); }, []);
-  const handleModalSiteSelect = useCallback((e: React.MouseEvent<HTMLButtonElement>, site: ScaleSiteSearchResult) => {
-    stopModalSelectEvent(e);
-    onScaleSiteSelect?.(site);
-  }, [onScaleSiteSelect, stopModalSelectEvent]);
-
-  const renderScaleSiteCell = useCallback((value: unknown, row?: ScaleSiteRow) => {
-    const display = typeof value === 'string' || typeof value === 'number' ? String(value) : String(row?.scaleSiteIdNmbr ?? '');
-    if (isModal && onScaleSiteSelect && row) {
-      return (
-        <button
-          type="button"
-          onPointerDown={stopModalSelectEvent}
-          onMouseDown={stopModalSelectEvent}
-          onTouchStart={stopModalSelectEvent}
-          onClick={(e) => handleModalSiteSelect(e, row)}
-          style={{ background: 'none', border: 'none', padding: 0, margin: 0, color: 'var(--cds-text-link, #0f62fe)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}
-        >
-          {display}
-        </button>
-      );
-    }
-
-    return (
-      <PermissionLink permission={PERMISSIONS.SCALE_SITE_READ} to={`/scale-sites/view/${encodeURIComponent(display)}`} title="Scale Site Record">
-        {display}
-      </PermissionLink>
-    );
-  }, [handleModalSiteSelect, isModal, onScaleSiteSelect, stopModalSelectEvent]);
-
-  const headersWithRender: TableHeaderType<ScaleSiteRow>[] = useMemo(() => TABLE_HEADERS.map((h) => (h.key === 'scaleSiteIdNmbr' ? { ...h, renderAs: renderScaleSiteCell } : h)), [renderScaleSiteCell]);
-
-  const total = results?.page?.totalElements ?? 0;
 
   const errorBanner = serverError ? (
     <InlineNotification
@@ -339,7 +307,11 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
       lowContrast
       title="Search failed"
       subtitle={serverError}
-      onCloseButtonClick={() => mutation.reset()}
+      onCloseButtonClick={() => {
+        setErrorDismissed(true);
+        setClientError(null);
+        inspectionMutation.reset();
+      }}
       className="scale-site-search__notification"
     />
   ) : null;
@@ -355,95 +327,119 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     />
   ) : null;
 
-  const setSort = (field: 'primarySort' | 'secondarySort') => (value: string) =>
-    setFormData((prev) => ({ ...prev, [field]: Number(value) }));
-
-  // Four criteria per row, as Scaler Search and nr-cbr's Site Search.
+  // Four criteria per row, as Scaler Search and nr-cbr's Site Search. Ordering is by the results'
+  // column headers.
   const formFields = (
-    <>
-      <div className="criteria-grid">
-        <TextInput id="scaleSiteIdNmbr" name="scaleSiteIdNmbr" labelText="Scale Site #" value={formData.scaleSiteIdNmbr} onChange={handleInputChange} maxLength={8} disabled={isBusy} />
+    <div className="criteria-grid">
+      <TextInput
+        id="scaleSiteIdNmbr"
+        name="scaleSiteIdNmbr"
+        labelText="Scale Site #"
+        value={formData.scaleSiteIdNmbr}
+        onChange={handleInputChange}
+        maxLength={8}
+        disabled={isBusy}
+      />
 
-        <DistrictSelect id="orgUnitNo" value={formData.orgUnitNo} onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))} hideLabel={false} labelText="Reg / Dist" disabled={isBusy} />
+      <DistrictSelect
+        id="orgUnitNo"
+        value={formData.orgUnitNo}
+        onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
+        hideLabel={false}
+        labelText="Reg / Dist"
+        disabled={isBusy}
+      />
 
-        <TextInput id="siteName" name="siteName" labelText="Scale Site Name" value={formData.siteName} onChange={handleInputChange} maxLength={40} disabled={isBusy} />
+      <TextInput
+        id="siteName"
+        name="siteName"
+        labelText="Scale Site Name"
+        value={formData.siteName}
+        onChange={handleInputChange}
+        maxLength={40}
+        disabled={isBusy}
+      />
 
-        <div>
-          {scaleMethodTypesError ? (<InlineNotification kind="error" lowContrast hideCloseButton title="Could not load site types" subtitle={scaleMethodTypesError} className="scale-site-search__inline-notification" />) : null}
-          <ActiveMultiSelect<MethodTypeOption>
-            id="method-types"
-            items={methodTypeOptions}
-            itemToString={(item) => (item?.description ? String(item.description) : '')}
-            titleText="Site Type"
-            selectedItems={selectedMethodOptions}
-            onChange={(event) => setSelectedMethodOptions(event.selectedItems ?? [])}
-          />
-        </div>
-
-        <div className="criteria-grid__wide scale-site-search__client-loc">
-          {isClientRestricted ? (
-            // An external user only ever searches their own client (the API enforces it too); only the
-            // location is theirs to choose.
-            <ClientLocSearch
-              labelText="Site Owner (Client / Loc)"
-              client={formData.ownerClientNumber}
-              loc={formData.ownerClientLocnCode}
-              onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
-              onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
-              showSearchButton={false}
-              clientId="ownerClientNumber"
-              locId="ownerClientLocnCode"
-              clientReadOnly
-            />
-          ) : (
-            // nr-cbr's type-ahead client picker, across every location.
-            <ClientLocCombo
-              id="ownerClientNumber"
-              titleText="Site Owner (Client / Loc)"
-              clientNumber={formData.ownerClientNumber}
-              clientLocnCode={formData.ownerClientLocnCode}
-              onChange={(ownerClientNumber, ownerClientLocnCode) =>
-                setFormData((prev) => ({ ...prev, ownerClientNumber, ownerClientLocnCode }))
-              }
-            />
-          )}
-        </div>
-
-        {/* Legacy's "OR enter inspection #": a filled-in Inspection # opens that inspection directly and the
-            criteria are ignored; left blank, Search runs the criteria. Page only, and gated on the
-            permission behind the record it opens: it resolves an arbitrary inspection id and jumps
-            straight to it, so a role without inspection access would otherwise get a search that always
-            fails. (The server is scoped independently — `ScaleSiteInspectionService` guards the resolved
-            site — so this gate is the usability half, not the containment half.) */}
-        {canSearchInspection ? (
-          <TextInput
-            id="inspectionId"
-            name="inspectionId"
-            labelText="Inspection #"
-            helperText="Opens that inspection directly; the other criteria are ignored."
-            value={formData.inspectionId}
-            onChange={handleInputChange}
-            maxLength={10}
-            disabled={isBusy}
+      <div>
+        {scaleMethodTypesError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load site types"
+            subtitle={scaleMethodTypesError}
+            className="scale-site-search__inline-notification"
           />
         ) : null}
+        <ActiveMultiSelect<MethodTypeOption>
+          id="method-types"
+          items={methodTypeOptions}
+          itemToString={(item) => (item?.description ? String(item.description) : '')}
+          titleText="Site Type"
+          selectedItems={selectedMethodOptions}
+          onChange={(event) => setSelectedMethodOptions(event.selectedItems ?? [])}
+        />
       </div>
 
-      {/* The order is the search's own (sent with it), so it stays a pair of selects on a row of their own
-          rather than the results' column headers. */}
-      <div className="criteria-grid scale-site-search__sort">
-        <SortOptions layout="cells" options={SORT_OPTIONS} primarySort={String(formData.primarySort)} onPrimarySortChange={setSort('primarySort')} secondarySort={String(formData.secondarySort)} onSecondarySortChange={setSort('secondarySort')} disabled={isBusy} />
+      {/* One grid column, as the other criteria. */}
+      <div className="scale-site-search__client-loc">
+        {isClientRestricted ? (
+          // An external user only ever searches their own client (the API enforces it too); only the
+          // location is theirs to choose.
+          <ClientLocSearch
+            labelText="Site Owner (Client / Loc)"
+            client={formData.ownerClientNumber}
+            loc={formData.ownerClientLocnCode}
+            onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
+            onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
+            showSearchButton={false}
+            clientId="ownerClientNumber"
+            locId="ownerClientLocnCode"
+            clientReadOnly
+          />
+        ) : (
+          // nr-cbr's type-ahead client picker, across every location.
+          <ClientLocCombo
+            id="ownerClientNumber"
+            titleText="Site Owner (Client / Loc)"
+            clientNumber={formData.ownerClientNumber}
+            clientLocnCode={formData.ownerClientLocnCode}
+            onChange={(ownerClientNumber, ownerClientLocnCode) =>
+              setFormData((prev) => ({ ...prev, ownerClientNumber, ownerClientLocnCode }))
+            }
+          />
+        )}
       </div>
-    </>
+
+      {/* Legacy's "OR enter inspection #": a filled-in Inspection # opens that inspection directly and the
+          criteria are ignored; left blank, Search runs the criteria. Gated on the permission behind the
+          record it opens: it resolves an arbitrary inspection id and jumps straight to it, so a role
+          without inspection access would otherwise get a search that always fails. (The server is
+          scoped independently — `ScaleSiteInspectionService` guards the resolved site — so this gate is
+          the usability half, not the containment half.) */}
+      {canSearchInspection ? (
+        <TextInput
+          id="inspectionId"
+          name="inspectionId"
+          labelText="Inspection #"
+          helperText="Opens that inspection directly; the other criteria are ignored."
+          value={formData.inspectionId}
+          onChange={handleInputChange}
+          maxLength={10}
+          disabled={isBusy}
+        />
+      ) : null}
+    </div>
   );
 
   // Clear / Search on a row of their own, right-aligned (nr-cbr, Scaler Search).
   const actions = (
     <div className="criteria-actions scale-site-search__actions">
-      <Button type="button" kind="ghost" onMouseDown={preventFocusScroll} onClick={handleReset} disabled={isBusy}>Clear</Button>
+      <Button type="button" kind="ghost" onClick={handleReset} disabled={isBusy}>
+        Clear
+      </Button>
       <Button
-        type={isModal ? 'button' : 'submit'}
-        onMouseDown={preventFocusScroll}
+        type="submit"
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.preventDefault();
           doSearch();
@@ -456,42 +452,30 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
     </div>
   );
 
-  const resultsTable = (
-    <TableResource
-      title={`Scale Sites — ${total} match${total === 1 ? '' : 'es'}`}
-      headers={headersWithRender}
-      content={results}
-      loading={mutation.isPending || (hasSearched && !lastData && !mutation.isError)}
-      error={mutation.isError}
-      onPageChange={({ page, pageSize }) => {
-        setPage(page - 1);
-        setPageSize(pageSize);
+  // A failed search shows its banner, not the previous search's rows as if they answered it.
+  const resultsTable = query.isError ? null : (
+    <SearchResultsTable
+      title="Scale Sites"
+      emptyText="No scale sites found."
+      testId="scale-site-search"
+      columns={COLUMNS}
+      rows={query.data?.content ?? []}
+      rowKey={(site) => String(site.scaleSiteIdNmbr ?? '')}
+      totalItems={query.data?.totalElements ?? 0}
+      loading={query.isFetching}
+      // Carbon's Pagination is one-based.
+      page={page + 1}
+      pageSize={pageSize}
+      pageSizes={PAGE_SIZES}
+      onPageChange={({ page: nextPage, pageSize: nextPageSize }) => {
+        // A new page size starts again at page one.
+        setPage(nextPageSize !== pageSize ? 0 : nextPage - 1);
+        setPageSize(nextPageSize);
       }}
+      sort={sort}
+      onSortChange={handleSortChange}
     />
   );
-
-  // The picker dialog (choosing a scale site from another screen): no page title or breadcrumb, and
-  // results under the form once a search has been run.
-  if (isModal) {
-    return (
-      <Grid className="scale-site-search-page scale-site-search-page--modal">
-        <Column lg={16} md={8} sm={4}>
-          {multiClientNotice}
-          <div className="scale-site-search-form scs__form" role="form">
-            <h4 className="scs__form__section-title">Choose your search parameters.</h4>
-            {errorBanner}
-            {formFields}
-            {actions}
-          </div>
-        </Column>
-        {hasSearched ? (
-          <Column lg={16} md={8} sm={4} className="scale-site-search-results">
-            {resultsTable}
-          </Column>
-        ) : null}
-      </Grid>
-    );
-  }
 
   return (
     // Laid out as Scaler Search / nr-cbr's Site Search: title, criteria, then the results, which

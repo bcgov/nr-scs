@@ -1,16 +1,12 @@
-import {
-  Select,
-  SelectItem,
-  TextInput,
-} from '@carbon/react';
-import { useMutation } from '@tanstack/react-query';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Select, SelectItem, TextInput } from '@carbon/react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useCallback, useMemo, useState } from 'react';
 
-import PermissionLink from '@/components/core/PermissionLink';
-import { PERMISSIONS } from '@/context/auth/permissions';
-import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import PermissionLink from '@/components/core/PermissionLink';
+import type { SearchResultsColumn } from '@/components/core/SearchResultsTable';
+import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
@@ -19,15 +15,21 @@ import type { StaticLov } from '@/services/lov.service';
 import type {
   ScalerRiskAssessmentSearchParams,
   ScalerRiskAssessmentSearchResult,
+  ScalerRiskAssessmentSortColumn,
 } from '@/services/scalerRiskAssessments.service';
 import { extractApiError } from '@/utils/extractApiError';
+import { formatRatio } from '@/utils/formatRatio';
+import { sortParams, type SortOrder } from '@/utils/headerSort';
 import { getRiskLevelPillClass, mapStaticLovOptions, trimToUndefined } from '@/utils/queryUtils';
+
+import RiskAssessmentSearchLayout from '../riskAssessments/RiskAssessmentSearchLayout';
+import {
+  RISK_ASSESSMENT_DEFAULT_PAGE_SIZE,
+  RISK_ASSESSMENT_PAGE_SIZES,
+} from '../riskAssessments/riskAssessmentSearchPaging';
 
 import './index.scss';
 
-import { toPagedResponse } from '@/utils/toPagedResponse';
-import { formatRatio } from '@/utils/formatRatio';
-import RiskAssessmentSearchLayout from '../riskAssessments/RiskAssessmentSearchLayout';
 type ScalerRiskSearchForm = {
   riskQuestionnaireId: string;
   riskTypeCode: string;
@@ -37,23 +39,6 @@ type ScalerRiskSearchForm = {
   clientNumber: string;
   clientLocnCode: string;
   scalerLicenceTypeCode: string;
-  primarySort: number;
-  secondarySort: number;
-};
-
-type ScalerRiskRow = {
-  id: string;
-  riskQuestionnaireId: string;
-  ratingMaxRating: string;
-  responsesQuestions: string;
-  level: string;
-  range: string;
-  version: string;
-  scalerLicenceNo: string;
-  scalerClientLoc: string;
-  orgUnitName: string;
-  clientName: string;
-  raw: ScalerRiskAssessmentSearchResult;
 };
 
 const DEFAULT_FORM: ScalerRiskSearchForm = {
@@ -65,118 +50,122 @@ const DEFAULT_FORM: ScalerRiskSearchForm = {
   clientNumber: '',
   clientLocnCode: '00',
   scalerLicenceTypeCode: '',
-  primarySort: 1,
-  secondarySort: 0,
 };
 
-const SORT_OPTIONS = [
-  { label: 'Assessment ID', value: '1' },
-  { label: 'Level', value: '8' },
-  { label: 'Ver.', value: '4' },
-  { label: 'Licence #', value: '3' },
-  { label: 'Scaler (Client / Loc)', value: '16' },
-  { label: 'Reg/Dist', value: '14' },
-  { label: 'Client Name', value: '17' },
-];
-
-const TABLE_HEADERS: TableHeaderType<ScalerRiskRow>[] = [
-  {
-    key: 'riskQuestionnaireId',
-    header: 'Assessment ID',
-    selected: true,
-    renderAs: (_value, row) => {
-      const id = row?.raw?.riskQuestionnaireId;
-      const display = String(id ?? '');
-      if (!id) {
-        return <>{display}
-        </>;
-      }
-      return <PermissionLink permission={PERMISSIONS.SCALER_RISK_ASSESSMENT_READ} to={`/scaler-risk-assessments/view/${id}`}>{display}</PermissionLink>;
-    },
-  },
-  { key: 'ratingMaxRating', header: 'Rating / Max Rating', selected: true },
-  { key: 'responsesQuestions', header: 'Responses / Questions', selected: true },
-  {
-    key: 'level',
-    header: 'Level',
-    selected: true,
-    renderAs: (value, row) => {
-      const pillClass = getRiskLevelPillClass(row?.raw?.riskTypeCode);
-      const display = typeof value === 'string' ? value : String(row?.level ?? '');
-      return pillClass ? <span className={pillClass}>{display}</span> : <>{display}</>;
-    },
-  },
-  { key: 'range', header: 'Range', selected: true },
-  { key: 'version', header: 'Ver.', selected: true },
-  {
-    key: 'scalerLicenceNo',
-    header: 'Licence #',
-    selected: true,
-    renderAs: (value, row) => {
-      const licenceNo = row?.raw?.scalerLicenceNo;
-      const display = typeof value === 'string' ? value : String(licenceNo ?? '');
-      if (!licenceNo) {
-        return <>{display}
-        </>;
-      }
-      return <PermissionLink permission={PERMISSIONS.SCALER_READ} to={`/scalers/view/${encodeURIComponent(licenceNo)}`}>{display}</PermissionLink>;
-    },
-  },
-  { key: 'scalerClientLoc', header: 'Scaler (Client / Loc)', selected: true },
-  { key: 'orgUnitName', header: 'Reg / Dist', selected: true },
-  { key: 'clientName', header: 'Client Name', selected: true },
-];
-
-const EMPTY_RESPONSE: PageableResponse<ScalerRiskRow> = {
-  content: [],
-  page: {
-    size: 10,
-    number: 0,
-    totalElements: 0,
-    totalPages: 1,
-  },
+const renderAssessmentLink = (row: ScalerRiskAssessmentSearchResult) => {
+  const id = row.riskQuestionnaireId;
+  if (id == null) {
+    return '';
+  }
+  return (
+    <PermissionLink
+      permission={PERMISSIONS.SCALER_RISK_ASSESSMENT_READ}
+      to={`/scaler-risk-assessments/view/${id}`}
+    >
+      {String(id)}
+    </PermissionLink>
+  );
 };
+
+const renderLevel = (row: ScalerRiskAssessmentSearchResult) => {
+  const display = row.codeDescription ?? row.riskTypeCode ?? '';
+  const pillClass = getRiskLevelPillClass(row.riskTypeCode);
+  return pillClass ? <span className={pillClass}>{display}</span> : display;
+};
+
+const renderLicenceLink = (row: ScalerRiskAssessmentSearchResult) => {
+  const licenceNo = row.scalerLicenceNo;
+  if (!licenceNo) {
+    return '';
+  }
+  return (
+    <PermissionLink
+      permission={PERMISSIONS.SCALER_READ}
+      to={`/scalers/view/${encodeURIComponent(licenceNo)}`}
+    >
+      {licenceNo}
+    </PermissionLink>
+  );
+};
+
+/** The results' columns, each sorted in the database by its `ScalerRiskAssessmentSortColumn`. */
+const COLUMNS: SearchResultsColumn<ScalerRiskAssessmentSearchResult, ScalerRiskAssessmentSortColumn>[] = [
+  { column: 'ASSESSMENT_ID', label: 'Assessment ID', value: renderAssessmentLink },
+  {
+    column: 'RATING',
+    label: 'Rating / Max Rating',
+    value: (r) => formatRatio(r.riskRating, r.maxRiskRating),
+  },
+  { column: 'RESPONSES', label: 'Responses / Questions', value: (r) => formatRatio(r.numResp, r.questCount) },
+  { column: 'LEVEL', label: 'Level', value: renderLevel },
+  {
+    column: 'RANGE',
+    label: 'Range',
+    value: (r) =>
+      r.rangeLowValue != null && r.rangeHighValue != null ? `${r.rangeLowValue}-${r.rangeHighValue}` : '',
+  },
+  { column: 'VERSION', label: 'Ver.', value: (r) => (r.versionNo != null ? String(r.versionNo) : '') },
+  { column: 'LICENCE_NUMBER', label: 'Licence #', value: renderLicenceLink },
+  { column: 'SCALER_CLIENT', label: 'Scaler (Client / Loc)', value: (r) => r.scalerClientLoc },
+  { column: 'REG_DIST', label: 'Reg / Dist', value: (r) => r.orgUnitName },
+  { column: 'CLIENT_NAME', label: 'Client Name', value: (r) => r.clientName },
+];
 
 const ScalerRiskAssessmentsPage: React.FC = () => {
   const { userToken } = useAuth();
 
-  // Persisted across navigation so filters, sorting, and paging remain in place when the user
-  // opens an assessment and returns. Result rows are NOT persisted: we cache the submitted search
-  // params and re-fetch on return so edits/deletes made elsewhere are reflected, not a stale list.
+  // Persisted across navigation so the criteria, sort and paging remain in place when the user opens
+  // an assessment and returns.
   const [formData, setFormData] = usePersistentState<ScalerRiskSearchForm>(
     'scalerRiskQuery.formData',
     DEFAULT_FORM,
   );
-  const [hasSearched, setHasSearched] = usePersistentState('scalerRiskQuery.hasSearched', false);
-  const [lastSearchParams, setLastSearchParams] = usePersistentState<ScalerRiskAssessmentSearchParams | undefined>(
+  // The criteria the current results belong to — a snapshot taken when Search was pressed, so editing
+  // a field after a search neither runs a query per keystroke nor changes what the visible results
+  // claim to be. `undefined` means no search has been run, which keeps the table off the screen.
+  // Persisted (not the rows), so returning to the page re-fetches fresh data.
+  const [submitted, setSubmitted] = usePersistentState<ScalerRiskAssessmentSearchParams | undefined>(
     'scalerRiskQuery.lastSearchParams',
     undefined,
   );
-  // Result rows are ephemeral: re-fetched on mount from the cached params, never persisted.
-  const [lastData, setLastData] = useState<ScalerRiskAssessmentSearchResult[] | undefined>(undefined);
+  const hasSearched = submitted !== undefined;
+
   const [page, setPage] = usePersistentState('scalerRiskQuery.page', 0);
-  const [pageSize, setPageSize] = usePersistentState('scalerRiskQuery.pageSize', 10);
-  const [clientError, setClientError] = useState<string | null>(null);
+  const [storedPageSize, setPageSize] = usePersistentState(
+    'scalerRiskQuery.pageSize',
+    RISK_ASSESSMENT_DEFAULT_PAGE_SIZE,
+  );
+  // A size saved before the choices changed (10) falls back to the default.
+  const pageSize = RISK_ASSESSMENT_PAGE_SIZES.includes(storedPageSize)
+    ? storedPageSize
+    : RISK_ASSESSMENT_DEFAULT_PAGE_SIZE;
+  // The headers the results are sorted by, most significant first (nr-cbr's multi-column header
+  // sort, done in the database). Kept across new searches; cleared by Clear.
+  const [sort, setSort] = usePersistentState<SortOrder<ScalerRiskAssessmentSortColumn>>(
+    'scalerRiskQuery.sortOrder',
+    [],
+  );
+  // Bumped by Search, so pressing it again with the same criteria re-runs the query.
+  const [searchRun, setSearchRun] = useState(0);
 
-  const searchMutation = useMutation({
-    mutationFn: async (params: ScalerRiskAssessmentSearchParams) => {
+  // One page at a time, paged, sorted and counted in the database (as Scale Site Search): any change
+  // of criteria, page, page size or sort is a different query.
+  const query = useQuery({
+    queryKey: ['scalerRiskAssessmentSearch', submitted, page, pageSize, sort, searchRun],
+    queryFn: async () => {
       const token = await userToken();
-      return API.scalerRiskAssessments.searchScalerRiskAssessments(params, token);
+      return API.scalerRiskAssessments.searchScalerRiskAssessmentsPage(
+        submitted ?? {},
+        { pageNumber: page, pageSize, ...sortParams(sort) },
+        token,
+      );
     },
-    onSuccess: (data) => {
-      setClientError(null);
-      setLastData(data);
-    },
+    enabled: hasSearched,
+    retry: false,
   });
-
-  // On return to the page (remount), re-run the last search so the list reflects any changes
-  // made elsewhere. Mount-only: a fresh page with no prior search leaves this inert.
-  useEffect(() => {
-    if (hasSearched && lastSearchParams) {
-      searchMutation.mutate(lastSearchParams);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // A failed search is cleared from view by its banner's close button, until the next search.
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const searchFailed = query.isError && !errorDismissed;
 
   const loadRiskLevelLov = useCallback(async () => {
     const token = await userToken();
@@ -207,66 +196,34 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
   });
 
   const riskLevelOptions = useMemo(() => mapStaticLovOptions(riskLevelLov ?? []), [riskLevelLov]);
-  const scalerLicenceTypeOptions = useMemo(() => mapStaticLovOptions(scalerLicenceTypeLov ?? []), [scalerLicenceTypeLov]);
+  const scalerLicenceTypeOptions = useMemo(
+    () => mapStaticLovOptions(scalerLicenceTypeLov ?? []),
+    [scalerLicenceTypeLov],
+  );
 
   const isLovLoading = isLoadingRiskLevelLov || isLoadingScalerLicenceTypeLov;
   const lovError = riskLevelLovError || scalerLicenceTypeLovError;
+  const isBusy = isLovLoading || query.isFetching;
 
-  const results: PageableResponse<ScalerRiskRow> = useMemo(() => {
-    const data = lastData;
-    if (!data) {
-      return hasSearched ? EMPTY_RESPONSE : ({} as PageableResponse<ScalerRiskRow>);
-    }
-    if (!Array.isArray(data)) {
-      return EMPTY_RESPONSE;
-    }
-
-    const mapped: ScalerRiskRow[] = data.map((row, idx) => ({
-      id: String(row.riskQuestionnaireId ?? `risk-${idx}`),
-      riskQuestionnaireId: row.riskQuestionnaireId != null ? String(row.riskQuestionnaireId) : '',
-      ratingMaxRating: formatRatio(row.riskRating, row.maxRiskRating),
-      responsesQuestions: formatRatio(row.numResp, row.questCount),
-      level: row.codeDescription ?? row.riskTypeCode ?? '',
-      range:
-        row.rangeLowValue != null && row.rangeHighValue != null
-          ? `${row.rangeLowValue}-${row.rangeHighValue}`
-          : '',
-      version: row.versionNo != null ? String(row.versionNo) : '',
-      scalerLicenceNo: row.scalerLicenceNo ?? '',
-      scalerClientLoc: row.scalerClientLoc ?? '',
-      orgUnitName: row.orgUnitName ?? '',
-      clientName: row.clientName ?? '',
-      raw: row,
-    }));
-
-    return toPagedResponse(mapped, page, pageSize);
-  }, [hasSearched, lastData, page, pageSize]);
-
-  const serverError = useMemo(() => {
-    if (clientError) {
-      return clientError;
-    }
-
-    if (!searchMutation.isError) {
-      return null;
-    }
-
-    return extractApiError(searchMutation.error, 'An error occurred while searching. Please try again.');
-  }, [clientError, searchMutation.error, searchMutation.isError]);
+  const serverError = searchFailed
+    ? extractApiError(query.error, 'An error occurred while searching. Please try again.')
+    : null;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
+  const handleSortChange = (next: SortOrder<ScalerRiskAssessmentSortColumn>) => {
+    setSort(next);
+    // Back to the first page: page 4 in one order is a different twenty assessments in another.
+    setPage(0);
   };
 
   const doSearch = () => {
-    setClientError(null);
-    setHasSearched(true);
+    setErrorDismissed(false);
     setPage(0);
-
     const params: ScalerRiskAssessmentSearchParams = {
       riskQuestionnaireId: trimToUndefined(formData.riskQuestionnaireId),
       riskTypeCode: trimToUndefined(formData.riskTypeCode),
@@ -275,12 +232,10 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
       orgUnitNo: trimToUndefined(formData.orgUnitNo) ? Number(formData.orgUnitNo) : undefined,
       clientNumber: trimToUndefined(formData.clientNumber),
       scalerLicenceTypeCode: trimToUndefined(formData.scalerLicenceTypeCode) as 'SCS' | 'WA' | undefined,
-      primarySort: formData.primarySort,
-      secondarySort: formData.secondarySort,
     };
-
-    setLastSearchParams(params);
-    searchMutation.mutate(params);
+    // The rows are ordered by the results' headers (assessment ID when none is chosen).
+    setSubmitted(params);
+    setSearchRun((run) => run + 1);
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -290,13 +245,11 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
 
   const handleReset = () => {
     setFormData(DEFAULT_FORM);
-    setHasSearched(false);
-    setLastSearchParams(undefined);
-    setLastData(undefined);
-    setClientError(null);
+    setSubmitted(undefined);
     setPage(0);
-    setPageSize(10);
-    searchMutation.reset();
+    setPageSize(RISK_ASSESSMENT_DEFAULT_PAGE_SIZE);
+    setSort([]);
+    setErrorDismissed(false);
   };
 
   return (
@@ -310,36 +263,35 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
       breadCrumbs={[{ name: 'Queries', path: '/client' }]}
       lovError={lovError}
       serverError={serverError}
-      onDismissServerError={() => searchMutation.reset()}
+      onDismissServerError={() => setErrorDismissed(true)}
       hasSearched={hasSearched}
       resultsTitle="Scaler Risk Assessments"
-      disabled={isLovLoading || searchMutation.isPending}
+      disabled={isBusy}
       riskQuestionnaireId={formData.riskQuestionnaireId}
       riskTypeCode={formData.riskTypeCode}
       completeInd={formData.completeInd}
       riskLevelOptions={riskLevelOptions}
       onInputChange={handleInputChange}
-      sortOptions={SORT_OPTIONS}
-      primarySort={String(formData.primarySort)}
-      onPrimarySortChange={(value) =>
-        setFormData((prev) => ({ ...prev, primarySort: Number(value) || 1 }))
-      }
-      secondarySort={String(formData.secondarySort === 0 ? '' : formData.secondarySort)}
-      onSecondarySortChange={(value) =>
-        setFormData((prev) => ({
-          ...prev,
-          secondarySort: Number(trimToUndefined(value) ?? '0') || 0,
-        }))
-      }
       onSubmit={handleSubmit}
       onReset={handleReset}
-      tableHeaders={TABLE_HEADERS}
-      content={results}
-      tableLoading={searchMutation.isPending || (hasSearched && !lastData && !searchMutation.isError)}
-      tableError={searchMutation.isError}
-      onPageChange={({ page: nextPage, pageSize: nextPageSize }) => {
-        setPage(nextPage - 1);
-        setPageSize(nextPageSize);
+      results={{
+        testId: 'scaler-risk-assessment-search',
+        emptyText: 'No scaler risk assessments found.',
+        columns: COLUMNS,
+        rows: query.data?.content ?? [],
+        rowKey: (row) => String(row.riskQuestionnaireId ?? ''),
+        totalItems: query.data?.totalElements ?? 0,
+        loading: query.isFetching,
+        error: query.isError,
+        page,
+        pageSize,
+        onPageChange: ({ page: nextPage, pageSize: nextPageSize }) => {
+          // A new page size starts again at page one.
+          setPage(nextPageSize !== pageSize ? 0 : nextPage - 1);
+          setPageSize(nextPageSize);
+        },
+        sort,
+        onSortChange: handleSortChange,
       }}
     >
       <TextInput
@@ -348,7 +300,7 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
         labelText="Licence #"
         value={formData.scalerLicenceNo}
         onChange={handleInputChange}
-        disabled={isLovLoading || searchMutation.isPending}
+        disabled={isBusy}
       />
 
       <DistrictSelect
@@ -357,12 +309,12 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
         onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
         hideLabel={false}
         labelText="Reg / Dist"
-        disabled={isLovLoading || searchMutation.isPending}
+        disabled={isBusy}
       />
 
-      {/* nr-cbr's type-ahead client picker. A scaler is always client location 00, so only location-00
-          clients are suggested. */}
-      <div className="criteria-grid__wide">
+      {/* nr-cbr's type-ahead client picker, in one grid column as the other criteria. A scaler is
+          always client location 00, so only location-00 clients are suggested. */}
+      <div className="scaler-risk-assessment__client-loc">
         <ClientLocCombo
           id="clientNumber"
           titleText="Scaler (Client / Loc)"
@@ -381,7 +333,7 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
         labelText="Licence Type"
         value={formData.scalerLicenceTypeCode}
         onChange={handleInputChange}
-        disabled={isLovLoading || searchMutation.isPending}
+        disabled={isBusy}
       >
         <SelectItem value="" text="" />
         {scalerLicenceTypeOptions.map((option) => (

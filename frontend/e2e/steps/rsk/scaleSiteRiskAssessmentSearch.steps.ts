@@ -72,14 +72,44 @@ When('I navigate away from and back to the scale site risk assessment search', a
   await scaleSiteRiskAssessmentSearchPage.returnToList();
 });
 
-// Set the sort BEFORE the subsequent search step fills a criterion and submits — both feed the same
-// formData object `doSearch` sends, so the search carries the chosen primarySort/secondarySort codes.
-When(
-  'I sort scale site risk assessments by primary {string} and secondary {string}',
-  async ({ scaleSiteRiskAssessmentSearchPage }, primaryLabel, secondaryLabel) => {
-    await scaleSiteRiskAssessmentSearchPage.setSort(primaryLabel, secondaryLabel);
+// ---- header sort (server-side, several columns at once; replaces the Primary / Secondary Sort selects) ----
+
+When('I click the scale site risk assessment results header {string}', async ({ scaleSiteRiskAssessmentSearchPage, world }, label) => {
+  // A click adds the column ascending, turns it descending, then takes it out (nr-cbr; as Scale Site
+  // Search). Each click is a new search: the sort is done in the database.
+  world.scaleSiteRiskSearchUrl = (await scaleSiteRiskAssessmentSearchPage.clickSortHeader(label)).toString();
+});
+
+When('I clear the scale site risk assessment results sort', async ({ scaleSiteRiskAssessmentSearchPage, world }) => {
+  world.scaleSiteRiskSearchUrl = (await scaleSiteRiskAssessmentSearchPage.clickClearSort()).toString();
+});
+
+/**
+ * "LEVEL DESC" or "LEVEL ASC, ASSESSMENT_ID DESC" — the columns, most significant first, as the repeated
+ * `sortBy` / `sortDirection` pairs the request carried; "none" for the default order (no sort params at
+ * all, so the server orders by assessment ID).
+ */
+Then('the scale site risk assessment search should have been sorted by {string}', async ({ world }, expected) => {
+  expect(world.scaleSiteRiskSearchUrl, 'no scale site risk assessment search was captured').toBeDefined();
+  const params = new URL(world.scaleSiteRiskSearchUrl!).searchParams;
+  const sortBy = params.getAll('sortBy');
+  const sortDirection = params.getAll('sortDirection');
+  const actual = sortBy.map((column, at) => `${column} ${sortDirection[at] ?? 'ASC'}`).join(', ') || 'none';
+  expect(actual).toBe(expected);
+  // Every sort change starts again at the first page.
+  expect(params.get('pageNumber')).toBe('0');
+});
+
+Then(
+  'the scale site risk assessment results header {string} should be sorted {string}',
+  async ({ scaleSiteRiskAssessmentSearchPage }, label, direction) => {
+    await expect(scaleSiteRiskAssessmentSearchPage.sortHeaderCell(label)).toHaveAttribute('aria-sort', direction);
   },
 );
+
+Then('the scale site risk assessment results offer no Clear sort', async ({ scaleSiteRiskAssessmentSearchPage }) => {
+  await expect(scaleSiteRiskAssessmentSearchPage.clearSortButton).toHaveCount(0);
+});
 
 // Fault injection for the error-state slices (route.fulfill a 500; no real endpoint touched).
 Given('the scale site risk assessment search endpoint fails', async ({ scaleSiteRiskAssessmentSearchPage }) => {

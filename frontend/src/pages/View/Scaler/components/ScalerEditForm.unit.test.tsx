@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,7 +92,7 @@ describe('ScalerEditForm', () => {
   });
 });
 
-describe('ScalerEditForm — saving and deleting', () => {
+describe('ScalerEditForm — saving', () => {
   const formReady = async (container: HTMLElement) =>
     waitFor(() => expect(container.ownerDocument.querySelector('#district')).not.toBeNull());
 
@@ -145,32 +145,11 @@ describe('ScalerEditForm — saving and deleting', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('asks before deleting and deletes only once confirmed', async () => {
-    apiMock.scalers.deleteScaler.mockResolvedValue(undefined);
+  it('carries no Delete: the record\'s Delete is its title-bar action', async () => {
     const { container } = setup();
 
     await formReady(container);
-    const trigger = screen.getAllByRole('button', { name: /Delete/i })[0];
-    await userEvent.click(trigger);
-    expect(apiMock.scalers.deleteScaler).not.toHaveBeenCalled();
-
-    const dialog = screen.getByText('Delete Scaler Record').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    await waitFor(() => expect(apiMock.scalers.deleteScaler).toHaveBeenCalledWith('S1234', expect.anything()));
-  });
-
-  it('reports a failed delete', async () => {
-    apiMock.scalers.deleteScaler.mockRejectedValue(new Error('Delete refused.'));
-    const { container } = setup();
-
-    await formReady(container);
-    await userEvent.click(screen.getAllByRole('button', { name: /Delete/i })[0]);
-    const dialog = screen.getByText('Delete Scaler Record').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    await waitFor(() => expect(apiMock.scalers.deleteScaler).toHaveBeenCalled());
-    expect(apiMock.scalers.deleteScaler).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Delete/i })).not.toBeInTheDocument();
   });
 
   it('ends the edit on Cancel without saving, as nr-cbr\'s Cancel', async () => {

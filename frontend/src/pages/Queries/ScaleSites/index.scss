@@ -8,24 +8,11 @@
     margin-bottom: spacing.$spacing-05;
   }
 
-  // The search's primary / secondary sort: a row of its own under the criteria.
-  .scale-site-search__sort {
-    margin-top: spacing.$spacing-05;
-  }
-
   .scale-site-search-results {
     margin-top: spacing.$spacing-07;
 
     .cds--pagination {
       margin-bottom: spacing.$spacing-07;
     }
-  }
-}
-
-// The picker dialog keeps its compact spacing.
-.scale-site-search-page--modal {
-  .scale-site-search-form {
-    margin-top: spacing.$spacing-05;
-    margin-bottom: spacing.$spacing-07;
   }
 }

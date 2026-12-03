@@ -10,7 +10,7 @@ import API from '@/services/APIs';
 import type { ScaleSiteAuthCondition, ScaleSiteAuthorizationDetail } from '@/services/scaleSiteAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
-import { Certificate, Edit, Location } from '@carbon/icons-react';
+import { Certificate, Document, Edit, Location, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
@@ -173,8 +173,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
 
   /**
    * Where leaving this page lands: the owning site's Site Authorizations tab, or the previous history
-   * entry when the record carries no site number. Used by both Back and the post-delete redirect, so
-   * they cannot disagree.
+   * entry when the record carries no site number. Used by the post-delete redirect.
    */
   const goBack = useCallback(() => {
     if (record?.scaleSiteIdNmbr) {
@@ -257,7 +256,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
     ? `Scale Site Authorization ${scaleSiteAuthorizationId}`
     : 'Scale Site Authorization';
 
-  // The search, then the site the authorization belongs to (its Site Authorizations tab, where Back goes).
+  // The search, then the site the authorization belongs to (its Site Authorizations tab, where a delete lands).
   const breadCrumbs = [
     { name: 'Scale Sites', path: '/scale-sites' },
     ...(record?.scaleSiteIdNmbr
@@ -272,14 +271,8 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
         {record && !loading ? (
           <div className="page-title-actions">
-            <Button kind="secondary" onClick={goBack} disabled={isGeneratingReport}>
-              Back
-            </Button>
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
-              <Button kind="danger" onClick={requestDelete} disabled={isGeneratingReport}>
-                Delete
-              </Button>
-            </PermissionGate>
+            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
+                No Back button — the breadcrumb is the way back. */}
             {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
             <PermissionGate
               permission={
@@ -288,9 +281,26 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
                   : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
               }
             >
-              <Button kind="secondary" onClick={handleLetterClick} disabled={isGeneratingReport}>
+              <CarbonButton
+                kind="tertiary"
+                size="md"
+                renderIcon={Document}
+                onClick={handleLetterClick}
+                disabled={isGeneratingReport}
+              >
                 {letterLabel}
-              </Button>
+              </CarbonButton>
+            </PermissionGate>
+            <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
+              <CarbonButton
+                kind="danger--tertiary"
+                size="md"
+                renderIcon={TrashCan}
+                onClick={requestDelete}
+                disabled={isGeneratingReport}
+              >
+                Delete
+              </CarbonButton>
             </PermissionGate>
           </div>
         ) : null}

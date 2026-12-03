@@ -115,7 +115,7 @@ describe('SummaryCheckScaleUpdatePage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
   /**
-   * An administrator, so the permission-gated Delete Record and Create Letter render: these tests are
+   * An administrator, so the permission-gated Create Letter renders: these tests are
    * about the page's behaviour, not authorization. It was `user: undefined` — no permissions at all —
    * which was harmless while those controls were ungated and would silently hide them once they were.
    */
@@ -271,12 +271,12 @@ describe('SummaryCheckScaleUpdatePage', () => {
   });
 
   /**
-   * The route requires SUMMARY_CHECK_SCALE_UPDATE, so Cancel / Save changes need no second gate —
-   * but §I gives the `D` to the administrator alone and the letter is its own capability. A Check
-   * Scaler therefore edits the record and issues its letter without being able to delete it.
+   * The route requires SUMMARY_CHECK_SCALE_UPDATE, so Cancel / Save changes need no second gate, and
+   * the letter is its own capability. Deleting the record is not part of this edit for anyone: it is
+   * the row action on the Scaler record's Summary Check Scales tab.
    */
-  describe('Delete Record is gated separately from the edit the route already grants', () => {
-    it('hides Delete Record from a Check Scaler while keeping Save and Create Letter', async () => {
+  describe('Delete Record has left the update page', () => {
+    it('keeps Save and Create Letter for a Check Scaler', async () => {
       mockUseAuth.mockReturnValue(authContextValue(['SCS_CHECK_SCALER']));
 
       renderPage();
@@ -287,11 +287,11 @@ describe('SummaryCheckScaleUpdatePage', () => {
       expect(screen.getByRole('button', { name: /Create Letter/ })).toBeInTheDocument();
     });
 
-    it('shows Delete Record to an administrator', async () => {
+    it('shows no Delete Record even to an administrator', async () => {
       renderPage();
       await screen.findByDisplayValue('persisted comment');
 
-      expect(screen.getByRole('button', { name: /Delete Record/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Delete Record/ })).not.toBeInTheDocument();
     });
   });
 });

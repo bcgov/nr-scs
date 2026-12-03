@@ -4,11 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -107,90 +104,6 @@ class ScaleSiteRiskAssessmentServiceTest {
   private RiskAssessmentCreateCommand createCommand(
       String comments, List<RiskQuestionResponseInput> responses) {
     return new RiskAssessmentCreateCommand(comments, responses);
-  }
-
-  @Nested
-  @DisplayName("searchScaleSiteRiskAssessments")
-  class Search {
-
-    @Test
-    @DisplayName("delegates normalized params to repository and returns results")
-    void search_delegatesToRepository() {
-      when(repository.searchScaleSiteRiskAssessments(
-              eq(42L), eq("MEDIUM"), isNull(), eq("SITE01"),
-              isNull(), isNull(), eq(true), eq(false), eq(false),
-              any(), isNull(), isNull(), eq(1), eq(0)))
-          .thenReturn(List.of(stubResult(42L, "SITE01")));
-
-      List<ScaleSiteRiskAssessmentSearchResult> results = service.searchScaleSiteRiskAssessments(
-          "42", "medium", null, "site01",
-          null, List.of("W"), null, null, null, null, null);
-
-      assertEquals(1, results.size());
-      assertEquals("SITE01", results.get(0).getScaleSiteIdNmbr().get());
-    }
-
-    @Test
-    @DisplayName("wildcard prefix 10% matches only IDs that start with 10")
-    void search_withPrefixWildcard_filtersInMemory() {
-      when(repository.searchScaleSiteRiskAssessments(
-              isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-              eq(false), eq(false), eq(false), any(), isNull(), isNull(), eq(1), eq(0)))
-          .thenReturn(List.of(
-              stubResult(100L, "SITE-A"),
-              stubResult(105L, "SITE-B"),
-              stubResult(210L, "SITE-C"),
-              stubResult(200L, "SITE-D")));
-
-      List<ScaleSiteRiskAssessmentSearchResult> results = service.searchScaleSiteRiskAssessments(
-          "10%", null, null, null, null, null, null, null, null, null, null);
-
-      assertEquals(2, results.size());
-      assertTrue(results.stream().allMatch(r -> {
-        Long id = r.getRiskQuestionnaireId() != null ? r.getRiskQuestionnaireId().get() : null;
-        return id != null && String.valueOf(id).startsWith("10");
-      }));
-    }
-
-    @Test
-    @DisplayName("throws BadRequestException when riskQuestionnaireId is not numeric and not a wildcard")
-    void search_withInvalidAssessmentId_throwsBadRequest() {
-      BadRequestException ex = assertThrows(BadRequestException.class, () ->
-          service.searchScaleSiteRiskAssessments(
-              "not-a-number", null, null, null, null, null, null, null, null, null, null));
-
-      assertTrue(ex.getMessage().contains("Assessment ID must be a number"));
-    }
-
-    @Test
-    @DisplayName("ignores unrecognized method type codes")
-    void search_withUnknownMethodType_isIgnored() {
-      when(repository.searchScaleSiteRiskAssessments(
-              isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-              eq(true), eq(false), eq(false), any(), isNull(), isNull(), eq(1), eq(0)))
-          .thenReturn(List.of());
-
-      service.searchScaleSiteRiskAssessments(
-          null, null, null, null, null, List.of("W", "INVALID"), null, null, null, null, null);
-
-      verify(repository).searchScaleSiteRiskAssessments(
-          isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-          eq(true), eq(false), eq(false), any(), isNull(), isNull(), eq(1), eq(0));
-    }
-
-    @Test
-    @DisplayName("returns empty list when repository returns no results")
-    void search_noResults_returnsEmptyList() {
-      when(repository.searchScaleSiteRiskAssessments(
-              any(), any(), any(), any(), any(), any(), anyBoolean(), anyBoolean(), anyBoolean(),
-              any(), any(), any(), any(), any()))
-          .thenReturn(List.of());
-
-      List<ScaleSiteRiskAssessmentSearchResult> results = service.searchScaleSiteRiskAssessments(
-          null, null, null, null, null, null, null, null, null, null, null);
-
-      assertTrue(results.isEmpty());
-    }
   }
 
   @Nested

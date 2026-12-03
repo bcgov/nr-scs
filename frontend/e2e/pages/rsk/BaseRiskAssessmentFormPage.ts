@@ -1,6 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
+import { previousCrumb } from '../common/breadcrumb';
 
 /**
  * Per-subject routing + header config injected into {@link BaseRiskAssessmentFormPage}. The scaler and
@@ -37,7 +38,8 @@ export interface RiskFormRoutes {
  * View and edit are one page, edited in place (nr-cbr's pattern): "Edit Risk Assessment" in the first
  * card's header opens the in-card editor (`data-testid="risk-assessment-edit-form"`) with Cancel / Save
  * changes under the last card; the `/edit/:id` route opens the view with that editor already open, and
- * both buttons return to the view; the view keeps its page-level Back. Create has two page actions:
+ * both buttons return to the view. The view has no Back button (nr-cbr): the breadcrumb is the way back.
+ * Create has two page actions:
  * Cancel (leaves for the record's Risk Rating tab, nothing saved) and Save.
  */
 export abstract class BaseRiskAssessmentFormPage {
@@ -82,9 +84,9 @@ export abstract class BaseRiskAssessmentFormPage {
   private get saveButton(): Locator {
     return this.page.getByRole('button', { name: /^(Save|Save changes)$/ });
   }
-  /** The view / edit page's Back (create has Cancel instead). */
+  /** A Back button, if one were rendered — the view / edit page has none (asserted absent). */
   private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
+    return this.page.getByRole('button', { name: 'Back', exact: true });
   }
   private get editButton(): Locator {
     return this.page.getByRole('button', { name: 'Edit Risk Assessment', exact: true });
@@ -189,8 +191,9 @@ export abstract class BaseRiskAssessmentFormPage {
   async clickSave(): Promise<void> {
     await this.saveButton.click();
   }
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
+  /** Leave the view / edit page by the breadcrumb crumb for the page the user came from. */
+  async clickBreadcrumbBack(): Promise<void> {
+    await previousCrumb(this.page).click();
   }
   /** Leave the create surface without saving (create's Cancel; there is no Back or Reset there). */
   async clickCreateCancel(): Promise<void> {
@@ -251,9 +254,10 @@ export abstract class BaseRiskAssessmentFormPage {
     await expect(this.commentsInput).toBeDisabled();
   }
 
-  /** View mode shows Back + Edit Risk Assessment (no editor, no Save). */
+  /** View mode shows Edit Risk Assessment (no editor, no Save) and no Back: the breadcrumb leads back. */
   async expectViewActions(): Promise<void> {
-    await expect(this.backButton).toBeVisible();
+    await expect(this.backButton).toHaveCount(0);
+    await expect(previousCrumb(this.page)).toBeVisible();
     await expect(this.editButton).toBeVisible();
     await expect(this.editForm).toHaveCount(0);
     await expect(this.saveButton).toHaveCount(0);

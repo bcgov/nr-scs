@@ -106,7 +106,7 @@ Then('no mark site designation exists for timber mark {string}', async ({ page }
     .poll(async () => {
       const res = await page.request.get(`/api/mark-site-designations/search?timberMark=${encodeURIComponent(mark)}`);
       if (!res.ok()) return -1;
-      return ((await res.json()) as unknown[]).length;
+      return ((await res.json()) as { totalElements: number }).totalElements;
     })
     .toBe(0);
 });

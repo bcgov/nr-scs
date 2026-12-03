@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, within, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,8 +15,8 @@ vi.mock('react-router-dom', () => ({
 }));
 
 vi.mock('@/context/auth/useAuth', () => ({
-  // An administrator: these cases exercise Delete Record, which is gated on SCALER_DELETE now that the
-  // scaling managers hold SCALER_UPDATE without it (§C's "Summary – Edit" is RU, RUD only for ADM).
+  // An administrator, who holds SCALER_DELETE: even so the edit carries no Delete (it is the record's
+  // title-bar action, View/Scaler/index.unit.test.tsx).
   useAuth: () => ({
     userToken: async () => 'tok',
     user: { roles: ['SCS_SYS_ADMIN'], privileges: {} },
@@ -151,7 +151,7 @@ describe('ScalerEditForm', () => {
     mockNavigate.mockReset();
   });
 
-  it('prefills from the fetched record with read-only identity rows, empty sections, enabled Delete', async () => {
+  it('prefills from the fetched record with read-only identity rows, empty sections, no Delete', async () => {
     mockGetScaler.mockResolvedValue(scalerDetail());
     renderModal();
 
@@ -164,79 +164,7 @@ describe('ScalerEditForm', () => {
     // Appointment/exam are add-new sections — never prefilled (legacy viewUpdate parity)
     expect(screen.getByLabelText('Appointment Effective Date')).toHaveValue('');
     expect(screen.getByLabelText('Completed By')).toHaveValue('');
-    const deleteButton = screen.getByText('Delete Record').closest('button');
-    expect(deleteButton).not.toBeDisabled();
-  });
-
-  it('confirms, deletes, closes, and navigates to the create form', async () => {
-    mockGetScaler.mockResolvedValue(scalerDetail());
-    mockDeleteScaler.mockResolvedValue(undefined);
-    const onClose = renderModal();
-    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
-
-    fireEvent.click(screen.getByText('Delete Record'));
-    await waitFor(() =>
-      expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument(),
-    );
-
-    fireEvent.click(screen.getByText('Delete')); // danger confirm primary button
-
-    await waitFor(() => expect(mockDeleteScaler).toHaveBeenCalledWith('1234', 'tok'));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/scalers/create'));
-  });
-
-  it('cancels the delete confirmation without deleting', async () => {
-    mockGetScaler.mockResolvedValue(scalerDetail());
-    renderModal();
-    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
-
-    fireEvent.click(screen.getByText('Delete Record'));
-    await waitFor(() =>
-      expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument(),
-    );
-
-    // The dialog's Cancel, not the form's own (nr-cbr's edit in place has a Cancel of its own).
-    const dialog = screen.getByText('Are you sure you want to delete this record?').closest('.cds--modal') as HTMLElement;
-    fireEvent.click(within(dialog).getByText('Cancel'));
-
-    await waitFor(() =>
-      expect(screen.queryByText('Are you sure you want to delete this record?')).not.toBeInTheDocument(),
-    );
-    expect(mockDeleteScaler).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('keeps the edit modal open with the legacy child-record banner when the delete is blocked (400)', async () => {
-    mockGetScaler.mockResolvedValue(scalerDetail());
-    mockDeleteScaler.mockRejectedValue({
-      response: {
-        data: {
-          code: 'BAD_REQUEST',
-          message:
-            'Database Exception: The record can not be deleted because there are associated records that exist.',
-        },
-      },
-    });
-    const onClose = renderModal();
-    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
-
-    fireEvent.click(screen.getByText('Delete Record'));
-    await waitFor(() =>
-      expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByText('Delete'));
-
-    await waitFor(() => expect(mockDeleteScaler).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'Database Exception: The record can not be deleted because there are associated records that exist.',
-        ),
-      ).toBeInTheDocument(),
-    );
-    expect(onClose).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
   });
 
   it('enforces the appointment/exam XOR when the scaler has no prior appointment or exam', async () => {

@@ -12,7 +12,6 @@ import {
   Education,
   Reset as ResetIcon,
   Save as SaveIcon,
-  TrashCan as DeleteIcon,
   UserProfile,
 } from '@carbon/icons-react';
 import { type ChangeEvent, type FC, type ReactNode, useMemo } from 'react';
@@ -22,8 +21,6 @@ import RecordCard from '@/components/core/RecordCard';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
-import PermissionGate from '@/components/PermissionGate';
-import { PERMISSIONS } from '@/context/auth/permissions';
 import { requiredLabel } from '@/utils/requiredLabel';
 import './index.scss';
 import { computeActiveBranchKeys, FIXED_CLIENT_LOC } from './logic';
@@ -62,12 +59,11 @@ interface ScalerFormProps {
   isResetting?: boolean;
   /** Edit mode: the immutable identity rows (legacy updateScaler.jsp:18-46). */
   scalerLicenceNo?: string;
-  /** Edit mode: opens the delete confirmation (legacy updateScaler.jsp:237-246 Delete Record). */
-  onDelete?: () => void;
   /**
-   * Edit mode's layout. 'modal' (default): the two-column form with Reset / Save Record / Delete
-   * Record. 'inline': nr-cbr's edit in place — the record card's own four-column grid, its inputs grey,
-   * and Cancel / Save changes small at the right under the fields (Delete Record beside them).
+   * Edit mode's layout. 'modal' (default): the two-column form with Reset / Save Record. 'inline':
+   * nr-cbr's edit in place — the record card's own four-column grid, its inputs grey, and Cancel /
+   * Save changes small at the right under the fields. Neither carries Delete: that is the Scaler
+   * record's title-bar action (pages/View/Scaler/useScalerDelete).
    */
   layout?: 'modal' | 'inline';
   /** Inline edit: leave the form, discarding what was typed (nr-cbr's Cancel). */
@@ -91,7 +87,6 @@ const ScalerForm: FC<ScalerFormProps> = ({
   onReset,
   isResetting = false,
   scalerLicenceNo,
-  onDelete,
   layout = 'modal',
   onCancel,
 }) => {
@@ -420,21 +415,6 @@ const ScalerForm: FC<ScalerFormProps> = ({
       <Button kind="primary" onClick={onSave} renderIcon={SaveIcon} disabled={isSubmitting || isResetting}>
         {isSubmitting ? 'Saving...' : 'Save Record'}
       </Button>
-      {edit ? (
-        // Legacy updateScaler.jsp:237-246 Delete Record (confirm handled by the parent modal).
-        // Gated separately from Save: §C's "Summary – Edit" is RU for the scaling managers and RUD
-        // only for the administrator, so a role that edits a scaler cannot necessarily delete one.
-        <PermissionGate permission={PERMISSIONS.SCALER_DELETE}>
-          <Button
-            kind="danger"
-            renderIcon={DeleteIcon}
-            onClick={onDelete}
-            disabled={isSubmitting || isResetting}
-          >
-            Delete Record
-          </Button>
-        </PermissionGate>
-      ) : null}
     </div>
   );
 
@@ -451,22 +431,6 @@ const ScalerForm: FC<ScalerFormProps> = ({
         {examFields}
 
         <div className="record-edit__actions">
-          {onDelete ? (
-            // Gated separately from Save: §C's "Summary – Edit" is RU for the scaling managers and RUD
-            // only for the administrator. Set apart at the left, as the one destructive action.
-            <PermissionGate permission={PERMISSIONS.SCALER_DELETE}>
-              <Button
-                kind="danger--ghost"
-                size="sm"
-                renderIcon={DeleteIcon}
-                onClick={onDelete}
-                disabled={isSubmitting}
-                className="record-edit__delete"
-              >
-                Delete Record
-              </Button>
-            </PermissionGate>
-          ) : null}
           <Button kind="tertiary" size="sm" noIcon onClick={onCancel} disabled={isSubmitting}>
             Cancel
           </Button>

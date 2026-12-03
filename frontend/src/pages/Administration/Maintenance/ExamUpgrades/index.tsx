@@ -5,6 +5,7 @@ import { type FC, useCallback, useEffect, useState } from 'react';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -176,6 +177,15 @@ const ExamUpgradesAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<ExamUpgrade>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_EXAM_UPGRADES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_EXAM_UPGRADES_DELETE,
+  });
+
   const headers: TableHeaderType<ExamUpgrade>[] = [
     {
       key: 'scalerTrainingTypeId',
@@ -190,6 +200,7 @@ const ExamUpgradesAdminPage: FC = () => {
     },
     { key: 'scalerTrainingClassCode', header: 'Type', selected: true, sortable: true },
     { key: 'description', header: 'Description', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const filter = (
@@ -218,6 +229,8 @@ const ExamUpgradesAdminPage: FC = () => {
       addLabel="Add Exam / Upgrade"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_EXAM_UPGRADES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
@@ -233,9 +246,7 @@ const ExamUpgradesAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_EXAM_UPGRADES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_EXAM_UPGRADES_DELETE}
         editLabel="Edit Record"
         onSave={crud.onSave}
         onReset={crud.resetForm}

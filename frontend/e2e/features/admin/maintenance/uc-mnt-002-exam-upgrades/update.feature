@@ -10,8 +10,7 @@ Feature: Maintain Exam Upgrades — Update
   Scenario: Administrator edits an existing exam upgrade
     Given a disposable exam upgrade exists
     And I am on the Exam Upgrades list
-    When I open the exam upgrade for view
-    And I open the exam upgrade edit form
+    When I open the exam upgrade edit form from its row
     And I set the exam upgrade "Description" field to "E2E MNT002 updated description"
     And I save the exam upgrade
     Then the saved exam upgrade should match the submitted values
@@ -20,8 +19,7 @@ Feature: Maintain Exam Upgrades — Update
   Scenario: Update is blocked when the Description is cleared
     Given a disposable exam upgrade exists
     And I am on the Exam Upgrades list
-    When I open the exam upgrade for view
-    And I open the exam upgrade edit form
+    When I open the exam upgrade edit form from its row
     And I clear the exam upgrade "Description" field
     And I save the exam upgrade
     Then I should see the error "Description is required."

@@ -165,6 +165,16 @@ export type ScsWorld = {
    * server discarded the requested client and bound the caller's own. A status code cannot show it. */
   scopedSiteIds?: string[];
   scopedScalerLicences?: string[];
+  /** UC-QRY-004: the URL of the scale site search a header click (or Clear sort) caused, for the Then that
+   * asserts the `sortBy` / `sortDirection` it sent — the sort is done on the server. */
+  scaleSiteSearchUrl?: string;
+  /** UC-QRY-005: the URL of the mark site designation search a header click (or Clear sort) caused, for the
+   * Then that asserts the `sortBy` / `sortDirection` it sent — the sort is done on the server. */
+  msdSearchUrl?: string;
+  /** UC-QRY-007: the URL of the scaler / scale site risk assessment search a header click (or Clear sort,
+   * or a page change) caused, for the Then that asserts the `sortBy` / `sortDirection` / page it sent. */
+  scalerRiskSearchUrl?: string;
+  scaleSiteRiskSearchUrl?: string;
   /** SEC-10 (CHK): per-tab verdicts for the in-page write controls, collected across several page loads
    * so one Then can report EVERY leak at once rather than failing on the first. A control's tab has to be
    * opened to judge it, so the loop lives in the When and this carries its findings out. */

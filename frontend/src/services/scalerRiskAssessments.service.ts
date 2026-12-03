@@ -51,8 +51,35 @@ export type ScalerRiskAssessmentSearchParams = {
   orgUnitNo?: number;
   clientNumber?: string;
   scalerLicenceTypeCode?: "SCS" | "WA";
-  primarySort?: number;
-  secondarySort?: number;
+};
+
+/** A column the scaler risk assessment search can be ordered by (the results table's sortable headers). */
+export type ScalerRiskAssessmentSortColumn =
+  | "ASSESSMENT_ID"
+  | "RATING"
+  | "RESPONSES"
+  | "LEVEL"
+  | "RANGE"
+  | "VERSION"
+  | "LICENCE_NUMBER"
+  | "SCALER_CLIENT"
+  | "REG_DIST"
+  | "CLIENT_NAME";
+
+/** One page of scaler risk assessments, and the total across all pages. `pageNumber` is zero-based. */
+export interface ScalerRiskAssessmentSearchPage {
+  content: ScalerRiskAssessmentSearchResult[];
+  totalElements: number;
+  totalPages: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+export type ScalerRiskAssessmentSearchPaging = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: ScalerRiskAssessmentSortColumn[];
+  sortDirection?: ("ASC" | "DESC")[];
 };
 
 export class ScalerRiskAssessmentsService {
@@ -86,14 +113,24 @@ export class ScalerRiskAssessmentsService {
     return response.data;
   }
 
-  async searchScalerRiskAssessments(
+  /**
+   * Calls GET /api/scaler-risk-assessments/search — one page, paged and sorted in the database (as the
+   * scale site search). Blank criteria are dropped rather than sent as empty filters.
+   */
+  async searchScalerRiskAssessmentsPage(
     params: ScalerRiskAssessmentSearchParams,
+    paging: ScalerRiskAssessmentSearchPaging,
     token?: string,
-  ): Promise<ScalerRiskAssessmentSearchResult[]> {
-    const response = await axios.get<ScalerRiskAssessmentSearchResult[]>(
+  ): Promise<ScalerRiskAssessmentSearchPage> {
+    const criteria = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== ""),
+    );
+    const response = await axios.get<ScalerRiskAssessmentSearchPage>(
       `${BackendApiConfig.BASE}/scaler-risk-assessments/search`,
       {
-        params,
+        params: { ...criteria, ...paging },
+        // sortBy=A&sortBy=B, which Spring binds to a list (axios' default is sortBy[]=A).
+        paramsSerializer: { indexes: null },
         headers: jsonHeaders(token),
       },
     );

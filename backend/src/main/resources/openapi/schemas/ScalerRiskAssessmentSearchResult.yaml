@@ -1,6 +1,6 @@
 type: object
 description: |
-  Record returned from `scs_risk_scaler_vw_pkg.search_recs`.
+  A row of the scaler risk assessment search (`SCS_RISK_SCALER_VW`), also the detail header.
 properties:
   riskQuestionnaireId:
     type: integer

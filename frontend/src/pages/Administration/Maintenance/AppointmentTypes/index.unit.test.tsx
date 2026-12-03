@@ -106,8 +106,7 @@ describe('Appointment Types — appointment LOV freshness', () => {
   it('purges both cached appointment LOVs after a successful delete', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'CS' }));
-    fireEvent.click(await screen.findByTestId('maintenance-dialog-delete'));
+    fireEvent.click(await screen.findByTestId('maintenance-row-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
     fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
 

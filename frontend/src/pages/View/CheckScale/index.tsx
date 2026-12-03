@@ -14,7 +14,7 @@ import {
     InlineNotification,
     SkeletonText,
 } from '@carbon/react';
-import { Calculator, Edit, Tree } from '@carbon/icons-react';
+import { Calculator, Document, Edit, TrashCan, Tree } from '@carbon/icons-react';
 import { useAuth } from '@/context/auth/useAuth';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { usePermissions } from '@/context/auth/usePermissions';
@@ -117,7 +117,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
     // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
     const trailNavigate = useTrailNavigate();
     const location = useLocation();
-    // The Check Scales tabs pass the list URL as { backTo } route state so Back / post-delete return
+    // The Check Scales tabs pass the list URL as { backTo } route state so post-delete (and the load-error Back) return
     // to the list, not to browser history (which can be the deleted record's own Edit page).
     const backTo = (location.state as { backTo?: string } | null)?.backTo;
     const { userToken } = useAuth();
@@ -315,29 +315,35 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                 {/*
                   The route only requires CHECK_SCALE_QUERY, so every control that does something
                   names its own permission — §I gives this row CR/RU to the field roles and the D to
-                  the administrator alone. Edit is the details card's own (CHECK_SCALE_UPDATE). Back is never gated: a role that can open a page needs a
-                  way off it, and for a read-only role it is the only control left here.
+                  the administrator alone. Edit is the details card's own (CHECK_SCALE_UPDATE). As nr-cbr: tertiary
+                  record actions, then Delete last as danger--tertiary; no Back button, the breadcrumb is the way back.
                 */}
                 <div className="page-title-actions">
-                    <Button kind="secondary" type="button" onClick={goBack}>
-                        Back
-                    </Button>
                     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
-                        <Button
+                        <CarbonButton
                             kind="tertiary"
+                            size="md"
                             type="button"
+                            renderIcon={Document}
                             onClick={() => trailNavigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)}
                         >
                             Create Letter
-                        </Button>
+                        </CarbonButton>
                     </PermissionGate>
                     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
-                        <AddCheckScaleButton />
+                        <AddCheckScaleButton size="md" />
                     </PermissionGate>
                     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
-                        <Button type="button" disabled={isLegacyCheckScale} onClick={() => setDeleteConfirmOpen(true)}>
+                        <CarbonButton
+                            kind="danger--tertiary"
+                            size="md"
+                            type="button"
+                            renderIcon={TrashCan}
+                            disabled={isLegacyCheckScale}
+                            onClick={() => setDeleteConfirmOpen(true)}
+                        >
                             Delete
-                        </Button>
+                        </CarbonButton>
                     </PermissionGate>
                 </div>
             </PageTitle>

@@ -85,7 +85,12 @@ describe('View Scaler Authorization', () => {
       expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
+    // nr-cbr: no Back button (the breadcrumb leads back), and Delete is tertiary-danger and last.
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    const del = screen.getByRole('button', { name: /Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
   });
 
   it('edits in place: the cards turn into the form, and Cancel turns them back', async () => {

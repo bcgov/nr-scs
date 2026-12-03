@@ -1,0 +1,11 @@
+type: string
+description: >-
+  A column the scale site search can be ordered by (the results table's sortable headers). SITE_OWNER
+  orders by owner client # then location.
+enum:
+  - SITE_NUMBER
+  - REGION
+  - DISTRICT
+  - SITE_TYPE
+  - SITE_NAME
+  - SITE_OWNER

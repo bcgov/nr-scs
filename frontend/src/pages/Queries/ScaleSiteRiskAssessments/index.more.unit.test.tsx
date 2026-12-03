@@ -5,14 +5,17 @@ vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearAllPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesScaleSiteRiskAssessments from './index';
 
-const search = () => apiMock.scaleSiteRiskAssessments.searchScaleSiteRiskAssessments;
+const search = () => apiMock.scaleSiteRiskAssessments.searchScaleSiteRiskAssessmentsPage;
+const pageOf = (content: unknown[]) =>
+  ({ content, totalElements: content.length, totalPages: 1, pageNumber: 0, pageSize: 20 }) as never;
 
 beforeEach(() => {
   resetApiMock();
-  sessionStorage.clear();
+  clearAllPersistentState();
   apiMock.lov.getScaleMethodTypeLov.mockResolvedValue([
     { code: 'WT', description: 'Weight' },
     { code: '', description: 'No code' },
@@ -45,12 +48,14 @@ describe('Queries — Risk Assessments — lookups', () => {
 
 describe('Queries — Risk Assessments — results', () => {
   it('shows the owner as client / location for every combination', async () => {
-    search().mockResolvedValue([
-      { riskQuestionnaireId: 1, scaleSiteIdNmbr: 'SS-1', ownerClientNumber: '00012345', ownerClientLocnCode: '01' },
-      { riskQuestionnaireId: 2, scaleSiteIdNmbr: 'SS-2', ownerClientNumber: '00099999' },
-      { riskQuestionnaireId: 3, scaleSiteIdNmbr: 'SS-3', ownerClientLocnCode: '02' },
-      { riskQuestionnaireId: 4, scaleSiteIdNmbr: 'SS-4' },
-    ] as never);
+    search().mockResolvedValue(
+      pageOf([
+        { riskQuestionnaireId: 1, scaleSiteIdNmbr: 'SS-1', ownerClientNumber: '00012345', ownerClientLocnCode: '01' },
+        { riskQuestionnaireId: 2, scaleSiteIdNmbr: 'SS-2', ownerClientNumber: '00099999' },
+        { riskQuestionnaireId: 3, scaleSiteIdNmbr: 'SS-3', ownerClientLocnCode: '02' },
+        { riskQuestionnaireId: 4, scaleSiteIdNmbr: 'SS-4' },
+      ]),
+    );
     const { container } = renderPage();
 
     searchFor(container, 'SS');
@@ -61,14 +66,24 @@ describe('Queries — Risk Assessments — results', () => {
     expect(screen.getAllByText('SS-4').length).toBeGreaterThan(0);
   });
 
-  it('treats a reply that is not a list as no rows', async () => {
+  it('treats a reply without rows as no rows', async () => {
     search().mockResolvedValue({ unexpected: true } as never);
     const { container } = renderPage();
 
     searchFor(container, 'SS-1');
 
     await waitFor(() => expect(search()).toHaveBeenCalled());
-    await waitFor(() => expect(container.querySelectorAll('tbody tr td').length).toBeLessThanOrEqual(1));
+    expect(await screen.findByText('No scale site risk assessments found.')).toBeInTheDocument();
+  });
+
+  it('sends the chosen site types, and none when none is chosen', async () => {
+    search().mockResolvedValue(pageOf([]));
+    const { container } = renderPage();
+
+    searchFor(container, 'SS-1');
+
+    await waitFor(() => expect(search()).toHaveBeenCalled());
+    expect(search().mock.calls[0][0]).toMatchObject({ scaleSiteIdNmbr: 'SS-1', methodTypes: undefined });
   });
 
   it('lets a failed search be dismissed', async () => {

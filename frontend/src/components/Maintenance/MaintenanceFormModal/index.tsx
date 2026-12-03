@@ -22,26 +22,21 @@ type MaintenanceFormModalProps = {
 
   // --- View mode ---
   renderViewFields: () => ReactNode;
-  /** Skeleton the view body while the detail record is being fetched. */
+  /**
+   * Skeleton the body while the detail record is being fetched — the view, or the edit form when a
+   * row's Edit opened the dialog straight into it.
+   */
   detailLoading?: boolean;
   /** The record's audit fields, shown under its values in view mode (UC-SYS-005). */
   audit?: AuditDetails | null;
   onEdit: () => void;
-  onDelete: () => void;
   editLabel?: string;
   /**
-   * Permissions gating the view-mode Edit and Delete actions. Optional and **opt-in**: a page that
-   * passes neither keeps both buttons unconditional, which is correct while only `SCS_SYS_ADMIN` can
-   * open it (§J is `-` for every other column). Pass them once a role reaches the page holding the
-   * read but not the write — see `Maintenance/Questions`, the first such page.
+   * Permission gating the view-mode Edit action. Optional and **opt-in**: a page that passes none keeps
+   * the button unconditional. Delete is not offered here: it is a row action on the list
+   * (`MaintenanceRowActions`), as nr-cbr's monitoring items table has it.
    */
   editPermission?: PERMISSION_TYPE;
-  deletePermission?: PERMISSION_TYPE;
-  /**
-   * Warning shown in view mode instead of the delete action when the record has
-   * dependent children and cannot be deleted (Conditions, ValidLicenceAttributes).
-   */
-  deleteBlockedMessage?: string | null;
   /** Replace the default view action row entirely. */
   renderViewActions?: () => ReactNode;
 
@@ -75,7 +70,7 @@ type MaintenanceFormModalProps = {
  * ({@link Dialog}).
  *
  * Owns everything identical across the maintenance dialogs — the per-mode heading, the error notice at
- * the top, the view-vs-form branch, and the standard actions bottom-right (view: Delete + Edit, with the
+ * the top, the view-vs-form branch, and the standard actions bottom-right (view: Edit, with the
  * record's `AuditFields` under its values; create/edit: Reset (ghost), Cancel, then Add / Save). The
  * dialog closes from its X. The per-entity field layouts come in through the `renderViewFields` /
  * `renderFormFields` slots, and outliers can replace the action rows via `renderViewActions` /
@@ -90,11 +85,8 @@ const MaintenanceFormModal = ({
   detailLoading = false,
   audit,
   onEdit,
-  onDelete,
   editLabel = 'Edit',
   editPermission,
-  deletePermission,
-  deleteBlockedMessage,
   renderViewActions,
   renderFormFields,
   onSave,
@@ -139,19 +131,6 @@ const MaintenanceFormModal = ({
     renderViewActions()
   ) : (
     <DialogActions>
-      {!deleteBlockedMessage &&
-        gated(
-          deletePermission,
-          <Button
-            kind="danger"
-            size="md"
-            type="button"
-            data-testid="maintenance-dialog-delete"
-            onClick={onDelete}
-          >
-            Delete
-          </Button>,
-        )}
       {gated(
         editPermission,
         <Button kind="primary" size="md" type="button" data-testid="maintenance-dialog-edit" onClick={onEdit}>
@@ -197,15 +176,6 @@ const MaintenanceFormModal = ({
       {isView ? (
         <div>
           {errorBanner}
-          {deleteBlockedMessage ? (
-            <InlineNotification
-              kind="warning"
-              lowContrast
-              hideCloseButton
-              title="Cannot delete"
-              subtitle={deleteBlockedMessage}
-            />
-          ) : null}
           {detailLoading ? <SkeletonText paragraph lineCount={4} /> : renderViewFields()}
           {/* Who created and last changed it (UC-SYS-005), under the record's own values. */}
           {!detailLoading ? <AuditFields audit={audit} layout="standalone" /> : null}
@@ -219,8 +189,14 @@ const MaintenanceFormModal = ({
           onSubmit={(e) => e.preventDefault()}
         >
           {errorBanner}
-          {renderFormFields()}
-          {formActions}
+          {detailLoading ? (
+            <SkeletonText paragraph lineCount={4} />
+          ) : (
+            <>
+              {renderFormFields()}
+              {formActions}
+            </>
+          )}
         </Form>
       ) : null}
     </Dialog>

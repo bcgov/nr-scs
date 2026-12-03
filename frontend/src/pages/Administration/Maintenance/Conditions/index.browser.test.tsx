@@ -54,6 +54,10 @@ const detail = {
 
 const renderPage = () => render(<ConditionsAdminPage />, { wrapper: MemoryRouter });
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('ConditionsAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -107,27 +111,61 @@ describe('ConditionsAdminPage', () => {
     expect(mockSearch.mock.calls[1][0]).toEqual({ scaleConditionClassCode: 'GEN' });
   });
 
-  it('blocks delete when the condition has dependents', async () => {
-    mockGet.mockResolvedValue({ ...detail, dependentChildExists: true });
+  it('offers no Delete inside the record dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '3' }));
     await screen.findByText('Maintain Conditions - Details');
-
-    fireEvent.click(await screen.findByTestId('maintenance-dialog-delete'));
-
-    expect(await screen.findByText(/cannot be deleted/i)).toBeInTheDocument();
-    // The delete-confirm dialog must not have been triggered.
-    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
   });
 
-  it('deletes with its composite key when there are no dependents', async () => {
+  it('gives each row an Edit and a Delete in an Actions column', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: '3' }));
-    await screen.findByText('Maintain Conditions - Details');
-    fireEvent.click(await screen.findByTestId('maintenance-dialog-delete'));
+    await screen.findByRole('button', { name: '3' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    const row = within(rowOf('3'));
+    expect(row.getByTestId('maintenance-row-edit')).toHaveTextContent('Edit');
+    expect(row.getByTestId('maintenance-row-delete')).toHaveTextContent('Delete');
+  });
+
+  it("opens the row's Edit straight into the edit form", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '3' });
+    fireEvent.click(within(rowOf('3')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Maintain Conditions - Edit')).toBeInTheDocument();
+    expect(screen.queryByText('Maintain Conditions - Details')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '3' });
+    fireEvent.click(within(rowOf('3')).getByTestId('maintenance-row-delete'));
+
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
+    expect(mockDelete).not.toHaveBeenCalled();
     fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
+
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('GEN', 3, 'token'));
+  });
+
+  it('shows why a row cannot be deleted when the record has dependents, and offers no confirm', async () => {
+    mockGet.mockResolvedValue({ ...detail, dependentChildExists: true });
+    renderPage();
+    await screen.findByRole('button', { name: '3' });
+
+    fireEvent.click(within(rowOf('3')).getByTestId('maintenance-row-delete'));
+
+    const blocked = await screen.findByTestId('delete-blocked-dialog');
+    expect(within(blocked).getByText(/cannot be deleted/i)).toBeInTheDocument();
+    expect(blocked.closest('.cds--modal')).toHaveClass('is-visible');
+    // The delete confirmation is never opened, and nothing is deleted.
+    expect(screen.getByTestId('confirm-delete-dialog').closest('.cds--modal')).not.toHaveClass('is-visible');
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    // The footer's Close (the header's X shares the name).
+    fireEvent.click(within(blocked).getByText('Close', { selector: 'button' }));
+    await waitFor(() => expect(blocked.closest('.cds--modal')).not.toHaveClass('is-visible'));
   });
 
   const openCreateForm = async () => {

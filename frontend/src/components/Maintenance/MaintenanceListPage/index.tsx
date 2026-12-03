@@ -38,6 +38,12 @@ type MaintenanceListPageProps<T> = {
    * itself into its error state the way `error` does.
    */
   bannerNotification?: ReactNode;
+  /**
+   * A failed row action (e.g. a row Delete the server refused), shown as a dismissible error banner at
+   * the top of the card — the row actions have no dialog of their own to show it in.
+   */
+  listMessage?: string | null;
+  onDismissListMessage?: () => void;
 
   headers: TableHeaderType<T, keyof T>[];
   /**
@@ -93,6 +99,8 @@ const MaintenanceListPage = <T,>({
   error = null,
   errorTitle,
   bannerNotification,
+  listMessage,
+  onDismissListMessage,
   headers,
   content,
   loading,
@@ -164,6 +172,16 @@ const MaintenanceListPage = <T,>({
                 subtitle={error}
               />
             )}
+
+            {listMessage ? (
+              <InlineNotification
+                kind="error"
+                lowContrast
+                title="Error"
+                subtitle={listMessage}
+                onCloseButtonClick={onDismissListMessage}
+              />
+            ) : null}
 
             {bannerNotification}
 

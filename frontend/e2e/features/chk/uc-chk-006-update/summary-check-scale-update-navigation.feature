@@ -2,8 +2,9 @@
 # (Back gating), plus S09/S10 which are not automatable at E2E today (see inline notes + defects.md).
 #
 # The form's buttons follow nr-cbr's: Cancel and Save changes, right-aligned under the last card, with
-# Delete Record and Create Letter kept. Cancel replaces legacy's Back and Reset, so STA-005 (Back shown
-# only from a scaler context) re-grounds to Cancel returning to that scaler context.
+# Create Letter kept. Cancel replaces legacy's Back and Reset, so STA-005 (Back shown only from a scaler
+# context) re-grounds to Cancel returning to that scaler context. Delete Record has left the form: the
+# record is deleted from its row on the scaler's Summary Check Scales tab (see the -delete feature).
 @chk @UC-CHK-006
 Feature: Update Summary Check Scale — Navigation, Buttons, and Access
 
@@ -12,7 +13,7 @@ Feature: Update Summary Check Scale — Navigation, Buttons, and Access
     Given I am editing an existing summary check scale
     Then the "Cancel" action should be visible on the update form
     And the "Save changes" action should be visible on the update form
-    And the "Delete Record" action should be visible on the update form
+    And the "Delete Record" action should not be rendered on the update form
     And the "Create Letter" action should be visible on the update form
 
   @S01 @p2

@@ -171,11 +171,11 @@ describe('Edit Scaler Authorization', () => {
     expect(await screen.findByText(/Authorization not available\./i)).toBeInTheDocument();
   });
 
-  it('offers the view\'s Back without saving anything', async () => {
+  it('has no Back button (the breadcrumb leads back) and saves nothing on its own', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
 
     expect(apiMock.scalerAuthorizations.updateScalerAuthorization).not.toHaveBeenCalled();
   });
@@ -288,7 +288,8 @@ describe('Edit Scaler Authorization — fully populated record', () => {
 
     await loaded(container);
     expect(controlById(container, 'cancellation-date')).toHaveValue('2026-06-01');
-    expect(container.textContent ?? '').toContain('SS-77');
+    // The sites table fills on a later render than the licence field; wait for it rather than assume.
+    await waitFor(() => expect(container.textContent ?? '').toContain('SS-77'));
     expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
   });
 

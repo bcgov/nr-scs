@@ -35,10 +35,26 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
-// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`),
+// and its breadcrumbs as links, which are the way back (there is no Back button).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+  default: ({
+    title,
+    breadCrumbs,
+    children,
+  }: {
+    title: string;
+    breadCrumbs?: { name: string; path?: string }[];
+    children?: import('react').ReactNode;
+  }) => (
     <div>
+      {breadCrumbs?.map((crumb) =>
+        crumb.path ? (
+          <a key={crumb.name} href={crumb.path}>
+            {crumb.name}
+          </a>
+        ) : null,
+      )}
       {title}
       {children}
     </div>
@@ -305,8 +321,8 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     await screen.findByDisplayValue('SITE001');
     expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
-    // Still a reader: Back remains, so the page is not a dead end.
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    // Still a reader: the breadcrumb leads back, so the page is not a dead end.
+    expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' })).toBeTruthy();
   });
 
   it('the edit route opens the view with the editor open: Cancel and Save changes (no Edit, no Reset)', async () => {
@@ -434,14 +450,14 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
       expect(queryClient.getQueryData(ratingsKey)).toBeUndefined();
     });
   });
-  it('navigates back to the record risk rating tab on Back click', async () => {
+  it('has no Back button in view mode: the breadcrumb leads back', async () => {
     renderPage();
 
-    // Wait for the assessment (and its owning record) to load, so Back has the record id.
     await screen.findByDisplayValue('SITE001');
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    fireEvent.click(backButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/view/SITE001?tab=risk-rating');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' }).getAttribute('href')).toBe(
+      '/scale-site-risk-assessments',
+    );
   });
+
 });

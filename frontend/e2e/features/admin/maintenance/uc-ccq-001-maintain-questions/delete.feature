@@ -12,8 +12,7 @@ Feature: Maintain Inspection Question — Delete
   Scenario: Administrator deletes a question that has not been used in an inspection
     Given a disposable inspection question exists
     And I am on the Questions list
-    When I open the question for view
-    And I delete the question and confirm
+    When I delete the question from its row and confirm
     Then the question should no longer exist
 
   # ERR-001 (re-grounded, see feature header). Proves the negative directly (read-back), not inferred
@@ -23,8 +22,7 @@ Feature: Maintain Inspection Question — Delete
     Given a disposable inspection question exists
     And the question has been used in an inspection
     And I am on the Questions list
-    When I open the question for view
-    And I delete the question and confirm
+    When I delete the question from its row and confirm
     Then an error banner should be shown
     And the question should still exist
 
@@ -35,6 +33,5 @@ Feature: Maintain Inspection Question — Delete
   Scenario: Cancelling the delete confirmation keeps the question
     Given a disposable inspection question exists
     And I am on the Questions list
-    When I open the question for view
-    And I delete the question and cancel
+    When I delete the question from its row and cancel
     Then the question should still exist

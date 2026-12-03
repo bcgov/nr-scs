@@ -17,7 +17,6 @@ import ca.bc.gov.nrs.scs.backend.exception.ConflictException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationDetail;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationScaleSite;
-import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSpeciesContent;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationTimberMarkLookup;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthCondition;
@@ -65,18 +64,6 @@ public class MarkSiteDesignationService {
     requireFound(holder, "No mark holder found for timber mark " + normalized);
 
     return MarkSiteDesignationApiMapper.toMarkSiteDesignationTimberMarkLookup(holder);
-  }
-
-  /**
-   * General timber-mark search backing the Queries > Mark Site Designations page. Returns all
-   * matching designations regardless of expiry.
-   */
-  public List<MarkSiteDesignationSearchResult> searchMarkSiteDesignationsByTimberMark(String timberMark) {
-    String normalized = upperOrNull(timberMark);
-    if (normalized == null) {
-      throw new BadRequestException("Timber Mark is required.");
-    }
-    return MarkSiteDesignationApiMapper.toSearchResults(repository.searchByTimberMark(normalized));
   }
 
   public MarkSiteDesignationDetail getMarkSiteDesignation(Long authorizationId) {

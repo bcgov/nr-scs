@@ -7,8 +7,9 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  *
  * Built on the generic MaintenanceListPage + MaintenanceFormModal + useMaintenanceCrud stack. The main
  * modal is `data-testid="maintenance-dialog"`; the shared ConfirmDeleteModal is `confirm-delete-dialog`. Record key is composite
- * (grading system code + appointment type). Delete-blocked records hide the Delete button and show a
- * "Cannot delete" warning (client-side pre-check) instead of erroring.
+ * (grading system code + appointment type). Delete is a row action: on a record with dependents the
+ * row's Delete opens a "Cannot delete" dialog (`delete-blocked-dialog`, client-side pre-check) instead of
+ * the confirmation.
  */
 
 const DELETE_BLOCKED_MESSAGE =
@@ -24,7 +25,11 @@ export class ValidLicenceAttributesPage {
   readonly saveButton: Locator;
   readonly resetButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
+
+  readonly confirmDeleteModal: Locator;
+  readonly deleteBlockedDialog: Locator;
 
   readonly gradingSystemSelect: Locator;
   readonly appointmentTypeSelect: Locator;
@@ -42,7 +47,11 @@ export class ValidLicenceAttributesPage {
     this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit', exact: true });
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
+
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
+    this.deleteBlockedDialog = page.getByTestId('delete-blocked-dialog');
 
     this.gradingSystemSelect = page.locator('#vla-grading-system');
     this.appointmentTypeSelect = page.locator('#vla-appointment-type');
@@ -71,15 +80,20 @@ export class ValidLicenceAttributesPage {
    * slow, and the previous plain 10s visibility wait could expire before the row appeared).
    */
   async openView(gradingSystemName: string, appointmentType: string): Promise<void> {
+    const row = await this.revealRow(gradingSystemName, appointmentType);
+    await row.getByRole('button', { name: gradingSystemName, exact: true }).click();
+    await expect(this.modal.getByText('Maintain Valid Licence Attributes - Details')).toBeVisible();
+  }
+
+  /** Bring the record's row onto the list's one page (see `openView`) and return it. */
+  private async revealRow(gradingSystemName: string, appointmentType: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const row = this.page
       .getByRole('row')
       .filter({ has: this.page.getByRole('cell', { name: appointmentType, exact: true }) })
       .filter({ hasText: gradingSystemName });
-    const link = row.getByRole('button', { name: gradingSystemName, exact: true });
-    await expect(link).toBeVisible({ timeout: 20_000 });
-    await link.click();
-    await expect(this.modal.getByText('Maintain Valid Licence Attributes - Details')).toBeVisible();
+    await expect(row.getByRole('button', { name: gradingSystemName, exact: true })).toBeVisible({ timeout: 20_000 });
+    return row;
   }
 
   /** Bump the list pager to `n` items/page so the whole (small) list fits on one page. WAITS for the
@@ -113,10 +127,11 @@ export class ValidLicenceAttributesPage {
     await this.saveButton.click();
   }
 
-  /** Click Delete in the view — triggers the dependent-records pre-check (`requestDelete`). For a
-   *  dependent-having record this flips to the "Cannot delete" warning and hides the button. */
-  async requestDelete(): Promise<void> {
-    await this.deleteButton.click();
+  /** Click the record's row Delete — triggers the dependent-records pre-check (`requestDeleteRow`). For a
+   *  dependent-having record this opens the "Cannot delete" dialog instead of the confirmation. */
+  async requestRowDelete(gradingSystemName: string, appointmentType: string): Promise<void> {
+    const row = await this.revealRow(gradingSystemName, appointmentType);
+    await row.getByTestId('maintenance-row-delete').click();
   }
 
   async reset(): Promise<void> {
@@ -128,10 +143,10 @@ export class ValidLicenceAttributesPage {
     await expect(this.page.locator(id)).toHaveValue(value);
   }
 
-  /** S09: the view shows the "Cannot delete" warning and the Delete button is not rendered. */
+  /** S09: the "Cannot delete" dialog explains why, and the delete confirmation never opens. */
   async expectDeleteBlocked(): Promise<void> {
-    await expect(this.modal.getByText(DELETE_BLOCKED_MESSAGE)).toBeVisible();
-    await expect(this.deleteButton).toHaveCount(0);
+    await expect(this.deleteBlockedDialog.getByText(DELETE_BLOCKED_MESSAGE)).toBeVisible();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeHidden();
   }
 
   async expectModalClosed(): Promise<void> {

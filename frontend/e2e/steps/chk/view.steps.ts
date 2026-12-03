@@ -51,8 +51,8 @@ Given('I am viewing a non-existent check scale', async ({ checkScaleViewPage }) 
 
 // ---- view actions ----
 
-When('I click Back on the view', async ({ checkScaleViewPage }) => {
-  await checkScaleViewPage.backButton.click();
+When('I follow the breadcrumb back from the view', async ({ checkScaleViewPage }) => {
+  await checkScaleViewPage.previousCrumb.click();
 });
 
 // ---- assertions ----
@@ -105,9 +105,11 @@ Then("the Species Product Grade Summary lists the check scale's species rows", a
   await expect(checkScaleViewPage.speciesRows().first()).toBeVisible();
 });
 
-Then('the Back and Edit Check Scale Details buttons are present', async ({ checkScaleViewPage }) => {
-  await expect(checkScaleViewPage.backButton).toBeVisible();
+Then('the Edit Check Scale Details button is present, with no Back button', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeVisible();
+  // nr-cbr: no Back button; the breadcrumb is the way back.
+  await expect(checkScaleViewPage.backButton).toHaveCount(0);
+  await expect(checkScaleViewPage.previousCrumb).toBeVisible();
 });
 
 Then('the Edit Check Scale Details button should be enabled', async ({ checkScaleViewPage }) => {
@@ -124,8 +126,8 @@ Then('the Delete button should be enabled', async ({ checkScaleViewPage }) => {
 
 Then('all check scale action buttons are present', async ({ checkScaleViewPage }) => {
   // The mock user holds every permission, so every action renders: the page actions beside the title and
-  // the details card's Edit.
-  await expect(checkScaleViewPage.backButton).toBeVisible();
+  // the details card's Edit. There is no Back button (the breadcrumb is the way back, as nr-cbr).
+  await expect(checkScaleViewPage.backButton).toHaveCount(0);
   await expect(checkScaleViewPage.editButton).toBeVisible();
   await expect(checkScaleViewPage.createLetterButton).toBeVisible();
   await expect(checkScaleViewPage.addCheckScaleButton).toBeVisible();

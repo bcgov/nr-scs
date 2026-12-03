@@ -15,7 +15,6 @@ type Props = ComponentProps<typeof MaintenanceFormModal>;
 
 const onClose = vi.fn();
 const onEdit = vi.fn();
-const onDelete = vi.fn();
 const onSave = vi.fn();
 const onReset = vi.fn();
 const onBack = vi.fn();
@@ -27,7 +26,6 @@ const baseProps = (): Props => ({
   renderViewFields: () => <div>VIEW FIELDS</div>,
   renderFormFields: () => <div>FORM FIELDS</div>,
   onEdit,
-  onDelete,
   onSave,
   onReset,
 });
@@ -39,7 +37,7 @@ const modalEl = (container: HTMLElement) => container.querySelector('.cds--modal
 
 describe('MaintenanceFormModal', () => {
   beforeEach(() => {
-    [onClose, onEdit, onDelete, onSave, onReset, onBack].forEach((m) => m.mockReset());
+    [onClose, onEdit, onSave, onReset, onBack].forEach((m) => m.mockReset());
     vi.mocked(authModule.useAuth).mockReturnValue({
       user: undefined,
       isLoggedIn: true,
@@ -67,31 +65,28 @@ describe('MaintenanceFormModal', () => {
     expect(screen.getByText('Edit Heading')).toBeVisible();
   });
 
-  it('renders view fields with Edit + Delete, and wires their handlers', () => {
+  it('renders view fields with Edit only, and wires it', () => {
     renderModal({ modalMode: 'view' });
     expect(screen.getByText('VIEW FIELDS')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: /Edit/ }));
     expect(onEdit).toHaveBeenCalledTimes(1);
-    // The danger Button's accessible name is "dangerDelete" (Carbon assistive
-    // text), so match the visible label instead of the computed role name.
-    fireEvent.click(screen.getByText('Delete'));
-    expect(onDelete).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the delete-blocked warning and hides the Delete button', () => {
-    renderModal({ modalMode: 'view', deleteBlockedMessage: 'Has dependents; cannot delete.' });
-    expect(screen.getByText('Has dependents; cannot delete.')).toBeVisible();
+    // Delete is a row action on the list, never offered in the record's dialog.
     expect(screen.queryByText('Delete')).toBeNull();
-    // Edit is still offered.
-    expect(screen.getByRole('button', { name: /Edit/ })).toBeVisible();
+    expect(screen.queryByTestId('maintenance-dialog-delete')).toBeNull();
   });
 
   it('shows a skeleton (not the view fields) while the detail is loading', () => {
     renderModal({ modalMode: 'view', detailLoading: true });
     expect(screen.queryByText('VIEW FIELDS')).toBeNull();
     // View actions are suppressed while loading.
-    expect(screen.queryByText('Delete')).toBeNull();
+    expect(screen.queryByTestId('maintenance-dialog-edit')).toBeNull();
+  });
+
+  it('skeletons the edit form while a row Edit is still loading its record', () => {
+    renderModal({ modalMode: 'edit', detailLoading: true });
+    expect(screen.queryByText('FORM FIELDS')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Save$/ })).toBeNull();
   });
 
   it('renders the error banner when formMessage is set', () => {

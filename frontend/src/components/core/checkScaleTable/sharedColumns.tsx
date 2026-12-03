@@ -30,6 +30,10 @@ export const CHECK_SCALE_NUMERIC_SORT_KEYS = new Set<keyof CheckScaleVarianceRow
   'valueVariance',
 ]);
 
+/** The summary check scale update page: the list's Check Scale # link and its row Edit both open it. */
+export const summaryCheckScaleUpdatePath = (checkScaleId: number): string =>
+  `/summary-check-scales/${encodeURIComponent(String(checkScaleId))}/edit`;
+
 /** Resolves a CHECK_SCALE_TYPE_CODE to its description, falling back to the raw code. */
 export const checkScaleTypeLabel =
   (descriptions: Map<string, string>) =>

@@ -104,7 +104,7 @@ export interface RiskAssessmentFormConfig<D extends RiskAssessmentDetailBase> {
   createBreadcrumbs?: (entityId: string) => { name: string; path?: string }[];
   /** The domain header fields, rendered read-only in a four-column grid. */
   headerFields: (detail: D | null) => RiskAssessmentHeaderField[];
-  /** The record's Risk Rating tab: where Back goes, and where a successful create lands. */
+  /** The record's Risk Rating tab: where a successful create lands. */
   successRedirect: (detail: D) => string;
 }
 
@@ -373,14 +373,6 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
   };
 
-  const onBack = () => {
-    // View/edit return to the owning record's Risk Rating tab (matching legacy), not the assessment
-    // search page. `successRedirect` builds that record path and already falls back to `listPath`
-    // when the record id is missing; `detail` is null only if the assessment never loaded, so fall
-    // back to the search page in that case too.
-    navigate(detail ? config.successRedirect(detail) : config.listPath);
-  };
-
   // The editable controls (answer dropdowns, comments) are disabled outside edit/create mode and
   // while loading/saving. The always-read-only fields use Carbon's readOnly (underline) style.
   const editingDisabled = !isEditing || isSubmitting || isLoading;
@@ -402,28 +394,23 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               ]
         }
       >
-        <div className="page-title-actions">
-          {/* Create has its two page actions; an existing assessment is edited in place (below). */}
-          {isCreate ? (
-            <>
-              <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
-                Cancel
-              </Button>
-              <Button
-                kind="primary"
-                renderIcon={SaveIcon}
-                onClick={onSave}
-                disabled={isSubmitting || isLoading || !detail}
-              >
-                {isSubmitting ? 'Saving…' : 'Save'}
-              </Button>
-            </>
-          ) : (
-            <Button kind="secondary" onClick={onBack}>
-              Back
+        {/* Create has its two page actions; an existing assessment is edited in place (below), and
+            has no Back button — the breadcrumb is the way back, as nr-cbr. */}
+        {isCreate ? (
+          <div className="page-title-actions">
+            <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
+              Cancel
             </Button>
-          )}
-        </div>
+            <Button
+              kind="primary"
+              renderIcon={SaveIcon}
+              onClick={onSave}
+              disabled={isSubmitting || isLoading || !detail}
+            >
+              {isSubmitting ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        ) : null}
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
         <Form

@@ -1,4 +1,4 @@
-import { Edit, Location, Rule, RuleCancelled, Tag, Tree } from '@carbon/icons-react';
+import { Document, Edit, Location, Rule, RuleCancelled, Tag, TrashCan, Tree } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -372,20 +372,35 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       >
         {record && !loading ? (
           <div className="page-title-actions">
+            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary. */}
             {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
             <PermissionGate
               permission={
                 record?.letterExists ? PERMISSIONS.MSD_LETTER_VIEW : PERMISSIONS.MSD_LETTER_CREATE
               }
             >
-              <Button kind="tertiary" type="button" onClick={handleLetterClick} disabled={isGeneratingReport}>
+              <CarbonButton
+                kind="tertiary"
+                size="md"
+                type="button"
+                renderIcon={Document}
+                onClick={handleLetterClick}
+                disabled={isGeneratingReport}
+              >
                 {record?.letterExists ? 'View Letter' : 'Create Letter'}
-              </Button>
+              </CarbonButton>
             </PermissionGate>
             <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
-              <Button kind="danger" type="button" disabled={isDeleting || isGeneratingReport} onClick={() => setConfirmDeleteOpen(true)}>
+              <CarbonButton
+                kind="danger--tertiary"
+                size="md"
+                type="button"
+                renderIcon={TrashCan}
+                disabled={isDeleting || isGeneratingReport}
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
                 {isDeleting ? 'Deleting...' : 'Delete'}
-              </Button>
+              </CarbonButton>
             </PermissionGate>
           </div>
         ) : null}

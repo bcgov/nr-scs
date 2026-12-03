@@ -2,6 +2,12 @@ import { type Locator, type Page, expect } from '@playwright/test';
 
 import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
 
+/** The results table's data-testid prefix (pages/Queries/ScaleSiteRiskAssessments). */
+const TEST_ID = 'scale-site-risk-assessment-search';
+/** Each results cell's class: this prefix and its `ScaleSiteRiskAssessmentSortColumn`. */
+const CELL_PREFIX = `${TEST_ID}__cell-`;
+const SEARCH_PATH = '/api/scale-site-risk-assessments/search';
+
 /**
  * Page Object for the Scale Site Risk Assessment search screen (route `/scale-site-risk-assessments`,
  * pages/Queries/ScaleSiteRiskAssessments). The scale-site twin of ScalerRiskAssessmentSearchPage — a
@@ -11,11 +17,15 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  *
  * SCOPING NOTE: the "Site Owner (Client / Loc)" filter is a client type-ahead (one combo box,
  * `#ownerClientNumber`). It used to be a Client / Loc pair with its own "Search" button and a client-picker
- * modal that portaled a second set of inputs (and its own `#primary-sort`/`#secondary-sort`) to
- * document.body; the scoping that kept those apart is kept. The main Search/Clear buttons are
- * therefore scoped to the page's own action row (`.criteria-actions` in the page's form), sort Selects to the page's own form
- * (`.scale-site-risk-assessment-form`), and results locators to the results column
+ * modal that portaled a second set of inputs to document.body; the scoping that kept those apart is kept.
+ * The main Search/Clear buttons are therefore scoped to the page's own action row (`.criteria-actions` in
+ * the page's form, `.scale-site-risk-assessment-form`), and results locators to the results column
  * (`.scale-site-risk-assessment-results`).
+ *
+ * RESULTS (as Scale Site Search, 2026-12-03): nr-cbr's results table, one page at a time (20 / 50 / 100),
+ * paged, sorted and counted in the database. Each header sorts (several at once, the first clicked
+ * deciding); every header click or Clear sort is a new `GET /api/scale-site-risk-assessments/search`
+ * carrying repeated `sortBy` / `sortDirection`. The Primary / Secondary Sort selects are gone.
  *
  * Read-only entry point — searches never mutate, so pinned real records are shared safely in parallel.
  */
@@ -27,7 +37,7 @@ export class ScaleSiteRiskAssessmentSearchPage {
   readonly searchButton: Locator;
   readonly resetButton: Locator;
   // The page's own filter form — scopes the widget locators so a portaled duplicate (a second
-  // `#ownerClientNumber`, `#primary-sort`, …, as the old client-picker modal rendered) can never match.
+  // `#ownerClientNumber`, as the old client-picker modal rendered) can never match.
   readonly form: Locator;
   readonly results: Locator;
   readonly resultsTotal: Locator;
@@ -36,6 +46,8 @@ export class ScaleSiteRiskAssessmentSearchPage {
   readonly assessmentIdCells: Locator;
   // MSG-001 page-load prompt — the page subtitle (there is no filter accordion any more).
   readonly searchParamsHeading: Locator;
+  // "Clear sort", shown above the table once a header is sorted.
+  readonly clearSortButton: Locator;
 
   // Text-input filters, keyed by their feature-facing label.
   private static readonly TEXT_FIELD_ID: Record<string, string> = {
@@ -58,9 +70,13 @@ export class ScaleSiteRiskAssessmentSearchPage {
     this.assessmentIdInput = page.locator('#riskQuestionnaireId');
     this.searchButton = actions.getByRole('button', { name: 'Search' });
     this.resetButton = actions.getByRole('button', { name: 'Clear' });
-    this.resultsTotal = this.results.locator('.table-resource__total');
-    this.noResults = this.results.getByText('No results', { exact: true });
-    this.assessmentIdCells = this.results.locator('.table-resource__cell-content--riskQuestionnaireId');
+    // nr-cbr's results table: the TableContainer title "Scale Site Risk Assessments — N matches", and a
+    // "No scale site risk assessments found." row.
+    this.resultsTotal = this.results.locator('.cds--data-table-header__title');
+    this.noResults = this.results.getByText('No scale site risk assessments found.', { exact: true });
+    // Cells carry their sort column.
+    this.assessmentIdCells = this.results.locator(`.${CELL_PREFIX}ASSESSMENT_ID`);
+    this.clearSortButton = this.results.getByTestId(`${TEST_ID}-clear-sort`);
     // Re-grounded MSG-001: the nr-cbr layout has no "Choose your search parameters." heading; the page's
     // subtitle carries the same page-load prompt.
     this.searchParamsHeading = page.getByText('Search scale site risk assessments by parameters.', { exact: true });
@@ -151,17 +167,70 @@ export class ScaleSiteRiskAssessmentSearchPage {
     await expect(this.assessmentIdInput).toBeVisible({ timeout: 30000 });
   }
 
-  /** Choose the Primary and Secondary sort options (by visible label) before searching. The SortOptions
-   *  form renders `#primary-sort` / `#secondary-sort` Selects whose option labels are the SORT_OPTIONS
-   *  labels (Assessment ID, Level, Site Name, …); selecting them updates the same formData `doSearch` reads.
-   *  Scoped to the page's own form for consistency with the other query page objects (the page renders a
-   *  single SortOptions block, so the ids are unique today; the scope keeps that assumption explicit). */
-  async setSort(primaryLabel: string, secondaryLabel: string): Promise<void> {
-    // Reuse the single `this.form` scope (defined in the constructor) — a portaled dialog (as the old
-    // client-picker modal was) would render its own `#primary-sort`/`#secondary-sort` to <body>. Sharing the
-    // one locator keeps a form-class rename from silently leaving only this helper broken.
-    await this.form.locator('#primary-sort').selectOption({ label: primaryLabel });
-    await this.form.locator('#secondary-sort').selectOption({ label: secondaryLabel });
+  /** The results' columns by header label (or legacy row key), mapped to their `ScaleSiteRiskAssessmentSortColumn`. */
+  private static readonly SORT_COLUMN: Record<string, string> = {
+    'assessment id': 'ASSESSMENT_ID',
+    'rating / max rating': 'RATING',
+    ratingmaxrating: 'RATING',
+    'responses / questions': 'RESPONSES',
+    responsesquestions: 'RESPONSES',
+    level: 'LEVEL',
+    range: 'RANGE',
+    'ver.': 'VERSION',
+    version: 'VERSION',
+    'scale site #': 'SITE_NUMBER',
+    scalesiteidnmbr: 'SITE_NUMBER',
+    'scale site name': 'SITE_NAME',
+    sitename: 'SITE_NAME',
+    'reg / dist': 'REG_DIST',
+    district: 'REG_DIST',
+    'site type': 'SITE_TYPE',
+    methodtypecodename: 'SITE_TYPE',
+    'site owner (client / loc)': 'SITE_OWNER',
+    ownerclientdisplay: 'SITE_OWNER',
+  };
+
+  private static sortColumn(labelOrKey: string): string {
+    const column = ScaleSiteRiskAssessmentSearchPage.SORT_COLUMN[labelOrKey.toLowerCase()];
+    if (!column) {
+      throw new Error(`Unknown scale-site-risk-assessment-search column "${labelOrKey}".`);
+    }
+    return column;
+  }
+
+  /** A sortable header's button, by its column label (e.g. "Scale Site Name"). */
+  sortHeader(label: string): Locator {
+    return this.results.getByTestId(`${TEST_ID}-sort-${ScaleSiteRiskAssessmentSearchPage.sortColumn(label)}`);
+  }
+
+  /**
+   * A sortable header's cell, which carries `aria-sort` (`ascending` / `descending` / `none`). Found from
+   * its button rather than by name: sorted by several columns, a header's name gains ", sort 2 of 3".
+   */
+  sortHeaderCell(label: string): Locator {
+    return this.sortHeader(label).locator('xpath=ancestor::th[1]');
+  }
+
+  /**
+   * Click a header and wait for the search it causes: the sort is done on the server, so every header
+   * click is a new search. Returns that request's URL, so a step can assert the `sortBy` / `sortDirection`
+   * it carried.
+   */
+  async clickSortHeader(label: string): Promise<URL> {
+    return this.waitForSearch(() => this.sortHeader(label).click());
+  }
+
+  /** Click "Clear sort" and wait for the default-order search it causes; returns its URL. */
+  async clickClearSort(): Promise<URL> {
+    return this.waitForSearch(() => this.clearSortButton.click());
+  }
+
+  private async waitForSearch(action: () => Promise<void>): Promise<URL> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((r) => r.url().includes(SEARCH_PATH) && r.request().method() === 'GET'),
+      action(),
+    ]);
+    return new URL(response.url());
   }
 
   /** Rendered Assessment IDs in row order (trimmed) — snapshot for a sort-order assertion. */
@@ -199,9 +268,11 @@ export class ScaleSiteRiskAssessmentSearchPage {
     return this.results.getByRole('link', { name: id, exact: true });
   }
 
-  /** A results-table cell by column key containing text (scoped to the results column). */
+  /** A results-table cell by column (header label or row key, e.g. "siteName") containing text. */
   cell(key: string, text: string): Locator {
-    return this.results.locator(`.table-resource__cell-content--${key}`, { hasText: text });
+    return this.results.locator(`.${CELL_PREFIX}${ScaleSiteRiskAssessmentSearchPage.sortColumn(key)}`, {
+      hasText: text,
+    });
   }
 
   columnHeader(name: string): Locator {

@@ -3,8 +3,9 @@
 # Re-grounded from UC-RSK-007 S03 (edit an existing assessment) onto the new React app. Notes:
 #  - Edit is the routed page /scale-site-risk-assessments/edit/:riskQuestionnaireId: the read-only view with
 #    its edit in place already open (nr-cbr's pattern; the view's "Edit Risk Assessment" opens the same
-#    editor). It loads existing responses/comments; Cancel / Save changes sit under the last card, Back stays
-#    at the top. A successful Save changes returns to the read-only view of the assessment (the view address).
+#    editor). It loads existing responses/comments; Cancel / Save changes sit under the last card; there is
+#    no Back button (nr-cbr: the breadcrumb is the way back). A successful Save changes returns to the
+#    read-only view of the assessment (the view address).
 #    Re-grounded 2026-12-02: before edit in place, Save went to the scale site's Risk Rating tab.
 #  - The assessment under edit is SEEDED via the API (POST /scale-sites/{id}/risk-assessments) so the
 #    test owns its own record (parallel-safe) and cleans it up at the DB (no delete endpoint exists).

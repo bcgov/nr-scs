@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -248,40 +248,13 @@ describe('Update Summary Check Scale — species product grade rows', () => {
 });
 
 describe('Update Summary Check Scale — record actions', () => {
-  it('asks for confirmation before deleting the record, then deletes and returns to create', async () => {
-    apiMock.summaryCheckScale.deleteSummaryCheckScale.mockResolvedValue(undefined);
+  it('carries no Delete Record: deleting the record is its list row\'s action', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Delete Record/i }));
-    // Nothing is deleted until the dialog is confirmed.
+    expect(screen.queryByRole('button', { name: /Delete Record/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).not.toHaveBeenCalled();
-
-    const dialog = screen.getByText('Delete Summary Check Scale').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    await waitFor(() =>
-      expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).toHaveBeenCalledWith(
-        '5',
-        expect.anything(),
-      ),
-    );
-    expect(navigate).toHaveBeenCalledWith('/summary-check-scales/create');
-  });
-
-  it('reports a failed delete and stays on the record', async () => {
-    apiMock.summaryCheckScale.deleteSummaryCheckScale.mockRejectedValue(
-      new Error('Delete refused.'),
-    );
-    const { container } = renderPage();
-
-    await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Delete Record/i }));
-    const dialog = screen.getByText('Delete Summary Check Scale').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
-    expect(navigate).not.toHaveBeenCalledWith('/summary-check-scales/create');
   });
 
   it('navigates to the advisory letter for this check scale', async () => {

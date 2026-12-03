@@ -9,13 +9,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthCondition;
 import java.sql.CallableStatement;
 import java.sql.Connection;
-import java.sql.Date;
 import java.sql.ResultSet;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
@@ -27,30 +24,6 @@ import org.springframework.jdbc.core.CallableStatementCreator;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class MarkSiteDesignationRepositoryTest {
-
-  @Test
-  void searchByTimberMark_bindsTimberMarkAndMapsRows() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    MarkSiteDesignationRepository repository = new MarkSiteDesignationRepository(jdbcTemplate);
-
-    ResultSet rs = searchResultSet();
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, rs, captured);
-
-    List<MarkSiteDesignationSearchResult> items = repository.searchByTimberMark("AB1234");
-
-    assertEquals(1, items.size());
-    MarkSiteDesignationSearchResult item = items.get(0);
-    assertEquals(5001L, item.haulingMarkAuthorizationId());
-    assertEquals("AB1234", item.timberMark());
-    assertEquals(LocalDate.of(2025, 1, 15), item.effectiveDate());
-    assertEquals(LocalDate.of(2027, 1, 15), item.expiryDate());
-    assertEquals("Cariboo Region", item.orgUnitName());
-
-    // search_recs binds the timber mark at parameter position 3 (cursor is position 1).
-    assertNotNull(captured.get());
-    verify(captured.get()).setString(3, "AB1234");
-  }
 
   private void stubJdbcExecute(
       JdbcTemplate jdbcTemplate,
@@ -226,17 +199,6 @@ class MarkSiteDesignationRepositoryTest {
     when(rs.getString("ministry_standard_ind")).thenReturn(ministryStandardInd);
     when(rs.getObject("sort_order_no")).thenReturn(sortOrder);
     when(rs.getInt("sort_order_no")).thenReturn(sortOrder);
-    return rs;
-  }
-
-  private ResultSet searchResultSet() throws Exception {
-    ResultSet rs = mock(ResultSet.class);
-    when(rs.next()).thenReturn(true, false);
-    when(rs.getObject(1)).thenReturn(5001L);
-    when(rs.getString(2)).thenReturn("AB1234");
-    when(rs.getDate(3)).thenReturn(Date.valueOf(LocalDate.of(2025, 1, 15)));
-    when(rs.getDate(4)).thenReturn(Date.valueOf(LocalDate.of(2027, 1, 15)));
-    when(rs.getString(5)).thenReturn("Cariboo Region");
     return rs;
   }
 }

@@ -59,7 +59,6 @@ type Props = {
   handleFieldChange: (field: keyof FormValues, value: string) => void;
   handleSave: (conditions?: Array<{ scaleConditionClassCode?: string | null; scaleAuthConditionId?: number | null }>) => void;
   savePending: boolean;
-  setDeleteModalOpen: (b: boolean) => void;
 };
 
 const TemplatesModal: React.FC<Props> = ({
@@ -73,7 +72,6 @@ const TemplatesModal: React.FC<Props> = ({
   handleFieldChange,
   handleSave,
   savePending,
-  setDeleteModalOpen,
 }) => {
   // helper to slice an array into the paged PageableResponse TableResource expects
   const paginate = <T,>(rows: Array<T & { id: string }>, page: number, size: number): PageableResponse<T> => ({
@@ -394,22 +392,10 @@ const TemplatesModal: React.FC<Props> = ({
 
               <AuditFields audit={detail} loading={detailQueryLoading} layout="standalone" />
               {/*
-                Templates supplies its own modal rather than MaintenanceFormModal, so it gates these two
-                directly. §J gives the district and regional scaling managers "Maintain Template"
-                CRU — authored, never deleted — so Delete is the administrator's alone.
+                Templates supplies its own modal rather than MaintenanceFormModal, so it gates Edit
+                directly. Delete is a row action on the list, not offered here.
               */}
               <DialogActions>
-                <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_DELETE}>
-                  <Button
-                    kind="danger"
-                    size="md"
-                    type="button"
-                    data-testid="maintenance-dialog-delete"
-                    onClick={() => setDeleteModalOpen(true)}
-                  >
-                    Delete
-                  </Button>
-                </PermissionGate>
                 <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE}>
                   <Button
                     kind="primary"
@@ -427,7 +413,10 @@ const TemplatesModal: React.FC<Props> = ({
         </div>
       )}
 
-      {(modalMode === 'create' || modalMode === 'edit') && (
+      {/* A row's Edit opens the form before the template's detail has loaded. */}
+      {modalMode === 'edit' && detailQueryLoading && <SkeletonText paragraph lineCount={4} />}
+
+      {(modalMode === 'create' || (modalMode === 'edit' && !detailQueryLoading)) && (
         <Form className="scs__form">
           <h4 className="scs__form__section-title">Details</h4>
           <Grid className="scs__form__grid">

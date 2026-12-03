@@ -18,14 +18,16 @@ Three role suites deferred these controls and said so explicitly:
 
 All three are now covered. They were deferred for a structural reason rather than an oversight: the
 existing sweeps walk a record's tabs, and these controls are not on a record. **Add** is on the list
-page; **Edit** and **Delete** are inside a row's detail modal and need a record opened first.
+page; **Edit** is inside a row's detail modal and needs a record opened first; **Delete** is on each
+list row (since 2026-12-03 — see Row actions below).
 
 ## Why it is worth a suite rather than a footnote
 
 Both gates are **opt-in props**, not a shared wrapper:
 
 - `MaintenanceListPage` renders its Add button ungated when no `addPermission` is passed;
-- `MaintenanceFormModal` does the same for Edit and Delete.
+- `MaintenanceFormModal` does the same for Edit; the row's Delete is gated by `useRowActionsHeader`'s
+  `deletePermission`.
 
 So a page that omits a prop shows the control to every role that can open the screen, and no other
 test would see it. That is the failure mode this sweep exists to detect — not a hypothetical, since
@@ -90,3 +92,11 @@ without those eight rows the entire Delete column could pass against a control t
 | CG-2 | `/maintenance/system` | No list and no row modal — it is a settings form, not a CRUD screen, so the three controls do not apply |
 | CG-3 | What the controls DO once clicked | Deliberately out of scope: this asks whether an action is offered, not whether it works. The happy paths belong to the UC-level maintenance suites (`features/admin/`) |
 | CG-4 | The other seven columns (`CHK`, `DM`, `CLE`/`SUP`/`RM`, `IND`, `OWN`) | All are refused at the route for every §J screen, which their own `url-access.feature` files already prove. There is no control to judge on a page they cannot open |
+
+## Row actions (2026-12-03)
+
+Delete moved out of the detail modal onto each list row (nr-cbr's monitoring items table). The sweep's
+Delete control is now the first list row's `maintenance-row-delete` (`MaintenancePage.deleteControl`,
+scoped to the list's `.record-card__table-scroll` table), judged once `openList` has painted a row. The
+DSM "not offered Delete" outline and the administrator's "Edit and Delete" outline open the list for the
+Delete judgement (and the first record for Edit); the verdicts in the matrix above are unchanged.

@@ -10,7 +10,8 @@
 #    fields still render read-only. Uses real LGCS record 145842 (legacyCheckScaleId fixture).
 #  - S05: the new view has NO per-element permission model — Delete / Create Letter / Add Check Scale
 #    (legacy STA-002/005/006) all render for everyone; asserted as the re-grounded behavior. Uses real
-#    NON-legacy record 146803 (SFPSCS; ckscType != LGCS ⇒ Edit/Delete enabled). Back = history-back.
+#    NON-legacy record 146803 (SFPSCS; ckscType != LGCS ⇒ Edit/Delete enabled). No Back
+#    button (nr-cbr): the breadcrumb, which follows the trail the user came by, is the way back.
 #  - S06: not-found re-grounds legacy ERR-001 to the view's Error state "Could not retrieve check scale
 #    data." Uses a provably-absent id (99999999).
 @chk @UC-CHK-003
@@ -40,10 +41,10 @@ Feature: View Detail Check Scale — list filter, legacy/permission controls, an
     And all check scale action buttons are present
 
   @S05 @p2
-  Scenario: Back on the view returns to the originating check-scale list
+  Scenario: The breadcrumb on the view returns to the originating check-scale list
     Given I am on scaler "7443"'s Check Scales tab
     And I open check scale "145988" from the list
-    When I click Back on the view
+    When I follow the breadcrumb back from the view
     Then I should be on scaler "7443" record
 
   @S06 @p1 @ERR-001

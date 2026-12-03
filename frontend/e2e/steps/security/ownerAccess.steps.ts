@@ -444,10 +444,11 @@ Then('the API should allow both of them', async ({ world }) => {
 When("I search the API for another client's scale sites", async ({ apiAs, world }) => {
   const probe = await apiAs([SCALE_SITE_OWNER_ROLE], [ownClientNumber]);
   world.scopedSiteIds = (
-    await probe.json<{ scaleSiteIdNmbr?: string }[]>(
-      `/api/scale-sites/search?ownerClientNumber=${otherSiteOwnerClientNumber}`,
+    await probe.json<{ content: { scaleSiteIdNmbr?: string }[] }>(
+      // One page (`{ content, … }`); 200 is the API's largest, well above the owner's few sites.
+      `/api/scale-sites/search?ownerClientNumber=${otherSiteOwnerClientNumber}&pageSize=200`,
     )
-  ).map((row) => String(row.scaleSiteIdNmbr));
+  ).content.map((row) => String(row.scaleSiteIdNmbr));
 });
 
 Then('the API should return only my own scale sites', async ({ world }) => {

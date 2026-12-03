@@ -45,7 +45,6 @@ const template = (overrides: Record<string, unknown> = {}) =>
 const setModalMode = vi.fn();
 const handleFieldChange = vi.fn();
 const handleSave = vi.fn();
-const setDeleteModalOpen = vi.fn();
 
 const filledForm = { scaleAuthTemplateName: 'Standard haul', scaleConditionClassCode: 'SA', orgUnitNo: '43' };
 
@@ -62,7 +61,6 @@ const setup = (overrides: Record<string, unknown> = {}) =>
       handleFieldChange={handleFieldChange}
       handleSave={handleSave}
       savePending={false}
-      setDeleteModalOpen={setDeleteModalOpen}
       {...overrides}
     />,
   );
@@ -74,7 +72,6 @@ beforeEach(() => {
   setModalMode.mockClear();
   handleFieldChange.mockClear();
   handleSave.mockClear();
-  setDeleteModalOpen.mockClear();
   apiMock.scalerAuthorizations.searchActiveScaleAuthConditions.mockResolvedValue(conditions as never);
 });
 

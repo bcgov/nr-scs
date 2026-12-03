@@ -72,21 +72,46 @@ describe('ScaleSiteRiskAssessmentsService', () => {
     });
   });
 
-  describe('searchScaleSiteRiskAssessments', () => {
-    it('GETs the search endpoint passing the filters as query params', async () => {
-      const rows = [{ riskQuestionnaireId: 1 }];
-      axiosGet.mockResolvedValue({ data: rows });
-      const params = { siteName: 'YARD', methodTypes: ['WT'], primarySort: 1 };
+  describe('searchScaleSiteRiskAssessmentsPage', () => {
+    it('GETs one page, sending the criteria with the paging and sort, repeated keys unindexed', async () => {
+      const page = { content: [{ riskQuestionnaireId: 1 }], totalElements: 1, totalPages: 1, pageNumber: 0, pageSize: 20 };
+      axiosGet.mockResolvedValue({ data: page });
 
-      const result = await service.searchScaleSiteRiskAssessments(params, TOKEN);
+      const result = await service.searchScaleSiteRiskAssessmentsPage(
+        { siteName: 'YARD', methodTypes: ['W'] },
+        { pageNumber: 2, pageSize: 50, sortBy: ['REG_DIST', 'SITE_OWNER'], sortDirection: ['DESC', 'ASC'] },
+        TOKEN,
+      );
 
-      expect(result).toEqual(rows);
+      expect(result).toEqual(page);
       expect(axiosGet).toHaveBeenCalledWith(
         '/api/scale-site-risk-assessments/search',
         expect.objectContaining({
-          params,
+          params: {
+            siteName: 'YARD',
+            methodTypes: ['W'],
+            pageNumber: 2,
+            pageSize: 50,
+            sortBy: ['REG_DIST', 'SITE_OWNER'],
+            sortDirection: ['DESC', 'ASC'],
+          },
+          paramsSerializer: { indexes: null },
           headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
         }),
+      );
+    });
+
+    it('drops blank criteria and an empty site type list', async () => {
+      axiosGet.mockResolvedValue({ data: { content: [] } });
+
+      await service.searchScaleSiteRiskAssessmentsPage(
+        { siteName: '', methodTypes: [], scaleSiteIdNmbr: undefined, riskTypeCode: 'M' },
+        { pageNumber: 0, pageSize: 20 },
+      );
+
+      expect(axiosGet).toHaveBeenCalledWith(
+        '/api/scale-site-risk-assessments/search',
+        expect.objectContaining({ params: { riskTypeCode: 'M', pageNumber: 0, pageSize: 20 } }),
       );
     });
   });

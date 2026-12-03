@@ -23,6 +23,30 @@ export interface MarkSiteDesignationSearchResult {
   orgUnitName?: string | null;
 }
 
+/** A column the mark site designation search orders by in the database (the results' sortable headers). */
+export type MarkSiteDesignationSortColumn =
+  | 'MSD_NUMBER'
+  | 'TIMBER_MARK'
+  | 'EFFECTIVE_DATE'
+  | 'EXPIRY_DATE'
+  | 'DESIGNATED_DISTRICT';
+
+/** One page of mark site designation results, and the total across all pages. `pageNumber` is zero-based. */
+export interface MarkSiteDesignationSearchPage {
+  content: MarkSiteDesignationSearchResult[];
+  totalElements: number;
+  totalPages: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+export type MarkSiteDesignationSearchPaging = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: MarkSiteDesignationSortColumn[];
+  sortDirection?: ('ASC' | 'DESC')[];
+};
+
 export interface RenewResult {
   newAuthorizationId?: number | null;
 }
@@ -180,17 +204,21 @@ export class MarkSiteDesignationService {
   }
 
   /**
-   * Calls GET /api/mark-site-designations/search?timberMark=...
-   * General timber-mark query (Queries > Mark Site Designations); not limited to expiring records.
+   * Calls GET /api/mark-site-designations/search — the general timber-mark query (Queries > Mark Site
+   * Designations), not limited to expiring records: one page, paged and sorted in the database (as the
+   * scale site search).
    */
-  async searchMarkSiteDesignationsByTimberMark(
+  async searchMarkSiteDesignationsPage(
     timberMark: string,
+    paging: MarkSiteDesignationSearchPaging,
     token?: string,
-  ): Promise<MarkSiteDesignationSearchResult[]> {
-    const response = await axios.get<MarkSiteDesignationSearchResult[]>(
+  ): Promise<MarkSiteDesignationSearchPage> {
+    const response = await axios.get<MarkSiteDesignationSearchPage>(
       `${BackendApiConfig.BASE}/mark-site-designations/search`,
       {
-        params: { timberMark },
+        params: { timberMark, ...paging },
+        // sortBy=A&sortBy=B, which Spring binds to a list (axios' default is sortBy[]=A).
+        paramsSerializer: { indexes: null },
         headers: jsonHeaders(token),
       },
     );

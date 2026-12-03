@@ -46,3 +46,16 @@ Feature: Update Scaler
     Then the Scaler Oath Taken field shows "No"
     When I reset the scaler edit form
     Then the Scaler Oath Taken field shows "Yes"
+
+  # STA-002 Delete Record, re-placed: the scaler record isn't opened from a table, so Delete is not part of
+  # the Summary card's edit but the record's title-bar action, beside the heading. Confirm → DELETE
+  # /api/scalers/{no} → the create form (legacy forwards delete → .scalerCreate); the read-back proves the
+  # record is gone, and teardown's DELETE then answers 404 (already clean).
+  @S01 @p1
+  Scenario: Delete the scaler from the record's title bar, not from the edit form
+    Given a scaler exists for editing
+    And I open the scaler for editing
+    Then the scaler edit form offers no Delete
+    When I delete the scaler from the record's title bar
+    Then I should be taken to the scaler create form
+    And the scaler no longer exists

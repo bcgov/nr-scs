@@ -15,8 +15,7 @@ Feature: Maintain Inspection Question — Reset and Back
   Scenario: Reset restores the edited question's saved values
     Given a disposable inspection question exists
     And I am on the Questions list
-    When I open the question for view
-    And I open the edit form
+    When I open the question edit form from its row
     And I set the question's "Sort Order" field to "987"
     And I reset the question form
     Then the question's "Sort Order" field should show its saved value

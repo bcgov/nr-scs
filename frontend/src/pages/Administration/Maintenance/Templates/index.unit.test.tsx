@@ -171,15 +171,14 @@ describe('Maintain Templates — saving and deleting', () => {
     expect(apiMock.scaleAuthTemplates.createTemplate).not.toHaveBeenCalled();
   });
 
-  it('deletes an opened template only after confirmation', async () => {
+  it("deletes a template from its row's Delete only after confirmation", async () => {
     apiMock.scaleAuthTemplates.searchTemplates.mockResolvedValue([template]);
     apiMock.scaleAuthTemplates.getTemplate.mockResolvedValue({ ...template, conditions: [] });
     apiMock.scaleAuthTemplates.deleteTemplate.mockResolvedValue(undefined);
     renderPage();
 
-    await userEvent.click(await screen.findByText('Standard haul'));
-    await waitFor(() => expect(document.querySelector('#view-template-name')).not.toBeNull());
-    await userEvent.click(screen.getByTestId('maintenance-dialog-delete'));
+    await screen.findByText('Standard haul');
+    await userEvent.click(screen.getByTestId('maintenance-row-delete'));
     expect(apiMock.scaleAuthTemplates.deleteTemplate).not.toHaveBeenCalled();
     await userEvent.click(within(await screen.findByTestId('confirm-delete-dialog')).getByRole('button', { name: /Delete$/ }));
 
@@ -192,9 +191,8 @@ describe('Maintain Templates — saving and deleting', () => {
     apiMock.scaleAuthTemplates.deleteTemplate.mockRejectedValue(new Error('Template is in use.'));
     renderPage();
 
-    await userEvent.click(await screen.findByText('Standard haul'));
-    await waitFor(() => expect(document.querySelector('#view-template-name')).not.toBeNull());
-    await userEvent.click(screen.getByTestId('maintenance-dialog-delete'));
+    await screen.findByText('Standard haul');
+    await userEvent.click(screen.getByTestId('maintenance-row-delete'));
     await userEvent.click(within(await screen.findByTestId('confirm-delete-dialog')).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Template is in use\./i)).length).toBeGreaterThan(0);

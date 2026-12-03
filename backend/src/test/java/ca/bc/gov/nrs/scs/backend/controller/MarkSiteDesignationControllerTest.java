@@ -1,8 +1,11 @@
 package ca.bc.gov.nrs.scs.backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -34,20 +37,26 @@ import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.GlobalApiExceptionHandler;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationDetail;
+import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchPage;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchResult;
+import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSortColumn;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationTimberMarkLookup;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.service.LetterService;
+import ca.bc.gov.nrs.scs.backend.service.MarkSiteDesignationSearchService;
 import ca.bc.gov.nrs.scs.backend.service.MarkSiteDesignationService;
 
 class MarkSiteDesignationControllerTest {
 
   private MarkSiteDesignationService service;
+  private MarkSiteDesignationSearchService searchService;
   private LetterService letterService;
   private MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
     service = mock(MarkSiteDesignationService.class);
+    searchService = mock(MarkSiteDesignationSearchService.class);
     letterService = mock(LetterService.class);
 
     ObjectMapper objectMapper = new ObjectMapper()
@@ -59,31 +68,82 @@ class MarkSiteDesignationControllerTest {
     converter.setObjectMapper(objectMapper);
 
     mockMvc = MockMvcBuilders
-        .standaloneSetup(new MarkSiteDesignationController(service, letterService))
+        .standaloneSetup(new MarkSiteDesignationController(service, searchService, letterService))
         .setControllerAdvice(new GlobalApiExceptionHandler())
         .setMessageConverters(converter, new ResourceHttpMessageConverter())
         .build();
   }
 
   @Test
-  void searchMarkSiteDesignationsByTimberMark_returns200AndBody() throws Exception {
+  void searchMarkSiteDesignationsByTimberMark_passesPagingAndSortAndReturnsThePage() throws Exception {
     MarkSiteDesignationSearchResult row = new MarkSiteDesignationSearchResult();
     row.setHaulingMarkAuthorizationId(5001L);
     row.setTimberMark("AB1234");
     row.setEffectiveDate(LocalDate.of(2025, 1, 15));
     row.setExpiryDate(LocalDate.of(2027, 1, 15));
     row.setOrgUnitName("Cariboo Region");
-    when(service.searchMarkSiteDesignationsByTimberMark("AB1234")).thenReturn(List.of(row));
+    when(searchService.search(any(), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new MarkSiteDesignationSearchPage()
+            .content(List.of(row))
+            .totalElements(41L)
+            .totalPages(3)
+            .pageNumber(2)
+            .pageSize(20));
+
+    mockMvc.perform(get("/mark-site-designations/search")
+            .param("timberMark", "AB1234")
+            .param("pageNumber", "2")
+            .param("pageSize", "20")
+            .param("sortBy", "EXPIRY_DATE", "DESIGNATED_DISTRICT")
+            .param("sortDirection", "DESC", "ASC")
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].haulingMarkAuthorizationId").value(5001))
+        .andExpect(jsonPath("$.content[0].timberMark").value("AB1234"))
+        .andExpect(jsonPath("$.content[0].effectiveDate").value("2025-01-15"))
+        .andExpect(jsonPath("$.content[0].orgUnitName").value("Cariboo Region"))
+        .andExpect(jsonPath("$.totalElements").value(41))
+        .andExpect(jsonPath("$.pageNumber").value(2));
+
+    verify(searchService).search(
+        "AB1234",
+        2,
+        20,
+        List.of(MarkSiteDesignationSortColumn.EXPIRY_DATE, MarkSiteDesignationSortColumn.DESIGNATED_DISTRICT),
+        List.of(SortDirection.DESC, SortDirection.ASC));
+  }
+
+  @Test
+  void searchMarkSiteDesignationsByTimberMark_withoutPaging_asksForTheFirstPageOfTwenty() throws Exception {
+    when(searchService.search(any(), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new MarkSiteDesignationSearchPage()
+            .content(List.of()).totalElements(0L).totalPages(0).pageNumber(0).pageSize(20));
 
     mockMvc.perform(get("/mark-site-designations/search")
             .param("timberMark", "AB1234")
             .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].haulingMarkAuthorizationId").value(5001))
-        .andExpect(jsonPath("$[0].timberMark").value("AB1234"))
-        .andExpect(jsonPath("$[0].orgUnitName").value("Cariboo Region"));
+        .andExpect(status().isOk());
 
-    verify(service).searchMarkSiteDesignationsByTimberMark("AB1234");
+    verify(searchService).search(eq("AB1234"), eq(0), eq(20), any(), any());
+  }
+
+  @Test
+  void searchMarkSiteDesignationsByTimberMark_withoutTimberMark_is400() throws Exception {
+    mockMvc.perform(get("/mark-site-designations/search").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+
+    verify(searchService, never()).search(any(), anyInt(), anyInt(), any(), any());
+  }
+
+  @Test
+  void searchMarkSiteDesignationsByTimberMark_withAnUnknownSortColumn_is400() throws Exception {
+    mockMvc.perform(get("/mark-site-designations/search")
+            .param("timberMark", "AB1234")
+            .param("sortBy", "NOT_A_COLUMN")
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+
+    verify(searchService, never()).search(any(), anyInt(), anyInt(), any(), any());
   }
 
   @Test

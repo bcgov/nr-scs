@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Certificate, Edit, Location, Product, Tools, UserProfile } from '@carbon/icons-react';
+import { Certificate, Document, Edit, Location, Product, Tools, TrashCan, UserProfile } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
@@ -27,7 +27,6 @@ import type { ScalerTombstone } from '@/services/scalersTombstone.types';
 import { extractApiError } from '@/utils/extractApiError';
 
 import './index.scss';
-import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 /** Why Delete is refused on an authorization with a letter (it was the legacy browser alert). */
 const DELETE_BLOCKED_MESSAGE =
@@ -45,8 +44,6 @@ type Props = {
 const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }) => {
   const { scalerAuthorizationId } = useParams<{ scalerAuthorizationId: string }>();
   const navigate = useNavigate();
-  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
-  const trailNavigate = useTrailNavigate();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
   const [record, setRecord] = useState<ScalerAuthorizationDetail | null>(null);
@@ -269,8 +266,8 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
   );
 
   /**
-   * Where this page came from: the Authorizations tab of the scaler that owns the authorization. Used
-   * by both the breadcrumb and the Back button, so they always agree.
+   * Where this page came from: the Authorizations tab of the scaler that owns the authorization. The
+   * breadcrumb's way back.
    *
    * Falls back to the scaler search when the record has not loaded (or carries no licence number),
    * which is the closest reachable ancestor.
@@ -343,18 +340,8 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
         {record && !loading ? (
           <div className="page-title-actions">
-            <Button
-              kind="secondary"
-              onClick={() => trailNavigate(scalerPath)}
-              disabled={isGeneratingReport}
-            >
-              Back
-            </Button>
-            <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
-              <Button kind="danger" onClick={requestDelete} disabled={isGeneratingReport}>
-                Delete
-              </Button>
-            </PermissionGate>
+            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
+                No Back button — the breadcrumb is the way back. */}
             {/* One button, two capabilities: it downloads the stored letter when there is one
                 and opens the composer when there is not, so it is gated on whichever verb the
                 click would actually use. The C&E Technician holds only the view half. */}
@@ -365,13 +352,26 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
                   : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
               }
             >
-              <Button
-                kind="secondary"
+              <CarbonButton
+                kind="tertiary"
+                size="md"
+                renderIcon={Document}
                 onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
                 disabled={isGeneratingReport}
               >
                 {record?.letterExists ? 'View Letter' : 'Create Letter'}
-              </Button>
+              </CarbonButton>
+            </PermissionGate>
+            <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
+              <CarbonButton
+                kind="danger--tertiary"
+                size="md"
+                renderIcon={TrashCan}
+                onClick={requestDelete}
+                disabled={isGeneratingReport}
+              >
+                Delete
+              </CarbonButton>
             </PermissionGate>
           </div>
         ) : null}

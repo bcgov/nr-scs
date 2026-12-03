@@ -3,14 +3,19 @@ get:
     - ScaleSiteRiskAssessment
   summary: Search for scale site risk assessments
   description: |
-    Search for scale site risk assessment records in the SCS system using the same
-    legacy package as the original Scale Site Risk Assessment query page.
-    Based on `scs_risk_scale_site_vw_pkg.search_recs`.
+    Search scale site risk assessments, one page at a time, ordered in the database (nr-cbr's search
+    pattern, as the scale site search). Read through JPA from `SCS_RISK_SCALE_SITE_VW`; the matching
+    is legacy `scs_risk_scale_site_vw_pkg.search_recs`'s, which this replaces.
 
     Notes:
-    * Text fields support wildcard matching using `%`.
-    * For `siteName`, wildcard inputs are normalized to contains matching (for example, `siteName=scale%` matches names containing `SCALE`).
-    * `methodTypes` are mapped to the legacy `ws`, `ps`, and `sf` flags.
+    * `riskQuestionnaireId`: a number is an exact match; a value with `%` matches the ID's digits
+      (`10%` starts with 10, `%10` ends with 10).
+    * Level, complete, site #, owner client # and location: SQL LIKE on the value (upper-cased; the
+      client # zero-padded), so a plain value is an exact match and `%` / `_` wildcards work.
+    * `siteName` is upper-cased; a value with `%` becomes a contains match (`scale%` matches names
+      containing `SCALE`).
+    * `orgUnitNo` is an exact match on the site's district.
+    * `methodTypes`: the site has every type asked for (the legacy `ws`, `ps` and `sf` flags).
     * Multiple criteria are combined with AND logic.
   operationId: searchScaleSiteRiskAssessments
   parameters:
@@ -99,40 +104,50 @@ get:
         maxLength: 2
         example: "00"
 
-    - name: primarySort
+    - name: pageNumber
       in: query
+      description: Zero-based page number.
       required: false
-      description: |
-        Primary sort field:
-        * `1` - Assessment ID
-        * `8` - Level
-        * `4` - Ver.
-        * `3` - Scale Site #
-        * `21` - Site Name
-        * `22` - Reg / Dist
-        * `19` - Site Owner(Client/Loc)
       schema:
         type: integer
-        enum: [1, 8, 4, 3, 21, 22, 19]
-        default: 1
-
-    - name: secondarySort
-      in: query
-      required: false
-      description: |
-        Secondary sort field:
-        * `0` - No secondary sort
-        * `1` - Assessment ID
-        * `8` - Level
-        * `4` - Ver.
-        * `3` - Scale Site #
-        * `21` - Site Name
-        * `22` - Reg / Dist
-        * `19` - Site Owner(Client/Loc)
-      schema:
-        type: integer
-        enum: [0, 1, 8, 4, 3, 21, 22, 19]
+        format: int32
+        minimum: 0
         default: 0
+
+    - name: pageSize
+      in: query
+      description: Rows per page (bounded to 200).
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+
+    - name: sortBy
+      in: query
+      description: >-
+        Columns to order by, most significant first. Repeat the parameter for more than one. With
+        none, results are ordered by assessment ID, as the legacy default.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/ScaleSiteRiskAssessmentSortColumn'
+
+    - name: sortDirection
+      in: query
+      description: Direction for each `sortBy` column, by position. A missing direction is ASC.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/SortDirection'
 
   responses:
     '200':
@@ -140,15 +155,18 @@ get:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '../root.yaml#/components/schemas/ScaleSiteRiskAssessmentSearchResult'
+            $ref: '../root.yaml#/components/schemas/ScaleSiteRiskAssessmentSearchPage'
+
     '400':
       description: Bad request
       content:
         application/json:
           schema:
             $ref: '../root.yaml#/components/schemas/Error'
+          example:
+            code: "BAD_REQUEST"
+            message: "Invalid sortBy value"
+
     '500':
       description: Server error
       content:

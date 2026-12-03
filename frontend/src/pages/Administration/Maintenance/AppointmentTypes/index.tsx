@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -157,6 +158,15 @@ const AppointmentTypesAdminPage: FC = () => {
   const crud = useMaintenanceCrud(crudConfig);
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(crud.items);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<AppointmentType>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_APPOINTMENT_TYPES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_APPOINTMENT_TYPES_DELETE,
+  });
+
   const headers: TableHeaderType<AppointmentType>[] = [
     {
       key: 'code',
@@ -178,6 +188,7 @@ const AppointmentTypesAdminPage: FC = () => {
       ),
     },
     { key: 'description', header: 'Appointment Description', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const content = toPageableResponse(
@@ -201,6 +212,8 @@ const AppointmentTypesAdminPage: FC = () => {
       addLabel="Add Appointment Type"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_APPOINTMENT_TYPES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
     >
       <MaintenanceFormModal
         modalMode={crud.modalMode}
@@ -214,9 +227,7 @@ const AppointmentTypesAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_APPOINTMENT_TYPES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_APPOINTMENT_TYPES_DELETE}
         editLabel="Edit Appointment"
         onSave={crud.onSave}
         onReset={crud.resetForm}

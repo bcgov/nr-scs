@@ -62,18 +62,49 @@ When('I navigate away from and back to the scaler risk assessment search', async
   await scalerRiskAssessmentSearchPage.returnToList();
 });
 
-When('I go to the next page of scaler risk assessment results', async ({ scalerRiskAssessmentSearchPage }) => {
-  await scalerRiskAssessmentSearchPage.gotoNextPage();
+// The next page is fetched from the server (paged in the database): keep its request for the Then below.
+When('I go to the next page of scaler risk assessment results', async ({ scalerRiskAssessmentSearchPage, world }) => {
+  world.scalerRiskSearchUrl = (await scalerRiskAssessmentSearchPage.gotoNextPage()).toString();
 });
 
-// Set the sort BEFORE the subsequent search step fills a criterion and submits — both feed the same
-// formData object `doSearch` sends, so the search carries the chosen primarySort/secondarySort codes.
-When(
-  'I sort scaler risk assessments by primary {string} and secondary {string}',
-  async ({ scalerRiskAssessmentSearchPage }, primaryLabel, secondaryLabel) => {
-    await scalerRiskAssessmentSearchPage.setSort(primaryLabel, secondaryLabel);
+// ---- header sort (server-side, several columns at once; replaces the Primary / Secondary Sort selects) ----
+
+When('I click the scaler risk assessment results header {string}', async ({ scalerRiskAssessmentSearchPage, world }, label) => {
+  // A click adds the column ascending, turns it descending, then takes it out (nr-cbr; as Scale Site
+  // Search). Each click is a new search: the sort is done in the database.
+  world.scalerRiskSearchUrl = (await scalerRiskAssessmentSearchPage.clickSortHeader(label)).toString();
+});
+
+When('I clear the scaler risk assessment results sort', async ({ scalerRiskAssessmentSearchPage, world }) => {
+  world.scalerRiskSearchUrl = (await scalerRiskAssessmentSearchPage.clickClearSort()).toString();
+});
+
+/**
+ * "LEVEL DESC" or "LEVEL ASC, ASSESSMENT_ID DESC" — the columns, most significant first, as the repeated
+ * `sortBy` / `sortDirection` pairs the request carried; "none" for the default order (no sort params at
+ * all, so the server orders by assessment ID).
+ */
+Then('the scaler risk assessment search should have been sorted by {string}', async ({ world }, expected) => {
+  expect(world.scalerRiskSearchUrl, 'no scaler risk assessment search was captured').toBeDefined();
+  const params = new URL(world.scalerRiskSearchUrl!).searchParams;
+  const sortBy = params.getAll('sortBy');
+  const sortDirection = params.getAll('sortDirection');
+  const actual = sortBy.map((column, at) => `${column} ${sortDirection[at] ?? 'ASC'}`).join(', ') || 'none';
+  expect(actual).toBe(expected);
+  // Every sort change starts again at the first page.
+  expect(params.get('pageNumber')).toBe('0');
+});
+
+Then(
+  'the scaler risk assessment results header {string} should be sorted {string}',
+  async ({ scalerRiskAssessmentSearchPage }, label, direction) => {
+    await expect(scalerRiskAssessmentSearchPage.sortHeaderCell(label)).toHaveAttribute('aria-sort', direction);
   },
 );
+
+Then('the scaler risk assessment results offer no Clear sort', async ({ scalerRiskAssessmentSearchPage }) => {
+  await expect(scalerRiskAssessmentSearchPage.clearSortButton).toHaveCount(0);
+});
 
 // Fault injection for the error-state slices (route.fulfill a 500; no real endpoint touched).
 Given('the scaler risk assessment search endpoint fails', async ({ scalerRiskAssessmentSearchPage }) => {
@@ -98,12 +129,30 @@ Then('the scaler risk assessment results should list assessment {string}', async
   await expect(scalerRiskAssessmentSearchPage.assessmentLink(id)).toBeVisible({ timeout: 30000 });
 });
 
-// Rows RENDERED on the current page (the page slices client-side at 10/page). Distinct from the
+// Rows RENDERED on the current page (the server returns one page at a time). Distinct from the
 // "Scaler Risk Assessments — N matches" total, which reports the full match count across all pages. `toHaveCount`
 // is web-first (retries), so it settles after the async search resolves and the page re-renders.
 Then('the scaler risk assessment results should show {int} rows on the current page', async ({ scalerRiskAssessmentSearchPage }, count) => {
   await expect(scalerRiskAssessmentSearchPage.resultRows).toHaveCount(count, { timeout: 30000 });
 });
+
+// Paged in the database: the page after the first asked the server for page 2 (`pageNumber=1`) at the
+// same page size, and shows what is left of the "N matches" total after the first page, up to a page.
+Then(
+  'the scaler risk assessment results should show the rest of the matches after the first {int} on the current page',
+  async ({ scalerRiskAssessmentSearchPage, world }, pageSize) => {
+    expect(world.scalerRiskSearchUrl, 'no next-page search was captured').toBeDefined();
+    const params = new URL(world.scalerRiskSearchUrl!).searchParams;
+    expect(params.get('pageNumber')).toBe('1');
+    expect(params.get('pageSize')).toBe(String(pageSize));
+    const title = (await scalerRiskAssessmentSearchPage.resultsTotal.textContent()) ?? '';
+    const total = Number(title.match(/—\s*(\d+)\s*match/)?.[1] ?? NaN);
+    expect(total, `the results title "${title}" carries no total`).toBeGreaterThan(pageSize);
+    await expect(scalerRiskAssessmentSearchPage.resultRows).toHaveCount(Math.min(pageSize, total - pageSize), {
+      timeout: 30000,
+    });
+  },
+);
 
 Then('the scaler risk assessment results should not be empty', async ({ scalerRiskAssessmentSearchPage }) => {
   // Blank submit = browse all: a "Scaler Risk Assessments — N matches" count renders (proves the unfiltered query ran

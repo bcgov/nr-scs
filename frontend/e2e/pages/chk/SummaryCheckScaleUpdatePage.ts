@@ -13,9 +13,10 @@ import {
  *
  * Shares the header + SPG field ids and the login/date helpers with the Create page via
  * summaryCheckScaleShared.ts (both screens render the same form components). Adds the update-only
- * surface: nr-cbr's form buttons under the last card (Delete Record / Create Letter / Cancel / Save
- * changes — Cancel replaced legacy's Back and Reset), the SPG add-row + per-row delete, and the Carbon
- * confirmation Modal.
+ * surface: nr-cbr's form buttons under the last card (Create Letter / Cancel / Save changes — Cancel
+ * replaced legacy's Back and Reset), the SPG add-row + per-row delete, and the Carbon confirmation
+ * Modal. There is no Delete Record here any more: the whole record is deleted from its row on the
+ * Scaler record's Summary Check Scales tab (ScalerSummaryCheckScalesTabPage).
  *
  * Mock-auth gotcha (see loginAsMockScsUser): a full page.goto() to the protected edit route bounces
  * to /dashboard, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
@@ -26,6 +27,7 @@ export class SummaryCheckScaleUpdatePage {
   readonly saveButton: Locator;
   /** Drops what was typed: back to the scaler context the form came from, else re-seeds the form. */
   readonly cancelButton: Locator;
+  /** No longer rendered (Delete moved to the scaler tab's row); kept to assert its absence. */
   readonly deleteRecordButton: Locator;
   readonly createLetterButton: Locator;
   readonly addButton: Locator;
@@ -38,7 +40,7 @@ export class SummaryCheckScaleUpdatePage {
     this.page = page;
     this.saveButton = page.getByRole('button', { name: 'Save changes' });
     this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
-    // danger--tertiary; matched by visible text (Carbon may prefix the accessible name with "danger").
+    // Matched by visible text (Carbon prefixes a danger button's accessible name with "danger").
     this.deleteRecordButton = page.getByRole('button', { name: /Delete Record/ });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
     this.addButton = page.getByRole('button', { name: /^Add$/ });
@@ -141,16 +143,10 @@ export class SummaryCheckScaleUpdatePage {
     await this.confirmModal();
   }
 
-  /** Click "Delete Record", then confirm the modal. */
-  async deleteRecord(): Promise<void> {
-    await this.deleteRecordButton.click();
-    await this.confirmModal();
-  }
-
   /**
    * Confirm the Carbon danger Modal. Its primary button is a danger Button, so Carbon surfaces the
    * accessible name as "danger Delete" (not "Delete") — match by substring, scoped to the dialog so it
-   * can't collide with the page's "Delete Record" / per-row "Delete row" buttons.
+   * can't collide with the per-row "Delete row" buttons.
    */
   private async confirmModal(): Promise<void> {
     const dialog = this.page.getByRole('dialog');

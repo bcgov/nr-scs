@@ -88,7 +88,8 @@ const renderPage = (roles: string[], backTo?: string) => {
 };
 
 /**
- * The action row, found through its Back button — the one control that is never gated.
+ * The title's action row, once the record has loaded (its details card is on screen). There is no
+ * Back button: as nr-cbr, the breadcrumb is the way back.
  *
  * Scoped to the row rather than queried off `screen`, and matched on text rather than by role, for
  * two reasons that both bite on the Delete button: the confirmation dialog has a "Delete" of its
@@ -96,7 +97,10 @@ const renderPage = (roles: string[], backTo?: string) => {
  * visually-hidden "danger" span, so neither its accessible name nor its own `textContent` is
  * "Delete". Reading the row's text is what stays true regardless of how Carbon composes the button.
  */
-const actionRow = async () => (await screen.findByRole('button', { name: 'Back' })).parentElement!;
+const actionRow = async () => {
+  await screen.findByTestId('check-scale-summary');
+  return document.querySelector<HTMLElement>('.page-title-actions')!;
+};
 
 const rowHas = (row: HTMLElement, label: string) => (row.textContent ?? '').includes(label);
 
@@ -130,15 +134,19 @@ describe('CheckScaleViewPage — action row gating', () => {
     const row = await actionRow();
 
     expect(rowHas(row, 'Delete')).toBe(true);
+    // nr-cbr: no Back button, and Delete is tertiary-danger and last.
+    expect(rowHas(row, 'Back')).toBe(false);
+    const del = row.lastElementChild as HTMLElement;
+    expect(del.textContent).toContain('Delete');
+    expect(del.classList.contains('cds--btn--danger--tertiary')).toBe(true);
   });
 
   /**
    * §I is `-` throughout for the Scale Site Owner: the site record's Check Scales *tab* is granted,
    * the check-scale record is not. Such a caller cannot route here at all, but the page must not rely
-   * on that — every control except Back disappears, and Back is never gated because a role that can
-   * open a page needs a way off it.
+   * on that — every control disappears; the breadcrumb is still the way off the page.
    */
-  it('leaves only Back for a role holding no check-scale verbs', async () => {
+  it('leaves the action row empty for a role holding no check-scale verbs', async () => {
     renderPage(['SCS_OWNER']);
     const row = await actionRow();
 

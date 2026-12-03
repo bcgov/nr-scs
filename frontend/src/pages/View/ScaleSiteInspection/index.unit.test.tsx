@@ -46,7 +46,7 @@ beforeEach(() => {
 
 const renderPage = (route = '/scale-sites/SS-1/inspections/view/7') =>
   renderWithProviders(<ViewScaleSiteInspection />, { route, path: '/scale-sites/:scaleSiteIdNmbr/inspections/view/:inspectionId' });
-const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^Back$/ })).toBeInTheDocument());
+const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^danger Delete$/ })).toBeInTheDocument());
 const confirmDelete = async () => {
   await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
   const dialog = screen.getByText('Are you sure you want to delete this record?').closest('.cds--modal') as HTMLElement;
@@ -69,14 +69,19 @@ describe('View Scale Site Inspection', () => {
     expect(apiMock.scaleSiteInspections.getScaleSiteInspectionDetail).not.toHaveBeenCalled();
   });
 
-  it('goes back to the scale site inspections tab', async () => {
+  it('has no Back button (the breadcrumb leads back) and puts a tertiary-danger Delete last', async () => {
     renderPage();
     await loaded();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/ }));
-
-    // Carrying the breadcrumb trail (context/breadcrumbTrail) in its state; the destination is the point.
-    expect(navigate.mock.lastCall?.[0]).toBe('/scale-sites/view/SS-1?tab=inspections');
+    expect(screen.queryByRole('button', { name: /^Back$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Scale Site SS-1' })).toHaveAttribute(
+      'href',
+      '/scale-sites/view/SS-1?tab=inspections',
+    );
+    const del = screen.getByRole('button', { name: /^danger Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
+    expect(screen.getByRole('button', { name: 'Send / View Report' })).toHaveClass('cds--btn--tertiary');
   });
 
   it('opens the edit in place and the compliance report', async () => {

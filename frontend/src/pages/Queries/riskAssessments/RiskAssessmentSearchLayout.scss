@@ -1,12 +1,7 @@
 @use '@carbon/react/scss/spacing' as *;
 
-// The two risk-assessment searches, laid out as Scaler Search. The criteria grid and the actions row
-// are the shared `criteria-grid` / `criteria-actions` (styles/_cbr-layout.scss).
-
-// The search's primary / secondary sort: a row of its own under the criteria.
-.risk-assessment-search__sort {
-  margin-block-start: $spacing-05;
-}
+// The two risk-assessment searches, laid out as Scale Site Search. The criteria grid and the actions
+// row are the shared `criteria-grid` / `criteria-actions` (styles/_cbr-layout.scss).
 
 .risk-assessment-search__results {
   margin-block-start: $spacing-07;

@@ -49,6 +49,10 @@ const renderPage = () => {
   return { ...render(<ExamUpgradesAdminPage />, { wrapper }), queryClient };
 };
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('ExamUpgradesAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -189,13 +193,41 @@ describe('ExamUpgradesAdminPage', () => {
     expect(mockList.mock.calls[1][0]).toBe('CS');
   });
 
-  it('deletes with its composite key through the confirm modal', async () => {
+  it('offers no Delete inside the record dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '7' }));
     await screen.findByText('Exam / Upgrade Detail');
-    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+  });
+
+  it('gives each row an Edit and a Delete in an Actions column', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '7' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    const row = within(rowOf('7'));
+    expect(row.getByTestId('maintenance-row-edit')).toHaveTextContent('Edit');
+    expect(row.getByTestId('maintenance-row-delete')).toHaveTextContent('Delete');
+  });
+
+  it("opens the row's Edit straight into the edit form", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '7' });
+    fireEvent.click(within(rowOf('7')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Maintain Exams / Upgrades - Edit')).toBeInTheDocument();
+    expect(screen.queryByText('Exam / Upgrade Detail')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '7' });
+    fireEvent.click(within(rowOf('7')).getByTestId('maintenance-row-delete'));
+
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
+    expect(mockDelete).not.toHaveBeenCalled();
     fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
+
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('CS', '7', 'token'));
   });
 });

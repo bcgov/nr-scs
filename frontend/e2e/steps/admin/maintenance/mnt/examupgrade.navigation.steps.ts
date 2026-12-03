@@ -30,6 +30,8 @@ When('I open the exam upgrade for view', async ({ examUpgradesPage, world }) => 
   await examUpgradesPage.openView(world.examUpgradeTypeId);
 });
 
-When('I open the exam upgrade edit form', async ({ examUpgradesPage }) => {
-  await examUpgradesPage.openEdit();
+// The row's Edit opens the record straight into its form — no view in between.
+When('I open the exam upgrade edit form from its row', async ({ examUpgradesPage, world }) => {
+  if (!world.examUpgradeTypeId) throw new Error('[step] no exam/upgrade typeId in world — seed one first');
+  await examUpgradesPage.openEditFromRow(world.examUpgradeTypeId);
 });

@@ -55,11 +55,11 @@ Then(
   'the scale site row for {string} shows name {string}, region {string}, district {string}, site type {string} and owner {string}',
   async ({ scaleSiteSearchPage }, id, siteName, region, district, siteType, owner) => {
     await expect(scaleSiteSearchPage.scaleSiteLink(id)).toBeVisible({ timeout: 30000 });
-    await expect(scaleSiteSearchPage.cell('siteName', siteName)).toBeVisible();
-    await expect(scaleSiteSearchPage.cell('region', region)).toBeVisible();
-    await expect(scaleSiteSearchPage.cell('district', district)).toBeVisible();
-    await expect(scaleSiteSearchPage.cell('methodTypeCodeName', siteType)).toBeVisible();
-    await expect(scaleSiteSearchPage.cell('ownerClientDisplay', owner)).toBeVisible();
+    await expect(scaleSiteSearchPage.cell('Scale Site Name', siteName)).toBeVisible();
+    await expect(scaleSiteSearchPage.cell('Region', region)).toBeVisible();
+    await expect(scaleSiteSearchPage.cell('District', district)).toBeVisible();
+    await expect(scaleSiteSearchPage.cell('Site Type', siteType)).toBeVisible();
+    await expect(scaleSiteSearchPage.cell('Site Owner (Client / Loc)', owner)).toBeVisible();
   },
 );
 
@@ -113,4 +113,48 @@ Then('the scale site search shows the error {string}', async ({ scaleSiteSearchP
 
 Then('no inspection lookup request should be sent', async ({ inspectionSearchCalls }) => {
   expect(inspectionSearchCalls()).toBe(0);
+});
+
+// ---- header sort (server-side, several columns at once) ----
+
+When('I click the scale site results header {string}', async ({ scaleSiteSearchPage, world }, label) => {
+  // A click adds the column ascending, turns it descending, then takes it out (nr-cbr; as Scaler Search).
+  // Each click is a new search: the sort is done in the database.
+  world.scaleSiteSearchUrl = (await scaleSiteSearchPage.clickSortHeader(label)).toString();
+});
+
+When('I clear the scale site results sort', async ({ scaleSiteSearchPage, world }) => {
+  world.scaleSiteSearchUrl = (await scaleSiteSearchPage.clickClearSort()).toString();
+});
+
+/**
+ * "SITE_NUMBER DESC" or "REGION ASC, SITE_NUMBER DESC" — the columns, most significant first, as the
+ * repeated `sortBy` / `sortDirection` pairs the request carried; "none" for the default order (no sort
+ * params at all, so the server orders by site #).
+ */
+Then('the scale site search should have been sorted by {string}', async ({ world }, expected) => {
+  expect(world.scaleSiteSearchUrl, 'no scale site search was captured').toBeDefined();
+  const params = new URL(world.scaleSiteSearchUrl!).searchParams;
+  const sortBy = params.getAll('sortBy');
+  const sortDirection = params.getAll('sortDirection');
+  const actual = sortBy.map((column, at) => `${column} ${sortDirection[at] ?? 'ASC'}`).join(', ') || 'none';
+  expect(actual).toBe(expected);
+  // Every sort change starts again at the first page.
+  expect(params.get('pageNumber')).toBe('0');
+});
+
+Then(
+  'the scale site results header {string} should be sorted {string}',
+  async ({ scaleSiteSearchPage }, label, direction) => {
+    await expect(scaleSiteSearchPage.sortHeaderCell(label)).toHaveAttribute('aria-sort', direction);
+  },
+);
+
+Then('the scale site results should list sites {string} in that order', async ({ scaleSiteSearchPage }, ids) => {
+  const expected = String(ids).split(',').map((id: string) => id.trim());
+  await expect(scaleSiteSearchPage.siteNumberCells()).toHaveText(expected, { timeout: 30000 });
+});
+
+Then('the scale site results offer no Clear sort', async ({ scaleSiteSearchPage }) => {
+  await expect(scaleSiteSearchPage.clearSortButton).toHaveCount(0);
 });

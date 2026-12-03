@@ -1,8 +1,10 @@
 /**
  * UC-QRY-005 — Search Mark Site Designations (Queries > Mark Site Designations, route /mark-site-designations).
  * DB-grounded known values for the read-only timber-mark search. Read path:
- *   pages/Queries/MarkSiteDesignations/index.tsx → markSiteDesignation.service.searchMarkSiteDesignationsByTimberMark
- *   → GET /api/mark-site-designations/search?timberMark={mark}  (returns a flat array; [] when nothing matches).
+ *   pages/Queries/MarkSiteDesignations/index.tsx → markSiteDesignation.service.searchMarkSiteDesignationsPage
+ *   → GET /api/mark-site-designations/search?timberMark={mark}&pageNumber&pageSize&sortBy&sortDirection
+ *   (one page, `{ content, totalElements, totalPages, pageNumber, pageSize }`; empty `content` when nothing
+ *   matches. Paged and sorted in the database since 2026-12-03; it returned a flat array before).
  *
  * Real extracted data is non-deterministic across re-extracts — RE-VERIFY these on any DB re-extract.
  */
@@ -24,18 +26,18 @@ export const searchTimberMarkWithResults = 'GE5412';
 
 /**
  * A syntactically-valid timber mark provably absent from the search view — the endpoint returns an EMPTY
- * ARRAY (HTTP 200 []), which the page renders as the "No results" empty state (S02). This is the SEARCH
+ * PAGE (HTTP 200, `content: []`), which the page renders as its "No mark site designations found." row (S02). This is the SEARCH
  * endpoint's empty-result behaviour, distinct from the mark-HOLDER lookup's 404 (that is the create
  * screen's GET /api/mark-site-designations?timberMark= — see fixtures/msd absentTimberMark).
  *
  * Ground-truthed 2026-08-04:
- *   curl 'http://localhost:8080/api/mark-site-designations/search?timberMark=ZZZQ999' -> []  (HTTP 200)
+ *   curl 'http://localhost:8080/api/mark-site-designations/search?timberMark=ZZZQ999' -> []  (HTTP 200; since 2026-12-03 the page { content: [], totalElements: 0, … })
  */
 export const noMatchTimberMark = 'ZZZQ999';
 
 /**
- * The five result columns the new app renders (the ID column is `selected:false`, so it is not shown).
- * Order matches TABLE_HEADERS in pages/Queries/MarkSiteDesignations/index.tsx.
+ * The five result columns the new app renders, each a sortable header.
+ * Order matches COLUMNS in pages/Queries/MarkSiteDesignations/index.tsx.
  */
 export const searchResultColumns = [
   'MSD #',

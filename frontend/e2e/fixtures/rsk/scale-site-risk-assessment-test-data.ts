@@ -1,7 +1,8 @@
 /**
  * UC-QRY-007 (Search Risk Assessments) — SCALE SITE subject. DB-grounded known values, discovered
  * 2026-08-11 against the real extract (container real-data-seeded-scs-db, :1525) via the app's own read
- * path `GET /api/scale-site-risk-assessments/search` (SP-backed). This is the scale-site twin of
+ * path `GET /api/scale-site-risk-assessments/search` (SP-backed then; JPA over the same view since 2026-12-03,
+ * one page per request — counts below are the page's `totalElements`). This is the scale-site twin of
  * fixtures/rsk/scaler-risk-assessment-test-data.ts (a different page/branch/endpoint). The parameter search
  * is READ-ONLY, so these are pinned by real id/value and shared freely across parallel tests — no mutation,
  * no cleanup. Real data is non-deterministic across re-extracts: RE-VERIFY each query on a DB re-extract.
@@ -12,7 +13,7 @@
  *   ?siteName=WELDWOOD%25          -> 2 rows (1822, 2327)   ?siteName=WELDWOOD -> []  (exact unless %)
  *   ?riskQuestionnaireId=18%25     -> 6 rows (1822,1844,1846,1848,1850,1861)  ?=18 -> []  (wildcard vs exact)
  *   ?riskQuestionnaireId=18%25&siteName=WELDWOOD%25 -> 1 row (1822)  (multi-criteria intersection anchor)
- *   ?riskQuestionnaireId=18%25&primarySort=21&secondarySort=1 -> [1850,1846,1844,1848,1861,1822]  (sort anchor)
+ *   ?riskQuestionnaireId=18%25&sortBy=SITE_NAME&sortBy=ASSESSMENT_ID -> [1850,1846,1844,1848,1861,1822]  (sort anchor)
  *   ?orgUnitNo=1619                -> 3 rows (incl. 1861)  (Reg/Dist widget anchor: RWC - South Island NRD)
  *   ?ownerClientNumber=00055821    -> 1 row  (1822)        (Site Owner Client/Loc widget anchor)
  *   ?methodTypes=P                 -> 1 row  (1861)        (Site Type multiselect anchor: Piece Scale)
@@ -22,8 +23,8 @@
  * defects.md as data gaps, NOT app defects):
  *   - All 9 assessments are LEVEL = High (`riskTypeCode=H`): `?riskTypeCode=M`/`L` -> [], so there is NO
  *     single-result-by-Level case (the scaler suite's "Level Medium -> 1" arm has no scale-site twin here).
- *   - All 9 are on DISTINCT sites and the largest groundable result set is 9 (< the 10/page slice), so the
- *     client-side pagination scenario the scaler suite runs (Level High -> 14 = 2 pages) is NOT reproducible.
+ *   - All 9 are on DISTINCT sites and the largest groundable result set is 9 (< one 20-row page), so the
+ *     pagination scenario the scaler suite runs (browse-all -> 2 pages) is NOT reproducible.
  *   - All 9 are INCOMPLETE (`?completeInd=Y` -> [], `=N` -> 9), so a positive "Complete = Yes" filter has no
  *     data (same gap the scaler suite logged).
  *
@@ -115,22 +116,19 @@ export const wildcardAssessmentId = {
 } as const;
 
 /**
- * SORT ORDER (legacy server-side behaviour, not a UI nicety). Legacy selects a Primary/Secondary Sort and
- * the search passes both to the API using the legacy sort codes; the scale-site page maps its Select labels
- * to those codes (SORT_OPTIONS: 'Assessment ID'->1, 'Site Name'->21, ... — index.tsx:82-90). All 9 rows are
- * High, so sorting by Level cannot reorder; sorting by Site Name CAN. Ground-truth 2026-08-11 on the
- * `18%`-wildcard set (6 rows): Primary=Site Name(21), Secondary=Assessment ID(1) reorders to
- * [1850,1846,1844,1848,1861,1822] — alphabetical by site name (Aspen, Coastland, Nagaard, RICHMOND, SHOAL,
- * WELDWOOD). This differs from the default Assessment-ID order [1822,1844,1846,1848,1850,1861], so it proves
- * the app applies BOTH sort params, not just the default.
- * Query: GET ...?riskQuestionnaireId=18%25&primarySort=21&secondarySort=1 -> [1850,1846,1844,1848,1861,1822].
+ * SORT ORDER. Legacy chose a Primary / Secondary Sort (codes 21 = Site Name, 1 = Assessment ID); the new
+ * app sorts by the results' headers, sent as repeated `sortBy` columns, every sort ending with Assessment ID.
+ * All 9 rows are High, so Level cannot reorder; Scale Site Name CAN. Ground-truth 2026-08-11 on the
+ * `18%`-wildcard set (6 rows): Scale Site Name then Assessment ID reorders to [1850,1846,1844,1848,1861,1822]
+ * — alphabetical by site name (Aspen, Coastland, Nagaard, RICHMOND, SHOAL, WELDWOOD). This differs from the
+ * default Assessment-ID order [1822,1844,1846,1848,1850,1861], so it proves the sort reaches the server.
+ * Query: GET ...?riskQuestionnaireId=18%25&sortBy=SITE_NAME&sortBy=ASSESSMENT_ID -> [1850,1846,1844,1848,1861,1822].
  */
 export const sortBySiteNameThenId = {
   assessmentIdValue: '18%',
-  primaryLabel: 'Site Name',
-  primaryCode: 21,
-  secondaryLabel: 'Assessment ID',
-  secondaryCode: 1,
+  headers: ['Scale Site Name', 'Assessment ID'],
+  sortBy: ['SITE_NAME', 'ASSESSMENT_ID'],
+  defaultOrder: ['1822', '1844', '1846', '1848', '1850', '1861'],
   expectedOrder: ['1850', '1846', '1844', '1848', '1861', '1822'],
 } as const;
 

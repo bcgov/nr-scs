@@ -3,7 +3,6 @@ import {
   Add as AddIcon,
   Document as LetterIcon,
   Scales,
-  TrashCan as DeleteIcon,
   Tree,
 } from '@carbon/icons-react';
 import { type FC, useEffect, useMemo, useState } from 'react';
@@ -48,7 +47,9 @@ import type {
   SummaryCheckScaleUpdateRequest,
 } from '@/services/summaryCheckScales.service';
 
-type ConfirmState = { type: 'row'; id: string } | { type: 'record' } | null;
+// The one confirm left here is a species product grade row's. Deleting the whole record is the Scaler
+// record's Summary Check Scales tab's row action (SummaryCheckScalesTab), not part of this edit.
+type ConfirmState = { type: 'row'; id: string } | null;
 
 const SummaryCheckScaleUpdatePage: FC = () => {
   const { checkScaleId } = useParams<{ checkScaleId: string }>();
@@ -56,7 +57,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const location = useLocation();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
-  // Any header/SPG/delete change alters the scaler tab's list rows or roll-up variances; drop the
+  // Any header/SPG change alters the scaler tab's list rows or roll-up variances; drop the
   // cached list so the Summary Check Scales tab reloads fresh on return.
   const clearSummaryTabList = () =>
     queryClient.removeQueries({ queryKey: ['scaler-summary-check-scales'] });
@@ -277,14 +278,6 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     setIsMutating(true);
     try {
       const token = await userToken();
-      if (pending.type === 'record') {
-        await API.summaryCheckScale.deleteSummaryCheckScale(checkScaleId, token);
-        queryClient.removeQueries({ queryKey: ['summaryCheckScale', checkScaleId] });
-        clearSummaryTabList();
-        // After deleting the whole record, return to the create form.
-        navigate('/summary-check-scales/create');
-        return;
-      }
       const key = keyById.get(pending.id);
       if (!key) {
         return;
@@ -446,23 +439,10 @@ const SummaryCheckScaleUpdatePage: FC = () => {
             </div>
 
             {/*
-              nr-cbr's form buttons, small and right-aligned under the last card: Delete Record set apart at
-              the left, then Create Letter, Cancel and Save changes. Cancel covers legacy's Back and Reset.
+              nr-cbr's form buttons, small and right-aligned under the last card: Create Letter, Cancel and
+              Save changes. Cancel covers legacy's Back and Reset. Delete is the list row's action.
             */}
             <div className="record-edit__actions summary-check-scale-update__actions">
-              <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_DELETE}>
-                <Button
-                  kind="danger--ghost"
-                  size="sm"
-                  type="button"
-                  onClick={() => setConfirm({ type: 'record' })}
-                  className="record-edit__delete"
-                  renderIcon={DeleteIcon}
-                  disabled={isMutating}
-                >
-                  Delete Record
-                </Button>
-              </PermissionGate>
               <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
                 <Button kind="tertiary" size="sm" type="button" onClick={onCreateLetter} renderIcon={LetterIcon} disabled={isMutating}>
                   Create Letter
@@ -481,17 +461,13 @@ const SummaryCheckScaleUpdatePage: FC = () => {
         {confirm ? (
           <Dialog
             open
-            heading={confirm.type === 'record' ? 'Delete Summary Check Scale' : 'Delete Species Product Grade Row'}
+            heading="Delete Species Product Grade Row"
             variant="confirm"
             data-testid="summary-check-scale-delete-dialog"
             onRequestClose={() => setConfirm(null)}
           >
             <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
-            <p className="scs-dialog__message">
-              {confirm.type === 'record'
-                ? 'This permanently deletes the record and all its species product grade rows.'
-                : 'This permanently deletes the selected species product grade row.'}
-            </p>
+            <p className="scs-dialog__message">This permanently deletes the selected species product grade row.</p>
             <DialogActions>
               <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setConfirm(null)}>
                 Cancel

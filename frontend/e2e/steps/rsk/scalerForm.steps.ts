@@ -28,9 +28,12 @@ When('I save the scaler assessment', async ({ scalerRiskFormPage }) => {
   await scalerRiskFormPage.clickSave();
 });
 
-/** The view / edit page's Back (the create surface has Cancel instead — see below). */
-When('I go back from the scaler assessment form', async ({ scalerRiskFormPage }) => {
-  await scalerRiskFormPage.clickBack();
+/**
+ * Leave the view / edit page by its breadcrumb (it has no Back button, as nr-cbr; the create surface has
+ * Cancel instead — see below).
+ */
+When('I leave the scaler assessment form by its breadcrumb', async ({ scalerRiskFormPage }) => {
+  await scalerRiskFormPage.clickBreadcrumbBack();
 });
 
 When('I cancel the new scaler assessment', async ({ scalerRiskFormPage }) => {

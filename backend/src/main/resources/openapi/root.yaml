@@ -449,6 +449,22 @@ components:
       $ref: ./schemas/RiskAssessmentResponseInput.yaml
     ScaleSiteSearchResult:
       $ref: ./schemas/ScaleSiteSearchResult.yaml
+    ScaleSiteSearchPage:
+      $ref: ./schemas/ScaleSiteSearchPage.yaml
+    ScaleSiteSortColumn:
+      $ref: ./schemas/ScaleSiteSortColumn.yaml
+    ScalerRiskAssessmentSearchPage:
+      $ref: ./schemas/ScalerRiskAssessmentSearchPage.yaml
+    ScalerRiskAssessmentSortColumn:
+      $ref: ./schemas/ScalerRiskAssessmentSortColumn.yaml
+    ScaleSiteRiskAssessmentSearchPage:
+      $ref: ./schemas/ScaleSiteRiskAssessmentSearchPage.yaml
+    ScaleSiteRiskAssessmentSortColumn:
+      $ref: ./schemas/ScaleSiteRiskAssessmentSortColumn.yaml
+    MarkSiteDesignationSearchPage:
+      $ref: ./schemas/MarkSiteDesignationSearchPage.yaml
+    MarkSiteDesignationSortColumn:
+      $ref: ./schemas/MarkSiteDesignationSortColumn.yaml
     ScaleSiteRiskAssessmentSearchResult:
       $ref: ./schemas/ScaleSiteRiskAssessmentSearchResult.yaml
     ScaleSiteRiskRatingSummary:

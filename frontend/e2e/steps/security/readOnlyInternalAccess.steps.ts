@@ -288,16 +288,18 @@ Then('the scaler record should still exist', async ({ request }) => {
 
 When('I search designations across every district as an internal reader', async ({ apiAs, world }) => {
   const probe = await apiAs([CLERICAL_ROLE], []);
-  const rows = await probe.json<{ orgUnitName?: string }[]>(
-    '/api/mark-site-designations/search?timberMark=%25',
+  // One page of the paged search (the most it allows), ordered by timber mark.
+  const { content: rows } = await probe.json<{ content: { orgUnitName?: string }[] }>(
+    '/api/mark-site-designations/search?timberMark=%25&pageSize=200',
   );
   world.readOnlyOrgUnitNames = [...new Set(rows.map((r) => String(r.orgUnitName)))];
 });
 
 When('an administrator runs the same designation search', async ({ apiAs, world }) => {
   const probe = await apiAs([SYS_ADMIN_ROLE], []);
-  const rows = await probe.json<{ orgUnitName?: string }[]>(
-    '/api/mark-site-designations/search?timberMark=%25',
+  // One page of the paged search (the most it allows), ordered by timber mark.
+  const { content: rows } = await probe.json<{ content: { orgUnitName?: string }[] }>(
+    '/api/mark-site-designations/search?timberMark=%25&pageSize=200',
   );
   world.readOnlyAdminOrgUnitNames = [...new Set(rows.map((r) => String(r.orgUnitName)))];
 });

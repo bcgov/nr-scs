@@ -2,13 +2,15 @@ import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 import { escapeRegExp } from '../common/urlMatch';
+import { previousCrumb } from '../common/breadcrumb';
 import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
 
 /**
  * Page object for the read-only Site Inspection VIEW screen
  * (nr-scs `pages/View/ScaleSiteInspection`, route `/scale-sites/:id/inspections/view/:inspectionId`).
  * Renders the ScaleSiteInspectionDetails (mode="view") + ScaleSiteInspectionQuestions (mode="view")
- * with Back / Delete actions beside the title and "Edit Inspection Report Details" in the first card's
+ * with Send / View Report and Delete beside the title (no Back: the breadcrumb is the way back, as nr-cbr)
+ * and "Edit Inspection Report Details" in the first card's
  * header (it opens the edit in place — see ScaleSiteInspectionEditPage). Every display value is text (a label-over-value
  * field in a record card) under a stable id — the id the read-only input carried — so values are read as text.
  */
@@ -90,7 +92,7 @@ export class ScaleSiteInspectionViewPage {
   /**
    * Proves BR-INS-002-01 (the view is entirely read-only): within the view content there are NO
    * dropdowns and NO editable text inputs/areas — the values are text, and any input carries `readonly`.
-   * Buttons (Back / Edit / Delete) are not inputs, so they don't count as editable controls.
+   * Buttons (Edit / Delete) are not inputs, so they don't count as editable controls.
    */
   async expectAllFieldsReadOnly(): Promise<void> {
     const editable = this.page.locator(
@@ -101,22 +103,20 @@ export class ScaleSiteInspectionViewPage {
     await expect(editable).toHaveCount(0);
   }
 
+  /** Edit and Delete are offered; there is no Back button (the breadcrumb leads back, as nr-cbr). */
   async expectActionsVisible(): Promise<void> {
-    await expect(this.backButton).toBeVisible();
     await expect(this.editButton).toBeVisible();
     await expect(this.deleteButton).toBeVisible();
+    await expect(this.page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+    await expect(previousCrumb(this.page)).toBeVisible();
   }
 
-  private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
+  /** Click the breadcrumb crumb for the page before this one; opened directly, that is the scale site. */
+  async clickBreadcrumbBack(): Promise<void> {
+    await previousCrumb(this.page).click();
   }
 
-  /** Click Back; the app client-side navigates to the scale site's Inspections tab. */
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
-  }
-
-  /** After Back, the scale site view is shown on the inspections tab (Add Inspection is present). */
+  /** After leaving by the breadcrumb (or a delete), the scale site view is shown on the inspections tab (Add Inspection is present). */
   async expectReturnedToInspectionsTab(scaleSiteIdNmbr: string): Promise<void> {
     await expect(this.page).toHaveURL(
       new RegExp(`/scale-sites/view/${escapeRegExp(scaleSiteIdNmbr)}\\?tab=inspections$`),

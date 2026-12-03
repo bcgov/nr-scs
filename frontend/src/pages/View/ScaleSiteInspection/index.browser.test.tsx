@@ -41,10 +41,26 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
-// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`),
+// and its breadcrumbs as links, which are the way back (there is no Back button).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+  default: ({
+    title,
+    breadCrumbs,
+    children,
+  }: {
+    title: string;
+    breadCrumbs?: { name: string; path?: string }[];
+    children?: import('react').ReactNode;
+  }) => (
     <div>
+      {breadCrumbs?.map((crumb) =>
+        crumb.path ? (
+          <a key={crumb.name} href={crumb.path}>
+            {crumb.name}
+          </a>
+        ) : null,
+      )}
       {title}
       {children}
     </div>
@@ -312,13 +328,16 @@ describe('ScaleSiteInspectionViewPage', () => {
     expect(screen.getByText('Backend unavailable')).toBeTruthy();
   });
 
-  it('navigates back to the originating scale-site inspections tab when context is present', async () => {
-    renderPage('/scale-sites/SITE001/inspections/view/12345');
+  it("leads back through the breadcrumb, with no Back button, and puts a tertiary-danger Delete last", async () => {
+    renderPage("/scale-sites/SITE001/inspections/view/12345");
 
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    fireEvent.click(backButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/view/SITE001?tab=inspections');
+    const deleteButton = (await screen.findByText("Delete")).closest("button") as HTMLButtonElement;
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Scale Site SITE001" }).getAttribute("href")).toBe(
+      "/scale-sites/view/SITE001?tab=inspections",
+    );
+    expect(deleteButton.classList.contains("cds--btn--danger--tertiary")).toBe(true);
+    expect(deleteButton.closest(".page-title-actions")?.lastElementChild).toBe(deleteButton);
   });
 
   it('cancels the delete confirm modal without calling the delete API', async () => {

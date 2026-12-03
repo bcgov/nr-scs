@@ -20,6 +20,21 @@ Given('I am editing that scaler risk assessment', async ({ scalerRiskFormPage, w
   await scalerRiskFormPage.expectEditActions();
 });
 
+// Reached from the scaler's Risk Rating tab, so the breadcrumb carries the way back to that tab.
+When(
+  'I open that scaler risk assessment from the Risk Rating tab',
+  async ({ scalerRiskRatingTabPage, scalerRiskFormPage, world }) => {
+    if (!world.riskAssessmentId) throw new Error('no seeded scaler risk assessment id in world');
+    await scalerRiskRatingTabPage.openAssessment(world.riskAssessmentId);
+    await scalerRiskFormPage.expectAssessmentId(world.riskAssessmentId);
+  },
+);
+
+When('I edit that scaler risk assessment in place', async ({ scalerRiskFormPage }) => {
+  await scalerRiskFormPage.clickEdit();
+  await scalerRiskFormPage.expectEditActions();
+});
+
 When('I change a scaler risk answer to a different in-range option', async ({ scalerRiskFormPage }) => {
   await scalerRiskFormPage.answer(scalerEditAnswerChange.questionId, scalerEditAnswerChange.newAnswerId);
 });

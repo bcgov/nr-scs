@@ -5,6 +5,7 @@ import RegDistSelect from '@/components/core/RegDistSelect';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -212,6 +213,15 @@ const SignatureBlocksAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_SIGNATORIES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_SIGNATORIES_DELETE,
+  });
+
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     {
       key: 'scaleSignatoryBlockId',
@@ -227,6 +237,7 @@ const SignatureBlocksAdminPage: FC = () => {
     { key: 'fullNameLabel', header: 'Name', selected: true, sortable: true },
     { key: 'signatureTitle', header: 'Position', selected: true, sortable: true },
     { key: 'regDistLabel', header: 'Reg / Dist', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const filter = (
@@ -257,6 +268,8 @@ const SignatureBlocksAdminPage: FC = () => {
       addLabel="Add Signatory"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_SIGNATORIES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
@@ -272,9 +285,7 @@ const SignatureBlocksAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_SIGNATORIES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_SIGNATORIES_DELETE}
         editLabel="Edit Signatory"
         onSave={crud.onSave}
         onReset={crud.resetForm}

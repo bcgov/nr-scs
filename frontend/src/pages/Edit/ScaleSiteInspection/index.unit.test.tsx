@@ -359,11 +359,11 @@ describe('Edit Scale Site Inspection — server field errors', () => {
 });
 
 describe('Edit Scale Site Inspection — navigating back', () => {
-  it('Back leaves the page without saving', async () => {
+  it('has no Back button (the breadcrumb leads back) and saves nothing on its own', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
 
     expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
   });

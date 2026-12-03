@@ -55,6 +55,10 @@ const detail = {
 
 const renderPage = () => render(<QuestionsAdminPage />, { wrapper: MemoryRouter });
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('QuestionsAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -111,15 +115,25 @@ describe('QuestionsAdminPage', () => {
       await screen.findByText('Inspection Question - Details');
       expect(screen.queryByRole('button', { name: /Edit Record/ })).not.toBeInTheDocument();
       expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+
+      // Holding neither row verb, it gets no Actions column at all — not a headed column of empty cells.
+      expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-row-edit')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-row-delete')).not.toBeInTheDocument();
     });
 
-    it('keeps all three for an administrator', async () => {
+    it('keeps all three for an administrator — Edit in the dialog and on the row, Delete on the row', async () => {
       renderPage();
+
+      await screen.findByRole('button', { name: '42' });
+      const row = within(rowOf('42'));
+      expect(row.getByTestId('maintenance-row-delete')).toBeInTheDocument();
+      expect(row.getByTestId('maintenance-row-edit')).toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: '42' }));
       await screen.findByText('Inspection Question - Details');
-      expect(screen.getByRole('button', { name: /Edit Record/ })).toBeInTheDocument();
-      expect(screen.getByTestId('maintenance-dialog-delete')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /Edit Record/ })).toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
     });
   });
 
@@ -150,13 +164,41 @@ describe('QuestionsAdminPage', () => {
     expect(await screen.findByText('Maintain Questions - Edit')).toBeInTheDocument();
   });
 
-  it('deletes through the confirm modal', async () => {
+  it('offers no Delete inside the record dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '42' }));
     await screen.findByText('Inspection Question - Details');
-    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+  });
+
+  it('gives each row an Edit and a Delete in an Actions column', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    const row = within(rowOf('42'));
+    expect(row.getByTestId('maintenance-row-edit')).toHaveTextContent('Edit');
+    expect(row.getByTestId('maintenance-row-delete')).toHaveTextContent('Delete');
+  });
+
+  it("opens the row's Edit straight into the edit form", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    fireEvent.click(within(rowOf('42')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Maintain Questions - Edit')).toBeInTheDocument();
+    expect(screen.queryByText('Inspection Question - Details')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    fireEvent.click(within(rowOf('42')).getByTestId('maintenance-row-delete'));
+
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
+    expect(mockDelete).not.toHaveBeenCalled();
     fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
+
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(42, 'token'));
   });
 

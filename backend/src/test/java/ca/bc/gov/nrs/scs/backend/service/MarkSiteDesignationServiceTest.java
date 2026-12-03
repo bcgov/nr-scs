@@ -28,7 +28,6 @@ import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationU
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ConflictException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
-import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchResult;
 import ca.bc.gov.nrs.scs.backend.repository.MarkSiteDesignationRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,27 +50,6 @@ class MarkSiteDesignationServiceTest {
     assertEquals("TM-123", service.lookupTimberMarkHolder("  tm-123  ").getTimberMark().orElse(null));
 
     verify(repository).findTimberMarkHolder("TM-123");
-  }
-
-  @Test
-  void searchByTimberMark_normalizesAndDelegates() {
-    when(repository.searchByTimberMark("TM-123")).thenReturn(List.of(
-        new ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSearchResult(
-            5001L, "TM-123", null, null, null)));
-
-    List<MarkSiteDesignationSearchResult> result =
-        service.searchMarkSiteDesignationsByTimberMark("  tm-123  ");
-
-    assertEquals(1, result.size());
-    assertEquals(5001L, result.get(0).getHaulingMarkAuthorizationId());
-    verify(repository).searchByTimberMark("TM-123");
-  }
-
-  @Test
-  void searchByTimberMark_throwsWhenBlank() {
-    assertThrows(BadRequestException.class,
-        () -> service.searchMarkSiteDesignationsByTimberMark("  "));
-    verify(repository, never()).searchByTimberMark(any());
   }
 
   @Test

@@ -12,14 +12,12 @@ Feature: Maintain Signatories — Delete
   Scenario: Administrator deletes a signatory
     Given a disposable signatory exists
     And I am on the Signatories list
-    When I open the signatory for view
-    And I delete the signatory and confirm
+    When I delete the signatory from its row and confirm
     Then the signatory should no longer exist
 
   @S09 @p2
   Scenario: Cancelling the delete confirmation keeps the signatory
     Given a disposable signatory exists
     And I am on the Signatories list
-    When I open the signatory for view
-    And I delete the signatory and cancel
+    When I delete the signatory from its row and cancel
     Then the signatory should still exist

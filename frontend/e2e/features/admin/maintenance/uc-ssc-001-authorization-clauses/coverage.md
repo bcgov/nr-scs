@@ -16,7 +16,7 @@ PUT · DELETE). Composite key (scale method code + server-generated clause id). 
 | S01 — forwards to view showing new record | re-grounded | `setModalMode('view')` | create.feature `@S01` | covered |
 | S02 edit existing clause | slices S02 | `onSave` update; PUT | update.feature `@S02 @p0` | covered |
 | S02 — read-only detail view | slices S02 entry | view modal | view.feature `@S02 @p1` | covered |
-| S03 delete existing clause | slices S03 | ConfirmDeleteModal → DELETE; read-back proves gone | delete.feature `@S03 @p0` | covered |
+| S03 delete existing clause | slices S03 | row Delete → ConfirmDeleteModal → DELETE; read-back proves gone | delete.feature `@S03 @p0` | covered |
 | S04 filter list by scale method | slices S04 | list Select `#auth-clause-filter` + `crud.reload({scaleMethodTypeCode})` | — | deferred (@p2; Coverage gap #1) |
 | S05 abandon edits (Back) | slices S05 | modal Back = `crud.cancelEdit` (edit→view) | — | deferred (@p2; Coverage gap #2) |
 | S06 required — Scale Method (ERR-001) | slices S06 / tech ERR-001 | client `validate`: "Scale method is required." | create.feature `@S06` outline | covered |
@@ -35,3 +35,10 @@ PUT · DELETE). Composite key (scale method code + server-generated clause id). 
 ## Role / permission coverage
 - Automated: none (mock auth = single `SCS_SYS_ADMIN`).
 - Blocked: S09 unauthorized access. Logged in Coverage gaps.
+
+## Row actions (2026-12-03)
+
+Delete moved out of the record dialog onto the list row (nr-cbr's monitoring items table): each row's
+Actions column has a ghost **Edit** (opens the dialog straight into the edit form) and a danger-ghost
+**Delete** (opens the shared ConfirmDeleteModal). The dialog's view now offers Edit only. The scenarios
+in `update.feature` and `delete.feature` now use the row's actions (`I open the authorization clause edit form from its row`, `I delete the authorization clause from its row and confirm`); every outcome assertion is unchanged.

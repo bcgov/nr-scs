@@ -6,7 +6,9 @@ Sources reconciled: `gherkin/UC-CHK-006-S01..S10.feature` + `UC-CHK-006-slices.m
 matrix) + `UC-CHK-006-technical.md` (ERR-001..019 catalog), against the new app's write path:
 `pages/Update/SummaryCheckScale/index.tsx`, `components/Form/SummaryCheckScaleForm/summaryCheckScaleViewModel.ts`
 (`validateHeader` / `validateSpgRow`), and `services/summaryCheckScales.service.ts`
-(PUT `/{id}`, POST/DELETE `/{id}/spg-rows`, DELETE `/{id}`).
+(PUT `/{id}`, POST/DELETE `/{id}/spg-rows`, DELETE `/{id}`). The whole-record DELETE `/{id}` is no
+longer on the update page: it is the row action on the Scaler record's Summary Check Scales tab
+(`pages/View/Scaler/components/tabs/SummaryCheckScalesTab.tsx`), where the record is opened from.
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
@@ -15,10 +17,11 @@ matrix) + `UC-CHK-006-technical.md` (ERR-001..019 catalog), against the new app'
 | Add a new SPG row | S02 | `addSpgRow` POST spg-rows | update-spg `@S02 @p1` | covered | — |
 | Delete an SPG row (2+ rows) | S03 | `deleteSpgRow` DELETE spg-rows — was **regressed** by PR #265's query-param trimming (blanked single-space grade bound as null before the handler ran); fixed by moving the composite key into the request body, verified green 2026-09-03 | update-spg `@S03 @p1` (regression guard for that fix) | covered | Bug #1 CLOSED |
 | Last SPG row cannot be deleted (STA-004) | S03 / STA-004 | `canDelete = rows>1` (index.tsx:176) | update-spg `@S03 @p2` | covered | — |
-| Delete whole record → create form | S04 | `deleteSummaryCheckScale` → nav `/create` | update-delete `@S04 @p1` | covered | — |
+| Delete whole record (re-grounded: row Delete on the scaler's Summary Check Scales tab → confirm → row gone, record gone; legacy forwarded to `/create`) | S04 | `SummaryCheckScalesTab` row Delete → `deleteSummaryCheckScale` → list reload | update-delete `@S04 @p1` | covered | — |
+| Row Edit opens the update form; Edit + Delete in the row's Actions | S04 (placement) | `SummaryCheckScalesTab` `renderRowActions` (Edit → `/summary-check-scales/{id}/edit`) | update-delete `@S04 @p2` | covered | — |
 | Return Type locked when rows exist (STA-003) | S01 / STA-003 | `returnTypeLocked` (index.tsx:181) | update-navigation `@S01 @p2` | covered | — |
 | Back gating by tombstone (STA-005) | S01 / STA-005 | re-grounded: Cancel (replaces Back) returns to `backTo` | update-navigation `@S01 @p2` | covered | — |
-| Action row present (Cancel/Save changes/Delete/Letter) | S01 controls | nr-cbr form buttons under the last card | update-navigation `@S01 @p2` | covered | — |
+| Action row present (Cancel/Save changes/Letter; no Delete Record — it moved to the list row) | S01 controls | nr-cbr form buttons under the last card | update-navigation `@S01 @p2` | covered | — |
 | Required blank — Check Scaler Licence (ERR-011) | S06 / technical:129 | `validateHeader` (viewModel:346) | update-validation `@S06 @p1` outline | covered | — |
 | Required blank — Original Scaler Licence (ERR-012) | technical:130 | `validateHeader` (viewModel:347) | update-validation `@S06 @p1` outline | covered (+ spec-gap) | spec gap #1 |
 | Required blank — Timber Mark (ERR-010) | S06 / technical:128 | `validateHeader` (viewModel:348) | update-validation `@S06 @p1` outline | covered | — |

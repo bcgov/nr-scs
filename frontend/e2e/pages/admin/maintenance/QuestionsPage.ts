@@ -53,7 +53,8 @@ export class QuestionsPage {
   readonly resetButton: Locator;
   readonly saveButton: Locator;
   readonly editRecordButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   // Delete confirmation (shared ConfirmDeleteModal component)
   readonly confirmDeleteModal: Locator;
@@ -78,8 +79,7 @@ export class QuestionsPage {
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
     this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.editRecordButton = this.modal.getByRole('button', { name: 'Edit Record' });
-    // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
 
     this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
     this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
@@ -105,6 +105,18 @@ export class QuestionsPage {
    * every row fits, then fall back to the next page if the link still isn't on the current page.
    */
   async openView(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByRole('button', { name: questionId, exact: true }).click();
+    await expect(this.modal.getByText('Inspection Question - Details')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Bring the question's row onto the visible page of the list (see `openView`) and return it. */
+  private async revealRow(questionId: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const link = this.page.getByRole('button', { name: questionId, exact: true });
     // Walk the client-side pages until the row appears (poll absorbs the re-render after each nav). At
@@ -120,8 +132,21 @@ export class QuestionsPage {
         { timeout: 20_000, message: `question ${questionId} not found in the list (any page)` },
       )
       .toBe(true);
-    await link.click();
-    await expect(this.modal.getByText('Inspection Question - Details')).toBeVisible();
+    return this.rowFor(questionId);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Maintain Questions - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   /** Set the list pager to `n` items/page (Carbon pager options are [10, 25, 50]) so a seeded row isn't
@@ -134,7 +159,7 @@ export class QuestionsPage {
     }
   }
 
-  /** From the View modal, open Edit. */
+  /** From the View modal, open Edit (the row's Edit is `openEditFromRow`). */
   async openEdit(): Promise<void> {
     await this.editRecordButton.click();
     await expect(this.modal.getByText('Maintain Questions - Edit')).toBeVisible();
@@ -219,11 +244,6 @@ export class QuestionsPage {
 
   async back(): Promise<void> {
     await this.backButton.click();
-  }
-
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   async confirmDelete(): Promise<void> {

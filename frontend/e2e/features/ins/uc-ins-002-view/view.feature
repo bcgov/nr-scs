@@ -20,13 +20,15 @@ Feature: View Site Inspection Details
     When I open the site inspection view
     Then the inspection view shows the recorded header details
     And the inspection view lists the answered questions read-only
-    And the inspection view offers Back, Edit Inspection Report Details and Delete actions
+    And the inspection view offers Edit Inspection Report Details and Delete actions, with no Back button
 
+  # nr-cbr's record pages have no Back button: the breadcrumb is the way back. Opened directly, the
+  # crumb before the inspection is its scale site (on the Inspections tab).
   @S01 @p1
-  Scenario: Back from the inspection view returns to the scale site inspections tab
+  Scenario: The breadcrumb leads from the inspection view back to the scale site inspections tab
     Given I have a recorded site inspection on scale site "520"
     When I open the site inspection view
-    And I go back from the inspection view
+    And I follow the breadcrumb back from the inspection view
     Then the scale site inspections tab is shown
 
   # The list → row-link → detail hop (legacy S01 steps 5-6): the inspections tab lists the recorded

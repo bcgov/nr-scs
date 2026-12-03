@@ -40,6 +40,7 @@ export class ScaleSiteSearchPage {
   readonly notification: Locator;
   readonly clientLocLabel: Locator;
   readonly clientInput: Locator;
+  readonly clearSortButton: Locator;
 
   private static readonly FIELD_ID: Record<string, string> = {
     'scale site #': 'scaleSiteIdNmbr',
@@ -55,12 +56,16 @@ export class ScaleSiteSearchPage {
     this.searchButton = actions.getByRole('button', { name: 'Search' });
     // Laid out as Scaler Search / nr-cbr (2026-12-02): "Clear" rather than Reset.
     this.resetButton = actions.getByRole('button', { name: 'Clear' });
-    // The Inspection # field exists ONLY on the standalone scale-site page (not the modal picker).
+    // Filled in, Search opens that inspection directly (the other criteria are ignored).
     this.inspectionInput = page.locator('#inspectionId');
     // A page action beside the title (nr-cbr layout), shown whether or not a search has run.
     this.createScaleSiteButton = page.locator('.page-title-actions').getByRole('button', { name: 'Create Scale Site' });
-    this.resultsTotal = this.results.locator('.table-resource__total');
-    this.noResults = this.results.getByText('No results', { exact: true });
+    // nr-cbr's results table (as Scaler Search): the TableContainer title "Scale Sites — N matches", and a
+    // "No scale sites found." row.
+    this.resultsTotal = this.results.locator('.cds--data-table-header__title');
+    this.noResults = this.results.getByText('No scale sites found.', { exact: true });
+    // "Clear sort", shown above the table once a header is sorted.
+    this.clearSortButton = this.results.getByTestId('scale-site-search-clear-sort');
     // The page-level "Search failed" InlineNotification (the inspection-# not-found path surfaces here).
     this.notification = page.locator('.scale-site-search__notification');
     // The "Site Owner (Client / Loc)" field, scoped to its own column: the client type-ahead
@@ -120,9 +125,68 @@ export class ScaleSiteSearchPage {
     return this.results.getByRole('link', { name: id, exact: true });
   }
 
-  /** A results-table cell by column key containing text (scoped to the results column). */
-  cell(key: string, text: string): Locator {
-    return this.results.locator(`.table-resource__cell-content--${key}`, { hasText: text });
+  /** A results-table cell by column header label containing text (scoped to the results column). */
+  cell(label: string, text: string): Locator {
+    // Cells carry their sort column (nr-cbr's results table).
+    return this.results.locator(`.scale-site-search__cell-${ScaleSiteSearchPage.sortColumn(label)}`, { hasText: text });
+  }
+
+  /** The results' columns by header label, mapped to their `ScaleSiteSortColumn` (the API's sort key). */
+  private static readonly SORT_COLUMN: Record<string, string> = {
+    'scale site #': 'SITE_NUMBER',
+    'scale site name': 'SITE_NAME',
+    region: 'REGION',
+    district: 'DISTRICT',
+    'site type': 'SITE_TYPE',
+    'site owner (client / loc)': 'SITE_OWNER',
+  };
+
+  private static sortColumn(labelOrKey: string): string {
+    const column = ScaleSiteSearchPage.SORT_COLUMN[labelOrKey.toLowerCase()];
+    if (!column) {
+      throw new Error(`Unknown scale-site-search column "${labelOrKey}".`);
+    }
+    return column;
+  }
+
+  /** A sortable header's button, by its column label (e.g. "Scale Site #"). */
+  sortHeader(label: string): Locator {
+    return this.results.getByTestId(`scale-site-search-sort-${ScaleSiteSearchPage.sortColumn(label)}`);
+  }
+
+  /**
+   * Click a header and wait for the search it causes: the sort is done on the server, so every header
+   * click is a new `GET /api/scale-sites/search`. Returns that request's URL, so a step can assert the
+   * `sortBy` / `sortDirection` it carried.
+   */
+  async clickSortHeader(label: string): Promise<URL> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((r) => r.url().includes('/api/scale-sites/search') && r.request().method() === 'GET'),
+      this.sortHeader(label).click(),
+    ]);
+    return new URL(response.url());
+  }
+
+  /** Click "Clear sort" and wait for the default-order search it causes; returns its URL. */
+  async clickClearSort(): Promise<URL> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((r) => r.url().includes('/api/scale-sites/search') && r.request().method() === 'GET'),
+      this.clearSortButton.click(),
+    ]);
+    return new URL(response.url());
+  }
+
+  /**
+   * A sortable header's cell, which carries `aria-sort` (`ascending` / `descending` / `none`). Found from
+   * its button rather than by name: sorted by several columns, a header's name gains ", sort 2 of 3".
+   */
+  sortHeaderCell(label: string): Locator {
+    return this.sortHeader(label).locator('xpath=ancestor::th[1]');
+  }
+
+  /** The Scale Site # column's values, top to bottom (the page on screen). */
+  siteNumberCells(): Locator {
+    return this.results.locator('.scale-site-search__cell-SITE_NUMBER');
   }
 
   columnHeader(name: string): Locator {

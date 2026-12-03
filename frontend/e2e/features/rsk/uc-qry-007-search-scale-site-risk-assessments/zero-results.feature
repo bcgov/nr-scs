@@ -1,7 +1,7 @@
 # Re-grounded from UC-QRY-007 S05 (Search Returns No Matching Records), scale-site subject. Legacy showed
 # "Result List: 0 records" + an empty table on .scaleSiteRiskSearchResults with a "Back" button; the new app
-# renders a "No results" empty state (TableResource) on the single /scale-site-risk-assessments page (no Back
-# button). No-match value asserted directly as the literal below. Ground-truth 2026-08-11: GET /api/scale-site-risk-assessments/search?riskQuestionnaireId=99999999 -> [].
+# renders a "No scale site risk assessments found." row (nr-cbr's results table) on the single
+# /scale-site-risk-assessments page (no Back button). No-match value asserted directly as the literal below. Ground-truth 2026-08-11: GET /api/scale-site-risk-assessments/search?riskQuestionnaireId=99999999 -> an empty page.
 @rsk @UC-QRY-007
 Feature: Search Scale Site Risk Assessments — Search Returns No Matching Records
 
