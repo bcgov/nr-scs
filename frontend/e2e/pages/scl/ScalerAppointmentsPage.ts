@@ -3,15 +3,16 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 
 /**
- * Page object for the Scaler → Appointments tab and its "Scaler Appointment - Create" modal (UC-SCL-004).
- * The Appointments tab (AppointmentsTab.tsx) lists a scaler's appointments; "Add Appointment" opens the
- * modal (ScalerAppointmentForm) which saves with POST /api/scalers/{no}/appointments. Appointment/exam are
+ * Page object for the Scaler → Appointments tab and its "Add Appointment" / "Edit Appointment" dialog
+ * (UC-SCL-004 / UC-SCL-005). The Appointments tab (AppointmentsTab.tsx) lists a scaler's appointments; "Add
+ * Appointment" opens the dialog (ScalerAppointmentForm) which saves with POST /api/scalers/{no}/appointments. Appointment/exam are
  * NOT on the scaler edit modal — they live here (sibling UCs).
  *
  * Modal field ids (ScalerAppointmentForm): #appointment-code (type Select), #appointment-province-wide
  * (Y/N Select), #appointment-org-unit-no (Reg/Dist select — DISABLED + auto-cleared when Province Wide =
- * Yes), #appointment-issued-date (Effective), #appointment-expiry-date (Expiry). Footer: Back (closes
- * without saving), Reset, Save Record. All form selectors are modal-scoped.
+ * Yes), #appointment-issued-date (Effective), #appointment-expiry-date (Expiry). Buttons (nr-cbr's, bottom
+ * right): Cancel (closes without saving), then Add (create) or Save (edit). All form selectors are
+ * dialog-scoped; the dialogs are mounted only while open.
  */
 export class ScalerAppointmentsPage {
   readonly page: Page;
@@ -21,7 +22,7 @@ export class ScalerAppointmentsPage {
   readonly rowDeleteButton: Locator;
   readonly modal: Locator;
   readonly saveButton: Locator;
-  readonly backButton: Locator;
+  readonly cancelButton: Locator;
   readonly deleteConfirmModal: Locator;
   readonly confirmDeleteButton: Locator;
   readonly cancelDeleteButton: Locator;
@@ -33,22 +34,24 @@ export class ScalerAppointmentsPage {
     // The per-row action buttons; first row. Edit is a plain ghost button (accessible name "Edit", exact so
     // it won't match "Edit Record"). Delete is a Carbon danger--ghost button whose accessible name is
     // "danger Delete" (the kind injects a visually-hidden "danger" prefix), so match the "Delete" substring
-    // (NON-exact) — evaluated before the confirm modal opens, so it never matches "Confirm Delete".
+    // (NON-exact) — evaluated before the confirm dialog opens, so it never matches the dialog's Delete.
     this.editButton = page.getByRole('button', { name: 'Edit', exact: true }).first();
     this.rowDeleteButton = page.getByRole('button', { name: 'Delete' }).first();
-    // The shared create/edit modal (ScalerAppointmentForm), heading differs by mode. Matches EITHER so the
-    // field setters work in both modes; the delete-confirm modal ("Are you sure…") is excluded.
-    this.modal = page.locator('.cds--modal').filter({ hasText: /Scaler Appointment - (Create|Edit)/ });
-    this.saveButton = this.modal.getByRole('button', { name: 'Save Record' });
-    this.backButton = this.modal.getByRole('button', { name: 'Back' });
-    // The delete-confirmation modal (CNF-001) with its Confirm Delete / Cancel actions. Several tabs each
-    // render an identical delete-confirm modal in the DOM (Exams/Upgrades, Appointments, Performance
-    // Remarks), so filter to the VISIBLE (open) one — only the active tab's modal is shown at a time.
+    // The shared create/edit dialog (ScalerAppointmentForm), heading differs by mode ("Add Appointment" /
+    // "Edit Appointment"). Matches EITHER so the field setters work in both modes; the delete confirm
+    // ("Delete Appointment") is excluded. The page's own "Add Appointment" button is outside any .cds--modal.
+    this.modal = page.locator('.cds--modal').filter({ hasText: /(Add|Edit) Appointment/ });
+    // "Add" on create, "Save" on edit.
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save)$/ });
+    this.cancelButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
+    // The delete-confirmation dialog (CNF-001) with its Cancel / Delete actions. Only the open one is
+    // mounted; the visible filter is kept as a guard.
     this.deleteConfirmModal = page
       .locator('.cds--modal')
       .filter({ hasText: 'Are you sure you want to delete this record?' })
       .filter({ visible: true });
-    this.confirmDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Confirm Delete' });
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    this.confirmDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Delete' });
     this.cancelDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Cancel' });
   }
 
@@ -66,7 +69,7 @@ export class ScalerAppointmentsPage {
     await expect(this.modal.locator('#appointment-code')).toBeVisible();
   }
 
-  /** Open the first appointment row's edit modal ("Scaler Appointment - Edit"). */
+  /** Open the first appointment row's edit dialog ("Edit Appointment"). */
   async openEditModal(): Promise<void> {
     await this.editButton.click();
     // Readiness: the cancellation-date field is EDIT-mode only, so it confirms the edit modal (not create).
@@ -104,11 +107,13 @@ export class ScalerAppointmentsPage {
     await this.modal.locator('#appointment-cancellation-reason').fill(text);
   }
 
-  async clickSaveRecord(): Promise<void> {
+  /** The dialog's action: Add (create) or Save (edit). */
+  async clickSave(): Promise<void> {
     await this.saveButton.click();
   }
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
+  /** Leave the dialog without saving. */
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   // --- delete (first row) ---

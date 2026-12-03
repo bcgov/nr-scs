@@ -38,11 +38,11 @@ describe('Create Mark Site Designation', () => {
     expect(controlById(container, 'timber-mark')).toBeInTheDocument();
   });
 
-  it('shows Add Conditions rather than Save Record before the conditions section is open', () => {
+  it('shows Add Conditions rather than Save before the conditions section is open', () => {
     renderPage();
 
     expect(screen.getByRole('button', { name: /Add Conditions/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
   });
 
   it('renders the mark holder as read-only', () => {
@@ -137,7 +137,7 @@ describe('Create Mark Site Designation — validation', () => {
     await clickButton(/Add Conditions/i);
 
     await screen.findByText('Timber Mark is required.');
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
   });
 });
 
@@ -155,29 +155,19 @@ describe('Create Mark Site Designation — species content', () => {
 });
 
 describe('Create Mark Site Designation — navigation', () => {
-  it('goes back through history without saving', async () => {
-    const back = vi.spyOn(globalThis.history, 'back').mockImplementation(() => undefined);
+  it('cancels back through history without saving', async () => {
     renderPage();
 
-    await clickButton(/^Back$/i);
+    await clickButton(/^Cancel$/i);
 
-    expect(back).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(-1);
     expect(apiMock.markSiteDesignation.createMarkSiteDesignation).not.toHaveBeenCalled();
-    back.mockRestore();
   });
 
-  it('clears entered values on reset', async () => {
-    const { container } = renderPage();
+  it('has no Back or Reset', () => {
+    renderPage();
 
-    const input = controlById(container, 'timber-mark');
-    await userEvent.type(input, 'TM1234');
-    // The conditions section contributes a Reset of its own; this is the form-level one.
-    const formActions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(formActions).getByRole('button', { name: /^Reset$/i }));
-
-    await waitFor(() => {
-      expect(controlById(container, 'timber-mark')).toHaveValue('');
-    });
+    expect(screen.queryByRole('button', { name: /^(Back|Reset)$/i })).not.toBeInTheDocument();
   });
 });
 
@@ -206,7 +196,7 @@ describe('Create Mark Site Designation — through to save', () => {
     await clickButton(/Add Conditions/i);
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
   });
 
@@ -219,9 +209,9 @@ describe('Create Mark Site Designation — through to save', () => {
     await fillBasics(container);
     await clickButton(/Add Conditions/i);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
-    await clickButton(/Save Record/i);
+    await clickButton(/^Save$/i);
 
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.createMarkSiteDesignation).toHaveBeenCalled(),
@@ -237,9 +227,9 @@ describe('Create Mark Site Designation — through to save', () => {
     await fillBasics(container);
     await clickButton(/Add Conditions/i);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
-    await clickButton(/Save Record/i);
+    await clickButton(/^Save$/i);
 
     expect(await screen.findByText(/Create refused\./i)).toBeInTheDocument();
     expect(controlById(container, 'timber-mark')).toHaveValue('TM1234');

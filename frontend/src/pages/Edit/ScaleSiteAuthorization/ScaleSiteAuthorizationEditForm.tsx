@@ -1,5 +1,5 @@
 import { Certificate, Location } from '@carbon/icons-react';
-import { Form, FormLabel, InlineNotification, TextArea, TextInput } from '@carbon/react';
+import { Form, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useState } from 'react';
 
@@ -7,9 +7,9 @@ import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
+import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
 import StatusTag from '@/components/core/StatusTag';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
-import ScaleSiteSearchModal from '@/components/Modal/ScaleSiteSearchModal';
 import { useAuth } from '@/context/auth/useAuth';
 import {
   toOutcome,
@@ -76,7 +76,6 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [scaleSiteModalOpen, setScaleSiteModalOpen] = useState(false);
 
   const letterExists = Boolean(record.letterExists);
 
@@ -103,19 +102,6 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
       expiryDate,
       expectedAnnualScaleVolume,
     });
-  };
-
-  const onSearchScaleSite = () => {
-    setScaleSiteModalOpen(true);
-  };
-
-  const handleScaleSiteSelect = (site: { scaleSiteIdNmbr?: string | null }) => {
-    if (!site?.scaleSiteIdNmbr) {
-      return;
-    }
-    setScaleSiteNumber(site.scaleSiteIdNmbr ?? '');
-    setScaleSiteModalOpen(false);
-    clearFieldError('scaleSiteNumber');
   };
 
   const onSaveRecord = async () => {
@@ -202,33 +188,18 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
           <RecordCard title="Scale Site" icon={Location} testId="scale-site-authorization-site">
             <div className="criteria-grid">
               <div>
-                <FormLabel style={{ marginBottom: '8px' }}>
-                  {requiredLabel('Scale Site #', 'scale-site-authorization-create__required')}
-                </FormLabel>
-                <div className="scale-site-authorization-create__scale-site-row">
-                  <TextInput
-                    id="scale-site-number"
-                    value={scaleSiteNumber}
-                    onChange={(e) => {
-                      setScaleSiteNumber(e.target.value);
-                      clearFieldError('scaleSiteNumber');
-                    }}
-                    labelText=""
-                    hideLabel
-                    maxLength={4}
-                    invalid={Boolean(fieldErrors.scaleSiteNumber)}
-                    invalidText={fieldErrors.scaleSiteNumber}
-                    disabled={letterExists}
-                  />
-                  <Button
-                    kind="secondary"
-                    className="scs__input-search-button"
-                    onClick={onSearchScaleSite}
-                    disabled={letterExists}
-                  >
-                    Search
-                  </Button>
-                </div>
+                <ScaleSiteCombo
+                  id="scale-site-number"
+                  titleText={requiredLabel('Scale Site #', 'scale-site-authorization-create__required')}
+                  value={scaleSiteNumber}
+                  onChange={(value) => {
+                    setScaleSiteNumber(value);
+                    clearFieldError('scaleSiteNumber');
+                  }}
+                  invalid={Boolean(fieldErrors.scaleSiteNumber)}
+                  invalidText={fieldErrors.scaleSiteNumber}
+                  disabled={letterExists}
+                />
               </div>
               <ReadOnlyField
                 label="Scale Site Name"
@@ -378,12 +349,6 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
           </div>
         </div>
       </fieldset>
-
-      <ScaleSiteSearchModal
-        open={scaleSiteModalOpen}
-        onRequestClose={() => setScaleSiteModalOpen(false)}
-        onScaleSiteSelect={handleScaleSiteSelect}
-      />
     </Form>
   );
 };

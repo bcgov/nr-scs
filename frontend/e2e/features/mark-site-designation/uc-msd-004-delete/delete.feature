@@ -1,5 +1,5 @@
 # Re-grounded from UC-MSD-004 (Delete Mark Site Designation). CRITICAL re-grounding: the NEW app has no
-# hard delete. The MSD View screen's "Delete" button pops a window.confirm and, on accept, calls
+# hard delete. The MSD View screen's "Delete" button opens a confirm dialog (was window.confirm) and, on Delete, calls
 # POST /api/mark-site-designations/{id}/workbench/remove (repository.setExpiryNotificationInd(id,'Y'))
 # then navigates to /dashboard — a SOFT workbench-remove, NOT the legacy hard cascade-delete, and with NO
 # letter/scale-site/role gating (View/MarkSiteDesignation/index.tsx:195-214; MarkSiteDesignationService

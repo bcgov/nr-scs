@@ -2,7 +2,6 @@ import type { CarbonIconType } from "@carbon/icons-react";
 import { InlineNotification, SkeletonText } from "@carbon/react";
 import { useQuery } from "@tanstack/react-query";
 import { type FC } from "react";
-import { useNavigate } from "react-router-dom";
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from "@/components/core/Button";
@@ -12,6 +11,7 @@ import { useAuth } from "@/context/auth/useAuth";
 
 import type { RiskRatingSummary } from "@/services/riskAssessment.types";
 import { type PERMISSION_TYPE } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -66,7 +66,8 @@ const RiskRatingTabView: FC<Props> = ({
   cardIcon,
 }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
   const normalizedEntityId = entityId.trim();
 
   const ratingsQuery = useQuery({

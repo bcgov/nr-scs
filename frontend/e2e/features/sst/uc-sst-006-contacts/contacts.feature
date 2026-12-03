@@ -7,7 +7,7 @@
 # mutable key, parallel-safe; the site seed uses the create endpoint (needs the sst/integer-number-seed patch).
 #
 # This UC also absorbs UC-SST-005 S07 (add contact) / S08 (edit contact). Deferred/blocked slices
-# (CIMS search modal S03, reset-update S08, permission S12) are in coverage.md.
+# (CIMS contact lookup S03, reset-update S08, permission S12) are in coverage.md.
 #
 # @mode:serial — the site seeds go through the racy min-free-id PK trigger (see uc-sst-004-create/defects.md).
 @sst @UC-SST-006 @mode:serial

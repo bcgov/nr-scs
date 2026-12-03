@@ -1,7 +1,7 @@
 # Re-grounded from UC-SCA-001 S02 (header field-required errors) plus the create screen's business rules
 # (≥1 Job Function, ≥1 Scale Site when District Wide=No, SFP required when the "Special Forest Product" job
 # function is selected). Two client-side validators run: "Add Conditions" runs validateBasics (required
-# header fields + date order); "Save Record" runs the full validate (adds the job-function / scale-site /
+# header fields + date order); "Save" runs the full validate (adds the job-function / scale-site /
 # SFP rules). Each case asserts the re-grounded message AND proves no create request was sent
 # (scalerAuthCreateCalls === 0). Messages are the app's ACTUAL text (some differ from legacy wording, e.g.
 # ERR-006/007 date-format checks are gone — the API takes typed dates — and "Licence # is required" has no
@@ -49,7 +49,7 @@ Feature: Create Scaler Authorization — Validation
     Given I am on the Scaler Authorization create form
     When I fill valid scaler auth basics with District Wide "Yes"
     And I click Add Conditions
-    And I click Save Record
+    And I click Save
     Then I should see the error "At least one Job Function is required."
     And I should remain on the scaler authorization create form
     And no scaler authorization should be created
@@ -60,7 +60,7 @@ Feature: Create Scaler Authorization — Validation
     When I fill valid scaler auth basics with District Wide "No"
     And I click Add Conditions
     And I select job function "Piece Scale"
-    And I click Save Record
+    And I click Save
     Then I should see the error "At least one Scale Site is required when District Wide is No."
     And no scaler authorization should be created
 
@@ -79,6 +79,6 @@ Feature: Create Scaler Authorization — Validation
     When I fill valid scaler auth basics with District Wide "Yes"
     And I click Add Conditions
     And I select job function "Special Forest Product"
-    And I click Save Record
+    And I click Save
     Then I should see the error "At least one Special Forest Product is required when Special Forest Product is selected."
     And no scaler authorization should be created

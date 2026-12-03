@@ -11,7 +11,7 @@ import {
 import { Category, Location, Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
 import type { FC } from 'react';
 import Button from '@/components/core/Button';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
+import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DmsInput from '@/components/core/DmsInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import RecordCard from '@/components/core/RecordCard';
@@ -43,13 +43,14 @@ export interface ScaleSiteFormProps {
   formError: string | null;
   loadError: string | null;
   onSave: () => void;
-  onReset: () => void;
+  /** The stacked layout's Reset; the create page (`card`) has none. */
+  onReset?: () => void;
   siteTypeOptions: ScaleSiteSiteTypeOption[];
   isLoadingSiteTypes: boolean;
   /**
    * Laid out as a record page's form (nr-cbr's Add Site): each section a white card, its inputs in
-   * the four-column grid, and no button row of its own — the page puts Reset / Save Record beside
-   * its title. Without it, the stacked layout the edit modal uses, with its own buttons.
+   * the four-column grid, and no button row of its own — the page puts Cancel / Save beside its
+   * title. Without it, the stacked layout the edit modal uses, with its own buttons.
    */
   card?: boolean;
   /**
@@ -93,17 +94,23 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
     />
   );
 
+  // One type-ahead for the owner's client number and location (nr-cbr's client picker). A number typed
+  // without a location takes 00, as the old Loc box defaulted to; cleared, both are blank and required.
   const owner = (
-    <ClientLocSearch
-      labelText={requiredLabel('Owner (Client / Loc)', 'scale-site-create__required')}
-      client={values.ownerClient}
-      loc={values.ownerLoc}
-      onClientChange={(v) => onChange('ownerClient', v)}
-      onLocChange={(v) => onChange('ownerLoc', v)}
-      clientInvalid={showError('ownerClient')}
-      clientInvalidText={errors.ownerClient}
-      locInvalid={showError('ownerLoc')}
-      locInvalidText={errors.ownerLoc}
+    <ClientLocCombo
+      id="client"
+      titleText={requiredLabel('Owner (Client / Loc)', 'scale-site-create__required')}
+      clientNumber={values.ownerClient}
+      clientLocnCode={values.ownerLoc}
+      defaultLocnCode="00"
+      onChange={(clientNumber, clientLocnCode) => {
+        onChange('ownerClient', clientNumber);
+        onChange('ownerLoc', clientLocnCode);
+      }}
+      invalid={showError('ownerClient') || showError('ownerLoc')}
+      invalidText={[showError('ownerClient') && errors.ownerClient, showError('ownerLoc') && errors.ownerLoc]
+        .filter(Boolean)
+        .join(' ')}
     />
   );
 

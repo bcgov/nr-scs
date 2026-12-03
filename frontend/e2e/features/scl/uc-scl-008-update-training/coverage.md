@@ -8,13 +8,13 @@ update-training write path (`ExamUpgradesTab.tsx` → `ScalerExamController.upda
 
 **Re-grounding.** The legacy `.scalerTrainingUpdate` (`/scalerTrainingUpdate.do`) Struts page is the new
 app's **Exams / Upgrades** tab in EDIT mode. A row's **"Edit"** reopens the SAME modal titled
-**"Exams / Upgrades - Edit"**: the type Select `#exam-training-type` is **disabled** (the immutable composite
+**"Edit Exam / Upgrade"**: the type Select `#exam-training-type` is **disabled** (the immutable composite
 PK — legacy carried it as a hidden field), and only the Completed By date `#exam-completion-date` (Carbon
-`DatePicker`, `Y-m-d`, commits on blur) is editable. **Save Record** → `updateMutation` → the PUT with body
+`DatePicker`, `Y-m-d`, commits on blur) is editable. **Save** (was Save Record) → `updateMutation` → the PUT with body
 `{ scalerTrainingTypeId, completionDate: <blank ? null : value> }`, which invalidates the list query and
-closes the modal on success (`ExamUpgradesTab.tsx:174-198, 229-237, 277-288`). **Reset** reverts the form to
-the loaded record (`resetEditorForm`, :265-275 — no request); **Back** discards and closes (`closeEditor` —
-no request). The completion date is **optional**: clearing it persists `null`, and the list cell renders the
+closes the modal on success (`ExamUpgradesTab.tsx:174-198, 229-237, 277-288`). The dialog is nr-cbr's
+(Cancel / Save, no Reset): the legacy **Reset** is Cancel then Edit again, which re-seeds the form from the
+row (no request); **Cancel** (was Back) discards and closes (`closeEditor` — no request). The completion date is **optional**: clearing it persists `null`, and the list cell renders the
 em dash `—` (`asText`, same as UC-SCL-007 S02). There is no free-text date-format path (Carbon DatePicker).
 
 **Scope note:** the two happy paths (S01/S07) **SEED their own scaler + one training row** (type 5
@@ -32,7 +32,7 @@ Docker DB 2026-08-11.
 | Happy — update completion date (S01) | slices.md S01 | `updateMutation` PUT → `invalidateQueries` → list re-render (ExamUpgradesTab.tsx:174-198) | update.feature `@S01 @p0` | covered | — |
 | Empty completion date accepted — optional (S07) | slices.md S07 | `buildPayload` sends `completionDate: null` when blank (ExamUpgradesTab.tsx:229-237); cell renders `—` | update.feature `@S07 @p1` | covered | — |
 | Validation fails — invalid date format (S02) | slices.md S02 / ERR-001 | Carbon `DatePicker` emits `Y-m-d` (DateInput.tsx); no free-text date parse/validation | — | not-applicable | Coverage gap #1 |
-| Reset reverts to original values (S03) | slices.md S03 | `resetEditorForm` reverts `formValues` to `editingExam` (ExamUpgradesTab.tsx:265-275); no request | validation.feature `@S03 @p2` | covered | — |
+| Reset reverts to original values (S03) | slices.md S03 | re-ground: nr-cbr's dialog has no Reset — Cancel (no request) then Edit again re-seeds `formValues` from the row (`openEditEditor`) | validation.feature `@S03 @p2` | covered | — |
 | Back without saving (S04) | slices.md S04 | modal "Back" → `closeEditor` (ExamUpgradesTab.tsx:479, no PUT) | validation.feature `@S04 @p2` | covered | — |
 | Edit/Delete/Add controls visible to DSM (S05) | slices.md S05 / STA-001..003 | Edit/Delete/Add each wrapped in `<PermissionGate>` (`ExamUpgradesTab.tsx`); render because mock `SCS_SYS_ADMIN` holds every permission | — | blocked | Coverage gap #2 |
 | Unauthorized access to update (S06) | slices.md S06 / ERR-005 | endpoint auth (`@IsScsEditor`) + `<PermissionGate SCALER_EXAM_UPDATE>` on Edit | — | blocked | Coverage gap #2 |

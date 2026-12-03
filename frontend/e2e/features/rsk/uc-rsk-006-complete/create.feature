@@ -8,8 +8,8 @@
 #    radios; a computed rating must land inside a defined risk range (SCLE template 5: 9-123) or the row is
 #    invisible to every read path — the in-range answer set (fixtures/rsk/scaler-risk-complete-test-data)
 #    is chosen accordingly (product 6 x 15 = 90 -> High).
-#  - S04 "Cancel Assessment" re-grounds to Back: the new app never persists until Save, so Back = discard.
-#    There is no Cancel button and no cancel/delete endpoint. S04 runs on scaler 044E (nothing creates on
+#  - S04 "Cancel Assessment" maps to the create page's Cancel (Cancel + Save are its only page actions):
+#    the new app never persists until Save, so Cancel = discard. There is no cancel/delete endpoint. S04 runs on scaler 044E (nothing creates on
 #    it) so the empty-list + no-write assertions are parallel-safe; the happy path mutates only 019D.
 
 @rsk @scaler @UC-RSK-006
@@ -51,11 +51,11 @@ Feature: Complete Scaler Risk Assessment — Create
     Then the assessment is listed on the scaler's Risk Rating tab
 
   @S04 @p1
-  Scenario: District Scaling Manager backs out of a new scaler assessment without saving
+  Scenario: District Scaling Manager cancels a new scaler assessment without saving
     Given scaler "044E" starts with an empty Risk Rating tab
     And I am on the Scaler Risk Assessment create screen for scaler "044E"
     And I answer every scaler risk question with the in-range answer set
-    When I go back from the scaler assessment form
+    When I cancel the new scaler assessment
     Then I am returned to the Risk Rating tab for scaler "044E"
     And the scaler Risk Rating list is empty
     And no scaler risk assessment create request should be sent

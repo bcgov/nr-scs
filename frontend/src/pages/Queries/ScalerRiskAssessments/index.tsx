@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
+import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import { useAuth } from '@/context/auth/useAuth';
 import { useLovOptions } from '@/hooks/useLovOptions';
@@ -360,19 +360,18 @@ const ScalerRiskAssessmentsPage: React.FC = () => {
         disabled={isLovLoading || searchMutation.isPending}
       />
 
-      {/* ClientLocSearch renders a label and a row as siblings: one wrapper keeps them in one cell,
-          two columns wide for the client, location and Search button. */}
+      {/* nr-cbr's type-ahead client picker. A scaler is always client location 00, so only location-00
+          clients are suggested. */}
       <div className="criteria-grid__wide">
-        <ClientLocSearch
-          labelText="Scaler (Client / Loc)"
-          client={formData.clientNumber}
-          loc={formData.clientLocnCode}
-          onClientChange={(value) => setFormData((prev) => ({ ...prev, clientNumber: value }))}
-          onLocChange={(value) => setFormData((prev) => ({ ...prev, clientLocnCode: value }))}
-          showSearchButton
-          clientId="clientNumber"
-          locId="clientLocnCode"
-          locReadOnly
+        <ClientLocCombo
+          id="clientNumber"
+          titleText="Scaler (Client / Loc)"
+          clientNumber={formData.clientNumber}
+          clientLocnCode={formData.clientLocnCode}
+          fixedLocnCode="00"
+          onChange={(clientNumber, clientLocnCode) =>
+            setFormData((prev) => ({ ...prev, clientNumber, clientLocnCode }))
+          }
         />
       </div>
 

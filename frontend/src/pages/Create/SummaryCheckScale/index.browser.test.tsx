@@ -34,7 +34,13 @@ vi.mock('@/services/APIs', () => ({
 }));
 
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  // Renders the title's children too: the page's Cancel / Save sit beside the title.
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 // Carbon's DatePicker doesn't emit onChange from a raw input change; mock it to a plain input so the
@@ -89,7 +95,9 @@ describe('SummaryCheckScaleCreatePage', () => {
 
   beforeEach(() => {
     [mockNavigate, mockGetStaticLov, mockGetXref, mockCreate].forEach((m) => m.mockReset());
-    mockGetStaticLov.mockImplementation((params: { tableKey: string }) => Promise.resolve(lovFor(params.tableKey)));
+    mockGetStaticLov.mockImplementation((params: { tableKey: string }) =>
+      Promise.resolve(lovFor(params.tableKey)),
+    );
     mockGetXref.mockResolvedValue(XREF);
     mockUseAuth.mockReturnValue(authContextValue());
   });
@@ -129,7 +137,7 @@ describe('SummaryCheckScaleCreatePage', () => {
     await waitFor(() => expect(document.getElementById('check-scale-type')).toBeTruthy());
 
     fillValidLogTally();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/summary-check-scales/42/edit'));
@@ -144,7 +152,7 @@ describe('SummaryCheckScaleCreatePage', () => {
     await waitFor(() => expect(document.getElementById('check-scale-type')).toBeTruthy());
 
     fillValidLogTally();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(removeSpy).toHaveBeenCalledWith({ queryKey: ['scaler-summary-check-scales'] });
@@ -167,16 +175,41 @@ describe('SummaryCheckScaleCreatePage', () => {
     );
     await waitFor(() => expect(document.getElementById('check-scale-type')).toBeTruthy());
 
-    expect((document.getElementById('original-scaler-licence') as HTMLInputElement).value).toBe(
-      'L300',
+    expect((document.getElementById('original-scaler-licence') as HTMLInputElement).value).toBe('L300');
+  });
+
+  it('offers only Cancel and Save, at the top: Cancel returns to the caller', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: '/summary-check-scales/create',
+              state: { scalerName: 'L300', backTo: '/scalers/L300' },
+            },
+          ]}
+        >
+          <SummaryCheckScaleCreatePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
+    await waitFor(() => expect(document.getElementById('check-scale-type')).toBeTruthy());
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => b.textContent?.trim())
+        .filter((t) => t === 'Back' || t === 'Reset' || t === 'Save Record'),
+    ).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/scalers/L300');
   });
 
   it('does not create or navigate when required fields are missing', async () => {
     renderPage();
     await waitFor(() => expect(document.getElementById('check-scale-type')).toBeTruthy());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.getByText('Check Scale Type is required.')).toBeInTheDocument());
     expect(mockCreate).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,18 +37,19 @@ describe('Scaler performance remarks tab', () => {
     await waitFor(() => expect(rowLinks(container).length).toBeGreaterThan(0));
   });
 
-  it('opens the add form and the edit form', async () => {
+  it('opens Add and a row Edit in a dialog over the list', async () => {
     const { container } = renderTab();
     await listed();
 
     await userEvent.click(screen.getAllByRole('button', { name: /^Edit$/ })[0]);
-    await waitFor(() => expect(rowLinks(container).length).toBe(0));
-    expect(screen.queryByRole('button', { name: /Add/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Edit Performance Remark' })).toBeInTheDocument();
+    expect(rowLinks(container).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    const fresh = renderTab();
-    await listed();
-    await userEvent.click(screen.getByRole('button', { name: /Add/i }));
-    await waitFor(() => expect(rowLinks(fresh.container).length).toBe(0));
+    await userEvent.click(screen.getByRole('button', { name: /Add Performance Remark/ }));
+    expect(await screen.findByRole('dialog', { name: 'Add Performance Remark' })).toBeInTheDocument();
+    expect(rowLinks(container).length).toBeGreaterThan(0);
   });
 
   it('deletes a remark only after confirmation', async () => {
@@ -59,7 +60,7 @@ describe('Scaler performance remarks tab', () => {
     const rowDeletes = screen.getAllByRole('button', { name: /Delete$/ }).filter((b) => !/Confirm/.test(b.textContent ?? ''));
     await userEvent.click(rowDeletes[1]);
     expect(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark).toHaveBeenCalled());
     expect(JSON.stringify(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark.mock.calls[0])).toContain('2');

@@ -7,14 +7,13 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * (`nr-scs pages/View/Scaler/components/tabs/PerformanceRemarks/*`, route
  * `/scalers/view/:scalerLicenceNo?tab=performance-remarks`) — the UC-PRF-001/002/003 surface.
  *
- * Interaction model (re-grounded from the legacy Struts screens): there is NO separate create/edit/detail
- * route. The tab is an in-panel state machine (`formState: 'view' | 'create' | 'detail'`) that swaps the
- * whole panel on the same URL. So "open the create form" = click "Add Performance Remark" and the list panel
- * is replaced by the form panel; there is no navigation and no modal for create/edit/detail. Edit is nr-cbr's
- * edit in place: the detail card's "Edit Performance Remark" turns its values into the form
- * (`data-testid="scaler-performance-remark-edit-form"`) in the same card — a list row's Edit opens the
- * detail already in edit — and Cancel / Save changes return to the detail. The create form has the same
- * Cancel / Save changes. DELETE is the one exception — a Carbon `Modal` confirm dialog.
+ * Interaction model: there is NO separate create/edit/detail route; everything happens on the tab's URL.
+ * - "Add Performance Remark" and a list row's "Edit" open the form in a dialog over the list (nr-cbr's Add
+ *   monitoring item): "Add Performance Remark" / "Edit Performance Remark", with Cancel / Add (create) or
+ *   Cancel / Save (edit). Either closes back onto the list.
+ * - An Issue # opens the remark's read-only detail card; its "Edit Performance Remark" edits it in place
+ *   (`data-testid="scaler-performance-remark-edit-form"`), and Cancel / Save changes return to the detail.
+ * - DELETE is a confirm dialog.
  *
  * Field ids (all stable, from PerformanceRemarksForm.tsx): #performance-remark-issue-number (read-only),
  * #performance-remark-logged-timestamp (Date of Incident, Carbon DatePicker), #performance-remark-issue-type
@@ -44,17 +43,20 @@ export class PerformanceRemarksTabPage {
     // same-named button; a future visible-but-inactive tab would flip these into strict-mode violations. So
     // scope to the PRF form panel, pinned by its unique Date-of-Incident input (present only on the
     // create/edit form — not the list or read-only detail panel). Mirrors the sibling SCL tab page objects.
+    // The form is either in the open dialog (Add / row Edit) or in the detail card (edit in place); both
+    // are pinned by the Date-of-Incident input. Its save is "Add", "Save" or "Save changes" respectively.
     const formPanel = page
-      .locator('.scs__tab-view__panel')
-      .filter({ has: page.locator('#performance-remark-logged-timestamp') });
-    this.saveButton = formPanel.getByRole('button', { name: 'Save changes', exact: true });
+      .locator('.cds--modal.is-visible, .scs__tab-view__panel')
+      .filter({ has: page.locator('#performance-remark-logged-timestamp') })
+      .last();
+    this.saveButton = formPanel.getByRole('button', { name: /^(Add|Save|Save changes)$/ });
     this.cancelButton = formPanel.getByRole('button', { name: 'Cancel', exact: true });
     const detailCard = page.getByTestId('scaler-section-performance-remark');
     this.editOnDetailButton = detailCard.getByRole('button', { name: 'Edit Performance Remark', exact: true });
     this.detailBackButton = detailCard.getByRole('button', { name: 'Back', exact: true });
-    // Sibling Scaler tabs (Appointments, Exams/Upgrades) each render their OWN delete-confirm Modal with the
-    // SAME heading, all present in the DOM — only the OPEN one carries Carbon's `is-visible`. Scope to that so
-    // the locator resolves to exactly the Performance Remarks modal.
+    // The delete-confirm dialog ("Delete Performance Remark": the sentence, then Cancel / Delete). Sibling
+    // Scaler tabs have confirms with the SAME sentence; each is mounted only while open, and the open one
+    // carries Carbon's `is-visible`, so scoping to that resolves to exactly the Performance Remarks dialog.
     this.deleteModal = page
       .locator('.cds--modal.is-visible')
       .filter({ hasText: 'Are you sure you want to delete this record?' });
@@ -148,8 +150,9 @@ export class PerformanceRemarksTabPage {
     await this.cancelButton.click();
   }
 
-  /** After a successful create save (or a create Cancel), the form panel closes and the list's Add button is shown again. */
+  /** After a save or Cancel in the Add / Edit dialog: the dialog is closed and the list is shown. */
   async expectOnList(): Promise<void> {
+    await expect(this.page.locator('.cds--modal.is-visible #performance-remark-logged-timestamp')).toHaveCount(0);
     await expect(this.addButton).toBeVisible();
   }
 
@@ -216,10 +219,12 @@ export class PerformanceRemarksTabPage {
     await this.expectOnForm();
   }
 
-  /** Click the per-row Edit button (UC-PRF-002 — edit via summary list): the detail card opens in edit. */
+  /** Click the per-row Edit button (UC-PRF-002 — edit via summary list): the Edit dialog opens over the list. */
   async clickEditForRow(remarkId: string): Promise<void> {
     await this.remarkRow(remarkId).getByRole('button', { name: 'Edit', exact: true }).click();
-    await expect(this.page.getByTestId('scaler-performance-remark-edit-form')).toBeVisible();
+    await expect(
+      this.page.getByRole('dialog', { name: 'Edit Performance Remark' }).getByTestId('scaler-performance-remark-edit-form'),
+    ).toBeVisible();
     await this.expectOnForm();
   }
 
@@ -242,7 +247,8 @@ export class PerformanceRemarksTabPage {
   }
 
   async confirmDelete(): Promise<void> {
-    await this.deleteModal.getByRole('button', { name: 'Confirm Delete' }).click();
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    await this.deleteModal.getByRole('button', { name: 'Delete' }).click();
   }
 
   async cancelDelete(): Promise<void> {

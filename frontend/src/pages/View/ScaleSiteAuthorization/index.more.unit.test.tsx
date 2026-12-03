@@ -26,13 +26,9 @@ const authorization = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const alert = vi.fn();
-
 beforeEach(() => {
   resetApiMock();
   navigate.mockClear();
-  alert.mockClear();
-  (window as unknown as { alert: typeof alert }).alert = alert;
   apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(authorization());
   apiMock.scaleSiteAuthorizations.deleteScaleSiteAuthorization.mockResolvedValue(undefined);
 });
@@ -52,14 +48,14 @@ describe('View Scale Site Authorization — more', () => {
 
   it('will not delete an authorization that has a letter, and says why', async () => {
     apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(authorization({ letterExists: true }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
     await ready();
 
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
 
-    expect(alert).toHaveBeenCalledWith(expect.stringMatching(/cannot be deleted/));
-    expect(confirm).not.toHaveBeenCalled();
+    // Said on the page (it was a browser alert), and no confirm is offered.
+    expect(await screen.findByText(/Designation Letter associated to it and cannot be deleted/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(apiMock.scaleSiteAuthorizations.deleteScaleSiteAuthorization).not.toHaveBeenCalled();
   });
 
@@ -70,7 +66,7 @@ describe('View Scale Site Authorization — more', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Letter/i }));
 
-    expect(alert).toHaveBeenCalledWith('This authorization is cancelled and cannot have a letter created.');
+    expect(await screen.findByText('This authorization is cancelled and cannot have a letter created.')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalledWith(expect.stringMatching(/letter/));
   });
 

@@ -1,10 +1,10 @@
 import { Edit as EditIcon, User, UserFavorite } from '@carbon/icons-react';
-import { useState, type FC } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import type { ScaleSiteContact } from '@/services/scaleSiteContacts.types';
@@ -28,11 +28,16 @@ interface DetailRow {
   value: string;
 }
 
-const DetailFields: FC<{ rows: DetailRow[]; ariaLabel: string }> = ({ rows, ariaLabel }) => (
+const DetailFields: FC<{ rows: DetailRow[]; ariaLabel: string; children?: ReactNode }> = ({
+  rows,
+  ariaLabel,
+  children,
+}) => (
   <div className="record-card__fields" role="group" aria-label={ariaLabel}>
     {rows.map((row) => (
       <ReadOnlyField key={row.label} label={row.label} value={row.value} />
     ))}
+    {children}
   </div>
 );
 
@@ -84,9 +89,10 @@ const ContactsView: FC<Props> = ({ scaleSiteIdNmbr, contact, onClose, initialEdi
         title="Contact Information"
         icon={User}
         testId="scale-site-contact-information"
-        action={<WhoDidIt audit={data} />}
       >
-        <DetailFields rows={contactInfoRows} ariaLabel="Contact information" />
+        <DetailFields rows={contactInfoRows} ariaLabel="Contact information">
+          <AuditFields audit={data} />
+        </DetailFields>
       </RecordCard>
 
       <RecordCard

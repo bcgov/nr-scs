@@ -51,7 +51,8 @@ When('I cancel without saving', async ({ performanceRemarksTabPage }) => {
   await performanceRemarksTabPage.clickCancel();
 });
 
-// The create / edit form's "Save changes" (it was "Save Record"; the common "I click Save Record" step
+// The form's save: "Add" in the Add dialog, "Save" in the row Edit dialog, "Save changes" in the detail
+// card's edit in place (it was "Save Record"; the common "I click Save" step
 // still drives the Licence Cancellation card and other domains' forms).
 When('I save the performance remark', async ({ performanceRemarksTabPage }) => {
   await performanceRemarksTabPage.clickSave();

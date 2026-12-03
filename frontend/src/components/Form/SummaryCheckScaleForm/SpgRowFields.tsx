@@ -126,7 +126,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.originalPieces}
           onChange={(e: FieldChangeEvent) => onChange('originalPieces', e.target.value)}
           labelText={requiredLabel('Original Pieces', REQUIRED_CLASS)}
-          maxLength={4}          invalid={showError('originalPieces')}
+          maxLength={4}
+          invalid={showError('originalPieces')}
           invalidText={errors.originalPieces}
         />
       </div>
@@ -136,7 +137,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.checkPieces}
           onChange={(e: FieldChangeEvent) => onChange('checkPieces', e.target.value)}
           labelText={requiredLabel('Check Scale Pieces', REQUIRED_CLASS)}
-          maxLength={4}          invalid={showError('checkPieces')}
+          maxLength={4}
+          invalid={showError('checkPieces')}
           invalidText={errors.checkPieces}
         />
       </div>
@@ -147,7 +149,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.originalNetVolume}
           onChange={(e: FieldChangeEvent) => onChange('originalNetVolume', e.target.value)}
           labelText={requiredLabel('Original Net Volume', REQUIRED_CLASS)}
-          maxLength={8}          invalid={showError('originalNetVolume')}
+          maxLength={8}
+          invalid={showError('originalNetVolume')}
           invalidText={errors.originalNetVolume}
         />
       </div>
@@ -157,7 +160,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.checkNetVolume}
           onChange={(e: FieldChangeEvent) => onChange('checkNetVolume', e.target.value)}
           labelText={requiredLabel('Check Scale Net Volume', REQUIRED_CLASS)}
-          maxLength={8}          invalid={showError('checkNetVolume')}
+          maxLength={8}
+          invalid={showError('checkNetVolume')}
           invalidText={errors.checkNetVolume}
         />
       </div>
@@ -168,7 +172,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.originalNetValue}
           onChange={(e: FieldChangeEvent) => onChange('originalNetValue', e.target.value)}
           labelText={requiredLabel('Original Net Value', REQUIRED_CLASS)}
-          maxLength={9}          invalid={showError('originalNetValue')}
+          maxLength={9}
+          invalid={showError('originalNetValue')}
           invalidText={errors.originalNetValue}
         />
       </div>
@@ -178,7 +183,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           value={values.checkNetValue}
           onChange={(e: FieldChangeEvent) => onChange('checkNetValue', e.target.value)}
           labelText={requiredLabel('Check Scale Net Value', REQUIRED_CLASS)}
-          maxLength={9}          invalid={showError('checkNetValue')}
+          maxLength={9}
+          invalid={showError('checkNetValue')}
           invalidText={errors.checkNetValue}
         />
       </div>

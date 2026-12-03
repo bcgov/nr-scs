@@ -8,8 +8,8 @@ import {
   TableHead,
   TableRow,
 } from '@carbon/react';
-import { type FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { type FC, useState } from 'react';
+
 import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
@@ -25,6 +25,7 @@ import { useStatusFilter } from '@/hooks/useStatusFilter';
 import API from '@/services/APIs';
 import type { AuthorizedScalerSummary } from '@/services/scaleSiteAuthorizedScalers.service';
 import { asText } from '@/utils/display';
+import AddScalerAuthorizationDialog from '@/pages/Create/ScalerAuthorization/AddScalerAuthorizationDialog';
 
 interface Props {
   isActive: boolean;
@@ -32,12 +33,14 @@ interface Props {
 }
 
 const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  const navigate = useNavigate();
+  // "Add Authorization" opens the scaler authorization create form in a dialog on this record.
+  const [addOpen, setAddOpen] = useState(false);
 
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
 
+  const listQueryKey = ['scale-site-authorized-scalers', normalizedScaleSiteIdNmbr];
   const authorizedScalersQuery = useLazyTabQuery<AuthorizedScalerSummary>(
-    ['scale-site-authorized-scalers', normalizedScaleSiteIdNmbr],
+    listQueryKey,
     (token) => API.scaleSiteAuthorizedScalers.getScaleSiteAuthorizedScalers(normalizedScaleSiteIdNmbr, token),
     isActive && normalizedScaleSiteIdNmbr.length > 0,
   );
@@ -48,15 +51,11 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(filteredAuthorizedScalers);
 
-  // In the card's header, as nr-cbr's "Add …" buttons.
+  // In the card's header, as nr-cbr's "Add …" buttons. No scaler is pre-filled: the create page link
+  // this replaces carried none.
   const addAction = (
     <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_CREATE}>
-      <Button
-        kind="tertiary"
-        type="button"
-        size="sm"
-        onClick={() => navigate('/scaler-authorizations/create')}
-      >
+      <Button kind="tertiary" type="button" size="sm" onClick={() => setAddOpen(true)}>
         Add Authorization
       </Button>
     </PermissionGate>
@@ -164,6 +163,8 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
           </>
         ) : null}
       </RecordCard>
+      {/* Outside the card's header; only the gated button opens it. */}
+      <AddScalerAuthorizationDialog open={addOpen} onClose={() => setAddOpen(false)} listQueryKey={listQueryKey} />
     </div>
   );
 };

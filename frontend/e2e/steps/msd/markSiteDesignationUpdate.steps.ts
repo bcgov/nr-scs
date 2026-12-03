@@ -16,7 +16,7 @@ import {
  * fresh record through the API (self-cleaning) rather than mutating a shared row.
  *
  * Save/Cancel phrasing here is edit-specific ("save my changes" / "cancel and reopen the editor") to stay
- * distinct from the create steps' "I click Save Record" — playwright-bdd binds one definition per phrase.
+ * distinct from the create steps' "I click Save" — playwright-bdd binds one definition per phrase.
  */
 
 // --- Seed / navigate ------------------------------------------------------------------------------

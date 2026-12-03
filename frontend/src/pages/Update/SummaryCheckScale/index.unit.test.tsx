@@ -257,7 +257,7 @@ describe('Update Summary Check Scale — record actions', () => {
     // Nothing is deleted until the dialog is confirmed.
     expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).not.toHaveBeenCalled();
 
-    const dialog = screen.getByText('Delete summary check scale?').closest('.cds--modal') as HTMLElement;
+    const dialog = screen.getByText('Delete Summary Check Scale').closest('.cds--modal') as HTMLElement;
     await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
 
     await waitFor(() =>
@@ -277,7 +277,7 @@ describe('Update Summary Check Scale — record actions', () => {
 
     await loaded(container);
     await userEvent.click(screen.getByRole('button', { name: /Delete Record/i }));
-    const dialog = screen.getByText('Delete summary check scale?').closest('.cds--modal') as HTMLElement;
+    const dialog = screen.getByText('Delete Summary Check Scale').closest('.cds--modal') as HTMLElement;
     await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
 
     expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);

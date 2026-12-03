@@ -19,7 +19,7 @@ import { type ChangeEvent, type FC, type ReactNode, useMemo } from 'react';
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
+import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PermissionGate from '@/components/PermissionGate';
@@ -56,7 +56,8 @@ interface ScalerFormProps {
   appointmentTypesError?: string | null;
   trainingTypesError?: string | null;
   onSave: () => void;
-  onReset: () => void;
+  /** The modal's Reset. The create page has no Reset: its Cancel / Save sit beside its title. */
+  onReset?: () => void;
   /** Edit mode: Reset refetches the persisted record; shows progress while the reload is in flight. */
   isResetting?: boolean;
   /** Edit mode: the immutable identity rows (legacy updateScaler.jsp:18-46). */
@@ -196,20 +197,20 @@ const ScalerForm: FC<ScalerFormProps> = ({
         </>
       ) : (
         cell(
-          <ClientLocSearch
-            labelText={requiredLabel('Scaler (Client / Loc)', 'scaler-create__required')}
-            client={values.client}
-            loc={values.loc}
-            onClientChange={(value) => {
-              onChange('client', value);
-              onChange('loc', FIXED_CLIENT_LOC);
+          // One type-ahead for the scaler's client (nr-cbr's client picker). A scaler is always location
+          // 00, so only location-00 clients are suggested and the location stays 00.
+          <ClientLocCombo
+            id="clientNumber"
+            titleText={requiredLabel('Scaler (Client / Loc)', 'scaler-create__required')}
+            clientNumber={values.client}
+            clientLocnCode={values.loc}
+            fixedLocnCode={FIXED_CLIENT_LOC}
+            onChange={(clientNumber, clientLocnCode) => {
+              onChange('client', clientNumber);
+              onChange('loc', clientLocnCode);
             }}
-            onLocChange={() => onChange('loc', FIXED_CLIENT_LOC)}
-            showSearchButton
-            clientId="clientNumber"
-            locId="clientLocnCode"
-            locReadOnly
-            rowInvalidText={
+            invalid={showError('client') || showError('loc')}
+            invalidText={
               showError('client') || showError('loc')
                 ? visibleFieldErrors.client ?? visibleFieldErrors.loc
                 : undefined
@@ -491,7 +492,6 @@ const ScalerForm: FC<ScalerFormProps> = ({
             {appointmentFields}
             <h3 className="record-card__subtitle">or</h3>
             {examFields}
-            {actionRow}
           </RecordCard>
         </div>
       </Form>

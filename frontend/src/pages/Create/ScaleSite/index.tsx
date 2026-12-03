@@ -1,7 +1,7 @@
 import { Column, Grid } from '@carbon/react';
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Save as SaveIcon } from '@carbon/icons-react';
 import { type FC, useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
@@ -18,6 +18,8 @@ import './index.scss';
 
 const ScaleSiteCreatePage: FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo;
   const { userToken } = useAuth();
 
   const [values, setValues] = useState<ScaleSiteFormValues>(createEmptyScaleSiteFormValues);
@@ -51,12 +53,13 @@ const ScaleSiteCreatePage: FC = () => {
     .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
     .map((m) => ({ code: m.code, description: m.description }));
 
-  const handleReset = () => {
-    setValues(createEmptyScaleSiteFormValues());
-    setSubmitAttempted(false);
-    setFormError(null);
-    setFieldErrors({});
-    setIsSubmitting(false);
+  // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
+  const handleCancel = () => {
+    if (backTo) {
+      navigate(backTo);
+    } else {
+      navigate(-1);
+    }
   };
 
   const handleSave = async () => {
@@ -88,23 +91,16 @@ const ScaleSiteCreatePage: FC = () => {
     }
   };
 
-  const saveLabel = isSubmitting ? 'Saving…' : 'Save Record';
+  const saveLabel = isSubmitting ? 'Saving…' : 'Save';
 
   return (
-    // Laid out as nr-cbr's Add Site: the title with Reset / Save Record beside it, the form's sections
+    // Laid out as nr-cbr's Add Site: the title with Cancel / Save beside it, the form's sections
     // as white cards on a grey pane (styles/_cbr-layout.scss).
     <Grid fullWidth className="default-grid create-scale-site">
       <PageTitle title="Scale Site - Create" breadCrumbs={[{ name: 'Create' }]}>
         <div className="page-title-actions">
-          <Button
-            kind="secondary"
-            type="button"
-            onClick={handleReset}
-            renderIcon={ResetIcon}
-            disabled={isSubmitting}
-            data-testid="scale-site-create-reset"
-          >
-            Reset
+          <Button kind="secondary" type="button" onClick={handleCancel} disabled={isSubmitting} noIcon>
+            Cancel
           </Button>
           <Button
             kind="primary"
@@ -132,7 +128,6 @@ const ScaleSiteCreatePage: FC = () => {
             formError={formError}
             loadError={scaleMethodTypesError}
             onSave={handleSave}
-            onReset={handleReset}
             siteTypeOptions={siteTypeOptions}
             isLoadingSiteTypes={isLoadingScaleMethodTypes}
           />

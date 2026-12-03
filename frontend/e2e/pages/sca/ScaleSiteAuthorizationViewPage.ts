@@ -9,8 +9,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Conditions, "Edit Scale Site Authorization" on the authorization's card (the edit in place — see
  * ScaleSiteAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle.
  *
- * Delete branches (handleDelete): letterExists → a blocking window.alert (cannot delete, cancel instead);
- * else window.confirm "Are you sure you want to delete this record?" → DELETE → navigate
+ * Delete branches (requestDelete): letterExists → a warning notice on the page (cannot delete, cancel
+ * instead; it was a window.alert); else the "Delete Scale Site Authorization" confirm dialog ("Are you sure
+ * you want to delete this record?", Cancel / Delete; it was a window.confirm) → DELETE → navigate
  * /scale-sites/view/{scaleSiteIdNmbr}?tab=authorizations. Also used by UC-SCA-008 (delete).
  */
 
@@ -30,6 +31,8 @@ export class ScaleSiteAuthorizationViewPage {
   readonly page: Page;
   readonly statusField: Locator;
   readonly deleteButton: Locator;
+  /** The delete confirm dialog (nr-cbr's: the sentence, then Cancel / Delete), mounted only while open. */
+  readonly deleteDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -37,6 +40,9 @@ export class ScaleSiteAuthorizationViewPage {
     // reliable readiness gate for the loaded record.
     this.statusField = page.locator('#status');
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
+    this.deleteDialog = page
+      .locator('.cds--modal.is-visible')
+      .filter({ hasText: 'Are you sure you want to delete this record?' });
   }
 
   /** Log in (mock IDIR) then client-side navigate to the view route so the in-memory session survives. */
@@ -61,27 +67,26 @@ export class ScaleSiteAuthorizationViewPage {
     await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveText(value);
   }
 
-  /** Click Delete and ACCEPT the confirm; resolves the confirm message. (Letterless record → DELETE + nav.) */
-  async confirmDelete(): Promise<string> {
-    // Arm the dialog wait BEFORE the click so capturing the message never depends on the handler having run
-    // by the time we read it (the confirm blocks the page, but the promise makes the ordering explicit).
-    const message = this.page.waitForEvent('dialog').then(async (dialog) => {
-      const msg = dialog.message();
-      await dialog.accept();
-      return msg;
-    });
+  /** Click the page's Delete, wait for the confirm dialog and return its sentence. */
+  private async openDeleteDialog(): Promise<string> {
     await this.deleteButton.click();
+    await expect(this.deleteDialog).toBeVisible();
+    return (await this.deleteDialog.locator('.scs-dialog__message').innerText()).trim();
+  }
+
+  /** Click Delete and confirm in the dialog; returns the dialog's sentence. (Letterless record → DELETE + nav.) */
+  async confirmDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    await this.deleteDialog.getByRole('button', { name: 'Delete' }).click();
     return message;
   }
 
-  /** Click Delete and DISMISS the confirm; resolves the confirm message. (No DELETE, stay on view.) */
+  /** Click Delete and Cancel the dialog; returns the dialog's sentence. (No DELETE, stay on view.) */
   async cancelDelete(): Promise<string> {
-    const message = this.page.waitForEvent('dialog').then(async (dialog) => {
-      const msg = dialog.message();
-      await dialog.dismiss();
-      return msg;
-    });
-    await this.deleteButton.click();
+    const message = await this.openDeleteDialog();
+    await this.deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(this.deleteDialog).toBeHidden();
     return message;
   }
 }

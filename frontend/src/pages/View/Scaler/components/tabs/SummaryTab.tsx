@@ -6,7 +6,7 @@ import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import StatusTag from '@/components/core/StatusTag';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
@@ -32,8 +32,8 @@ const SummaryTab: FC<Props> = ({ summary, tombstone }) => {
   const [editing, setEditing] = useState(false);
   const scalerLicenceNo = summary.scalerLicenceNo ?? '';
 
-  // "Who Did It" audit popup (UC-SYS-005) is IDIR-only, so only fetch the full record
-  // (which carries the audit fields the summary omits) for IDIR users.
+  // The audit fields (UC-SYS-005) are IDIR-only, so only fetch the full record (which carries the
+  // audit fields the summary omits) for IDIR users.
   const { user, userToken } = useAuth();
   const isIdir = user?.idpProvider === 'IDIR';
   const auditQuery = useQuery<ScalerDetail, Error>({
@@ -56,7 +56,6 @@ const SummaryTab: FC<Props> = ({ summary, tombstone }) => {
       testId="scaler-summary"
       action={
         <>
-          <WhoDidIt audit={auditQuery.data} loading={auditQuery.isLoading} />
           {/* Gone while the card is being edited: its own Cancel / Save changes end the edit. */}
           {!editing ? (
             <PermissionGate permission={PERMISSIONS.SCALER_UPDATE}>
@@ -89,6 +88,7 @@ const SummaryTab: FC<Props> = ({ summary, tombstone }) => {
           <ReadOnlyField label="Scaler Oath Taken?" value={ynToDisplay(summary.oathTakenInd)} />
           <ReadOnlyField label="Effective Date" value={summary.issuedDate} />
           <ReadOnlyField label="Expiry Date" value={summary.expiryDate} />
+          <AuditFields audit={auditQuery.data} loading={auditQuery.isLoading} />
         </div>
       )}
     </RecordCard>

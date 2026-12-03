@@ -1,8 +1,9 @@
-import { Form, InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Button, Form, InlineNotification, SkeletonText } from '@carbon/react';
 import type { ReactNode } from 'react';
 
-import Button from '@/components/core/Button';
-import WhoDidIt, { type WhoDidItAudit } from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
+import type { AuditDetails } from '@/services/audit.types';
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
 
@@ -23,8 +24,8 @@ type MaintenanceFormModalProps = {
   renderViewFields: () => ReactNode;
   /** Skeleton the view body while the detail record is being fetched. */
   detailLoading?: boolean;
-  /** Audit record for the "Who Did It?" popup shown in view mode. */
-  audit?: WhoDidItAudit | null;
+  /** The record's audit fields, shown under its values in view mode (UC-SYS-005). */
+  audit?: AuditDetails | null;
   onEdit: () => void;
   onDelete: () => void;
   editLabel?: string;
@@ -41,16 +42,18 @@ type MaintenanceFormModalProps = {
    * dependent children and cannot be deleted (Conditions, ValidLicenceAttributes).
    */
   deleteBlockedMessage?: string | null;
-  /** Replace the default view action row entirely (Templates supplies its own). */
+  /** Replace the default view action row entirely. */
   renderViewActions?: () => ReactNode;
 
   // --- Create / edit mode ---
   renderFormFields: () => ReactNode;
   onSave: () => void;
+  /** Restore the form (empty in create mode, the loaded record in edit mode): a ghost "Reset". */
   onReset: () => void;
-  /** Leave the edit form back to view without saving (edit mode only). */
+  /** Cancel the edit form back to view without saving (edit mode); otherwise Cancel closes. */
   onBack?: () => void;
   isSubmitting?: boolean;
+  /** The action's label. Defaults to "Add" when creating and "Save" when editing. */
   saveLabel?: string;
   savingLabel?: string;
   /** Replace the default create/edit action row entirely. */
@@ -58,6 +61,7 @@ type MaintenanceFormModalProps = {
 
   /** Extra class appended to the modal (e.g. an entity-specific modal class). */
   className?: string;
+  /** Overrides the form dialog's own width; leave unset for nr-cbr's form dialog size. */
   size?: 'xs' | 'sm' | 'md' | 'lg';
   /**
    * CSS selectors of floating menus (e.g. Carbon multi-select dropdowns) that
@@ -67,14 +71,15 @@ type MaintenanceFormModalProps = {
 };
 
 /**
- * Shared modal frame for the maintenance create / view / edit flow.
+ * Shared dialog for the maintenance create / view / edit flow, drawn as nr-cbr's form dialog
+ * ({@link Dialog}).
  *
- * Owns everything identical across the maintenance modals — the Carbon `Modal`
- * shell, the per-mode heading, the in-modal error notification, the view-vs-form
- * branch, and the standard action rows (view: Edit + Delete + `WhoDidIt`;
- * create/edit: Back + Reset + Save). The per-entity field layouts come in through
- * the `renderViewFields` / `renderFormFields` slots, and outliers can replace the
- * action rows via `renderViewActions` / `renderFormActions`.
+ * Owns everything identical across the maintenance dialogs — the per-mode heading, the error notice at
+ * the top, the view-vs-form branch, and the standard actions bottom-right (view: Delete + Edit, with the
+ * record's `AuditFields` under its values; create/edit: Reset (ghost), Cancel, then Add / Save). The
+ * dialog closes from its X. The per-entity field layouts come in through the `renderViewFields` /
+ * `renderFormFields` slots, and outliers can replace the action rows via `renderViewActions` /
+ * `renderFormActions`.
  */
 const MaintenanceFormModal = ({
   modalMode,
@@ -96,11 +101,11 @@ const MaintenanceFormModal = ({
   onReset,
   onBack,
   isSubmitting = false,
-  saveLabel = 'Save Record',
-  savingLabel = 'Saving...',
+  saveLabel,
+  savingLabel = 'Saving…',
   renderFormActions,
   className,
-  size = 'lg',
+  size,
   selectorsFloatingMenus,
 }: MaintenanceFormModalProps) => {
   const isOpen = modalMode !== null;
@@ -109,6 +114,7 @@ const MaintenanceFormModal = ({
   const isForm = modalMode === 'create' || modalMode === 'edit';
 
   const heading = isView ? headings.view : isEdit ? headings.edit : headings.create;
+  const actionLabel = saveLabel ?? (isEdit ? 'Save' : 'Add');
 
   const handleClose = () => {
     if (!isSubmitting) {
@@ -123,7 +129,8 @@ const MaintenanceFormModal = ({
   /**
    * Gated only where a permission is supplied — `PermissionGate` reads the auth context, so rendering
    * it unconditionally would impose a provider on every caller that has not opted in, and on their
-   * tests. `WhoDidIt` is never gated: it is audit information about a record the caller already reads.
+   * tests. `AuditFields` is never permission-gated: it is audit information about a record the caller
+   * already reads (it is IdP-gated, IDIR only).
    */
   const gated = (permission: PERMISSION_TYPE | undefined, control: ReactNode) =>
     permission ? <PermissionGate permission={permission}>{control}</PermissionGate> : control;
@@ -131,82 +138,92 @@ const MaintenanceFormModal = ({
   const viewActions = renderViewActions ? (
     renderViewActions()
   ) : (
-    <div className="form-actions">
-      {gated(
-        editPermission,
-        <Button kind="secondary" type="button" className="action-btn" onClick={onEdit}>
-          {editLabel}
-        </Button>,
-      )}
-      {!deleteBlockedMessage
-        && gated(
+    <DialogActions>
+      {!deleteBlockedMessage &&
+        gated(
           deletePermission,
-          <Button kind="danger" type="button" className="action-btn" onClick={onDelete}>
+          <Button
+            kind="danger"
+            size="md"
+            type="button"
+            data-testid="maintenance-dialog-delete"
+            onClick={onDelete}
+          >
             Delete
           </Button>,
         )}
-      <WhoDidIt audit={audit} loading={detailLoading} />
-    </div>
+      {gated(
+        editPermission,
+        <Button kind="primary" size="md" type="button" data-testid="maintenance-dialog-edit" onClick={onEdit}>
+          {editLabel}
+        </Button>,
+      )}
+    </DialogActions>
   );
 
   const formActions = renderFormActions ? (
     renderFormActions()
   ) : (
-    <div className="form-actions">
-      {isEdit && onBack ? (
-        <Button kind="secondary" type="button" className="action-btn" onClick={onBack} disabled={isSubmitting}>
-          Back
-        </Button>
-      ) : null}
-      <Button kind="secondary" type="button" onClick={onReset} disabled={isSubmitting}>
+    <DialogActions>
+      <Button kind="ghost" size="md" type="button" onClick={onReset} disabled={isSubmitting}>
         Reset
       </Button>
-      <Button kind="primary" type="button" onClick={onSave} disabled={isSubmitting}>
-        {isSubmitting ? savingLabel : saveLabel}
+      <Button
+        kind="tertiary"
+        size="md"
+        type="button"
+        onClick={isEdit && onBack ? onBack : handleClose}
+        disabled={isSubmitting}
+      >
+        Cancel
       </Button>
-    </div>
+      <Button kind="primary" size="md" type="button" onClick={onSave} disabled={isSubmitting}>
+        {isSubmitting ? savingLabel : actionLabel}
+      </Button>
+    </DialogActions>
   );
 
   return (
-    <Modal
+    <Dialog
       open={isOpen}
-      modalHeading={heading}
-      className={`scs__modal scs__modal--no-footer${className ? ` ${className}` : ''}`}
-      danger={false}
+      heading={heading}
+      variant="form"
+      data-testid="maintenance-dialog"
+      className={className}
       size={size}
       onRequestClose={handleClose}
-      // Footer is hidden by CSS; Enter only closes from the read-only view, and
-      // not while the detail is still loading.
-      onRequestSubmit={isView && !detailLoading ? handleClose : undefined}
       selectorsFloatingMenus={selectorsFloatingMenus}
     >
-      <div className="scs__modal-body-pad scs__modal-body-pad-top" style={{ paddingBottom: '1rem' }}>
-        {isView ? (
-          <div>
-            {errorBanner}
-            {deleteBlockedMessage ? (
-              <InlineNotification
-                kind="warning"
-                lowContrast
-                hideCloseButton
-                title="Cannot delete"
-                subtitle={deleteBlockedMessage}
-              />
-            ) : null}
-            {detailLoading ? <SkeletonText paragraph lineCount={4} /> : renderViewFields()}
-            {!detailLoading ? viewActions : null}
-          </div>
-        ) : null}
+      {isView ? (
+        <div>
+          {errorBanner}
+          {deleteBlockedMessage ? (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title="Cannot delete"
+              subtitle={deleteBlockedMessage}
+            />
+          ) : null}
+          {detailLoading ? <SkeletonText paragraph lineCount={4} /> : renderViewFields()}
+          {/* Who created and last changed it (UC-SYS-005), under the record's own values. */}
+          {!detailLoading ? <AuditFields audit={audit} layout="standalone" /> : null}
+          {!detailLoading ? viewActions : null}
+        </div>
+      ) : null}
 
-        {isForm ? (
-          <Form className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`} onSubmit={(e) => e.preventDefault()}>
-            {errorBanner}
-            {renderFormFields()}
-            {formActions}
-          </Form>
-        ) : null}
-      </div>
-    </Modal>
+      {isForm ? (
+        <Form
+          className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`}
+          onSubmit={(e) => e.preventDefault()}
+        >
+          {errorBanner}
+          {renderFormFields()}
+          {formActions}
+        </Form>
+      ) : null}
+    </Dialog>
   );
 };
 

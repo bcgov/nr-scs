@@ -1,4 +1,4 @@
-import { Reset as ResetIcon, Save as SaveIcon, Settings } from "@carbon/icons-react";
+import { Save as SaveIcon, Settings } from "@carbon/icons-react";
 import {
   Checkbox,
   Column,
@@ -11,7 +11,7 @@ import {
 } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Button from "@/components/core/Button";
 import PageTitle from "@/components/core/PageTitle";
@@ -507,6 +507,8 @@ const buildReturnToScaleSitePath = (scaleSiteIdNmbr: string): string => {
 const ScaleSiteInspectionCreatePage = () => {
   const { scaleSiteIdNmbr } = useParams<{ scaleSiteIdNmbr: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo;
   const queryClient = useQueryClient();
   const { userToken } = useAuth();
 
@@ -524,8 +526,6 @@ const ScaleSiteInspectionCreatePage = () => {
   const [submittedStageOneValues, setSubmittedStageOneValues] =
     useState<StageOneValues | null>(null);
   const [formValues, setFormValues] =
-    useState<ScaleSiteInspectionFormValues | null>(null);
-  const [initialValues, setInitialValues] =
     useState<ScaleSiteInspectionFormValues | null>(null);
   const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>(
     {},
@@ -611,7 +611,6 @@ const ScaleSiteInspectionCreatePage = () => {
     }
 
     const nextFormValues = toFormValues(createInitQuery.data);
-    setInitialValues(nextFormValues);
     setFormValues(cloneFormValues(nextFormValues));
     setFormErrors({});
     setBannerMessage(null);
@@ -701,7 +700,6 @@ const ScaleSiteInspectionCreatePage = () => {
   const resetStageTwoState = () => {
     setSubmittedStageOneValues(null);
     setFormValues(null);
-    setInitialValues(null);
     setFormErrors({});
     setBannerMessage(null);
     setBannerMode(null);
@@ -859,19 +857,10 @@ const ScaleSiteInspectionCreatePage = () => {
     setBannerMode(null);
   };
 
-  const handleStageTwoBack = () => {
-    resetStageTwoState();
-  };
-
-  const handleReset = () => {
-    if (!initialValues) {
-      return;
-    }
-
-    setFormValues(cloneFormValues(initialValues));
-    setFormErrors({});
-    setBannerMessage(null);
-    setBannerMode(null);
+  // Cancel leaves the page from either step, the way the user came: the caller's `backTo`, else the
+  // scale site's Inspections tab.
+  const handleCancel = () => {
+    navigate(backTo ?? returnToScaleSitePath);
   };
 
   const submitForm = () => {
@@ -967,16 +956,17 @@ const ScaleSiteInspectionCreatePage = () => {
         title={`Site Inspection - Create${inspectionTypeName ? ` - ${inspectionTypeName}` : ""}`}
         breadCrumbs={breadCrumbs}
       >
-        {!isStageTwoLoaded ? (
-          <div className="page-title-actions">
-            <Button
-              kind="secondary"
-              type="button"
-              onClick={() => navigate(returnToScaleSitePath)}
-              disabled={isInitializingStageTwo}
-            >
-              Back
-            </Button>
+        <div className="page-title-actions">
+          <Button
+            kind="secondary"
+            type="button"
+            onClick={handleCancel}
+            disabled={isInitializingStageTwo || isSubmitting}
+            noIcon
+          >
+            Cancel
+          </Button>
+          {!isStageTwoLoaded ? (
             <Button
               kind="primary"
               type="button"
@@ -985,26 +975,7 @@ const ScaleSiteInspectionCreatePage = () => {
             >
               Next
             </Button>
-          </div>
-        ) : (
-          <div className="page-title-actions">
-            <Button
-              kind="secondary"
-              type="button"
-              onClick={handleStageTwoBack}
-              disabled={isSubmitting}
-            >
-              Back
-            </Button>
-            <Button
-              kind="secondary"
-              type="button"
-              renderIcon={ResetIcon}
-              onClick={handleReset}
-              disabled={isSubmitting || !initialValues}
-            >
-              Reset
-            </Button>
+          ) : (
             <Button
               kind="primary"
               type="button"
@@ -1012,10 +983,10 @@ const ScaleSiteInspectionCreatePage = () => {
               onClick={submitForm}
               disabled={isSubmitting}
             >
-              Save Record
+              {isSubmitting ? "Saving…" : "Save"}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
         {!isStageTwoLoaded ? (

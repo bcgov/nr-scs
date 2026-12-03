@@ -10,7 +10,7 @@ import {
     TableRow,
     Grid,
     Column,
-    Modal,
+    Button as CarbonButton,
     InlineNotification,
     SkeletonText,
 } from '@carbon/react';
@@ -22,16 +22,19 @@ import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
 import { asString, buildFormValues, buildSpeciesRows } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
+import AddCheckScaleButton from '@/pages/Create/CheckScale/CheckScaleCreateDialog';
 import CheckScaleEditForm from './CheckScaleEditForm';
 import './index.scss';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface CheckScaleTotals {
     tops?: number | null;
@@ -111,6 +114,8 @@ interface CheckScaleViewPageProps {
 const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing = false }) => {
     const { checkScaleId } = useParams<{ checkScaleId: string }>();
     const navigate = useNavigate();
+    // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+    const trailNavigate = useTrailNavigate();
     const location = useLocation();
     // The Check Scales tabs pass the list URL as { backTo } route state so Back / post-delete return
     // to the list, not to browser history (which can be the deleted record's own Edit page).
@@ -266,7 +271,6 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
     const checkScaleNumber = <span className="view-check-scale__check-scale-id">{asString(data.checkScaleId)}</span>;
     const detailsCardAction = (
         <>
-            <WhoDidIt audit={data} />
             {/* Gone while the record is being edited: the form's own Cancel / Save changes end the edit. */}
             {!showEditor ? (
                 <PermissionGate permission={PERMISSIONS.CHECK_SCALE_UPDATE}>
@@ -322,15 +326,13 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                         <Button
                             kind="tertiary"
                             type="button"
-                            onClick={() => navigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)}
+                            onClick={() => trailNavigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)}
                         >
                             Create Letter
                         </Button>
                     </PermissionGate>
                     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
-                        <Button kind="tertiary" type="button" onClick={() => navigate('/check-scales/create')}>
-                            Add Check Scale
-                        </Button>
+                        <AddCheckScaleButton />
                     </PermissionGate>
                     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
                         <Button type="button" disabled={isLegacyCheckScale} onClick={() => setDeleteConfirmOpen(true)}>
@@ -369,6 +371,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                             licenceLinkHref={scalerSummaryHref}
                             checkScaleNumber={checkScaleNumber}
                             cardAction={detailsCardAction}
+                            cardFields={<AuditFields audit={data} />}
                         />
                     )}
 
@@ -409,19 +412,33 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                 </div>
             </Column>
 
-            <Modal
-                open={deleteConfirmOpen}
-                onRequestClose={() => setDeleteConfirmOpen(false)}
-                danger
-                modalHeading="Are you sure you want to delete this record?"
-                primaryButtonText="Confirm Delete"
-                secondaryButtonText="Cancel"
-                primaryButtonDisabled={isDeleting}
-                onSecondarySubmit={() => setDeleteConfirmOpen(false)}
-                onRequestSubmit={() => {
-                    handleDelete();
-                }}
-            />
+            {deleteConfirmOpen ? (
+                <Dialog
+                    open
+                    onRequestClose={() => setDeleteConfirmOpen(false)}
+                    heading="Delete Check Scale"
+                    variant="confirm"
+                    data-testid="check-scale-delete-dialog"
+                >
+                    <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+                    <DialogActions>
+                        <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteConfirmOpen(false)}>
+                            Cancel
+                        </CarbonButton>
+                        <CarbonButton
+                            kind="danger"
+                            size="md"
+                            type="button"
+                            onClick={() => {
+                                handleDelete();
+                            }}
+                            disabled={isDeleting}
+                        >
+                            Delete
+                        </CarbonButton>
+                    </DialogActions>
+                </Dialog>
+            ) : null}
         </Grid>
     );
 };

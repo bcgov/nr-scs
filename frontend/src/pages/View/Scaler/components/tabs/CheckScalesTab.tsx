@@ -12,11 +12,10 @@ import {
 } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { type FC, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
-import Button from '@/components/core/Button';
 import CheckScaleSummaryTable from '@/components/core/CheckScaleSummaryTable';
 import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
@@ -28,6 +27,7 @@ import type {
   CheckScaleStats,
   ScalerCheckScaleFilterValue,
 } from '@/services/checkScales.service';
+import AddCheckScaleButton from '@/pages/Create/CheckScale/CheckScaleCreateDialog';
 
 interface Props {
   isActive: boolean;
@@ -123,7 +123,6 @@ const StatsTable: FC<{ stats?: CheckScaleStats | null }> = ({ stats }) => {
 
 const CheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [filter, setFilter] = useState<ScalerCheckScaleFilterValue>('All');
 
@@ -140,12 +139,10 @@ const CheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
 
   const { descriptions: typeDescriptions } = useCheckScaleTypeLov(isActive);
 
-  // In the card's header, as nr-cbr's "Add …" buttons.
+  // In the card's header, as nr-cbr's "Add …" buttons; opens the create flow in a dialog.
   const addCheckScale = (
     <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
-      <Button kind="tertiary" type="button" size="sm" onClick={() => navigate('/check-scales/create')}>
-        Add Check Scale
-      </Button>
+      <AddCheckScaleButton size="sm" />
     </PermissionGate>
   );
 

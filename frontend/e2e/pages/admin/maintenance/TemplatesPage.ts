@@ -12,8 +12,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * (`scaleConditionClassCode`) that the list can be filtered by.
  *
  * Modal disambiguation: the main modal carries its own class `templates__modal`; the ConfirmDeleteModal
- * carries `scs__modal--lg` (which the main modal ALSO has), so the confirm modal is located by
- * `scs__modal--lg` filtered to the one containing the delete-confirm body text — disjoint from the main.
+ * carries `data-testid="confirm-delete-dialog"` — disjoint from the main.
  *
  * List reachability: templates paginate (10/page). To reach a seeded row deterministically under
  * `fullyParallel`, `narrowToClass()` filters to one Type (client refetch to that class) AND sets the page
@@ -60,19 +59,17 @@ export class TemplatesPage {
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
     this.modal = page.locator('.cds--modal.templates__modal');
-    // The main modal also carries scs__modal--lg, so pick the confirm modal by its unique body text.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    // Save button text is "Save Record" / "Saving…" (ellipsis char) — match either.
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving/ });
+    // The action reads "Add" (create) / "Save" (edit) / "Saving…" (ellipsis char) — match any.
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Template', exact: true });
     // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

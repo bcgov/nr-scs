@@ -1,7 +1,7 @@
-import { Calendar, Edit as EditIcon, Reset as ResetIcon, Save as SaveIcon, TrashCan } from '@carbon/icons-react';
+import { Calendar, Edit as EditIcon, TrashCan } from '@carbon/icons-react';
 import {
+  Button as CarbonButton,
   InlineNotification,
-  Modal,
   SkeletonText,
   Table,
   TableBody,
@@ -16,6 +16,7 @@ import { type FC, useMemo, useState } from 'react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
@@ -209,6 +210,10 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     gradingSystemLovQuery.isLoading ||
     districtLovQuery.isLoading;
   const isEditorSubmitting = createMutation.isPending || updateMutation.isPending;
+  let saveLabel = editorMode === 'create' ? 'Add' : 'Save';
+  if (isEditorSubmitting) {
+    saveLabel = 'Saving…';
+  }
 
   const loading = appointmentsQuery.isLoading && !appointmentsQuery.data;
   const loadError =
@@ -232,16 +237,6 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     });
 
     setFormErrors((previous) => ({ ...previous, [field]: undefined }));
-    setEditorError(null);
-  };
-
-  const resetEditorForm = () => {
-    setFormValues(
-      editorMode === 'edit'
-        ? toAppointmentFormValues(editingAppointment, appointmentOptions)
-        : createEmptyAppointmentFormValues(),
-    );
-    setFormErrors({});
     setEditorError(null);
   };
 
@@ -467,78 +462,75 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         ) : null}
       </RecordCard>
 
-      <Modal
-        open={editorOpen}
-        onRequestClose={closeEditor}
-        modalHeading={editorMode === 'create' ? 'Scaler Appointment - Create' : 'Scaler Appointment - Edit'}
-        passiveModal
-        size="lg"
-      >
-        {editorError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Please fix the appointment form."
-            subtitle={editorError}
-            className="view-scaler__notification"
+      {editorOpen ? (
+        <Dialog
+          open
+          onRequestClose={closeEditor}
+          heading={editorMode === 'create' ? 'Add Appointment' : 'Edit Appointment'}
+          variant="form"
+          data-testid="scaler-appointment-dialog"
+        >
+          {editorError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Please fix the appointment form."
+              subtitle={editorError}
+              className="view-scaler__notification"
+            />
+          ) : null}
+
+          <ScalerAppointmentForm
+            appointmentOptions={appointmentOptions}
+            errors={formErrors}
+            isSubmitting={isEditorSubmitting}
+            mode={editorMode}
+            values={formValues}
+            onChange={handleFieldChange}
           />
-        ) : null}
 
-        <ScalerAppointmentForm
-          appointmentOptions={appointmentOptions}
-          errors={formErrors}
-          isSubmitting={isEditorSubmitting}
-          mode={editorMode}
-          values={formValues}
-          onChange={handleFieldChange}
-        />
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={closeEditor} disabled={isEditorSubmitting}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="primary"
+              size="md"
+              type="button"
+              onClick={handleSave}
+              disabled={isEditorSubmitting || isLovLoading}
+            >
+              {saveLabel}
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
 
-        <div className="scs__form__divider scs__form__divider--actions" />
-
-        <div className="form-actions">
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={closeEditor}
-            disabled={isEditorSubmitting}
-          >
-            Back
-          </Button>
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={resetEditorForm}
-            renderIcon={ResetIcon}
-            disabled={isEditorSubmitting}
-          >
-            Reset
-          </Button>
-          <Button
-            kind="primary"
-            type="button"
-            className="action-btn"
-            onClick={handleSave}
-            renderIcon={SaveIcon}
-            disabled={isEditorSubmitting || isLovLoading}
-          >
-            Save Record
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Appointment"
+          variant="confirm"
+          data-testid="scaler-appointment-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };

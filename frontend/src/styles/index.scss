@@ -482,13 +482,6 @@
   max-width: 1080px;
 }
 
-.scs__modal--no-footer {
-  .bx--modal-footer,
-  .cds--modal-footer {
-    display: none !important;
-  }
-}
-
 .scs__modal--content-scroll {
   .cds--modal-content {
     overflow: auto !important;
@@ -523,13 +516,6 @@
   z-index: 9003 !important;
 }
 
-.scs__modal-body-pad {
-  padding: 0 8px;
-}
-
-.scs__modal-body-pad-top {
-  padding-top: 12px;
-}
 
 /* Grey out date input labels when the input is disabled */
 .scs-date-input:has(.cds--date-picker__input:disabled) .cds--label,

@@ -69,23 +69,20 @@ export class QuestionsPage {
     this.addQuestionButton = page.getByRole('button', { name: 'Add Question' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The Questions screen now renders through the shared MaintenanceFormModal, so its main modal ALSO
-    // carries `scs__modal--no-footer` (same as the ConfirmDeleteModal) — the two can no longer be told
-    // apart by that class. Both can be mounted OPEN simultaneously (clicking Delete on the view modal
-    // opens ConfirmDeleteModal alongside it), so split them by the confirm modal's unique body text: the
-    // main modal is the one that does NOT contain it, the confirm modal is the one that does. This keeps
+    // The Questions screen renders through the shared MaintenanceFormModal. Both it and the
+    // ConfirmDeleteModal can be mounted OPEN simultaneously (clicking Delete on the view modal opens
+    // ConfirmDeleteModal alongside it), so each is located by its own test id. This keeps
     // each locator matching exactly one element (no Playwright strict-mode violation).
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal').filter({ hasNot: deleteConfirmText });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record|Saving…$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.editRecordButton = this.modal.getByRole('button', { name: 'Edit Record' });
     // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal').filter({ has: deleteConfirmText });
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

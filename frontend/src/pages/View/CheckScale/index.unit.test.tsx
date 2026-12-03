@@ -117,6 +117,9 @@ describe('View Check Scale', () => {
     renderPage();
 
     await screen.findByRole('button', { name: 'Edit Check Scale Details' });
+    // The confirm dialog is mounted only once Delete is pressed.
+    expect(screen.queryByText('Are you sure you want to delete this record?')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
     expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
     expect(apiMock.checkScale.deleteCheckScale).not.toHaveBeenCalled();
   });

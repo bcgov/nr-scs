@@ -11,14 +11,15 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * ScalerAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle
  * keyed on letterExists.
  *
- * Delete branches (handleDelete): letterExists → a blocking window.alert (cannot delete, cancel instead);
- * else window.confirm → DELETE → navigate /scalers/view/{licence}?tab=authorizations.
+ * Delete branches (requestDelete): letterExists → a warning notice on the page (cannot delete, cancel
+ * instead; it was a window.alert); else the "Delete Scaler Authorization" confirm dialog (Cancel / Delete; it
+ * was a window.confirm) → DELETE → navigate /scalers/view/{licence}?tab=authorizations.
  * Also used by UC-SCA-004 (delete).
  */
 
-/** The exact blocking alert shown when Delete is pressed on a letter-issued authorization (STA/ERR). */
+/** The exact notice shown when Delete is pressed on a letter-issued authorization (STA/ERR; was an alert). */
 export const DELETE_LETTER_BLOCK_ALERT =
-  'The current record has a Scaler Authorization Designation Letter associated to it and cannot be deleted.\n' +
+  'The current record has a Scaler Authorization Designation Letter associated to it and cannot be deleted. ' +
   'You can cancel this Authorization by setting a cancellation date and reason for this Scaler Authorization.';
 
 export const VIEW_FIELD_ID = {
@@ -36,6 +37,8 @@ export class ScalerAuthorizationViewPage {
   readonly licenceField: Locator;
   readonly editButton: Locator;
   readonly deleteButton: Locator;
+  /** The delete confirm dialog (nr-cbr's: the sentence, then Cancel / Delete), mounted only while open. */
+  readonly deleteDialog: Locator;
   readonly createLetterButton: Locator;
   readonly viewLetterButton: Locator;
   readonly jobFunctionsTable: Locator;
@@ -48,6 +51,9 @@ export class ScalerAuthorizationViewPage {
     this.editButton = page.getByRole('button', { name: 'Edit Scaler Authorization' });
     // Carbon `danger` button exposes a "danger "-prefixed accessible name — substring match is unambiguous.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
+    this.deleteDialog = page
+      .locator('.cds--modal.is-visible')
+      .filter({ hasText: 'Are you sure you want to delete this record?' });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
     this.viewLetterButton = page.getByRole('button', { name: 'View Letter' });
     this.jobFunctionsTable = page
@@ -97,36 +103,35 @@ export class ScalerAuthorizationViewPage {
     await this.createLetterButton.click();
   }
 
-  /** Click Delete and ACCEPT the confirm; returns the confirm message. (Letterless record → DELETE + nav.) */
-  async confirmDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.accept();
-    });
+  /** Click the page's Delete, wait for the confirm dialog and return its sentence. */
+  private async openDeleteDialog(): Promise<string> {
     await this.deleteButton.click();
+    await expect(this.deleteDialog).toBeVisible();
+    return (await this.deleteDialog.locator('.scs-dialog__message').innerText()).trim();
+  }
+
+  /** Click Delete and confirm in the dialog; returns its sentence. (Letterless record → DELETE + nav.) */
+  async confirmDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    await this.deleteDialog.getByRole('button', { name: 'Delete' }).click();
     return message;
   }
 
-  /** Click Delete and DISMISS the confirm; returns the confirm message. (No DELETE, stay on view.) */
-  async cancelDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.dismiss();
-    });
-    await this.deleteButton.click();
+  /** Click Delete and Cancel the dialog; returns its sentence. (No DELETE, stay on view.) */
+  async cancelDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    await this.deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(this.deleteDialog).toBeHidden();
     return message;
   }
 
-  /** Click Delete on a letter-issued record → a blocking window.alert; returns its message. */
-  async deleteExpectingLetterAlert(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.accept();
-    });
+  /** Click Delete on a letter-issued record → a warning notice on the page (no dialog); returns its text. */
+  async deleteExpectingLetterAlert(): Promise<string> {
     await this.deleteButton.click();
-    return message;
+    const notice = this.page.locator('.cds--inline-notification__subtitle').filter({ hasText: 'cannot be deleted' });
+    await expect(notice).toBeVisible();
+    await expect(this.deleteDialog).toBeHidden();
+    return (await notice.innerText()).trim();
   }
 }

@@ -41,10 +41,12 @@ When('I click Add Authorization on the scaler tab', async ({ scalerAuthorization
   await scalerAuthorizationsTabPage.clickAddAuthorization();
 });
 
-Then('I land on the scaler authorization create page prefilled with the scaler licence', async ({ scalerAuthorizationCreatePage, page }) => {
-  await expect(scalerAuthorizationCreatePage.heading).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/scaler-authorizations/create\\?.*scalerLicenceNo=${tabScalerLicenceNo}`));
-  await expect(scalerAuthorizationCreatePage.licence).toHaveValue(tabScalerLicenceNo);
+Then('the Add Scaler Authorization dialog opens prefilled with the scaler licence', async ({ scalerAuthorizationsTabPage, page }) => {
+  const dialog = scalerAuthorizationsTabPage.addDialog;
+  await expect(dialog.heading).toBeVisible();
+  // The form opens on the record: the URL stays on the scaler's Authorizations tab.
+  await expect(page).toHaveURL(new RegExp(`/scalers/view/${tabScalerLicenceNo}`));
+  await expect(dialog.field('authorized-scaler-licence')).toHaveValue(tabScalerLicenceNo);
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -75,8 +77,9 @@ When('I click Add Authorization on the scale site tab', async ({ scaleSiteAuthor
   await scaleSiteAuthorizedScalersTabPage.clickAddAuthorization();
 });
 
-Then('I land on the scaler authorization create page with an empty scaler licence', async ({ scalerAuthorizationCreatePage, page }) => {
-  await expect(scalerAuthorizationCreatePage.heading).toBeVisible();
-  await expect(page).toHaveURL(/\/scaler-authorizations\/create(?:$|\?(?!.*scalerLicenceNo=))/);
-  await expect(scalerAuthorizationCreatePage.licence).toHaveValue('');
+Then('the Add Scaler Authorization dialog opens with an empty scaler licence', async ({ scaleSiteAuthorizedScalersTabPage, page }) => {
+  const dialog = scaleSiteAuthorizedScalersTabPage.addDialog;
+  await expect(dialog.heading).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/scale-sites/view/${tabAuthorizedScalersSiteId}`));
+  await expect(dialog.field('authorized-scaler-licence')).toHaveValue('');
 });

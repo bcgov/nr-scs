@@ -1,9 +1,9 @@
 # Re-grounded from UC-PRF-002 (Update Scaler Performance Remark). Each scenario seeds its own remark via the
-# API (a fresh key it owns) so it is parallel-safe on the shared anchor scaler. Edit is in place in the
-# remark's detail card (nr-cbr's pattern), not a route; it is reachable from the summary row Edit button
-# (which opens the detail card already in edit) AND from the detail card's "Edit Performance Remark" (S04).
-# Cancel / Save changes return to the detail card. The legacy Back and Reset became Cancel (S03) and
-# Cancel followed by Edit again (S02).
+# API (a fresh key it owns) so it is parallel-safe on the shared anchor scaler. Edit is reachable two ways
+# (nr-cbr's patterns): the summary row's Edit opens an "Edit Performance Remark" dialog over the list
+# (Cancel / Save close it back onto the list), and the detail card's "Edit Performance Remark" edits the
+# card in place (Cancel / Save changes return to the detail card) (S04). The legacy Back and Reset became
+# Cancel (S03) and Cancel followed by Edit again (S02).
 @prf @UC-PRF-002
 Feature: Update Scaler Performance Remark
 
@@ -15,7 +15,7 @@ Feature: Update Scaler Performance Remark
     When I open that remark's edit form from the list
     And I edit the Description to "E2E updated: corrected after supervisor review."
     And I save the performance remark
-    Then I should be returned to the remark's detail view
+    Then I should be returned to the remarks list
     And the remark should be updated to my new Description
 
   @p1 @S04
@@ -32,7 +32,7 @@ Feature: Update Scaler Performance Remark
     When I open that remark's edit form from the list
     And I edit the Description to "E2E should not persist (Cancel)."
     And I cancel without saving
-    Then I should be returned to the remark's detail view
+    Then I should be returned to the remarks list
     And the remark should still have its original Description
 
   @p2 @S02
@@ -40,7 +40,7 @@ Feature: Update Scaler Performance Remark
     When I open that remark's edit form from the list
     And I edit the Description to "E2E should not persist (Reset)."
     And I cancel without saving
-    And I click Edit Performance Remark on the detail view
+    And I open that remark's edit form from the list
     And I save the performance remark
-    Then I should be returned to the remark's detail view
+    Then I should be returned to the remarks list
     And the remark should still have its original Description

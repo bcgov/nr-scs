@@ -5,8 +5,8 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 /**
  * Page object for the Scale Site AUTHORIZED SCALERS tab (UC-SST-008) on the view page. In the new app the
  * tab is READ-ONLY plus a CLIENT-SIDE status filter (All/Active/Cancelled/Expired) — the assign/remove of
- * authorizations lives in the SCA domain (the "Add Authorization" button just routes to
- * /scaler-authorizations/create). It renders GET /scale-sites/{id}/authorized-scalers as a table
+ * authorizations lives in the SCA domain (the "Add Authorization" button opens the Add Scaler
+ * Authorization dialog). It renders GET /scale-sites/{id}/authorized-scalers as a table
  * (aria-label "Authorized scalers") or a "No authorized scalers found" empty state. No writes -> no seed,
  * no cleanup, safe to share real sites read-only.
  */

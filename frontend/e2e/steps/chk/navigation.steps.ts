@@ -17,22 +17,16 @@ Given(
   },
 );
 
-When('I click Back', async ({ createPage }) => {
-  await createPage.backButton.click();
+When('I click Cancel on the create form', async ({ createPage }) => {
+  await createPage.cancelButton.click();
 });
 
 Then('I should remain on the create form', async ({ page }) => {
   await expect(page).toHaveURL(onCreate);
 });
 
-Then('the Back button should be visible', async ({ createPage }) => {
-  await expect(createPage.backButton).toBeVisible();
-});
-
-Then('the Back button should not be rendered', async ({ createPage }) => {
-  await expect(createPage.backButton).toHaveCount(0);
-});
-
-Then('the Save Record button should be visible', async ({ createPage }) => {
+Then('the create form offers only Cancel and Save', async ({ createPage }) => {
+  await expect(createPage.cancelButton).toBeVisible();
   await expect(createPage.saveButton).toBeVisible();
+  await expect(createPage.retiredButtons).toHaveCount(0);
 });

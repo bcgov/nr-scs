@@ -279,6 +279,19 @@ export class ScalersService {
   }
 
   /**
+   * Calls GET /api/scalers/suggest — the scaler licence # type-ahead: a licence # or a last or first
+   * name starting with the term, at most 50, by licence #. A client-restricted caller only gets their
+   * own client's scaler.
+   */
+  async suggestScalers(term: string, token?: string): Promise<Scaler[]> {
+    const response = await axios.get<Scaler[]>(`${BackendApiConfig.BASE}/scalers/suggest`, {
+      params: { term },
+      headers: jsonHeaders(token),
+    });
+    return response.data;
+  }
+
+  /**
    * Calls GET /api/scalers/{scalerLicenceNo}/tombstone
    */
   async getScalerTombstone(scalerLicenceNo: string, token?: string): Promise<{

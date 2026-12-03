@@ -7,10 +7,11 @@ import Button from '@/components/core/Button';
 import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
+import type { ClientContactSearchResult } from '@/services/scaleSiteContacts.types';
 import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
-import ContactSearchModal from './ContactSearchModal';
+import { contactLabel } from './contactSuggestions';
 import ScaleSiteContactForm from './ScaleSiteContactForm';
 import {
   buildCreateRequest,
@@ -37,7 +38,8 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
   }));
   const [formErrors, setFormErrors] = useState<ContactFormErrors>({});
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  // The picked business contact's label, shown in the Client Contact ID type-ahead.
+  const [pickedContactLabel, setPickedContactLabel] = useState('');
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -57,6 +59,11 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
     setFormValues((prev) => ({ ...prev, [field]: value }));
     setFormErrors((prev) => ({ ...prev, [field]: undefined }));
     setBannerMessage(null);
+  };
+
+  const handleContactPick = (contact: ClientContactSearchResult | null) => {
+    setPickedContactLabel(contact ? contactLabel(contact) : '');
+    handleFieldChange('clientContactId', contact?.clientContactId != null ? String(contact.clientContactId) : '');
   };
 
   const handleSave = () => {
@@ -90,7 +97,9 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
             onChange={handleFieldChange}
             errors={formErrors}
             isSubmitting={isSubmitting}
-            onOpenSearch={() => setSearchOpen(true)}
+            ownerClientNumber={ownerClientNumber}
+            contactLabel={pickedContactLabel}
+            onContactPick={handleContactPick}
           />
           <div className="record-edit__actions">
             <Button kind="tertiary" size="sm" type="button" noIcon onClick={onClose} disabled={isSubmitting}>
@@ -102,13 +111,6 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
           </div>
         </div>
       </RecordCard>
-
-      <ContactSearchModal
-        open={searchOpen}
-        defaultClientNumber={ownerClientNumber}
-        onClose={() => setSearchOpen(false)}
-        onSelect={(clientContactId) => handleFieldChange('clientContactId', String(clientContactId))}
-      />
     </div>
   );
 };

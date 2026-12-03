@@ -1,13 +1,13 @@
-import { Edit, Identification } from '@carbon/icons-react';
+import { Edit, Identification, Save as SaveIcon } from '@carbon/icons-react';
 import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
@@ -94,7 +94,7 @@ export interface RiskAssessmentFormConfig<D extends RiskAssessmentDetailBase> {
    * field {@link successRedirect} builds its path from.
    */
   entityIdFromDetail: (detail: D) => string | null | undefined;
-  /** Where Back returns from the create surface — the record's Risk Rating tab. */
+  /** Where Cancel returns from the create surface — the record's Risk Rating tab. */
   createReturnPath?: (entityId: string) => string;
   /**
    * Breadcrumb trail for the create surface. Create is launched from (and returns to) the owning
@@ -167,6 +167,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
 }) {
   const { riskQuestionnaireId } = useParams<{ riskQuestionnaireId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
@@ -357,11 +358,22 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
   };
 
-  const onBack = () => {
-    if (isCreate && entityId && config.createReturnPath) {
+  /**
+   * Create's Cancel leaves the page the way the user came: the caller's `backTo`, else the record's
+   * Risk Rating tab, else the previous page.
+   */
+  const onCancelCreate = () => {
+    const backTo = (location.state as { backTo?: string } | null)?.backTo;
+    if (backTo) {
+      navigate(backTo);
+    } else if (entityId && config.createReturnPath) {
       navigate(config.createReturnPath(entityId));
-      return;
+    } else {
+      navigate(-1);
     }
+  };
+
+  const onBack = () => {
     // View/edit return to the owning record's Risk Rating tab (matching legacy), not the assessment
     // search page. `successRedirect` builds that record path and already falls back to `listPath`
     // when the record id is missing; `detail` is null only if the assessment never loaded, so fall
@@ -391,21 +403,26 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
         }
       >
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onBack}>
-            Back
-          </Button>
-          {/* Create keeps its page actions; an existing assessment is edited in place (below). */}
+          {/* Create has its two page actions; an existing assessment is edited in place (below). */}
           {isCreate ? (
             <>
-              <Button kind="secondary" onClick={resetToSnapshot} disabled={isSubmitting}>
-                Reset
+              <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
+                Cancel
               </Button>
-              <Button kind="primary" onClick={onSave} disabled={isSubmitting || isLoading || !detail}>
-                Save Assessment
+              <Button
+                kind="primary"
+                renderIcon={SaveIcon}
+                onClick={onSave}
+                disabled={isSubmitting || isLoading || !detail}
+              >
+                {isSubmitting ? 'Saving…' : 'Save'}
               </Button>
             </>
-          ) : null}
-          <WhoDidIt audit={detail} loading={isLoading} />
+          ) : (
+            <Button kind="secondary" onClick={onBack}>
+              Back
+            </Button>
+          )}
         </div>
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
@@ -461,6 +478,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
                     readOnly
                   />
                 ))}
+                {!isCreate && !editingInPlace ? <AuditFields audit={detail} loading={isLoading} /> : null}
               </div>
             </RecordCard>
 

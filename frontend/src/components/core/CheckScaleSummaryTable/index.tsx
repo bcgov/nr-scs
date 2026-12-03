@@ -75,6 +75,8 @@ const CheckScaleSummaryTable: FC<Props> = ({ rows, checkScaleTypeDescriptions, b
 
   return (
     <TableResource
+      // A dozen-plus columns: nr-cbr's dense layout, so they fit the record's card.
+      dense
       headers={headers}
       content={content}
       loading={false}

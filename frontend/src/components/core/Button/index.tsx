@@ -14,7 +14,8 @@ const EXACT_BUTTON_CONFIG: Record<string, ButtonConfig> = {
   refresh: { kind: 'secondary', renderIcon: Renew },
   reset: { kind: 'secondary', renderIcon: Reset },
   back: { kind: 'secondary', renderIcon: ArrowLeft },
-  cancel: { kind: 'secondary', renderIcon: Close },
+  // Cancel carries no icon anywhere, as nr-cbr's.
+  cancel: { kind: 'secondary' },
   close: { kind: 'secondary', renderIcon: Close },
   apply: { kind: 'primary', renderIcon: Checkmark },
   update: { kind: 'primary', renderIcon: Edit },

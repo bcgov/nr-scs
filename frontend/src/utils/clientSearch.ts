@@ -21,3 +21,12 @@ export const clientLabel = (client: Client): string => {
   const pair = number && locnCode ? `${number}-${locnCode}` : number;
   return [clientName(client), client.city?.trim(), pair].filter(Boolean).join(' · ');
 };
+
+/** A client number typed in full, with or without its location: "00012345", "00012345-01", "00012345 / 01". */
+const TYPED_CLIENT = /^(\d{1,8})(?:\s*[-/ ]\s*(\d{1,2}))?$/;
+
+/** The client number (and location, when given) in typed text, or null when the text is not one. */
+export const parseTypedClient = (term: string): { clientNumber: string; clientLocnCode?: string } | null => {
+  const typed = TYPED_CLIENT.exec(term.trim());
+  return typed ? { clientNumber: typed[1], clientLocnCode: typed[2] } : null;
+};

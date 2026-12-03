@@ -124,7 +124,7 @@ describe('ValidLicenceAttributesAdminPage', () => {
     await screen.findByRole('button', { name: 'Coastal' });
     fireEvent.click(screen.getByRole('button', { name: /Add Attribute/ }));
     await screen.findByText('Maintain Valid Licence Attributes - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Grading System Code is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describe('ValidLicenceAttributesAdminPage', () => {
     fireEvent.change(exp, { target: { value: '2026-06-15' } });
     fireEvent.blur(exp);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     // Equal dates must pass the cross-field rule (guards against a `<=` regression).
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
@@ -196,7 +196,7 @@ describe('ValidLicenceAttributesAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Coastal' }));
     await screen.findByText('Maintain Valid Licence Attributes - Details');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
     expect(await screen.findByText(/cannot be deleted/i)).toBeInTheDocument();
     expect(mockDelete).not.toHaveBeenCalled();
   });
@@ -205,9 +205,9 @@ describe('ValidLicenceAttributesAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Coastal' }));
     await screen.findByText('Maintain Valid Licence Attributes - Details');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('C', 'CS', 'token'));
   });
 });

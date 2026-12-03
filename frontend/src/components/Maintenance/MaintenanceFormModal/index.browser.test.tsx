@@ -8,7 +8,7 @@ import * as authModule from '../../../context/auth/useAuth';
 
 import MaintenanceFormModal from './index';
 
-// WhoDidIt (rendered in view mode) calls useAuth; stub it so the modal mounts.
+// AuditFields (rendered in view mode) calls useAuth; stub it so the modal mounts.
 vi.mock('@/context/auth/useAuth', () => ({ useAuth: vi.fn() }));
 
 type Props = ComponentProps<typeof MaintenanceFormModal>;
@@ -99,29 +99,34 @@ describe('MaintenanceFormModal', () => {
     expect(screen.getByText('Could not save record.')).toBeVisible();
   });
 
-  it('renders form fields with Save + Reset in create mode and wires handlers', () => {
-    renderModal({ modalMode: 'create' });
+  it('renders form fields with Reset, Cancel and Add in create mode and wires handlers', () => {
+    renderModal({ modalMode: 'create', onBack });
     expect(screen.getByText('FORM FIELDS')).toBeVisible();
-    // No Back button in create mode.
-    expect(screen.queryByRole('button', { name: /^Back$/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     expect(onSave).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: /Reset/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Reset$/ }));
     expect(onReset).toHaveBeenCalledTimes(1);
+    // Cancel closes a create form; it never goes "back" to a view there is none of.
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('offers a Back button only in edit mode when onBack is provided', () => {
+  it('labels the edit action Save, and Cancel returns to the view when onBack is provided', () => {
     renderModal({ modalMode: 'edit', onBack });
-    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
     expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('disables the actions and swaps the Save label while submitting', () => {
     renderModal({ modalMode: 'edit', onBack, isSubmitting: true });
-    expect(screen.getByRole('button', { name: /Saving\.\.\./ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Reset/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Back$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Saving…$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Reset$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Cancel$/ })).toBeDisabled();
   });
 
   it('does not close while submitting, but does when idle', () => {

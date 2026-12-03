@@ -120,14 +120,6 @@ vi.mock('@/components/Form/ScaleSitesSection', () => ({
   ),
 }));
 
-vi.mock('@/components/Modal/ScalerSearchModal', () => ({
-  default: () => <div />,
-}));
-
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
-}));
-
 describe('ScalerAuthorizationCreatePage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -182,10 +174,10 @@ describe('ScalerAuthorizationCreatePage', () => {
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: values.districtWide } });
   };
 
-  /** Passes the Add Conditions gate and waits for the Save Record button to appear. */
+  /** Passes the Add Conditions gate and waits for the Save button to appear. */
   const openConditions = async () => {
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Record' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument());
   };
 
   it('reveals the shared Scale Sites section when the advanced area opens', async () => {
@@ -237,8 +229,8 @@ describe('ScalerAuthorizationCreatePage', () => {
 
     // Basics validation fired (licence is a real Carbon field → its invalidText renders)…
     expect(screen.getByText('Licence # is required')).toBeInTheDocument();
-    // …and the Conditions area did NOT open, so there is no Save Record yet.
-    expect(screen.queryByRole('button', { name: 'Save Record' })).not.toBeInTheDocument();
+    // …and the Conditions area did NOT open, so there is no Save yet.
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('blocks Save with job-function and scale-site errors when District Wide is No', async () => {
@@ -257,9 +249,9 @@ describe('ScalerAuthorizationCreatePage', () => {
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: 'N' } });
 
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Record' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(screen.getByText('At least one Job Function is required.')).toBeInTheDocument();
@@ -281,7 +273,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     expect(screen.getByText('Expiry Date is required.')).toBeInTheDocument();
     expect(screen.getByText('Reg / Dist is required.')).toBeInTheDocument();
     expect(screen.getByText('District Wide is required.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save Record' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('requires District Wide even when every other basic is filled', () => {
@@ -291,7 +283,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
 
     expect(screen.getByText('District Wide is required.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save Record' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('rejects an expiry date that is not after the effective date', () => {
@@ -301,7 +293,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
 
     expect(screen.getByText('Expiry Date must be after Effective Date.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save Record' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('rejects an expiry date equal to the effective date', () => {
@@ -331,7 +323,7 @@ describe('ScalerAuthorizationCreatePage', () => {
 
     // Pick job function 'S' (Special Forest Products) but no product.
     fireEvent.click(await screen.findByRole('button', { name: 'pick job-functions:S' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(
@@ -348,7 +340,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     await openConditions();
 
     fireEvent.click(await screen.findByRole('button', { name: 'pick job-functions:P' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(
@@ -366,7 +358,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     await openConditions();
 
     fireEvent.click(await screen.findByRole('button', { name: 'pick job-functions:S' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(
         screen.getByText('At least one Special Forest Product is required when Special Forest Product is selected.'),
@@ -403,7 +395,7 @@ describe('ScalerAuthorizationCreatePage', () => {
     fillBasics({ licence: '8437', districtWide: 'Y' });
     await openConditions();
     fireEvent.click(await screen.findByRole('button', { name: 'pick job-functions:P' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/view/777'));
     expect(removeSpy).toHaveBeenCalledWith({ queryKey: ['scaler-authorizations', '8437'] });

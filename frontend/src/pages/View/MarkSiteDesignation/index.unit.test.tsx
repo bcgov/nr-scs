@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -157,44 +157,45 @@ describe('View Mark Site Designation — delete and letter', () => {
   const ready = async () =>
     waitFor(() => expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument());
 
+  const confirmDialog = () => screen.getByRole('dialog');
+
   it('does nothing when the delete confirmation is declined', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(within(confirmDialog()).getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: 'Cancel' }));
 
-    expect(confirm).toHaveBeenCalledWith('Are you sure you want to delete this record?');
     expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('removes the designation once confirmed and returns to welcome', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench.mockResolvedValue(undefined);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(5, expect.anything()),
     );
     expect(navigate).toHaveBeenCalledWith('/dashboard');
-    confirm.mockRestore();
   });
 
   it('reports a failed delete and stays on the record', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench.mockRejectedValue(new Error('Delete refused.'));
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
     expect(navigate).not.toHaveBeenCalledWith('/dashboard');
-    confirm.mockRestore();
   });
 
   it('goes to the letter options when no letter exists yet', async () => {
@@ -203,7 +204,8 @@ describe('View Mark Site Designation — delete and letter', () => {
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Create Letter/i }));
 
-    expect(navigate).toHaveBeenCalledWith('/mark-site-designations/5/letter');
+    // Carrying the breadcrumb trail (context/breadcrumbTrail) in its state; the destination is the point.
+    expect(navigate.mock.lastCall?.[0]).toBe('/mark-site-designations/5/letter');
     expect(apiMock.markSiteDesignation.getMarkSiteDesignationLetter).not.toHaveBeenCalled();
   });
 

@@ -338,7 +338,7 @@ describe('ScaleSiteInspectionViewPage', () => {
     renderPage();
 
     fireEvent.click(((await screen.findByText('Delete')).closest('button') as HTMLButtonElement));
-    fireEvent.click(((await screen.findByText('Confirm Delete')).closest('button') as HTMLButtonElement));
+    fireEvent.click((within(await screen.findByRole('dialog')).getByText('Delete').closest('button') as HTMLButtonElement));
 
     await waitFor(() => {
       expect(mockDeleteScaleSiteInspection).toHaveBeenCalledWith(12345, 'token');
@@ -356,7 +356,7 @@ describe('ScaleSiteInspectionViewPage', () => {
     renderPage();
 
     fireEvent.click(((await screen.findByText('Delete')).closest('button') as HTMLButtonElement));
-    fireEvent.click(((await screen.findByText('Confirm Delete')).closest('button') as HTMLButtonElement));
+    fireEvent.click((within(await screen.findByRole('dialog')).getByText('Delete').closest('button') as HTMLButtonElement));
 
     expect(await screen.findByText('Inspection 12345 cannot be deleted.')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();

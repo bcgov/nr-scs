@@ -230,7 +230,7 @@ describe('AuthorizationsTab', () => {
     expect(await screen.findByText(/could not load authorizations/i)).toBeInTheDocument();
   });
 
-  it('navigates to the create page prefilled with the scaler licence', async () => {
+  it('opens the Add Scaler Authorization dialog prefilled with the scaler licence', async () => {
     mockListScalerAuthorizations.mockResolvedValue([]);
 
     renderTab();
@@ -238,6 +238,14 @@ describe('AuthorizationsTab', () => {
     const addButton = await screen.findByRole('button', { name: /add authorization/i });
     fireEvent.click(addButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create?scalerLicenceNo=1234');
+    // The create form opens on this record instead of navigating to the create page.
+    const dialog = await screen.findByTestId('add-scaler-authorization-dialog');
+    expect(within(dialog).getByText('Add Scaler Authorization')).toBeInTheDocument();
+    expect(dialog.querySelector<HTMLInputElement>('#authorized-scaler-licence')?.value).toBe('1234');
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // Cancel closes it with nothing saved.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('add-scaler-authorization-dialog')).not.toBeInTheDocument());
   });
 });

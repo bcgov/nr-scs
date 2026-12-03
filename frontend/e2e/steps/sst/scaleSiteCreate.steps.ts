@@ -90,9 +90,9 @@ Then(
 // --- negative: client-side validation (no write leaves the browser) -------------------------------------
 
 When('I submit the create form with all required fields blank', async ({ scaleSiteCreatePage }) => {
-  // The form defaults Owner Loc to '00'; clear it so its "required" rule is exercised too. Everything
-  // else starts blank, so a bare Save surfaces every required error.
-  await scaleSiteCreatePage.ownerLoc.fill('');
+  // The form defaults the owner location to '00'; emptying the owner type-ahead blanks it too, so its
+  // "required" rule is exercised. Everything else starts blank, so a bare Save surfaces every required error.
+  await scaleSiteCreatePage.clearOwner();
   await scaleSiteCreatePage.clickSave();
 });
 

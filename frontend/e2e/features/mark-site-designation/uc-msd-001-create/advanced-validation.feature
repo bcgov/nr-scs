@@ -12,7 +12,7 @@ Feature: Create Mark Site Designation — Advanced Section Validation
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "No"
     And I click Add Conditions
-    And I click Save Record
+    And I click Save
     Then I should see the error "At least one Scale Site is required when District Wide is No."
     And I should remain on the mark site designation create form
     And no mark site designation should be created

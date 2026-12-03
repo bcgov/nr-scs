@@ -5,8 +5,10 @@
 #    has ZERO scale_inspection_report rows in this extract, so its viewable inspection list is reliably
 #    empty (GET /api/scale-sites/16H/inspections -> []). Keeping S04 off the mutating site (520) makes it
 #    parallel-safe. (Re-grounded 2026-07-21: was 561, which now carries loaded inspections.)
-#  - S02/S03 are the Back / Reset workflow controls; S10 is the Automated-type → Weight-Scale-only rule,
-#    re-grounded from the legacy server "next()" override to the new app's immediate client behaviour
+#  - S02 is re-grounded to Cancel: the create screen's actions are Cancel + Next (stage 1) / Cancel + Save
+#    (stage 2), and Cancel leaves the page from either stage without creating anything. Legacy's Back to
+#    the parameters step and S03's Reset are gone from the create surface (S03 removed).
+#  - S10 is the Automated-type → Weight-Scale-only rule, re-grounded from the legacy server "next()" override to the new app's immediate client behaviour
 #    (selecting AUT checks W and disables the other site-type checkboxes).
 
 @ins @UC-INS-001
@@ -25,20 +27,20 @@ Feature: Create Site Inspection — navigation and workflow
     Then the inspection create screen opens
 
   @S02 @p2
-  Scenario: Back from the details step returns to the parameters step with selections preserved
-    Given I am on the site inspection create screen for scale site "520"
-    When I choose inspection type "MIN" and site type "W"
-    And I go back to the inspection parameters step
-    Then the inspection parameters step is shown
-    And the inspection type is still "MIN"
-
-  @S03 @p2
-  Scenario: Reset restores the details step to its initial state
+  Scenario: Cancel from the details step leaves for the Inspections tab without creating anything
     Given I am on the site inspection create screen for scale site "520"
     When I choose inspection type "MIN" and site type "W"
     And I change the inspection details
-    And I reset the inspection form
-    Then the inspection details are cleared to their initial state
+    And I cancel the inspection create
+    Then I am returned to the inspections tab for scale site "520"
+    And no inspection create request should be sent
+
+  @S02 @p2
+  Scenario: Cancel from the parameters step leaves for the Inspections tab
+    Given I am on the site inspection create screen for scale site "520"
+    When I cancel the inspection create
+    Then I am returned to the inspections tab for scale site "520"
+    And no inspection create request should be sent
 
   @S10 @p1
   Scenario: Automated inspection type forces the site type to Weight Scale only

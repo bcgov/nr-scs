@@ -163,7 +163,7 @@ describe('ScaleSiteAuthorizationsTab', () => {
     expect(await screen.findByText(/could not load authorizations/i)).toBeInTheDocument();
   });
 
-  it('navigates to the create page prefilled with the scale site number', async () => {
+  it('opens the Add Scale Site Authorization dialog prefilled with the scale site number', async () => {
     mockListScaleSiteAuthorizations.mockResolvedValue([]);
 
     renderTab();
@@ -171,6 +171,16 @@ describe('ScaleSiteAuthorizationsTab', () => {
     const addButton = await screen.findByRole('button', { name: /add authorization/i });
     fireEvent.click(addButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-site-authorizations/create?scaleSiteIdNmbr=A12345');
+    // The create form opens on this record instead of navigating to the create page.
+    const dialog = await screen.findByTestId('add-scale-site-authorization-dialog');
+    expect(within(dialog).getByText('Add Scale Site Authorization')).toBeInTheDocument();
+    expect(dialog.querySelector<HTMLInputElement>('#scale-site-number')?.value).toBe('A12345');
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // Cancel closes it with nothing saved.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByTestId('add-scale-site-authorization-dialog')).not.toBeInTheDocument(),
+    );
   });
 });

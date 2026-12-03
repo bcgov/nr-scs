@@ -650,7 +650,7 @@ test('preflight: RSK multi-criteria / wildcard / paging anchors resolve', async 
 });
 
 // Anchors for the scaler filter-WIDGET scenarios (filter-widgets.feature): Reg/Dist via DistrictSelect
-// (orgUnitNo=1902 → 9 incl. 723) and Scaler Client # via ClientLocSearch (clientNumber=00047212 → 5 incl.
+// (orgUnitNo=1902 → 9 incl. 723) and Scaler Client # via the client type-ahead (clientNumber=00047212 → 5 incl.
 // 723). Each pins an exact real-extract count + anchor membership so a reseed that shifts them fails LOUD
 // here with a re-ground pointer rather than as an opaque mid-suite mismatch.
 test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clientNumber 00047212)', async ({ request }) => {
@@ -680,7 +680,7 @@ test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clien
     byClient.length,
     `[preflight] RSK scaler clientNumber=${clientFilter.clientNumber} returned ${byClient.length} rows ` +
       `(expected ${clientFilter.expectedCount} — note the value must be zero-padded; breaks ` +
-      `filter-widgets.feature ClientLocSearch). ${REGROUND}`,
+      `filter-widgets.feature client type-ahead). ${REGROUND}`,
   ).toBe(clientFilter.expectedCount);
   expect(
     byClient.some((r) => String(r.riskQuestionnaireId) === clientFilter.anAssessmentId),
@@ -958,7 +958,7 @@ test('preflight: RSK scale-site assessment 1822 row anchor resolves (exact count
 });
 
 // Anchors for the scale-site filter-WIDGET scenarios (filter-widgets.feature): Reg/Dist via DistrictSelect
-// (orgUnitNo=1619 → 3 incl. 1861), Site Owner Client # via ClientLocSearch (ownerClientNumber=00055821 → 1
+// (orgUnitNo=1619 → 3 incl. 1861), Site Owner Client # via the client type-ahead (ownerClientNumber=00055821 → 1
 // incl. 1822), and Site Type via ActiveMultiSelect (methodTypes=P → 1 incl. 1861). The district anchor is a
 // distinct-district subset (NOT the whole-extract Level=High), so it is not exposed to the parallel
 // create-seed on site 520 and its exact count is pinned here.
@@ -1030,7 +1030,7 @@ test('preflight: RSK scale-site filter-widget anchors resolve (orgUnitNo 1619, o
     byOwner.length,
     `[preflight] RSK(scale-site) ownerClientNumber=${scaleSiteRsk.ownerClientFilter.ownerClientNumber} returned ` +
       `${byOwner.length} rows (expected ${scaleSiteRsk.ownerClientFilter.expectedCount} — note the value must be ` +
-      `zero-padded; breaks filter-widgets.feature ClientLocSearch). ${REGROUND}`,
+      `zero-padded; breaks filter-widgets.feature client type-ahead). ${REGROUND}`,
   ).toBe(scaleSiteRsk.ownerClientFilter.expectedCount);
   expect(
     byOwner.some((r) => String(r.riskQuestionnaireId) === scaleSiteRsk.ownerClientFilter.anAssessmentId),

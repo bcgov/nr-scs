@@ -33,7 +33,7 @@ Description is unchanged**.
 **Symmetry check:** create↔update is the primary mirror for this domain — the validator, field ids and
 message strings are shared, so the update validation outline mirrors the create one (UC-PRF-001) arm-for-arm
 (description, date-future, action-required, outcome-required, suspension-order, check-scale server-reject).
-The two entry paths to edit — summary-row "Edit" and detail-card "Edit Performance Remark" — are both covered (S01, S04).
+The two entry paths to edit — the summary row's "Edit" (an "Edit Performance Remark" dialog over the list) and the detail card's "Edit Performance Remark" (edit in place) — are both covered (S01, S04).
 The negative proof differs by direction: create uses the POST spy (count 0); update uses an id-scoped
 read-back that the persisted Description is unchanged.
 

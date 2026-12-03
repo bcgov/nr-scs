@@ -81,7 +81,26 @@ describe('AuthorizationConditionsSection', () => {
     await waitFor(() => {
       expect(screen.getByText('Condition # must be a valid number.')).toBeInTheDocument();
     });
-    expect(searchConditions).not.toHaveBeenCalled();
+    // Typing loads the class's list once for the type-ahead; Add itself looks nothing up by number.
+    expect(searchConditions).not.toHaveBeenCalledWith(
+      expect.objectContaining({ scaleAuthConditionId: expect.anything() }),
+      expect.anything(),
+    );
+  });
+
+  it('adds a condition picked from the type-ahead, typed by part of its title', async () => {
+    const searchConditions = vi
+      .fn()
+      .mockResolvedValue([cond({ scaleAuthConditionId: 194, scaleAuthConditionTitle: 'ADDITIONAL CONDITIONS' })]);
+    render(<Harness searchConditions={searchConditions} />);
+
+    fireEvent.change(document.getElementById('condition-id') as HTMLInputElement, { target: { value: 'addit' } });
+    fireEvent.click(await screen.findByText('194 · ADDITIONAL CONDITIONS'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('cell', { name: 'ADDITIONAL CONDITIONS' })).toBeInTheDocument();
+    });
+    expect(document.getElementById('condition-id')).toHaveValue('');
   });
 
   it('reports a valid-but-unknown condition number as not found', async () => {

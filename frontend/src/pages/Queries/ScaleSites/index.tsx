@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import Button from '@/components/core/Button';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
+import ClientLocCombo from '@/components/core/ClientLocCombo';
 import ClientLocSearch from '@/components/core/ClientLocSearch';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
@@ -379,10 +380,33 @@ const ScaleSitesSearchPage: React.FC<ScaleSitesSearchPageProps> = ({ modalMode, 
           />
         </div>
 
-        {/* ClientLocSearch renders its label and its row as siblings: one wrapper keeps them in one cell,
-            two columns wide for the client, location and Search button. */}
         <div className="criteria-grid__wide scale-site-search__client-loc">
-          <ClientLocSearch labelText="Site Owner (Client / Loc)" client={formData.ownerClientNumber} loc={formData.ownerClientLocnCode} onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))} onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))} showSearchButton={!isClientRestricted} clientId="ownerClientNumber" locId="ownerClientLocnCode" clientReadOnly={isClientRestricted} />
+          {isClientRestricted ? (
+            // An external user only ever searches their own client (the API enforces it too); only the
+            // location is theirs to choose.
+            <ClientLocSearch
+              labelText="Site Owner (Client / Loc)"
+              client={formData.ownerClientNumber}
+              loc={formData.ownerClientLocnCode}
+              onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
+              onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
+              showSearchButton={false}
+              clientId="ownerClientNumber"
+              locId="ownerClientLocnCode"
+              clientReadOnly
+            />
+          ) : (
+            // nr-cbr's type-ahead client picker, across every location.
+            <ClientLocCombo
+              id="ownerClientNumber"
+              titleText="Site Owner (Client / Loc)"
+              clientNumber={formData.ownerClientNumber}
+              clientLocnCode={formData.ownerClientLocnCode}
+              onChange={(ownerClientNumber, ownerClientLocnCode) =>
+                setFormData((prev) => ({ ...prev, ownerClientNumber, ownerClientLocnCode }))
+              }
+            />
+          )}
         </div>
 
         {/* Legacy's "OR enter inspection #": a filled-in Inspection # opens that inspection directly and the

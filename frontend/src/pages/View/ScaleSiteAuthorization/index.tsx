@@ -11,16 +11,23 @@ import type { ScaleSiteAuthCondition, ScaleSiteAuthorizationDetail } from '@/ser
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
 import { Certificate, Edit, Location } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import './index.scss';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
+
+/** Why Delete is refused on an authorization with a letter (it was the legacy browser alert). */
+const DELETE_BLOCKED_MESSAGE =
+  'The current record has a Scale Site Authorization Designation Letter associated to it and cannot be deleted. ' +
+  'You can cancel this Authorization by setting a cancellation date and reason for this Scale Site Authorization.';
 
 type Props = {
   /**
@@ -34,10 +41,15 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
   const { scaleSiteAuthorizationId } = useParams<{ scaleSiteAuthorizationId: string }>();
   const { userToken } = useAuth();
   const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const trailNavigate = useTrailNavigate();
   const queryClient = useQueryClient();
   const [record, setRecord] = useState<ScaleSiteAuthorizationDetail | null>(null);
   const [scaleSite, setScaleSite] = useState<ScaleSiteSearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // nr-cbr's edit in place: "Edit Scale Site Authorization" turns every card into its inputs (one PUT
@@ -172,20 +184,25 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
     }
   }, [navigate, record?.scaleSiteIdNmbr]);
 
-  const handleDelete = useCallback(async () => {
+  // Delete asks first, in a dialog; a record with a letter cannot be deleted, which the page says in a
+  // notice instead (it was a browser alert).
+  const requestDelete = useCallback(() => {
     if (!record?.scaleSiteAuthorizationId) {
       return;
     }
     if (record.letterExists) {
-      window.alert(
-        'The current record has a Scale Site Authorization Designation Letter associated to it and cannot be deleted.\nYou can cancel this Authorization by setting a cancellation date and reason for this Scale Site Authorization.',
-      );
+      setNotice({ title: 'This authorization cannot be deleted.', message: DELETE_BLOCKED_MESSAGE });
       return;
     }
-    if (!window.confirm('Are you sure you want to delete this record?')) {
-      return;
-    }
+    setNotice(null);
+    setConfirmDeleteOpen(true);
+  }, [record?.letterExists, record?.scaleSiteAuthorizationId]);
 
+  const handleDelete = useCallback(async () => {
+    if (!record?.scaleSiteAuthorizationId) {
+      return;
+    }
+    setIsDeleting(true);
     try {
       const token = await userToken();
       await API.scaleSiteAuthorizations.deleteScaleSiteAuthorization(record.scaleSiteAuthorizationId, token);
@@ -196,9 +213,12 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
       queryClient.removeQueries({ queryKey: ['workbench', 'scale-site-authorizations'] });
       goBack();
     } catch (e) {
+      setConfirmDeleteOpen(false);
       setError(extractApiError(e, 'Could not delete record.'));
+    } finally {
+      setIsDeleting(false);
     }
-  }, [goBack, queryClient, record?.letterExists, record?.scaleSiteAuthorizationId, userToken]);
+  }, [goBack, queryClient, record?.scaleSiteAuthorizationId, userToken]);
 
   const handleLetterClick = useCallback(async () => {
     if (!record?.scaleSiteAuthorizationId) {
@@ -206,10 +226,13 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
     }
     if (!record.letterExists) {
       if (record.status === 'Cancelled') {
-        window.alert('This authorization is cancelled and cannot have a letter created.');
+        setNotice({
+          title: 'No letter for a cancelled authorization.',
+          message: 'This authorization is cancelled and cannot have a letter created.',
+        });
         return;
       }
-      navigate(`/scale-site-authorizations/${record.scaleSiteAuthorizationId}/letter`);
+      trailNavigate(`/scale-site-authorizations/${record.scaleSiteAuthorizationId}/letter`);
       return;
     }
 
@@ -253,7 +276,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
               Back
             </Button>
             <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
-              <Button kind="danger" onClick={handleDelete} disabled={isGeneratingReport}>
+              <Button kind="danger" onClick={requestDelete} disabled={isGeneratingReport}>
                 Delete
               </Button>
             </PermissionGate>
@@ -269,7 +292,6 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
                 {letterLabel}
               </Button>
             </PermissionGate>
-            <WhoDidIt audit={record} />
           </div>
         ) : null}
       </PageTitle>
@@ -279,6 +301,16 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
             kind="error"
             title="Error"
             subtitle={error}
+            className="scale-site-authorization-view__notification"
+          />
+        ) : null}
+        {notice ? (
+          <InlineNotification
+            kind="warning"
+            lowContrast
+            title={notice.title}
+            subtitle={notice.message}
+            onCloseButtonClick={() => setNotice(null)}
             className="scale-site-authorization-view__notification"
           />
         ) : null}
@@ -370,6 +402,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
                   valueId="cancellation-date"
                   value={textValue(record.cancellationDate)}
                 />
+                <AuditFields audit={record} />
                 <div className="record-card__field--wide record-card__comment">
                   <ReadOnlyField
                     label="Cancellation Reason"
@@ -397,6 +430,32 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
           </div>
         ) : null}
       </Column>
+
+      {confirmDeleteOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setConfirmDeleteOpen(false)}
+          heading="Delete Scale Site Authorization"
+          variant="confirm"
+          data-testid="scale-site-authorization-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton
+              kind="tertiary"
+              size="md"
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </CarbonButton>
+            <CarbonButton kind="danger" size="md" type="button" onClick={handleDelete} disabled={isDeleting}>
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Grid>
   );
 };

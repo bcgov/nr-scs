@@ -263,7 +263,6 @@ const SignatureBlocksAdminPage: FC = () => {
       <MaintenanceFormModal
         modalMode={crud.modalMode}
         onClose={crud.closeModal}
-        className="scs__modal--lg"
         headings={{
           create: 'Signature Block - Create',
           edit: 'Signature Block - Edit',

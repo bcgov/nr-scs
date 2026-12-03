@@ -11,7 +11,7 @@ UC-SST-005 S07 (add contact) / S08 (edit contact).
 |---|---|---|---|---|---|
 | Add a (secondary) site contact + persist | S01 | `ContactsCreate` → `POST /contacts` | `contacts.feature @S01 @p0` (API read-back) | covered | — |
 | Add a PRIMARY contact | S02 | "Add Primary Contact" → `POST` primaryContactInd Y | `@S02 @p1` (read-back Y) | covered | — |
-| CIMS popup populates client contact id | S03 | `ContactSearchModal` (client-contacts search) | — | deferred | defects.md Coverage gap #1 (used manual id entry) |
+| CIMS popup populates client contact id | S03 | re-ground: the search modal became the `ContactCombo` type-ahead on Client Contact ID (owner's SI contacts, `GET /client-contacts/search?clientNumber=`) | — | deferred | defects.md Coverage gap #1 (used manual id entry) |
 | Update an existing contact | S04 | `ContactsEdit` → `PUT /contacts/{cc}` | `@S04 @p1` (read-back updated role) | covered | — |
 | Delete a contact | S05 | confirm modal → `DELETE /contacts/{cc}` | `@S05 @p1` (read-back absent) | covered | — |
 | View contact detail (read-only) | S06 | `ContactsView` | `@S06 @p2` | covered | — |

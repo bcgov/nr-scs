@@ -224,4 +224,69 @@ class ScalerSearchJpaTest {
     assertThat(repository.existsByClientNumber("00048273")).isTrue();
     assertThat(repository.existsByClientNumber("00099999")).isFalse();
   }
+
+  // ---- type-ahead suggestions (the scaler licence # picker) ----
+
+  private List<String> suggest(String term) {
+    return service.suggest(term).stream().map(r -> r.getScalerLicenceNo().orElse(null)).toList();
+  }
+
+  @Test
+  void suggest_blankTerms_returnNothing() {
+    assertThat(suggest(null)).isEmpty();
+    assertThat(suggest("")).isEmpty();
+    assertThat(suggest("   ")).isEmpty();
+  }
+
+  @Test
+  void suggest_licencePrefix_inLicenceOrder() {
+    assertThat(suggest("00")).containsExactly("0001", "001B");
+    assertThat(suggest("001b")).containsExactly("001B");
+    assertThat(suggest("ib")).containsExactly("IB60");
+  }
+
+  @Test
+  void suggest_lastOrFirstNamePrefix_caseInsensitively() {
+    // WENTZEL and WENTZLOFF by last name, in licence order.
+    assertThat(suggest("went")).containsExactly("0001", "554D");
+    // VENITA FINONA by first name.
+    assertThat(suggest("Ven")).containsExactly("001B");
+    // A prefix, not a substring: "ENTZ" is inside WENTZEL but starts nothing.
+    assertThat(suggest("entz")).isEmpty();
+  }
+
+  @Test
+  void suggest_carriesTheSearchsColumns_forTheLabel() {
+    ScalerResult wentzel = service.suggest("0001").get(0);
+    assertThat(wentzel.getClientName().get()).isEqualTo("WENTZEL");
+    assertThat(wentzel.getLegalFirstName().get()).isEqualTo("ANASTAS");
+    assertThat(wentzel.getOrgUnitName().get()).isEqualTo("Quesnel Natural Resource District");
+  }
+
+  @Test
+  void suggest_takesWildcardsLiterally() {
+    assertThat(suggest("%")).isEmpty();
+    assertThat(suggest("_0")).isEmpty();
+    assertThat(suggest("W%")).isEmpty();
+  }
+
+  @Test
+  void suggest_clientRestrictedUser_isOnlyOfferedTheirOwnClientsScaler() {
+    SecurityContextHolder.getContext().setAuthentication(
+        new ScsAuthenticationToken("guid", List.of(), UserAccessScope.ofClients(Set.of("00109772"))));
+
+    assertThat(suggest("went")).containsExactly("0001");
+    assertThat(suggest("554")).isEmpty();
+  }
+
+  @Test
+  void suggest_isCappedAtTheLimit() {
+    StringBuilder rows = new StringBuilder();
+    for (int i = 0; i < ScalerSearchService.SUGGESTION_LIMIT + 5; i++) {
+      rows.append(i == 0 ? "" : ", ").append(String.format("('Z%03d', NULL, NULL)", i));
+    }
+    sql("INSERT INTO SCALER VALUES " + rows);
+
+    assertThat(suggest("z")).hasSize(ScalerSearchService.SUGGESTION_LIMIT).first().isEqualTo("Z000");
+  }
 }

@@ -75,6 +75,20 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
   - Example: the Scaler record's Summary (`SummaryTab` and `ScalerEditForm`, `ScalerForm layout="inline"`).
   - Old `/…/edit/:id` routes open the view with the editor open.
   - Row edits in lists and delete confirmations stay dialogs.
+- A record's audit trail (UC-SYS-005) is `components/core/AuditFields`, in place of legacy's "Who Did It" popup. It shows Created On, Created By, Updated On and Updated By as cells of the record card's own field grid, placed last, with no divider and no Revision Count. Use `layout="standalone"` where the values are not in a card grid (the dialogs). Times are in Pacific time. It shows to IDIR users only, and is hidden while the card is being edited.
+- Breadcrumbs follow the way the user came (`context/breadcrumbTrail`).
+  - Every `PageTitle` shows the trail its page was reached with, or its own default crumbs, and publishes "that trail + this page", including the current `?tab=`.
+  - `PermissionLink` (and so `ScaleSiteLink` / `ScalerLicenceLink`) carries the trail in the link's state automatically. Buttons that leave a record for another page use `useTrailNavigate()`.
+  - Use those for new record-to-record links, not a plain `<a href>` or `useNavigate`.
+  - `useTabRouting` keeps the trail across tab switches.
+  - A search used as a picker dialog renders `PageTitle trail={false}`.
+- Dialogs follow nr-cbr (its MonitorDialog / DestructiveModal) through `components/core/Dialog`.
+  - It is a Carbon Modal with no Carbon footer, which doesn't close on an outside click and puts focus in its first field.
+  - Variants: `form` (about 60% wide), `confirm` (small) and `wide` (a search picker).
+  - Fields go in `scs-dialog__fields`, and a comment in `scs-dialog__wide`.
+  - `DialogActions` holds the buttons, bottom-right: Cancel (tertiary), then Add / Save (primary), or Delete (danger) in a confirm with "Are you sure you want to delete this record?".
+  - Don't use `window.confirm`.
+  - Adding from a record (Add Authorization, Add Check Scale) opens the create form in a dialog on that record; the Create-menu routes keep the page.
 - Statuses show as chips: `components/core/StatusTag`, with colours from `utils/statusTag.ts`, keyed on the status as nr-cbr's `siteStatus`/`inspectionStatus` are. Valid/Active is green; Expired/Cancelled is red; Suspended is magenta; anything unknown is grey.
 - Runtime routing/base-path behavior is driven by `frontend/src/utils/appBasePath.ts`; the app is served from `/` in every zone, with API calls to `/api` (Vite's `BASE_URL` is the fallback).
 

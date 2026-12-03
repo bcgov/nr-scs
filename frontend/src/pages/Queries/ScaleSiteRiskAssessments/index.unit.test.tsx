@@ -31,11 +31,11 @@ describe('Queries — Scale Site Risk Assessments', () => {
     expect(controlById(container, 'orgUnitNo')).toBeInTheDocument();
   });
 
-  it('renders the owner client criteria', () => {
+  it('renders the owner client criteria as a type-ahead', () => {
     const { container } = renderPage();
 
-    expect(controlById(container, 'ownerClientNumber')).toBeInTheDocument();
-    expect(controlById(container, 'ownerClientLocnCode')).toBeInTheDocument();
+    expect(controlById(container, 'ownerClientNumber')).toHaveAttribute('role', 'combobox');
+    expect(container.querySelector('#ownerClientLocnCode')).toBeNull();
   });
 
   it('renders the scaling method multi-select', () => {

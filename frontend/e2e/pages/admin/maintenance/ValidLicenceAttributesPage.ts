@@ -6,8 +6,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Page Object for Maintain Valid Licence Attributes (route: /maintenance/valid-licence-attributes).
  *
  * Built on the generic MaintenanceListPage + MaintenanceFormModal + useMaintenanceCrud stack. The main
- * modal is `scs__modal scs__modal--no-footer` (NO `--lg`); the shared ConfirmDeleteModal has `--lg`, so
- * the main modal is the no-footer modal WITHOUT `--lg`. Record key is composite
+ * modal is `data-testid="maintenance-dialog"`; the shared ConfirmDeleteModal is `confirm-delete-dialog`. Record key is composite
  * (grading system code + appointment type). Delete-blocked records hide the Delete button and show a
  * "Cannot delete" warning (client-side pre-check) instead of erroring.
  */
@@ -38,9 +37,9 @@ export class ValidLicenceAttributesPage {
     this.addButton = page.getByRole('button', { name: 'Add Attribute', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // Main modal = the no-footer modal WITHOUT --lg (the ConfirmDeleteModal carries --lg).
-    this.modal = page.locator('.cds--modal.scs__modal--no-footer:not(.scs__modal--lg)');
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    // Main modal = the shared MaintenanceFormModal (the ConfirmDeleteModal has its own test id).
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit', exact: true });
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });

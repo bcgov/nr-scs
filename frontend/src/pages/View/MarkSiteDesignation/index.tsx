@@ -1,5 +1,5 @@
 import { Edit, Location, Rule, RuleCancelled, Tag, Tree } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -8,12 +8,13 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import PageTitle from '@/components/core/PageTitle';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import StatusTag from '@/components/core/StatusTag';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { useAuth } from '@/context/auth/useAuth';
@@ -28,6 +29,7 @@ import type { StaticLov } from '@/services/lov.service';
 import { extractApiError } from '@/utils/extractApiError';
 
 import MarkSiteDesignationEditForm from './components/MarkSiteDesignationEditForm';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 type ScaleSiteRow = MarkSiteDesignationScaleSite & { id: string };
 type SpeciesContentRow = MarkSiteDesignationSpeciesContent & { id: string };
@@ -145,6 +147,8 @@ type Props = {
 
 const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initialEditing = false }) => {
   const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const trailNavigate = useTrailNavigate();
   const { userToken } = useAuth();
   const [searchParams] = useSearchParams();
   const haulingMarkAuthorizationId = authorizationId ?? searchParams.get('haulingMarkAuthorizationId') ?? '';
@@ -155,6 +159,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const isGeneratingReport = statusMessage !== null;
   const downloadLetter = useReportDownload('PDF', `mark-site-designation-letter-${resolvedAuthorizationId}`);
@@ -274,12 +279,9 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
     return String(value);
   };
 
+  // Delete asks first, in a dialog (it was a browser confirm).
   const handleDelete = async () => {
     if (!record?.haulingMarkAuthorizationId || isDeleting) {
-      return;
-    }
-
-    if (!globalThis.confirm('Are you sure you want to delete this record?')) {
       return;
     }
 
@@ -289,6 +291,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       await API.markSiteDesignation.removeMarkSiteDesignationFromWorkbench(record.haulingMarkAuthorizationId, token);
       navigate('/dashboard');
     } catch (deleteError) {
+      setConfirmDeleteOpen(false);
       setError(extractApiError(deleteError, 'Could not delete mark site designation.'));
     } finally {
       setIsDeleting(false);
@@ -319,7 +322,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       return;
     }
     if (!record.letterExists) {
-      navigate(`/mark-site-designations/${record.haulingMarkAuthorizationId}/letter`);
+      trailNavigate(`/mark-site-designations/${record.haulingMarkAuthorizationId}/letter`);
       return;
     }
 
@@ -380,7 +383,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
               </Button>
             </PermissionGate>
             <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
-              <Button kind="danger" type="button" disabled={isDeleting || isGeneratingReport} onClick={handleDelete}>
+              <Button kind="danger" type="button" disabled={isDeleting || isGeneratingReport} onClick={() => setConfirmDeleteOpen(true)}>
                 {isDeleting ? 'Deleting...' : 'Delete'}
               </Button>
             </PermissionGate>
@@ -410,7 +413,6 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
                 record={record}
                 speciesOptions={speciesOptions}
                 exemptionOptions={exemptionOptions}
-                authorizationAction={<WhoDidIt audit={record} />}
                 onCancel={handleCancelEdit}
                 onSaved={handleSaved}
               />
@@ -424,7 +426,6 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
                   testId="msd-authorization"
                   action={
                     <>
-                      <WhoDidIt audit={record} />
                       {/* Gone while the record is being edited: its own Cancel / Save changes end the edit. */}
                       <PermissionGate permission={PERMISSIONS.MSD_UPDATE}>
                         <Button
@@ -458,6 +459,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
                     {field('expiry-date', 'Expiry Date', textValue(record.expiryDate))}
                     {field('estimated-volume', 'Est. Volume', textValue(record.estimatedVolume))}
                     {field('estimated-truck-loads', 'Est. Truck Loads', textValue(record.estimatedTruckLoads))}
+                    <AuditFields audit={record} />
                     {field('geographic-location', 'Geographic Location', textValue(record.geographicLocation), true)}
                     {field('timber-description', 'Timber Description', textValue(record.timberDescription), true)}
                     {field('transportation-date-desc', 'Transportation Date Desc', textValue(record.transportationDateDesc), true)}
@@ -510,6 +512,32 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
             ) : null}
           </div>
         </Column>
+      ) : null}
+
+      {confirmDeleteOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setConfirmDeleteOpen(false)}
+          heading="Delete Mark Site Designation"
+          variant="confirm"
+          data-testid="mark-site-designation-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton
+              kind="tertiary"
+              size="md"
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </CarbonButton>
+            <CarbonButton kind="danger" size="md" type="button" onClick={handleDelete} disabled={isDeleting}>
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
       ) : null}
     </Grid>
   );

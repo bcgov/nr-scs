@@ -75,7 +75,8 @@ describe('View Scale Site Inspection', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Back$/ }));
 
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=inspections');
+    // Carrying the breadcrumb trail (context/breadcrumbTrail) in its state; the destination is the point.
+    expect(navigate.mock.lastCall?.[0]).toBe('/scale-sites/view/SS-1?tab=inspections');
   });
 
   it('opens the edit in place and the compliance report', async () => {

@@ -31,11 +31,11 @@ describe('Queries — Scaler Risk Assessments', () => {
     expect(controlById(container, 'scalerLicenceTypeCode')).toBeInTheDocument();
   });
 
-  it('renders the client criteria', () => {
+  it('renders the client criteria as a type-ahead', () => {
     const { container } = renderPage();
 
-    expect(controlById(container, 'clientNumber')).toBeInTheDocument();
-    expect(controlById(container, 'clientLocnCode')).toBeInTheDocument();
+    expect(controlById(container, 'clientNumber')).toHaveAttribute('role', 'combobox');
+    expect(container.querySelector('#clientLocnCode')).toBeNull();
   });
 
   it('renders the sort order controls', () => {

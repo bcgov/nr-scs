@@ -18,7 +18,6 @@ import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type TableHeaderType } from '@/components/Form/TableResource/types';
-import ScaleSiteSearchModal from '@/components/Modal/ScaleSiteSearchModal';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
 import { validateMarkSiteDesignationTextLengths } from '@/utils/markSiteDesignationLengths';
@@ -372,7 +371,7 @@ type Props = {
   speciesOptions: StaticLov[];
   /** The EXEMPT_MARK_METHOD_CODE LOV the view page loaded. */
   exemptionOptions: StaticLov[];
-  /** The first card's header actions (the record's Who Did It), kept while the card is edited. */
+  /** The first card's header actions, kept while the card is edited. */
   authorizationAction?: ReactNode;
   /** Back to the record's values; what was typed is dropped. */
   onCancel: () => void;
@@ -412,7 +411,6 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
   // Associations
   const [scaleSites, setScaleSites] = useState<SelectedScaleSite[]>(() => toScaleSites(record));
   const [scaleSiteInput, setScaleSiteInput] = useState('');
-  const [scaleSiteModalOpen, setScaleSiteModalOpen] = useState(false);
   const [isAddingScaleSite, setIsAddingScaleSite] = useState(false);
 
   const [speciesRows, setSpeciesRows] = useState<SpeciesContentRow[]>(() => toSpeciesRows(record));
@@ -451,8 +449,10 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
 
   const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
 
-  const onAddScaleSite = () => {
-    const trimmed = scaleSiteInput.trim();
+  // Add takes the site # typed in full; a pick from the Site # type-ahead goes through the same
+  // lookup and duplicate check, as the search dialog's pick followed by Add did.
+  const onAddScaleSite = (siteNumber: string = scaleSiteInput) => {
+    const trimmed = siteNumber.trim();
     if (!trimmed) {
       setFieldErrors((prev) => ({ ...prev, scaleSites: 'Site # is required.' }));
       return;
@@ -761,12 +761,17 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
           scaleSiteInput={scaleSiteInput}
           scaleSites={scaleSites}
           onScaleSiteInputChange={setScaleSiteInput}
-          onAddScaleSite={onAddScaleSite}
-          onOpenSearch={() => setScaleSiteModalOpen(true)}
+          onAddScaleSite={() => onAddScaleSite()}
+          onPickScaleSite={(site: ScaleSiteSearchResult) => {
+            if (site?.scaleSiteIdNmbr) {
+              clearFieldError('scaleSites');
+              onAddScaleSite(String(site.scaleSiteIdNmbr));
+            }
+          }}
           onRemoveScaleSite={(id) => setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id))}
           isAddingScaleSite={isAddingScaleSite}
           addDisabled={locked || isAddingScaleSite}
-          searchDisabled={locked || isAddingScaleSite}
+          pickDisabled={locked}
           labelText="Site #"
           // NOT submit-gated (unlike the record-level fields below/above, which use showError). The
           // Add button raises its errors at add time, so gating them behind submitAttempted hid them
@@ -830,18 +835,6 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
         </div>
       </Form>
 
-      <ScaleSiteSearchModal
-        open={scaleSiteModalOpen}
-        onRequestClose={() => setScaleSiteModalOpen(false)}
-        onScaleSiteSelect={(site: ScaleSiteSearchResult) => {
-          if (!site?.scaleSiteIdNmbr) {
-            return;
-          }
-          setScaleSiteInput(String(site.scaleSiteIdNmbr));
-          setScaleSiteModalOpen(false);
-          clearFieldError('scaleSites');
-        }}
-      />
     </>
   );
 };

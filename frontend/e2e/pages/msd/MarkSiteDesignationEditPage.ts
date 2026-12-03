@@ -20,7 +20,8 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * + shared components):
  * #msd-number, #timber-mark, #effective-date, #expiry-date, #district (DistrictSelect default id),
  * #district-wide, #population, #estimated-volume, #estimated-truck-loads, #geographic-location,
- * #timber-description, #transportation-date-desc, #other-requirements, #scale-site-number.
+ * #timber-description, #transportation-date-desc, #other-requirements, #scale-site-number (a type-ahead
+ * combo box, ScaleSiteCombo: `fill()` + "Add" adds a site # typed in full; no Search button).
  */
 
 /** How to clear/set each required-ish basic field a Scenario Outline can name (label → id + control kind). */

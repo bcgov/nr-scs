@@ -91,8 +91,8 @@ const renderPage = (roles: string[], backTo?: string) => {
  * The action row, found through its Back button — the one control that is never gated.
  *
  * Scoped to the row rather than queried off `screen`, and matched on text rather than by role, for
- * two reasons that both bite on the Delete button: the confirmation modal's "Confirm Delete" is in
- * the DOM even while the modal is closed, and Carbon prefixes a danger button's label with a
+ * two reasons that both bite on the Delete button: the confirmation dialog has a "Delete" of its
+ * own once open, and Carbon prefixes a danger button's label with a
  * visually-hidden "danger" span, so neither its accessible name nor its own `textContent` is
  * "Delete". Reading the row's text is what stays true regardless of how Carbon composes the button.
  */
@@ -174,7 +174,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE]);
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDeleteCheckScale).toHaveBeenCalledWith('42', 'token'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(-1));
@@ -184,7 +184,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE], '/scalers/view/167Y?tab=check-scales');
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDeleteCheckScale).toHaveBeenCalledWith('42', 'token'));
     await waitFor(() =>
@@ -207,7 +207,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE]);
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     expect(await screen.findByText('Delete failed')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();

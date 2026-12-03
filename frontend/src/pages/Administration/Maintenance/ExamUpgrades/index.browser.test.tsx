@@ -82,7 +82,7 @@ describe('ExamUpgradesAdminPage', () => {
     await screen.findByText('Upgrade Seven');
     fireEvent.click(screen.getByRole('button', { name: /Add Exam \/ Upgrade/ }));
     await screen.findByText('Maintain Exams / Upgrades - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Description is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -100,7 +100,7 @@ describe('ExamUpgradesAdminPage', () => {
     fireEvent.change(eff, { target: { value: '2026-06-15' } });
     fireEvent.blur(eff);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(
       await screen.findByText('Description can not be greater than 120 characters.'),
@@ -128,7 +128,7 @@ describe('ExamUpgradesAdminPage', () => {
     fireEvent.change(exp, { target: { value: '2026-06-15' } });
     fireEvent.blur(exp);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     // Equal dates must pass the cross-field rule (guards against a `<=` regression).
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
@@ -163,7 +163,7 @@ describe('ExamUpgradesAdminPage', () => {
     fireEvent.change(eff, { target: { value: '2026-06-15' } });
     fireEvent.blur(eff);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -193,9 +193,9 @@ describe('ExamUpgradesAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '7' }));
     await screen.findByText('Exam / Upgrade Detail');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('CS', '7', 'token'));
   });
 });

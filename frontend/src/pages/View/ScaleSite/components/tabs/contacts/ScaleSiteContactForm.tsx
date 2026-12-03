@@ -1,11 +1,11 @@
-import { Search } from '@carbon/icons-react';
 import { Column, Form, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
 import type { ChangeEvent, FC } from 'react';
 
-import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import type { ClientContactSearchResult } from '@/services/scaleSiteContacts.types';
 import { requiredLabel } from '@/utils/requiredLabel';
 
+import ContactCombo from './ContactCombo';
 import type {
   ContactFormErrors,
   ContactFormValues,
@@ -19,9 +19,14 @@ interface Props {
   errors: ContactFormErrors;
   isSubmitting: boolean;
   // Edit flows pre-fill an existing contact, so the Client Contact ID is fixed
-  // (read-only, no search). Create flows pass onOpenSearch to look one up.
+  // (read-only, no lookup). Create flows look one up with the contact type-ahead.
   readOnlyClientId?: boolean;
-  onOpenSearch?: () => void;
+  /** Create: the site owner's client #, whose business contacts the type-ahead suggests. */
+  ownerClientNumber?: string;
+  /** Create: the picked contact's label in the type-ahead ('' when none is picked). */
+  contactLabel?: string;
+  /** Create: a contact was picked from the type-ahead, or the pick was cleared. */
+  onContactPick?: (contact: ClientContactSearchResult | null) => void;
 }
 
 const ScaleSiteContactForm: FC<Props> = ({
@@ -30,7 +35,9 @@ const ScaleSiteContactForm: FC<Props> = ({
   errors,
   isSubmitting,
   readOnlyClientId = false,
-  onOpenSearch,
+  ownerClientNumber = '',
+  contactLabel = '',
+  onContactPick,
 }) => {
   return (
     <Form>
@@ -45,36 +52,22 @@ const ScaleSiteContactForm: FC<Props> = ({
               readOnly
             />
           ) : (
-            <div className="scs__contact-lookup__search-row">
-              <TextInput
-                id="contact-client-contact-id"
-                labelText={requiredLabel('Client Contact ID', 'scs__required')}
-                value={values.clientContactId}
-                onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                  onChange('clientContactId', event.target.value)
-                }
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    onOpenSearch?.();
-                  }
-                }}
-                invalid={Boolean(errors.clientContactId)}
-                invalidText={errors.clientContactId}
-                disabled={isSubmitting}
-                placeholder="Enter ID or use Search"
-              />
-              <Button
-                kind="secondary"
-                type="button"
-                className="scs__input-search-button"
-                disabled={isSubmitting}
-                onClick={onOpenSearch}
-                renderIcon={Search}
-              >
-                Search
-              </Button>
-            </div>
+            // The typed text is the Client Contact ID, as in the plain box this replaced (a whole ID typed
+            // without picking still saves); a pick sets the picked contact's ID.
+            <ContactCombo
+              id="contact-client-contact-id"
+              titleText={requiredLabel('Client Contact ID', 'scs__required')}
+              clientNumber={ownerClientNumber}
+              selectedLabel={contactLabel}
+              onSelect={(contact) => onContactPick?.(contact)}
+              onTermChange={(term) => {
+                onContactPick?.(null);
+                onChange('clientContactId', term);
+              }}
+              invalid={Boolean(errors.clientContactId)}
+              invalidText={errors.clientContactId}
+              disabled={isSubmitting}
+            />
           )}
         </Column>
         <Column lg={8} md={4} sm={4}>

@@ -30,6 +30,8 @@ vi.mock('@/services/APIs', () => ({
     scaleSiteAuthorizedScalers: {
       getScaleSiteAuthorizedScalers: (...args: unknown[]) => mockGetScaleSiteAuthorizedScalers(...args),
     },
+    // The Add Scaler Authorization dialog's Reg / Dist list.
+    lov: { getRegionDistrictLov: () => Promise.resolve([]) },
   },
 }));
 
@@ -134,7 +136,7 @@ describe('AuthorizedScalersTab', () => {
     expect(await screen.findByText(/could not load authorized scalers/i)).toBeInTheDocument();
   });
 
-  it('navigates to the scaler authorization create page from Add Authorization', async () => {
+  it('opens the Add Scaler Authorization dialog, with no scaler pre-filled, from Add Authorization', async () => {
     mockGetScaleSiteAuthorizedScalers.mockResolvedValue([]);
 
     renderTab();
@@ -142,6 +144,12 @@ describe('AuthorizedScalersTab', () => {
     const addButton = await screen.findByRole('button', { name: /add authorization/i });
     fireEvent.click(addButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create');
+    const dialog = await screen.findByTestId('add-scaler-authorization-dialog');
+    expect(within(dialog).getByText('Add Scaler Authorization')).toBeInTheDocument();
+    expect(dialog.querySelector<HTMLInputElement>('#authorized-scaler-licence')?.value).toBe('');
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('add-scaler-authorization-dialog')).not.toBeInTheDocument());
   });
 });

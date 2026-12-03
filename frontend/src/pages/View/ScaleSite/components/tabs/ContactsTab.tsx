@@ -1,7 +1,7 @@
 import { Edit, Enterprise, Identification, TrashCan, UserFavorite, UserMultiple } from '@carbon/icons-react';
 import {
+  Button as CarbonButton,
   InlineNotification,
-  Modal,
   SkeletonText,
   Table,
   TableBody,
@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FC } from 'react';
 
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import PermissionGate from '@/components/PermissionGate';
@@ -250,18 +251,31 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
         )}
       </RecordCard>
 
-      {/* ── Delete Confirm Modal ────────────────────────────────── */}
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to remove this contact?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Contact"
+          variant="confirm"
+          data-testid="scale-site-contact-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };

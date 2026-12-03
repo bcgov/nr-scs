@@ -87,10 +87,6 @@ vi.mock('@/components/Form/TableResource', () => ({
   default: () => <div>Scale Sites Table</div>,
 }));
 
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
-}));
-
 const baseDetail = {
   scalerAuthorizationId: 5,
   scalerLicenceNo: '8437',

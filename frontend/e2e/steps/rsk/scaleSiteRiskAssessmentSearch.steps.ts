@@ -45,7 +45,7 @@ When(
   },
 );
 
-// Site Owner (Client / Loc) via the ClientLocSearch WIDGET's Client # box: type the (zero-padded) client
+// Site Owner (Client / Loc) via the client type-ahead: type the (zero-padded) client
 // number, then search. Proves the widget commits `ownerClientNumber`.
 When(
   'I filter scale site risk assessments by Site Owner Client # {string}',

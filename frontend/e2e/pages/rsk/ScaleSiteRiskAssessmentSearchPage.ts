@@ -9,10 +9,10 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  * app renders the filter form and the results table together on ONE page — there is no legacy two-screen
  * search -> results -> Back flow.
  *
- * SCOPING NOTE: the "Site Owner (Client / Loc)" filter embeds a `ClientLocSearch`, which renders its OWN
- * "Search" button (class `scs__input-search-button`) and a client-picker modal that portals a second set
- * of inputs (and, when open, its own `#primary-sort`/`#secondary-sort`) to document.body. So a bare
- * `getByRole('button', {name:'Search'})` / `#primary-sort` is ambiguous. The main Search/Clear buttons are
+ * SCOPING NOTE: the "Site Owner (Client / Loc)" filter is a client type-ahead (one combo box,
+ * `#ownerClientNumber`). It used to be a Client / Loc pair with its own "Search" button and a client-picker
+ * modal that portaled a second set of inputs (and its own `#primary-sort`/`#secondary-sort`) to
+ * document.body; the scoping that kept those apart is kept. The main Search/Clear buttons are
  * therefore scoped to the page's own action row (`.criteria-actions` in the page's form), sort Selects to the page's own form
  * (`.scale-site-risk-assessment-form`), and results locators to the results column
  * (`.scale-site-risk-assessment-results`).
@@ -26,8 +26,8 @@ export class ScaleSiteRiskAssessmentSearchPage {
   readonly assessmentIdInput: Locator;
   readonly searchButton: Locator;
   readonly resetButton: Locator;
-  // The page's own filter form — scopes the widget locators so the ClientLocSearch picker modal's portaled
-  // duplicates (a second `#ownerClientNumber`, `#primary-sort`, …) can never match.
+  // The page's own filter form — scopes the widget locators so a portaled duplicate (a second
+  // `#ownerClientNumber`, `#primary-sort`, …, as the old client-picker modal rendered) can never match.
   readonly form: Locator;
   readonly results: Locator;
   readonly resultsTotal: Locator;
@@ -114,9 +114,10 @@ export class ScaleSiteRiskAssessmentSearchPage {
     await this.form.locator('#orgUnitNo').selectOption({ label });
   }
 
-  /** Site Owner (Client / Loc) filter via the `ClientLocSearch` widget's Client # box (`#ownerClientNumber`).
-   *  Scoped to the form so the picker modal's portaled duplicate can never match. `doSearch` sends both
-   *  `ownerClientNumber` and `ownerClientLocnCode`; typing only the client number sends the number alone. */
+  /** Site Owner (Client / Loc) filter via the client type-ahead (`#ownerClientNumber`, a combo box), scoped
+   *  to the form. A client number typed in full counts without picking a suggestion. `doSearch` sends both
+   *  `ownerClientNumber` and `ownerClientLocnCode`; typing only the client number sends the number alone
+   *  (typing "00055821-00" would send the location too). */
   async fillOwnerClientNumber(value: string): Promise<void> {
     await this.form.locator('#ownerClientNumber').fill(value);
   }
@@ -156,8 +157,8 @@ export class ScaleSiteRiskAssessmentSearchPage {
    *  Scoped to the page's own form for consistency with the other query page objects (the page renders a
    *  single SortOptions block, so the ids are unique today; the scope keeps that assumption explicit). */
   async setSort(primaryLabel: string, secondaryLabel: string): Promise<void> {
-    // Reuse the single `this.form` scope (defined in the constructor) — the ClientLocSearch picker modal
-    // portals its own `#primary-sort`/`#secondary-sort` to <body>, so a bare id is ambiguous. Sharing the
+    // Reuse the single `this.form` scope (defined in the constructor) — a portaled dialog (as the old
+    // client-picker modal was) would render its own `#primary-sort`/`#secondary-sort` to <body>. Sharing the
     // one locator keeps a form-class rename from silently leaving only this helper broken.
     await this.form.locator('#primary-sort').selectOption({ label: primaryLabel });
     await this.form.locator('#secondary-sort').selectOption({ label: secondaryLabel });

@@ -49,7 +49,7 @@ describe('Create Scaler Authorization', () => {
     renderPage();
 
     expect(screen.getByRole('button', { name: /Add Conditions/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
   });
 
   it('reports the required fields on an empty form', async () => {
@@ -92,7 +92,7 @@ describe('Create Scaler Authorization', () => {
     await addConditions();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
   });
 
@@ -105,17 +105,11 @@ describe('Create Scaler Authorization', () => {
     expect(licence).toHaveValue('S1234');
   });
 
-  it('clears the form on reset', async () => {
-    const { container } = renderPage();
+  it('offers Cancel beside the step action, with no Back or Reset', () => {
+    renderPage();
 
-    fireEvent.change(controlById(container, 'authorized-scaler-licence'), {
-      target: { value: 'S1234' },
-    });
-    await userEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
-
-    await waitFor(() =>
-      expect(controlById(container, 'authorized-scaler-licence')).toHaveValue(''),
-    );
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Back|Reset)$/i })).not.toBeInTheDocument();
   });
 
   it('requires a district wide choice', async () => {
@@ -136,9 +130,9 @@ describe('Create Scaler Authorization — save gate', () => {
     await fillBasics(container);
     await addConditions();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText('At least one Job Function is required.')).length).toBeGreaterThan(0);
     expect(apiMock.scalerAuthorizations.createScalerAuthorization).not.toHaveBeenCalled();
@@ -151,9 +145,9 @@ describe('Create Scaler Authorization — save gate', () => {
     fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'N' } });
     await addConditions();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect(
       (await screen.findAllByText('At least one Scale Site is required when District Wide is No.'))

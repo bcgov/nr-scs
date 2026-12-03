@@ -12,7 +12,7 @@ import {
  *
  * Selectors use the stable element ids defined on the shared SummaryCheckScaleForm / SpgRowFields
  * components (nr-scs/frontend/src/components/Form/SummaryCheckScaleForm), falling back to role/label
- * queries for controls without a convenient id (the Save button).
+ * queries for controls without a convenient id (Cancel / Save, beside the title).
  *
  * Field-ordering rules mirrored from the app's view-model:
  *  - Return Type must be set before the SPG Product enables (Product enables for SFP once a species
@@ -25,14 +25,17 @@ export class SummaryCheckScaleCreatePage {
   readonly saveButton: Locator;
   /** The form-level "Please fix the errors below." notification (shown after a failed save). */
   readonly errorBanner: Locator;
-  /** The Back button — only rendered when the page arrived with a scaler tombstone in route state. */
-  readonly backButton: Locator;
+  /** Cancel, beside the title: returns to the caller's `backTo` (the scaler record), else back. */
+  readonly cancelButton: Locator;
+  /** Buttons the page no longer has (Back, Reset, Save Record): Cancel / Save replaced them. */
+  readonly retiredButtons: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.saveButton = page.getByRole('button', { name: 'Save Record' });
+    this.saveButton = page.getByRole('button', { name: 'Save', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
-    this.backButton = page.getByRole('button', { name: 'Back' });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
+    this.retiredButtons = page.getByRole('button', { name: /^(Back|Reset|Save Record)$/ });
   }
 
   async goto(): Promise<void> {
@@ -46,8 +49,8 @@ export class SummaryCheckScaleCreatePage {
   }
 
   /**
-   * Open the create form as if reached from a scaler context: the Back button renders only when
-   * route state carries a scaler tombstone (`scalerName`), and Back navigates to `backTo`. React
+   * Open the create form as if reached from a scaler context: route state carries a scaler tombstone
+   * (`scalerName`) and `backTo`, where Cancel returns. React
    * Router reads location.state from `history.state.usr`, so we seed it there before firing popstate.
    */
   async gotoWithBackContext(scalerName: string, backTo: string): Promise<void> {

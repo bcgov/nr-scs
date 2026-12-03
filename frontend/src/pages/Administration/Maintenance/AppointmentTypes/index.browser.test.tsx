@@ -110,7 +110,7 @@ describe('AppointmentTypesAdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add Appointment Type/ }));
     await screen.findByText('Maintain Appointment Types - Create');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Code is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe('AppointmentTypesAdminPage', () => {
     fireEvent.change(exp, { target: { value: '2026-12-31' } });
     fireEvent.blur(exp);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0][0]).toEqual({
@@ -179,7 +179,7 @@ describe('AppointmentTypesAdminPage', () => {
     fireEvent.change(exp, { target: { value: '2026-06-15' } });
     fireEvent.blur(exp);
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     // Equal dates must pass the cross-field rule (guards against a `<=` regression).
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
@@ -216,13 +216,13 @@ describe('AppointmentTypesAdminPage', () => {
     // 121 characters -> specific message, no submit.
     fillCommon();
     fireEvent.change(container.querySelector('#appointment-description')!, { target: { value: 'A'.repeat(121) } });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Appointment Description can not be greater than 120 characters.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
 
     // Exactly 120 characters -> accepted.
     fireEvent.change(container.querySelector('#appointment-description')!, { target: { value: 'A'.repeat(120) } });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0][0].description).toBe('A'.repeat(120));
   });
@@ -233,10 +233,10 @@ describe('AppointmentTypesAdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'CS' }));
     await screen.findByText('Appointment Type Detail');
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
 
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('CS', 'token'));
     expect(mockSearch).toHaveBeenCalledTimes(2);

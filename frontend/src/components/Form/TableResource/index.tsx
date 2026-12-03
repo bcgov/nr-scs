@@ -56,6 +56,12 @@ type TableResourceProps<T> = {
    * pages' "No results — Consider adjusting your search term(s)" panel, as nr-cbr's empty lists.
    */
   emptyText?: string;
+  /**
+   * A wide list (a dozen columns or more), laid out as nr-cbr's Repairs table: half Carbon's cell
+   * padding, and the sort arrow a slimmer glyph close to its label, so the columns — already as
+   * narrow as their words — fit a record's card on a laptop screen. Wider still, it scrolls in the card.
+   */
+  dense?: boolean;
   // Optional sort props
   sortKey?: string | null;
   sortDirection?: 'ASC' | 'DESC' | 'NONE';
@@ -90,6 +96,7 @@ const TableResource = <T,>({
   rowOnClick,
   showEmptyTableWhenNoResults = false,
   emptyText,
+  dense = false,
   sortKey = null,
   sortDirection = 'NONE',
   onSortChange,
@@ -202,7 +209,7 @@ const TableResource = <T,>({
   const noItemRangeText = () => '';
 
   return (
-    <div className="table-resource">
+    <div className={`table-resource${dense ? ' table-resource--dense' : ''}`}>
       {framed(
       <Table size={size} useZebraStyles>
         {hideHeader ? null : (

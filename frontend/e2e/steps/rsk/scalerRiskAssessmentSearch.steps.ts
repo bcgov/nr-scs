@@ -45,7 +45,7 @@ When(
   },
 );
 
-// Scaler (Client / Loc) via the ClientLocSearch WIDGET's Client # box: type the (zero-padded) client
+// Scaler (Client / Loc) via the client type-ahead: type the (zero-padded) client
 // number, then search. Proves the widget commits `clientNumber` (the "/ Loc" box is a dead input — Bug #1).
 When(
   'I filter scaler risk assessments by Scaler Client # {string}',

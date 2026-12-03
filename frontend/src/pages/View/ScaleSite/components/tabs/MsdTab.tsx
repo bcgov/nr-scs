@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@carbon/react';
 import { type FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
 
@@ -20,6 +20,7 @@ import RecordCard from '@/components/core/RecordCard';
 import { useLazyTabQuery } from '@/hooks/useLazyTabQuery';
 import API from '@/services/APIs';
 import type { MarkSiteDesignationSummary } from '@/services/scaleSiteMarkSiteDesignations.service';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -27,7 +28,8 @@ interface Props {
 }
 
 const MsdTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
 
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
 

@@ -1,4 +1,4 @@
-import { Column, Form, Grid, InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, Column, Form, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import {
   Add as AddIcon,
   Document as LetterIcon,
@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
@@ -478,19 +479,28 @@ const SummaryCheckScaleUpdatePage: FC = () => {
         </Form>
 
         {confirm ? (
-          <Modal
+          <Dialog
             open
-            danger
-            modalHeading={confirm.type === 'record' ? 'Delete summary check scale?' : 'Delete species product grade row?'}
-            primaryButtonText="Delete"
-            secondaryButtonText="Cancel"
+            heading={confirm.type === 'record' ? 'Delete Summary Check Scale' : 'Delete Species Product Grade Row'}
+            variant="confirm"
+            data-testid="summary-check-scale-delete-dialog"
             onRequestClose={() => setConfirm(null)}
-            onRequestSubmit={onConfirmDelete}
           >
-            {confirm.type === 'record'
-              ? 'This permanently deletes the record and all its species product grade rows.'
-              : 'This permanently deletes the selected species product grade row.'}
-          </Modal>
+            <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+            <p className="scs-dialog__message">
+              {confirm.type === 'record'
+                ? 'This permanently deletes the record and all its species product grade rows.'
+                : 'This permanently deletes the selected species product grade row.'}
+            </p>
+            <DialogActions>
+              <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setConfirm(null)}>
+                Cancel
+              </CarbonButton>
+              <CarbonButton kind="danger" size="md" type="button" onClick={onConfirmDelete}>
+                Delete
+              </CarbonButton>
+            </DialogActions>
+          </Dialog>
         ) : null}
       </Column>
     </Grid>

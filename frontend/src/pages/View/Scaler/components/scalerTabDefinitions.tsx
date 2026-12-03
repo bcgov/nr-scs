@@ -4,13 +4,13 @@ import {
   ChartColumn,
   Chat,
   Education,
-  Location,
   Report,
   Scales,
   WarningAlt,
   type CarbonIconType,
 } from '@carbon/icons-react';
 import type { ReactNode } from 'react';
+import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS, type PERMISSION_TYPE } from '@/context/auth/permissions';
 import type { ScalerSummary } from '@/services/scalers.service';
 import type { ScalerTombstone } from '@/services/scalersTombstone.types';
@@ -54,15 +54,16 @@ export const SCALER_TABS: readonly ScalerTabDefinition[] = [
     label: 'Summary',
     icon: Report,
     permission: PERMISSIONS.SCALER_READ,
-    render: ({ summary, tombstone }) => <SummaryTab summary={summary} tombstone={tombstone} />,
-  },
-  {
-    slug: 'address',
-    label: 'Address',
-    icon: Location,
-    permission: PERMISSIONS.SCALER_ADDRESS_READ,
-    render: ({ isActive, scalerLicenceNo }) => (
-      <AddressTab isActive={isActive} scalerLicenceNo={scalerLicenceNo} />
+    // The scaler's details and, under them, its contact info and address — one tab, as the record's
+    // first page. The address cards keep their own permission (matrix §C "Address"), so a role
+    // without it sees the summary alone. Every role that reads the address reads the summary.
+    render: ({ isActive, summary, tombstone, scalerLicenceNo }) => (
+      <div className="record-card-stack">
+        <SummaryTab summary={summary} tombstone={tombstone} />
+        <PermissionGate permission={PERMISSIONS.SCALER_ADDRESS_READ}>
+          <AddressTab isActive={isActive} scalerLicenceNo={scalerLicenceNo} />
+        </PermissionGate>
+      </div>
     ),
   },
   {

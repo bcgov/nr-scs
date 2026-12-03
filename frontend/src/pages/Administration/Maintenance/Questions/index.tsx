@@ -171,7 +171,6 @@ const QuestionsAdminPage: FC = () => {
       <MaintenanceFormModal
         modalMode={crud.modalMode}
         onClose={crud.closeModal}
-        className="scs__modal--lg"
         selectorsFloatingMenus={[
           '.cds--list-box__menu',
           '.cds--list-box__menu-item',

@@ -1,9 +1,10 @@
 import { Breadcrumb, BreadcrumbItem, Column } from '@carbon/react';
-import { useEffect, type FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, type FC } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import Subtitle from '@/components/core/Subtitle';
 import UnderConstructionTag from '@/components/core/Tags/UnderConstructionTag';
+import { publishTrail, resolveTrail, trailFromState } from '@/context/breadcrumbTrail';
 import { usePageTitle } from '@/context/pageTitle/usePageTitle';
 
 import { type BreadCrumbType } from './types';
@@ -25,6 +26,12 @@ interface PageTitleProps {
   experimental?: boolean;
   children?: React.ReactNode;
   breadCrumbs?: BreadCrumbType[];
+  /**
+   * Take part in the breadcrumb trail (context/breadcrumbTrail): show the trail the user came by and
+   * publish this page's. Off for a title inside a dialog (a search used as a picker), which must not
+   * replace the trail of the record page behind it.
+   */
+  trail?: boolean;
   noGutter?: boolean;
   useColumn?: boolean;
 }
@@ -42,23 +49,44 @@ const PageTitle: FC<PageTitleProps> = ({
   experimental,
   children,
   breadCrumbs,
+  trail = true,
   noGutter,
   useColumn = true,
 }: PageTitleProps) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { setPageTitle } = usePageTitle();
 
   useEffect(() => {
     setPageTitle();
   }, [setPageTitle]);
 
+  // The way the user came (context/breadcrumbTrail): the trail the link here carried, or this page's
+  // own default crumbs; and the trail this page passes on to the links that leave it.
+  const defaultsKey = JSON.stringify(breadCrumbs ?? []);
+  const { breadCrumbs: shownCrumbs, passOn } = useMemo(
+    () =>
+      resolveTrail(trail ? trailFromState(location.state) : null, JSON.parse(defaultsKey), {
+        name: title,
+        pathname: location.pathname,
+        search: location.search,
+      }),
+    [defaultsKey, location.pathname, location.search, location.state, title, trail],
+  );
+
+  useEffect(() => {
+    if (trail) {
+      publishTrail(passOn);
+    }
+  }, [passOn, trail]);
+
   const columnClassName = `page-title-col${noGutter ? ' page-title-col--no-gutter' : ''}`;
 
   const content = (
     <>
-      {breadCrumbs?.length ? (
+      {shownCrumbs.length ? (
         <Breadcrumb className="page-title-breadcrumb">
-          {breadCrumbs.map((crumb, i) => (
+          {shownCrumbs.map((crumb, i) => (
             crumb.path ? (
                 <BreadcrumbItem
                     key={`${crumb.name}-${i}`}
@@ -69,7 +97,8 @@ const PageTitle: FC<PageTitleProps> = ({
                         return;
                       }
                       e.preventDefault();
-                      navigate(crumb.path);
+                      // Back with the trail as it stood there, so that page leads back the same way.
+                      navigate(crumb.path, i > 0 ? { state: { trail: shownCrumbs.slice(0, i) } } : undefined);
                     }}
                 >
                   {crumb.name}

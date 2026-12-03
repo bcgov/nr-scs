@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 /**
  * Tab routing for record-view pages with tabs. Keeps the active tab mirrored in a `?tab=`
@@ -16,6 +16,7 @@ export function useTabRouting(slugs: string[]): {
   onTabChange: (selectedIndex: number) => void;
 } {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const [activeTabIndex, setActiveTabIndex] = useState(() =>
     resolveTabIndex(slugs, searchParams.get('tab')),
@@ -36,7 +37,8 @@ export function useTabRouting(slugs: string[]): {
       nextSearchParams.set('tab', slugs[selectedIndex]);
     }
 
-    setSearchParams(nextSearchParams, { replace: true });
+    // Keep the location state: it carries the breadcrumb trail the record was reached by.
+    setSearchParams(nextSearchParams, { replace: true, state: location.state });
   };
 
   return { activeTabIndex, onTabChange };

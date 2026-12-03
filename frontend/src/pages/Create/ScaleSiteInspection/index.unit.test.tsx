@@ -85,12 +85,13 @@ describe('Create Scale Site Inspection — stage one', () => {
     await waitFor(() => expect(apiMock.lov.getScaleMethodTypeLov).toHaveBeenCalled());
   });
 
-  it('offers Back and Next', async () => {
+  it('offers Cancel and Next', async () => {
     const { container } = renderPage();
 
     await stageOne(container);
     expect(screen.getByRole('button', { name: /^Next$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).toBeNull();
   });
 
   it('does not load the questionnaire before Next is pressed', async () => {
@@ -191,7 +192,7 @@ describe('Create Scale Site Inspection — stage two', () => {
 
     await advance(container);
     await waitFor(() => expect(container.querySelector('#inspector')).not.toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled(),
@@ -214,13 +215,15 @@ describe('Create Scale Site Inspection — stage two', () => {
     expect(controlById(container, 'inspection-comments')).toHaveValue('All clear');
   });
 
-  it('offers Reset and Save Record in stage two', async () => {
+  it('offers only Cancel and Save in stage two', async () => {
     const { container } = renderPage();
 
     await advance(container);
     await waitFor(() => expect(container.querySelector('#inspector')).not.toBeNull());
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).toBeNull();
   });
 
   it('records an answer chosen in the question select', async () => {
@@ -292,7 +295,7 @@ describe('Create Scale Site Inspection — through to save', () => {
 
     await advance(container);
     fillStageTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.createScaleSiteInspection).toHaveBeenCalled(),
@@ -305,7 +308,7 @@ describe('Create Scale Site Inspection — through to save', () => {
 
     await advance(container);
     fillStageTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.createScaleSiteInspection).toHaveBeenCalled(),
@@ -323,7 +326,7 @@ describe('Create Scale Site Inspection — through to save', () => {
 
     await advance(container);
     fillStageTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.createScaleSiteInspection).toHaveBeenCalled(),
@@ -338,7 +341,7 @@ describe('Create Scale Site Inspection — through to save', () => {
     await advance(container);
     fillStageTwo(container);
     fireEvent.change(controlById(container, 'inspector'), { target: { value: 'Jane Smith' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText('Inspector must be a valid user GUID.')).length).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
@@ -351,7 +354,7 @@ describe('Create Scale Site Inspection — through to save', () => {
     fireEvent.change(controlById(container, 'inspector'), { target: { value: GUID } });
     fireEvent.change(controlById(container, 'inspection-date'), { target: { value: '2026-01-01' } });
     fireEvent.change(controlById(container, 'site-operator-present'), { target: { value: 'Y' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText('Answer is required.')).length).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
@@ -363,7 +366,7 @@ describe('Create Scale Site Inspection — through to save', () => {
     await advance(container);
     fillStageTwo(container);
     fireEvent.change(controlById(container, 'inspection-date'), { target: { value: '2099-01-01' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText('Inspection Date cannot be in the future.')).length).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
@@ -387,7 +390,7 @@ describe('Create Scale Site Inspection — through to save', () => {
     fireEvent.change(controlById(container, 'inspection-comments'), {
       target: { value: 'x'.repeat(2001) },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect(
       (await screen.findAllByText('General Comments must be 2000 characters or fewer.')).length,
@@ -403,7 +406,7 @@ describe('Create Scale Site Inspection — through to save', () => {
     fireEvent.change(controlById(container, 'question-comments-1'), {
       target: { value: 'x'.repeat(4001) },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect(
       (await screen.findAllByText('Comments must be 4000 characters or fewer.')).length,
@@ -422,22 +425,12 @@ describe('Create Scale Site Inspection — through to save', () => {
     fireEvent.change(controlById(container, 'question-follow-up-action-1'), {
       target: { value: 'x'.repeat(4001) },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect(
       (await screen.findAllByText('Action Required must be 4000 characters or fewer.')).length,
     ).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
-  });
-
-  it('clears stage two on reset', async () => {
-    const { container } = renderPage();
-
-    await advance(container);
-    fireEvent.change(controlById(container, 'inspector'), { target: { value: GUID } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
-
-    await waitFor(() => expect(controlById(container, 'inspector')).toHaveValue(''));
   });
 });
 
@@ -457,14 +450,24 @@ describe('Create Scale Site Inspection — server field errors', () => {
     const answer = container.querySelector('#question-answer-1');
     expect(answer, 'the question select should be on screen').not.toBeNull();
     fireEvent.change(answer!, { target: { value: 'Y' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText('Inspection date is before the previous inspection.')).length).toBeGreaterThan(0);
   });
 });
 
-describe('Create Scale Site Inspection — navigating back', () => {
-  it('returns to stage one from Back, dropping the loaded questionnaire', async () => {
+describe('Create Scale Site Inspection — Cancel', () => {
+  it('leaves stage one for the scale site Inspections tab without creating anything', async () => {
+    const { container } = renderPage();
+
+    await stageOne(container);
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+
+    await waitFor(() => expect(container.querySelector('#inspection-type-code')).toBeNull());
+    expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
+  });
+
+  it('leaves stage two without creating anything', async () => {
     const { container } = renderPage();
 
     await stageOne(container);
@@ -472,18 +475,10 @@ describe('Create Scale Site Inspection — navigating back', () => {
     fireEvent.click(controlById(container, 'site-type-code-WT'));
     await userEvent.click(screen.getByRole('button', { name: /^Next$/i }));
     await waitFor(() => expect(container.querySelector('#inspector')).not.toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
-    await waitFor(() => expect(container.querySelector('#inspection-type-code')).not.toBeNull());
-    expect(container.querySelector('#inspector')).toBeNull();
-  });
-
-  it('Back in stage one leaves the page without creating anything', async () => {
-    const { container } = renderPage();
-
-    await stageOne(container);
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
-
+    await waitFor(() => expect(container.querySelector('#inspector')).toBeNull());
+    expect(container.querySelector('#inspection-type-code')).toBeNull();
     expect(apiMock.scaleSiteInspections.createScaleSiteInspection).not.toHaveBeenCalled();
   });
 });

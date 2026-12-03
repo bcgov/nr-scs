@@ -50,7 +50,7 @@ When('I enter an expiry date before the effective date', async ({ markSiteDesign
   await markSiteDesignationCreatePage.fillBasics({ ...validBasics(), ...expiryBeforeEffective() });
 });
 
-// "I click Add Conditions" / "I click Save Record" are shared generic clicks in
+// "I click Add Conditions" / "I click Save" are shared generic clicks in
 // steps/common/formActions.steps.ts (promoted once the Scaler-Authorization create form needed them too).
 
 When('I add scale site {string}', async ({ markSiteDesignationCreatePage }, id) => {
@@ -85,7 +85,7 @@ When('I add a condition numbered {string}', async ({ markSiteDesignationCreatePa
   await markSiteDesignationCreatePage.addConditionByNumber(value);
 });
 
-// "Save Record" replaces "Add Conditions" only once showAdvancedSection is true, so its presence is
+// "Save" replaces "Add Conditions" only once showAdvancedSection is true, so its presence is
 // the observable proof that the basics gate passed.
 Then('the advanced section is visible', async ({ markSiteDesignationCreatePage }) => {
   await expect(markSiteDesignationCreatePage.saveRecordButton).toBeVisible();

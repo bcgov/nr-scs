@@ -54,6 +54,13 @@ public class ScaleSiteController implements ScaleSiteApi {
     return ResponseEntity.ok(scaleSiteService.searchScaleSites(criteria));
   }
 
+  @RateLimited(RateLimitCategory.SEARCH)
+  @Override
+  @RequiresPermission(Permissions.SCALE_SITE_QUERY)
+  public ResponseEntity<List<ScaleSiteSearchResult>> suggestScaleSites(String term) {
+    return ResponseEntity.ok(scaleSiteService.suggestScaleSites(term));
+  }
+
   @Override
   @RequiresPermission(Permissions.SCALE_SITE_SUMMARY_READ)
   public ResponseEntity<ScaleSiteSummary> getScaleSiteSummary(String scaleSiteIdNmbr) {

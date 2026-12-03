@@ -6,8 +6,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Page Object for Maintain Signatories / Signature Blocks (route: /maintenance/signatories).
  *
  * Single route: a list plus an in-page Carbon `Modal` (create/edit/view; `SignatureBlocksAdminPage` +
- * `SignatureBlocksModal`). Delete uses the SHARED `ConfirmDeleteModal` component. The main modal carries
- * `scs__modal--lg`; the confirm modal is `scs__modal--no-footer` WITHOUT `--lg`, so the two are told
+ * `SignatureBlocksModal`). Delete uses the SHARED `ConfirmDeleteModal` component. The main modal is
+ * `data-testid="maintenance-dialog"`; the confirm modal `data-testid="confirm-delete-dialog"`, so the two are told
  * apart by that class rather than by heading text.
  */
 
@@ -45,21 +45,19 @@ export class SignatureBlocksPage {
     this.addButton = page.getByRole('button', { name: 'Add Signatory', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The main modal AND the shared ConfirmDeleteModal carry IDENTICAL classes
-    // (scs__modal--lg scs__modal--no-footer), so they can't be told apart by class. Distinguish by the
-    // confirm modal's unique body text so neither locator matches two modals at once.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal--lg').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    // The main modal and the shared ConfirmDeleteModal each carry their own test id, so neither locator
+    // matches two modals at once.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Signatory', exact: true });
     // danger-kind button accessible name carries a "danger " prefix (documented Carbon/SCS quirk).
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

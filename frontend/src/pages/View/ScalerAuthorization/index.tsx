@@ -2,15 +2,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Certificate, Edit, Location, Product, Tools, UserProfile } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import StatusTag from '@/components/core/StatusTag';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
@@ -26,6 +27,12 @@ import type { ScalerTombstone } from '@/services/scalersTombstone.types';
 import { extractApiError } from '@/utils/extractApiError';
 
 import './index.scss';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
+
+/** Why Delete is refused on an authorization with a letter (it was the legacy browser alert). */
+const DELETE_BLOCKED_MESSAGE =
+  'The current record has a Scaler Authorization Designation Letter associated to it and cannot be deleted. ' +
+  'You can cancel this Authorization by setting a cancellation date and reason for this Scaler Authorization.';
 
 type Props = {
   /**
@@ -38,6 +45,8 @@ type Props = {
 const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }) => {
   const { scalerAuthorizationId } = useParams<{ scalerAuthorizationId: string }>();
   const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const trailNavigate = useTrailNavigate();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
   const [record, setRecord] = useState<ScalerAuthorizationDetail | null>(null);
@@ -47,6 +56,9 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
   const [scalerSummary, setScalerSummary] = useState<ScalerSummary | null>(null);
   const [scalerTombstone, setScalerTombstone] = useState<ScalerTombstone | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteBlocked, setDeleteBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   // nr-cbr's edit in place: "Edit Scaler Authorization" turns every card into its inputs (one PUT saves
   // the whole record), Cancel / Save changes turn them back.
@@ -282,20 +294,25 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
     [scalerPath],
   );
 
-  const handleDelete = useCallback(async () => {
+  // Delete asks first, in a dialog; a record with a letter cannot be deleted, which the page says in a
+  // notice instead (it was a browser alert).
+  const requestDelete = useCallback(() => {
     if (!record?.scalerAuthorizationId) {
       return;
     }
     if (record.letterExists) {
-      window.alert(
-        'The current record has a Scaler Authorization Designation Letter associated to it and cannot be deleted.\nYou can cancel this Authorization by setting a cancellation date and reason for this Scaler Authorization.',
-      );
+      setDeleteBlocked(true);
       return;
     }
-    if (!window.confirm('Are you sure you want to delete this record?')) {
-      return;
-    }
+    setDeleteBlocked(false);
+    setConfirmDeleteOpen(true);
+  }, [record?.letterExists, record?.scalerAuthorizationId]);
 
+  const handleDelete = useCallback(async () => {
+    if (!record?.scalerAuthorizationId) {
+      return;
+    }
+    setIsDeleting(true);
     try {
       const token = await userToken();
       await API.scalerAuthorizations.deleteScalerAuthorization(record.scalerAuthorizationId, token);
@@ -310,9 +327,12 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
         navigate(-1);
       }
     } catch (e) {
+      setConfirmDeleteOpen(false);
       setError(extractApiError(e, 'Could not delete record.'));
+    } finally {
+      setIsDeleting(false);
     }
-  }, [navigate, queryClient, record?.letterExists, record?.scalerAuthorizationId, record?.scalerLicenceNo, userToken]);
+  }, [navigate, queryClient, record?.scalerAuthorizationId, record?.scalerLicenceNo, userToken]);
 
   const title = scalerAuthorizationId ? `Scaler Authorization ${scalerAuthorizationId}` : 'Scaler Authorization';
 
@@ -325,13 +345,13 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
           <div className="page-title-actions">
             <Button
               kind="secondary"
-              onClick={() => navigate(scalerPath)}
+              onClick={() => trailNavigate(scalerPath)}
               disabled={isGeneratingReport}
             >
               Back
             </Button>
             <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
-              <Button kind="danger" onClick={handleDelete} disabled={isGeneratingReport}>
+              <Button kind="danger" onClick={requestDelete} disabled={isGeneratingReport}>
                 Delete
               </Button>
             </PermissionGate>
@@ -353,7 +373,6 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
                 {record?.letterExists ? 'View Letter' : 'Create Letter'}
               </Button>
             </PermissionGate>
-            <WhoDidIt audit={record} />
           </div>
         ) : null}
       </PageTitle>
@@ -363,6 +382,16 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
             kind="error"
             title="Error"
             subtitle={error}
+            className="scaler-authorization-view__notification"
+          />
+        ) : null}
+        {deleteBlocked ? (
+          <InlineNotification
+            kind="warning"
+            lowContrast
+            title="This authorization cannot be deleted."
+            subtitle={DELETE_BLOCKED_MESSAGE}
+            onCloseButtonClick={() => setDeleteBlocked(false)}
             className="scaler-authorization-view__notification"
           />
         ) : null}
@@ -472,6 +501,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
                   valueId="cancellation-date"
                   value={textValue(record.cancellationDate)}
                 />
+                <AuditFields audit={record} />
                 <div className="record-card__field--wide record-card__comment">
                   <ReadOnlyField
                     label="Cancellation Reason"
@@ -563,6 +593,32 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
           </div>
         ) : null}
       </Column>
+
+      {confirmDeleteOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setConfirmDeleteOpen(false)}
+          heading="Delete Scaler Authorization"
+          variant="confirm"
+          data-testid="scaler-authorization-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton
+              kind="tertiary"
+              size="md"
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </CarbonButton>
+            <CarbonButton kind="danger" size="md" type="button" onClick={handleDelete} disabled={isDeleting}>
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Grid>
   );
 };

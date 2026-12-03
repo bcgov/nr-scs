@@ -3,7 +3,7 @@ import { onView } from './markSiteDesignationRoutes';
 
 /**
  * UC-MSD-004 — Delete Mark Site Designation. The new app has NO hard delete: the MSD View screen's
- * "Delete" button pops a `window.confirm` and, on accept, calls POST /api/mark-site-designations/{id}/
+ * "Delete" button opens a confirm dialog (was `window.confirm`) and, on Delete, calls POST /api/mark-site-designations/{id}/
  * workbench/remove (sets the expiry-notification indicator) then navigates to /dashboard — a SOFT
  * workbench-remove, not the legacy hard cascade-delete, and with no letter/scale-site/role gating. That
  * legacy→new gap is filed as defects.md Divergence #1 (suspected-intentional). These steps drive the

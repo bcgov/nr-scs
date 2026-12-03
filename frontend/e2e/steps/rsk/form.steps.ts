@@ -3,7 +3,7 @@ import { inRangeAnswers } from '../../fixtures/rsk/rsk-test-data';
 
 /**
  * Steps for driving the shared Scale Site Risk Assessment FORM (create + edit surfaces): opening the
- * create screen, answering the questionnaire, entering comments, saving, and backing out. Reused across
+ * create screen, answering the questionnaire, entering comments, saving, and cancelling a create. Reused across
  * the create / edit / validation features. The entered comment is stashed in `world` so the read-back
  * verify steps can assert it.
  */
@@ -28,6 +28,6 @@ When('I save the assessment', async ({ scaleSiteRiskFormPage }) => {
   await scaleSiteRiskFormPage.clickSave();
 });
 
-When('I go back from the assessment form', async ({ scaleSiteRiskFormPage }) => {
-  await scaleSiteRiskFormPage.clickBack();
+When('I cancel the new assessment', async ({ scaleSiteRiskFormPage }) => {
+  await scaleSiteRiskFormPage.clickCreateCancel();
 });

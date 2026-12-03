@@ -1,7 +1,9 @@
 # Spec: epics.md Epic SEC — SEC-5 (Who Did It / Audit Popup) › UC-SYS-005 › components/core/WhoDidIt
 #       › THIS FILE
 #
-# THE AUDIT AFFORDANCE — a component on eleven screens, asserted once.
+# THE AUDIT FIELDS — a component on many record cards, asserted once. (Legacy, and this app until
+# 2026-12-03, showed them in a "Who Did It" popup; they are now four fields — Created On / By,
+# Updated On / By — continuing the record's own values in its card. Revision Count is no longer shown.)
 #
 # Every per-UC ledger that met this component deferred it in the same words:
 #   "This is a cross-cutting component shared by many screens; defer to a single dedicated
@@ -33,16 +35,16 @@
 # knowing when reading those suites' record-view sweeps: they were looking at pages with no audit
 # trigger on them.
 @sec @SEC-5 @cross-cutting @audit
-Feature: Cross-cutting — the Who Did It audit affordance
+Feature: Cross-cutting — the record's audit fields (legacy's Who Did It)
 
   # ---------------------------------------------------------------- the contract (UC-SYS-005-S01)
 
   @p0 @UC-SYS-005 @S01
-  Scenario: An IDIR user opens the audit popup and sees all five fields
+  Scenario: An IDIR user sees the four audit fields on the record
     Given I am signed in through IDIR
     When I open the "Scaler" record
-    And I open the audit popup
-    Then the audit popup should show all five audit fields
+    And I look at the record's audit fields
+    Then the record should show all four audit fields
 
   # The fields are labelled correctly above; this asserts they are the RECORD's. Read back from the API
   # in the same scenario rather than pinned, because pinning would test the fixture: the Scale Site's
@@ -52,16 +54,10 @@ Feature: Cross-cutting — the Who Did It audit affordance
   Scenario: The audit values are the record's own
     Given I am signed in through IDIR
     When I open the "Scale Site" record
-    And I open the audit popup
+    And I look at the record's audit fields
     And I read the same record's audit fields from the API
     Then every audit field should match the record
 
-  @p2 @UC-SYS-005 @S01
-  Scenario: Close dismisses the audit popup
-    Given I am signed in through IDIR
-    When I open the "Scaler" record
-    And I open the audit popup
-    Then closing the popup should dismiss it
 
   # ---------------------------------------------------------------- the two legacy-behaviour flags
   #
@@ -74,20 +70,10 @@ Feature: Cross-cutting — the Who Did It audit affordance
   Scenario: A stored instant is rendered in Pacific time, not truncated
     Given I am signed in through IDIR
     When I open the "Scaler" record
-    And I open the audit popup
+    And I look at the record's audit fields
     Then the created timestamp should be shown in Pacific time
     And the created user should be shown unchanged
 
-  # defects.md D1's mirror. An ABSENT revision count renders blank (the AC says `0`); a REAL zero must
-  # still render `0`. The component keeps them apart with `revisionCount != null`, and this is the half
-  # a regression to a truthiness check would break — silently, because every "absent renders blank"
-  # assertion would stay green.
-  @p1 @UC-SYS-005 @S02
-  Scenario: A revision count of zero is shown, not treated as absent
-    Given I am signed in through IDIR
-    When I open the "Scaler" record
-    And I open the audit popup
-    Then a zero revision count should still be shown as zero
 
   # ---------------------------------------------------------------- the disclosure boundary
 

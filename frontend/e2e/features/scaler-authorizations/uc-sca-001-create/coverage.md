@@ -6,7 +6,7 @@ Sources reconciled: `gherkin/UC-SCA-001-S01..S08.feature` + `UC-SCA-001-slices.m
 against the new app's write path (`pages/Create/ScalerAuthorization/index.tsx` client `validateBasics`/`validate`;
 `ScalerAuthorizationService.validateCreateRequest`; POST `/api/scaler-authorizations`). Single-page two-step
 reveal: basics → **Add Conditions** (client `validateBasics`, no POST) → advanced (Job Functions / SFP /
-Scale Sites / Conditions) → **Save Record** (POST → navigate `/scaler-authorizations/view/{id}`).
+Scale Sites / Conditions) → **Save** (POST → navigate `/scaler-authorizations/view/{id}`).
 
 **Data:** licence `8437` (real scaler), Reg/Dist `1831`, job function "Piece Scale" (P), scale site `520`,
 absent site `99999999`,

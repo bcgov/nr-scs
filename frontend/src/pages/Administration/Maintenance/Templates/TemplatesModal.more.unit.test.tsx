@@ -67,7 +67,7 @@ const setup = (overrides: Record<string, unknown> = {}) =>
     />,
   );
 
-const saveButton = () => screen.getByRole('button', { name: 'Save Record' });
+const saveButton = () => screen.getByRole('button', { name: /^(Add|Save)$/ });
 
 beforeEach(() => {
   resetApiMock();
@@ -221,10 +221,10 @@ describe('TemplatesModal — edit mode', () => {
     expect(handleFieldChange).toHaveBeenCalledWith('orgUnitNo', '');
   });
 
-  it('goes back to the list from Back', () => {
+  it('goes back to the list from Cancel', () => {
     setup({ modalMode: 'edit', selectedTemplate: template(), detail: template() });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(setModalMode).toHaveBeenCalledWith(null);
   });

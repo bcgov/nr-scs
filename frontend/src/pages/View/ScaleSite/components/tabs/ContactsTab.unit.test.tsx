@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,7 +49,7 @@ describe('Scale site contacts tab', () => {
 
     await userEvent.click(rowDeletes()[1]);
     expect(apiMock.scaleSiteContacts.deleteScaleSiteContact).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteContacts.deleteScaleSiteContact).toHaveBeenCalledWith('SS-1', 2, expect.anything()),
@@ -62,7 +62,7 @@ describe('Scale site contacts tab', () => {
     await listed();
 
     await userEvent.click(rowDeletes()[0]);
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Contact is the primary\.|Could not delete contact\./)).length).toBeGreaterThan(0);
   });

@@ -133,7 +133,7 @@ describe("ScaleSiteRiskAssessmentCreatePage", () => {
     renderPage();
 
     await screen.findByText("Values (A)");
-    fireEvent.click(screen.getByRole("button", { name: /Save Assessment/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
 
     expect(
       await screen.findByText(
@@ -153,7 +153,7 @@ describe("ScaleSiteRiskAssessmentCreatePage", () => {
     fireEvent.change(screen.getByLabelText("Activity Level"), {
       target: { value: "5002" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Save Assessment/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
 
     expect(await screen.findByText("record-page")).toBeInTheDocument();
     expect(mockCreate).toHaveBeenCalledWith(
@@ -165,14 +165,14 @@ describe("ScaleSiteRiskAssessmentCreatePage", () => {
     );
   });
 
-  it("keeps a Back control when the create form fails to load (no dead-end)", async () => {
+  it("keeps Cancel when the create form fails to load (no dead-end)", async () => {
     mockGetCreateInit.mockRejectedValue(new Error("boom"));
 
     renderPage();
 
     // Load failed: the form still renders its action row, so the user can return to the record.
-    const backButton = await screen.findByRole("button", { name: /Back/ });
-    fireEvent.click(backButton);
+    const cancelButton = await screen.findByRole("button", { name: /^Cancel$/ });
+    fireEvent.click(cancelButton);
 
     expect(await screen.findByText("record-page")).toBeInTheDocument();
   });

@@ -232,7 +232,7 @@ const SCALING_MANAGER_NAV: NavExpectation = {
 
 const SCALER_TABS_NO_RISK = [
   'Summary',
-  'Address',
+  // Address is no longer a tab of its own: its Contact Info and Address cards are on Summary (2026-12-03).
   'Authorizations',
   'Check Scales',
   'Summary Check Scales',

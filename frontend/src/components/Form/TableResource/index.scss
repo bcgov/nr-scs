@@ -46,7 +46,10 @@
 .table-resource .cds--data-table-container,
 .table-resource .cds--table-container { max-width: 100%; overflow-x: visible; }
 
-.table-resource table.cds--data-table { table-layout: fixed; width: 100%; }
+/* Columns sized to what they hold (as nr-cbr's tables), not split evenly: a fixed layout gave a
+   14-column list fourteen equal slivers and broke its headers mid-word. A table wider than its card
+   scrolls inside the card (record-card__table-scroll). */
+.table-resource table.cds--data-table { table-layout: auto; width: 100%; }
 
 /* Column width rules to prevent Description from squishing other columns */
 .table-resource__header-scaleAuthConditionId,
@@ -77,11 +80,16 @@
 	text-overflow: ellipsis;
 }
 
-/* Allow table headers to wrap so long labels aren't truncated */
+/* Headers wrap between words, never inside one ("Primary / Licence #", not "Prima / ry"). */
 .table-resource table th {
 	white-space: normal;
-	word-break: break-word;
-	overflow-wrap: anywhere;
+	word-break: normal;
+	overflow-wrap: normal;
+}
+
+/* Dates on one line: a column keyed …Date (origScaleDate, authorizationExpiryDate, …). */
+.table-resource table td[class*='Date'] .table-resource__cell-content {
+	white-space: nowrap;
 }
 
 .table-resource__cell-content {
@@ -139,4 +147,28 @@
 
 	.table-resource__header-scaleAuthConditionDesc,
 	.table-resource__cell-scaleAuthConditionDesc { width: 40% !important; min-width: 180px !important; }
+}
+
+/* A wide list (`dense`), as nr-cbr's Repairs table: half Carbon's cell padding — fourteen columns at
+   1rem a side is ~450px of a laptop's card — and a sortable header pads its button, not the cell, with
+   the arrow a 16px glyph close to its label rather than in a 20px box after it. */
+.table-resource--dense {
+	.cds--data-table th,
+	.cds--data-table td {
+		padding-inline: 0.5rem;
+	}
+
+	.cds--data-table th.cds--table-sort__header {
+		padding-inline: 0;
+	}
+
+	.cds--table-sort {
+		padding-inline-start: 0.5rem;
+	}
+
+	.cds--table-sort__icon,
+	.cds--table-sort__icon-unsorted {
+		inline-size: 1rem;
+		margin-inline: 0.25rem 0;
+	}
 }

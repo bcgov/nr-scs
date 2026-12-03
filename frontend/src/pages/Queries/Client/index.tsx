@@ -407,7 +407,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
       <Grid className="client-search-page client-search-page--modal">
         <Column lg={16} md={8} sm={4}>
           {!hidePageTitle ? (
-            <PageTitle title="Queries - Client" noGutter useColumn={false} />
+            <PageTitle title="Queries - Client" noGutter useColumn={false} trail={false} />
           ) : null}
           <div className="client-search-form scs__form" role="form">
             <h4 className="scs__form__section-title ">

@@ -273,7 +273,7 @@ describe('Scaler Performance Remarks tab — row actions', () => {
     }
     await userEvent.click(del);
     expect(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark).toHaveBeenCalled());
   });
@@ -288,7 +288,7 @@ describe('Scaler Performance Remarks tab — row actions', () => {
       return;
     }
     await userEvent.click(del);
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(apiMock.scalerPerformanceRemarks.deleteScalerPerformanceRemark).toHaveBeenCalled());
     expect(root.querySelector('tbody tr')).not.toBeNull();

@@ -37,7 +37,8 @@ export interface RiskFormRoutes {
  * View and edit are one page, edited in place (nr-cbr's pattern): "Edit Risk Assessment" in the first
  * card's header opens the in-card editor (`data-testid="risk-assessment-edit-form"`) with Cancel / Save
  * changes under the last card; the `/edit/:id` route opens the view with that editor already open, and
- * both buttons return to the view. Create keeps its page actions (Back / Reset / Save Assessment).
+ * both buttons return to the view; the view keeps its page-level Back. Create has two page actions:
+ * Cancel (leaves for the record's Risk Rating tab, nothing saved) and Save.
  */
 export abstract class BaseRiskAssessmentFormPage {
   constructor(
@@ -63,9 +64,12 @@ export abstract class BaseRiskAssessmentFormPage {
   private get editForm(): Locator {
     return this.page.getByTestId('risk-assessment-edit-form');
   }
-  /** Create's page action. */
+  /** Create's page actions: Save, and Cancel (which leaves the page). */
   private get createSaveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save Assessment', exact: true });
+    return this.page.getByRole('button', { name: 'Save', exact: true });
+  }
+  private get createCancelButton(): Locator {
+    return this.page.getByRole('button', { name: 'Cancel', exact: true });
   }
   /** The edit in place's save, under the last card. */
   private get editSaveButton(): Locator {
@@ -74,15 +78,13 @@ export abstract class BaseRiskAssessmentFormPage {
   private get editCancelButton(): Locator {
     return this.editForm.getByRole('button', { name: 'Cancel', exact: true });
   }
-  /** Whichever save the open surface offers: Save Assessment (create) or Save changes (edit in place). */
+  /** Whichever save the open surface offers: Save (create) or Save changes (edit in place). */
   private get saveButton(): Locator {
-    return this.page.getByRole('button', { name: /^(Save Assessment|Save changes)$/ });
+    return this.page.getByRole('button', { name: /^(Save|Save changes)$/ });
   }
+  /** The view / edit page's Back (create has Cancel instead). */
   private get backButton(): Locator {
     return this.page.getByRole('button', { name: 'Back' });
-  }
-  private get resetButton(): Locator {
-    return this.page.getByRole('button', { name: 'Reset' });
   }
   private get editButton(): Locator {
     return this.page.getByRole('button', { name: 'Edit Risk Assessment', exact: true });
@@ -190,8 +192,9 @@ export abstract class BaseRiskAssessmentFormPage {
   async clickBack(): Promise<void> {
     await this.backButton.click();
   }
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  /** Leave the create surface without saving (create's Cancel; there is no Back or Reset there). */
+  async clickCreateCancel(): Promise<void> {
+    await this.createCancelButton.click();
   }
   async clickEdit(): Promise<void> {
     await this.editButton.click();

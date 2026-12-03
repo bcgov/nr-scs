@@ -88,6 +88,32 @@ public class ScalerSearchService {
         .pageSize(page.getSize());
   }
 
+  /** At most this many suggestions (the client picker's limit): enough to pick from, small enough to scan. */
+  static final int SUGGESTION_LIMIT = 50;
+
+  /**
+   * Scaler type-ahead suggestions for one term (the scaler licence # picker): a licence # or a last or
+   * first name starting with it, by licence #. A client-restricted caller is only offered their own
+   * client's scaler — the override {@link #search} applies to the client criterion.
+   */
+  @Transactional(readOnly = true)
+  public List<ScalerResult> suggest(String term) {
+    if (term == null || term.isBlank()) {
+      return List.of();
+    }
+    String restricted = SecurityContextUtils.isClientRestricted()
+        ? SCSUtils.padClientNumberCriterion(SecurityContextUtils.currentUserClientNumber())
+        : null;
+    return repository
+        .findAll(
+            ScalerSearchSpecifications.suggesting(term, restricted),
+            PageRequest.of(0, SUGGESTION_LIMIT, Sort.by("scalerLicenceNo")))
+        .getContent()
+        .stream()
+        .map(ScalerSearchService::toResult)
+        .toList();
+  }
+
   /**
    * The requested header sort, most significant first, then licence #: the legacy default order when
    * nothing is chosen, and a unique tie-break otherwise so a page boundary never falls between rows

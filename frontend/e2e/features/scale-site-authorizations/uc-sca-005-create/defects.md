@@ -33,7 +33,7 @@
 - **CG#6 — S08 permission (Add Authorization hidden / notAuthorized) blocked by mock auth.** The harness
   grants only `SCS_SYS_ADMIN` and there is no per-element UI gate, so the deny path is unreachable from the
   browser. Endpoint enforcement (`@RequiresPermission`) is present → treat as waived. `blocked`. OPEN · 2026-08-19.
-- **CG#1 — Back-to-list (S04) not tested.** `Back` is `navigate(-1)`; nav-only, no persistence effect. `deferred`. OPEN · 2026-08-19.
+- **CG#1 — Back-to-list (S04) not tested.** `Back` is `navigate(-1)`; nav-only, no persistence effect. `deferred`. CLOSED · 2026-12-03: Back and Reset are gone; the page's Cancel is covered by validation.feature `@S04` (leaves the form, no create sent).
 - **CG#2 — Duplicate-condition add (ERR-012) not tested.** The add-guard dedupes; low value. `deferred`. OPEN · 2026-08-19.
 - **CG#4 — Happy template-apply (S10) not tested.** Applying a selected template adds its conditions; low value beyond the condition-add already covered. `deferred`. OPEN · 2026-08-19.
 - **CG#5 — Mandatory-condition-cannot-be-removed (S09) not tested.** No mandatory SIA condition

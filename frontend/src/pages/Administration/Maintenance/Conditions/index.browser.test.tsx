@@ -94,7 +94,7 @@ describe('ConditionsAdminPage', () => {
     await screen.findByRole('button', { name: '3' });
     fireEvent.click(screen.getByRole('button', { name: /Add Condition/ }));
     await screen.findByText('Maintain Conditions - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Title is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -113,7 +113,7 @@ describe('ConditionsAdminPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '3' }));
     await screen.findByText('Maintain Conditions - Details');
 
-    fireEvent.click(await screen.findByRole('button', { name: /Delete/ }));
+    fireEvent.click(await screen.findByTestId('maintenance-dialog-delete'));
 
     expect(await screen.findByText(/cannot be deleted/i)).toBeInTheDocument();
     // The delete-confirm dialog must not have been triggered.
@@ -124,9 +124,9 @@ describe('ConditionsAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '3' }));
     await screen.findByText('Maintain Conditions - Details');
-    fireEvent.click(await screen.findByRole('button', { name: /Delete/ }));
+    fireEvent.click(await screen.findByTestId('maintenance-dialog-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('GEN', 3, 'token'));
   });
 
@@ -144,7 +144,7 @@ describe('ConditionsAdminPage', () => {
     // SIA renders the Site Type field.
     await waitFor(() => expect(container.querySelector('#condition-site-types')).not.toBeNull());
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Site Type is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -177,7 +177,7 @@ describe('ConditionsAdminPage', () => {
     fireEvent.blur(effective);
     fireEvent.change(container.querySelector('#condition-text')!, { target: { value: 'Condition text' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     const payload = mockCreate.mock.calls[0][0] as { scaleConditionClassCode: string; siteMethodTypeCodes: unknown };
@@ -207,7 +207,7 @@ describe('ConditionsAdminPage', () => {
     setDate(container, '#condition-effective-date', '2020-01-01');
     setDate(container, '#condition-expiry-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.queryByText('Expiry Date must be on or after Effective Date.')).not.toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('ConditionsAdminPage', () => {
     fireEvent.change(container.querySelector('#condition-sort-order')!, { target: { value: '10000' } });
     setDate(container, '#condition-effective-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Sort Order must be between 0 and 9999.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -233,7 +233,7 @@ describe('ConditionsAdminPage', () => {
     fireEvent.change(container.querySelector('#condition-sort-order')!, { target: { value: 'abc' } });
     setDate(container, '#condition-effective-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Sort Order must be a number.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe('ConditionsAdminPage', () => {
     fillValidNonSia(container);
     setDate(container, '#condition-effective-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Duplicate condition.')).toBeInTheDocument();
     expect(screen.getByText('Maintain Conditions - Create')).toBeInTheDocument();

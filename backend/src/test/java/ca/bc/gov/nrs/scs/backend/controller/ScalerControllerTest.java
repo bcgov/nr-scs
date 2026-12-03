@@ -447,4 +447,42 @@ class ScalerControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isArray());
   }
+
+  // ---- type-ahead suggestions ----
+
+  @Test
+  void suggestScalers_passesTheTermAndReturnsTheList() throws Exception {
+    ScalerResult wentzel = new ScalerResult();
+    wentzel.setScalerLicenceNo(JsonNullable.of("0001"));
+    wentzel.setClientName(JsonNullable.of("WENTZEL"));
+    wentzel.setLegalFirstName(JsonNullable.of("ANASTAS"));
+    when(searchService.suggest("went")).thenReturn(List.of(wentzel));
+
+    mockMvc.perform(get("/scalers/suggest").param("term", "went").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].scalerLicenceNo").value("0001"))
+        .andExpect(jsonPath("$[0].clientName").value("WENTZEL"))
+        .andExpect(jsonPath("$[0].legalFirstName").value("ANASTAS"));
+
+    verify(searchService).suggest("went");
+  }
+
+  @Test
+  void suggestScalers_withoutATerm_asksWithTheEmptyDefault() throws Exception {
+    when(searchService.suggest("")).thenReturn(List.of());
+
+    mockMvc.perform(get("/scalers/suggest").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
+
+    verify(searchService).suggest("");
+  }
+
+  @Test
+  void suggestScalers_overLengthTerm_returns400() throws Exception {
+    validatingMockMvc.perform(get("/scalers/suggest")
+            .param("term", "x".repeat(61))
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+  }
 }

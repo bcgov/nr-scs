@@ -148,8 +148,8 @@ export class ScaleSiteInspectionViewPage {
 
   // ---- Delete + its confirm modal --------------------------------------------------------------
   //
-  // Delete is a two-step gesture: the danger Button only OPENS a Carbon <Modal danger>; the record is
-  // removed by the modal's primary action. A test that clicks only "Delete" proves nothing — which is
+  // Delete is a two-step gesture: the danger Button only OPENS the "Delete Inspection" confirm dialog
+  // (the sentence, then Cancel / Delete); the record is removed by the dialog's Delete. A test that clicks only "Delete" proves nothing — which is
   // exactly the "hidden danger button" trap the role-probe suites hit — so the modal is modelled
   // explicitly here and every delete step goes through it.
 
@@ -157,9 +157,9 @@ export class ScaleSiteInspectionViewPage {
     return this.page.locator('.cds--modal.is-visible');
   }
   private get confirmDeleteButton(): Locator {
-    // Carbon prefixes a danger modal's primary-action accessible name with "danger " in some releases,
-    // so match on the visible text rather than an exact accessible name.
-    return this.deleteConfirmModal.getByRole('button', { name: /Confirm Delete/ });
+    // Carbon prefixes a danger button's accessible name with "danger ", so match on the visible text
+    // rather than an exact accessible name. Scoped to the dialog, so the page's own Delete never matches.
+    return this.deleteConfirmModal.getByRole('button', { name: /Delete/ });
   }
   private get cancelDeleteButton(): Locator {
     return this.deleteConfirmModal.getByRole('button', { name: /^Cancel$/ });

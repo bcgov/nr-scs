@@ -12,7 +12,7 @@ import {
 } from '../../fixtures/scl/scaler-appointment-test-data';
 
 /**
- * SCL steps for Add Scaler Appointment (UC-SCL-004) — the Appointments tab + "Scaler Appointment - Create"
+ * SCL steps for Add Scaler Appointment (UC-SCL-004) — the Appointments tab + "Add Appointment"
  * modal. DOM lives in ScalerAppointmentsPage. Happy paths seed a parent scaler, add an appointment (type
  * 'Acting - Interior' A/I — distinct from the seed's intrinsic A/C so the read-back finds the added one by
  * grading), and prove it with an API read-back; the added appointment is torn down before the scaler.
@@ -41,7 +41,7 @@ When('I add a province-wide appointment', async ({ scalerAppointmentsPage }) => 
   await scalerAppointmentsPage.setAppointmentType(addAppointmentTypeLabel);
   await scalerAppointmentsPage.setProvinceWide('Y');
   await scalerAppointmentsPage.setEffectiveDate(appointmentEffectiveDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 When('I add a district-specific appointment', async ({ scalerAppointmentsPage }) => {
@@ -50,7 +50,7 @@ When('I add a district-specific appointment', async ({ scalerAppointmentsPage })
   await scalerAppointmentsPage.setProvinceWide('N');
   await scalerAppointmentsPage.setDistrict(appointmentDistrictOrgUnitNo);
   await scalerAppointmentsPage.setEffectiveDate(appointmentEffectiveDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // --- When: validation negatives (client-side; no POST) -------------------------------------------
@@ -63,7 +63,7 @@ When('I try to add an appointment with the {string} field omitted', async ({ sca
   if (field.omit !== 'appointment') await scalerAppointmentsPage.setAppointmentType(addAppointmentTypeLabel);
   if (field.omit !== 'provinceWide') await scalerAppointmentsPage.setProvinceWide('Y');
   if (field.omit !== 'effectiveDate') await scalerAppointmentsPage.setEffectiveDate(appointmentEffectiveDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 When('I try to add an appointment with an expiry before the effective date', async ({ scalerAppointmentsPage }) => {
@@ -72,7 +72,7 @@ When('I try to add an appointment with an expiry before the effective date', asy
   await scalerAppointmentsPage.setProvinceWide('Y');
   await scalerAppointmentsPage.setEffectiveDate(expiryBeforeEffectiveDates.effectiveDate);
   await scalerAppointmentsPage.setExpiryDate(expiryBeforeEffectiveDates.expiryDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // S06 — an Acting (type A) appointment whose period exceeds the 1-year cap.
@@ -82,7 +82,7 @@ When('I try to add an appointment exceeding the maximum period', async ({ scaler
   await scalerAppointmentsPage.setProvinceWide('Y');
   await scalerAppointmentsPage.setEffectiveDate(durationExceededDates.effectiveDate);
   await scalerAppointmentsPage.setExpiryDate(durationExceededDates.expiryDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // S07 — Province Wide? = No with no Reg/Dist selected.
@@ -91,13 +91,13 @@ When('I try to add a non-province-wide appointment without a district', async ({
   await scalerAppointmentsPage.setAppointmentType(addAppointmentTypeLabel);
   await scalerAppointmentsPage.setProvinceWide('N');
   await scalerAppointmentsPage.setEffectiveDate(appointmentEffectiveDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
-// S09 — open the Add form then leave via Back (no save).
-When('I open the add-appointment form and click Back', async ({ scalerAppointmentsPage }) => {
+// S09 — open the Add form then leave via Cancel (the legacy Back; no save).
+When('I open the add-appointment form and click Cancel', async ({ scalerAppointmentsPage }) => {
   await scalerAppointmentsPage.openAddModal();
-  await scalerAppointmentsPage.clickBack();
+  await scalerAppointmentsPage.clickCancel();
 });
 
 // --- Then ----------------------------------------------------------------------------------------

@@ -9,10 +9,9 @@ import { clientSideNavigate, loginAsMockScsUser, setModalDateField } from '../..
  * switches between create / edit / view mode (`AppointmentTypesAdminPage` + `AppointmentTypesModal`).
  * The create/edit form ids and the read-only view ids differ (see the two maps below).
  *
- * Modal-scoping note: UNLIKE QuestionsModal, BOTH the main modal AND the delete-confirm modal carry the
- * `scs__modal scs__modal--no-footer` classes, so they can't be told apart by class. They are
- * distinguished here by the delete-confirm's unique heading text ("Delete Appointment Type"): the main
- * modal is the `.cds--modal.scs__modal` that does NOT contain it; the confirm modal is the one that does.
+ * Modal-scoping note: the main dialog is the shared `MaintenanceFormModal` (`data-testid="maintenance-dialog"`)
+ * and the delete confirmation is the shared `ConfirmDeleteModal` (`data-testid="confirm-delete-dialog"`), so
+ * each locator matches exactly one dialog even when both are open at once.
  */
 
 /** Visible label -> stable element id, create/edit form (AppointmentTypesModal.tsx). */
@@ -58,24 +57,21 @@ export class AppointmentTypesPage {
     this.addButton = page.getByRole('button', { name: 'Add Appointment Type', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // Delete now uses the SHARED ConfirmDeleteModal (aligned in nr-scs PR #235) — a headingless Carbon
-    // Modal whose only body text is "Are you sure you want to delete this record?" (NOT the old bespoke
-    // "Delete Appointment Type" heading). Both this and the main modal carry `scs__modal`, so split them
-    // by that confirm body text so neither locator ever matches two elements (a strict-mode violation).
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal').filter({ has: deleteConfirmText });
+    // Delete uses the SHARED ConfirmDeleteModal ("Delete record": the sentence, then Cancel and Delete).
+    // Each dialog carries its own test id, so neither locator ever matches two elements.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Appointment', exact: true });
     // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    // The shared ConfirmDeleteModal's confirm button reads "OK" (danger-kind → accessible name
-    // "danger OK"), not "Delete".
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    // The shared ConfirmDeleteModal's confirm button reads "Delete" (danger-kind → accessible name
+    // "danger Delete"); scoped to the confirm dialog, it cannot match the view's own Delete.
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

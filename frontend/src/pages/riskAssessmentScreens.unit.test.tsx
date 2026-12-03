@@ -317,7 +317,7 @@ describe('Risk assessment — saving', () => {
     });
   const questionReady = async (container: HTMLElement) =>
     waitFor(() => expect(container.querySelector('#question-10')).not.toBeNull());
-  const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Assessment/i }));
+  const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
   it('refuses to create while any question is unanswered', async () => {
     const { container } = renderCreate();

@@ -80,7 +80,7 @@ export type ScsWorld = {
   /** Set when the record under edit is a REAL letter record (UC-MSD-002 S04) that SHOULD render locked —
    * tells the shared open step not to apply the letterless-record unlock recovery (see Bug #1 workaround). */
   msdExpectLetterLock?: boolean;
-  /** The `window.confirm` message the MSD-view Delete raised (UC-MSD-004) — asserted against CNF-001. */
+  /** The sentence of the delete confirm dialog a view raised (UC-MSD-004, UC-SCA-004/008) — asserted against CNF-001. */
   deleteConfirmMessage?: string;
   /** Code of an appointment type created via the UI or API-seeded (UC-MNT-003), for read-back + cleanup. */
   appointmentTypeCode?: string;

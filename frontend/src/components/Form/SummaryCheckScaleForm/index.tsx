@@ -3,12 +3,6 @@ import {
   RadioButtonGroup,
   Select,
   SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   TextArea,
   TextInput,
 } from '@carbon/react';
@@ -108,7 +102,8 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         ) : null}
       </div>
 
-      <div>
+      {/* Starts the next row: Return Type stands alone on the first. */}
+      <div className="summary-check-scale-form__row-start">
         <Select
           id="check-scale-type"
           value={values.checkScaleType}
@@ -152,32 +147,35 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div className="criteria-grid__wide">
-        <div className="summary-check-scale-form__load-or-weigh">
-          <TextInput
-            id="load-arrival-number"
+      {/* One of the two is required (not both): each says so in its helper text. */}
+      <div>
+        <TextInput
+          id="load-arrival-number"
           maxLength={10}
-            value={values.loadArrivalNumber}
-            onChange={change('loadArrivalNumber')}
-            labelText="Load Arrival #"
-            invalid={bothLoadAndWeigh || showError('loadArrivalNumber')}
-            invalidText={
-              bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.loadArrivalNumber
-            }
-          />
-          <span className="summary-check-scale-form__or">{requiredLabel('Or', REQUIRED_CLASS)}</span>
-          <TextInput
-            id="weigh-slip-number"
+          value={values.loadArrivalNumber}
+          onChange={change('loadArrivalNumber')}
+          labelText="Load Arrival #"
+          helperText="Required if no Weigh Slip #"
+          invalid={bothLoadAndWeigh || showError('loadArrivalNumber')}
+          invalidText={
+            bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.loadArrivalNumber
+          }
+        />
+      </div>
+
+      <div>
+        <TextInput
+          id="weigh-slip-number"
           maxLength={10}
-            value={values.weighSlipNumber}
-            onChange={change('weighSlipNumber')}
-            labelText="Weigh Slip #"
-            invalid={bothLoadAndWeigh || showError('weighSlipNumber')}
-            invalidText={
-              bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.weighSlipNumber
-            }
-          />
-        </div>
+          value={values.weighSlipNumber}
+          onChange={change('weighSlipNumber')}
+          labelText="Weigh Slip #"
+          helperText="Required if no Load Arrival #"
+          invalid={bothLoadAndWeigh || showError('weighSlipNumber')}
+          invalidText={
+            bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.weighSlipNumber
+          }
+        />
       </div>
 
       <div>
@@ -266,74 +264,57 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         </div>
       ) : null}
 
-      <div className="summary-check-scale-form__full">
-        <div className="summary-check-scale-form__matrix" aria-label="Date of Scale and Scale Return matrix">
-          <Table size="md" useZebraStyles={false}>
-            <TableHead>
-              <TableRow>
-                <TableHeader scope="col" />
-                <TableHeader scope="col">Original Scale</TableHeader>
-                <TableHeader scope="col">Check Scale</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              <TableRow>
-                <TableHeader scope="row">{requiredLabel('Date of Scale', REQUIRED_CLASS)}</TableHeader>
-                <TableCell>
-                  <DateInput
-                    id="original-date-of-scale"
-                    value={values.originalDateOfScale}
-                    onChange={(value) => onChange('originalDateOfScale', value)}
-                    ariaLabel="Original Date of Scale"
-                    labelText=""
-                    hideLabel
-                    invalid={showError('originalDateOfScale')}
-                    invalidText={errors.originalDateOfScale}
-                  />
-                </TableCell>
-                <TableCell>
-                  <DateInput
-                    id="check-date-of-scale"
-                    value={values.checkDateOfScale}
-                    onChange={(value) => onChange('checkDateOfScale', value)}
-                    ariaLabel="Check Date of Scale"
-                    labelText=""
-                    hideLabel
-                    invalid={showError('checkDateOfScale')}
-                    invalidText={errors.checkDateOfScale}
-                  />
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                <TableHeader scope="row">{requiredLabel('Scale Return #', REQUIRED_CLASS)}</TableHeader>
-                <TableCell>
-                  <TextInput
-                    id="original-scale-return"
-                    maxLength={4}
-                    value={values.originalScaleReturn}
-                    onChange={change('originalScaleReturn')}
-                    labelText=""
-                    aria-label="Original Scale Return"
-                    invalid={showError('originalScaleReturn')}
-                    invalidText={errors.originalScaleReturn}
-                  />
-                </TableCell>
-                <TableCell>
-                  <TextInput
-                    id="check-scale-return"
-                    maxLength={4}
-                    value={values.checkScaleReturn}
-                    onChange={change('checkScaleReturn')}
-                    labelText=""
-                    aria-label="Check Scale Return"
-                    invalid={showError('checkScaleReturn')}
-                    invalidText={errors.checkScaleReturn}
-                  />
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
+      {/* The original and check scale's date and return #, one row, as the species fields pair them. */}
+      <div className="summary-check-scale-form__row-start">
+        <DateInput
+          id="original-date-of-scale"
+          value={values.originalDateOfScale}
+          onChange={(value) => onChange('originalDateOfScale', value)}
+          labelText={requiredLabel('Original Date of Scale', REQUIRED_CLASS)}
+          hideLabel={false}
+          ariaLabel="Original Date of Scale"
+          invalid={showError('originalDateOfScale')}
+          invalidText={errors.originalDateOfScale}
+        />
+      </div>
+
+      <div>
+        <TextInput
+          id="original-scale-return"
+          maxLength={4}
+          value={values.originalScaleReturn}
+          onChange={change('originalScaleReturn')}
+          labelText={requiredLabel('Original Scale Return #', REQUIRED_CLASS)}
+          aria-label="Original Scale Return"
+          invalid={showError('originalScaleReturn')}
+          invalidText={errors.originalScaleReturn}
+        />
+      </div>
+
+      <div>
+        <DateInput
+          id="check-date-of-scale"
+          value={values.checkDateOfScale}
+          onChange={(value) => onChange('checkDateOfScale', value)}
+          labelText={requiredLabel('Check Date of Scale', REQUIRED_CLASS)}
+          hideLabel={false}
+          ariaLabel="Check Date of Scale"
+          invalid={showError('checkDateOfScale')}
+          invalidText={errors.checkDateOfScale}
+        />
+      </div>
+
+      <div>
+        <TextInput
+          id="check-scale-return"
+          maxLength={4}
+          value={values.checkScaleReturn}
+          onChange={change('checkScaleReturn')}
+          labelText={requiredLabel('Check Scale Return #', REQUIRED_CLASS)}
+          aria-label="Check Scale Return"
+          invalid={showError('checkScaleReturn')}
+          invalidText={errors.checkScaleReturn}
+        />
       </div>
 
       <div className="summary-check-scale-form__full">

@@ -64,7 +64,7 @@ export class RecordTabsPage {
 /**
  * Wait until the record view's SELECTED tab panel has settled: its body mounted and its skeletons drained.
  *
- * Shared by `RecordTabsPage.activateTab` and `WhoDidItPage.settledTriggerCount` so the settle wait exists
+ * Shared by `RecordTabsPage.activateTab` and `AuditFieldsPage.settledBlockCount` so the settle wait exists
  * once (see the class note above). State-based: every tab wraps its body in `.scs__tab-view__panel` and
  * renders Carbon `SkeletonText` while its query is pending. `what` names the panel in failure messages.
  */

@@ -7,7 +7,7 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleSiteSummary, ScaleSiteTombstone } from '@/services/scaleSites.service';
 
@@ -52,7 +52,6 @@ const SummaryTab: FC<Props> = ({ summary, tombstone, priorityLovs, scaleMethodTy
         testId="scale-site-summary"
         action={
           <>
-            <WhoDidIt audit={summary} />
             {!editing ? (
               <PermissionGate permission={PERMISSIONS.SCALE_SITE_UPDATE}>
                 <Button
@@ -102,6 +101,7 @@ const SummaryTab: FC<Props> = ({ summary, tombstone, priorityLovs, scaleMethodTy
                 summary.longitudeSeconds,
               )}
             />
+            <AuditFields audit={summary} />
             <div className="record-card__field--wide">
               <ReadOnlyField
                 label="Description of Site Location"

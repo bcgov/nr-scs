@@ -1,7 +1,7 @@
 # Chain: UC-CCQ-003.md › -detailed.md › -slices.md › gherkin/UC-CCQ-003-S05/S06 › THIS FILE
 #
 # Re-grounded from UC-CCQ-003 S05 (Reset discards unsaved changes) and S06 (Back without saving). In the
-# new app both act on the create/edit modal: Reset restores the form (empty in create mode); Back closes
+# new app both act on the create/edit modal: Reset restores the form (empty in create mode); Back (the dialog's Cancel) closes
 # the modal to the list. Neither persists anything — proven by a search-by-name read-back returning empty.
 @ccq @UC-CCQ-003
 Feature: Maintain Templates — Reset and Back

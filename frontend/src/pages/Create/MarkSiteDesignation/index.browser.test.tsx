@@ -46,8 +46,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Children too: Cancel and the step's action sit beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -110,10 +116,6 @@ vi.mock('@/components/Form/ScaleSitesSection', () => ({
       </ul>
     </div>
   ),
-}));
-
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
 }));
 
 describe('MarkSiteDesignationCreateForm', () => {
@@ -262,7 +264,7 @@ describe('MarkSiteDesignationCreateForm', () => {
     });
 
     // The advanced section stays shut and nothing is created.
-    expect(screen.queryByRole('button', { name: /save record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -283,8 +285,8 @@ describe('MarkSiteDesignationCreateForm', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /save record/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect((mockCreate.mock.calls[0][0] as Record<string, unknown>).geographicLocation).toBe('X'.repeat(40));
@@ -305,8 +307,8 @@ describe('MarkSiteDesignationCreateForm', () => {
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: 'Y' } });
 
     fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /save record/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^save$/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
 

@@ -160,6 +160,84 @@ class ScaleSiteServiceTest {
         new ScsAuthenticationToken("guid", List.of(), UserAccessScope.ofClients(Set.of(clientNumbers))));
   }
 
+  // ---- type-ahead suggestions (the Scale Site # picker) ----
+
+  private static ScaleSiteSearchEntry site(String number, String name) {
+    return new ScaleSiteSearchEntry(number, name, null, "RCB", null, null, null);
+  }
+
+  private static List<String> numbers(List<ScaleSiteSearchResult> results) {
+    return results.stream().map(r -> r.getScaleSiteIdNmbr().get()).toList();
+  }
+
+  @Test
+  void suggestScaleSites_blankTerm_callsNothing() {
+    assertTrue(service.suggestScaleSites(null).isEmpty());
+    assertTrue(service.suggestScaleSites("   ").isEmpty());
+    // Only wildcards: nothing literal is left to match.
+    assertTrue(service.suggestScaleSites("%_").isEmpty());
+    verify(scaleSiteRepository, never()).searchScaleSites(any(ScaleSiteSearchCriteria.class));
+  }
+
+  @Test
+  void suggestScaleSites_shortTerm_matchesASiteNumberThenANamePrefix_withoutRepeats() {
+    when(scaleSiteRepository.searchScaleSites(argThat(c -> c != null && c.scaleSiteIdNmbr() != null)))
+        .thenReturn(List.of(site("6SL", "BARRETT"), site("6SA", "ALPHA")));
+    when(scaleSiteRepository.searchScaleSites(argThat(c -> c != null && c.siteName() != null)))
+        .thenReturn(List.of(site("6SL", "BARRETT"), site("1AB", "6S YARD")));
+
+    // Site # matches first (6SA, 6SL), then name matches not already listed (1AB).
+    assertEquals(List.of("6SA", "6SL", "1AB"), numbers(service.suggestScaleSites(" 6s ")));
+
+    ArgumentCaptor<ScaleSiteSearchCriteria> captor = ArgumentCaptor.forClass(ScaleSiteSearchCriteria.class);
+    verify(scaleSiteRepository, org.mockito.Mockito.times(2)).searchScaleSites(captor.capture());
+    ScaleSiteSearchCriteria byNumber = captor.getAllValues().get(0);
+    ScaleSiteSearchCriteria byName = captor.getAllValues().get(1);
+    assertEquals("6S%", byNumber.scaleSiteIdNmbr());
+    assertEquals(null, byNumber.siteName());
+    assertEquals(null, byName.scaleSiteIdNmbr());
+    assertEquals("6S%", byName.siteName());
+    assertEquals(1, byNumber.primarySort());
+    assertEquals(null, byNumber.ownerClientNumber());
+  }
+
+  @Test
+  void suggestScaleSites_fromThreeCharacters_matchesInsideASiteName_andDropsWildcards() {
+    when(scaleSiteRepository.searchScaleSites(any(ScaleSiteSearchCriteria.class))).thenReturn(List.of());
+
+    service.suggestScaleSites("bar%r_");
+
+    ArgumentCaptor<ScaleSiteSearchCriteria> captor = ArgumentCaptor.forClass(ScaleSiteSearchCriteria.class);
+    verify(scaleSiteRepository, org.mockito.Mockito.times(2)).searchScaleSites(captor.capture());
+    assertEquals("BARR%", captor.getAllValues().get(0).scaleSiteIdNmbr());
+    assertEquals("%BARR%", captor.getAllValues().get(1).siteName());
+  }
+
+  @Test
+  void suggestScaleSites_isCappedAtTheLimit() {
+    List<ScaleSiteSearchEntry> many = new java.util.ArrayList<>();
+    for (int i = 0; i < ScaleSiteService.SUGGESTION_LIMIT + 10; i++) {
+      many.add(site(String.format("S%03d", i), "SITE " + i));
+    }
+    when(scaleSiteRepository.searchScaleSites(any(ScaleSiteSearchCriteria.class))).thenReturn(many);
+
+    List<String> result = numbers(service.suggestScaleSites("s"));
+    assertEquals(ScaleSiteService.SUGGESTION_LIMIT, result.size());
+    assertEquals("S000", result.getFirst());
+  }
+
+  @Test
+  void suggestScaleSites_clientRestricted_isHeldToTheirOwnClient_likeTheSearch() {
+    authenticateClientRestricted("00001074");
+    when(scaleSiteRepository.searchScaleSites(any(ScaleSiteSearchCriteria.class))).thenReturn(List.of());
+
+    service.suggestScaleSites("6s");
+
+    ArgumentCaptor<ScaleSiteSearchCriteria> captor = ArgumentCaptor.forClass(ScaleSiteSearchCriteria.class);
+    verify(scaleSiteRepository, org.mockito.Mockito.times(2)).searchScaleSites(captor.capture());
+    assertTrue(captor.getAllValues().stream().allMatch(c -> "00001074".equals(c.ownerClientNumber())));
+  }
+
   @Test
   @DisplayName("client-restricted single-client user: overrides the request owner client with the user's own")
   void searchScaleSites_clientRestricted_singleClientOverride() {

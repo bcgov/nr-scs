@@ -9,7 +9,7 @@ import {
   TableRow,
 } from '@carbon/react';
 import type { FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
 
@@ -23,6 +23,7 @@ import API from '@/services/APIs';
 import type { ScaleSiteInspectionSummary } from '@/services/scaleSiteInspections.service';
 
 import { asText } from '../../utils';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -38,7 +39,8 @@ const buildInspectionCreatePath = (scaleSiteIdNmbr: string): string => {
 };
 
 const InspectionsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
   // In the card's header, as nr-cbr's "Add …" buttons.
   const addInspectionAction = (
@@ -152,5 +154,4 @@ const InspectionsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 };
 
 export default InspectionsTab;
-
 

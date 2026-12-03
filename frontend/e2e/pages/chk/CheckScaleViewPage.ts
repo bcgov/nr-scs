@@ -44,7 +44,7 @@ export class CheckScaleViewPage {
     this.heading = page.getByRole('heading', { level: 1, name: /^Check Scale \d+$/ });
     this.checkScaleIdText = page.locator('.view-check-scale__check-scale-id');
     // Page actions beside the title — scoped to that row so "Add Check Scale" can't collide with the
-    // list-tab button and "Delete" can't collide with the confirm modal's "Confirm Delete".
+    // list-tab button and "Delete" can't collide with the confirm dialog's own Delete.
     const actions = page.locator('.page-title-actions');
     this.backButton = actions.getByRole('button', { name: 'Back', exact: true });
     // The record's Edit is the details card's own, in its header (nr-cbr's edit in place).
@@ -61,10 +61,10 @@ export class CheckScaleViewPage {
       has: page.getByRole('columnheader', { name: 'Species Grade' }),
     });
     this.errorMessage = page.getByText('Could not retrieve check scale data.');
-    // Delete confirmation is a Carbon <Modal> (View/CheckScale index.tsx:299-311): same heading as the
-    // legacy window.confirm, with "Confirm Delete" (danger primary) / "Cancel" (secondary). Scoped to the
-    // modal so its buttons never collide with the action-row Delete/Back. `.cds--modal` stays
-    // visibility:hidden until open, so toBeVisible()/toBeHidden() reflect the open state.
+    // Delete confirmation is nr-cbr's confirm dialog ("Delete Check Scale"): the legacy window.confirm's
+    // sentence, then "Cancel" (tertiary) / "Delete" (danger). Scoped to the dialog so its buttons never
+    // collide with the action-row Delete/Back. The dialog is mounted only while open, so
+    // toBeVisible()/toBeHidden() reflect the open state.
     this.deleteModal = page
       .locator('.cds--modal')
       .filter({ hasText: 'Are you sure you want to delete this record?' });
@@ -72,8 +72,8 @@ export class CheckScaleViewPage {
     // The failure surface: a Carbon InlineNotification titled "Delete failed", rendered on the view (NOT
     // in the modal — the handler closes the modal first), carrying the server's message as its subtitle.
     this.deleteFailedBanner = page.getByText('Delete failed', { exact: true });
-    // Not exact: Carbon renders a danger primary's accessible name as "danger Confirm Delete".
-    this.confirmDeleteButton = this.deleteModal.getByRole('button', { name: 'Confirm Delete' });
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    this.confirmDeleteButton = this.deleteModal.getByRole('button', { name: 'Delete' });
     this.cancelDeleteButton = this.deleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

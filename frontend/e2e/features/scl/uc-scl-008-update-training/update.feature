@@ -1,5 +1,5 @@
 # S01 (update the completion date) and S07 (clear the optional date). A row's "Edit" reopens the SAME modal
-# titled "Exams / Upgrades - Edit" (type Select disabled; only the date editable → PUT .../exams/{typeId}).
+# titled "Edit Exam / Upgrade" (type Select disabled; only the date editable → PUT .../exams/{typeId}).
 # Each slice SEEDS its OWN scaler + one training row (type 5, completion 60 days ago), edits it in place, and
 # tears the row down before the scaler (ORA-02292). Values pinned in fixtures/scl/scaler-exam-test-data.ts.
 # @mode:serial — seeds via POST /api/scalers, whose SCALER_LICENCE_NO generation isn't concurrency-safe.

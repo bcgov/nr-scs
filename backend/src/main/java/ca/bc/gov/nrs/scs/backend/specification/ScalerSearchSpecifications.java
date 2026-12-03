@@ -10,6 +10,7 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -59,6 +60,34 @@ public final class ScalerSearchSpecifications {
 
       return cb.and(where.toArray(Predicate[]::new));
     };
+  }
+
+  /**
+   * The scaler picker's type-ahead WHERE clause: a licence # starting with the term, or a last name or
+   * first name starting with it, case-insensitively. The term is literal — {@code %} and {@code _} are
+   * escaped, unlike the search's criteria — and, for a client-restricted caller, only their own
+   * client's scaler matches (the override {@code ScalerSearchService.search} applies).
+   */
+  public static Specification<ScalerSearchEntity> suggesting(String term, String restrictedClientNumber) {
+    return (Root<ScalerSearchEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) -> {
+      String startsWith = escapeLike(term.trim().toUpperCase(Locale.ROOT)) + "%";
+      List<Predicate> where = new ArrayList<>();
+      where.add(cb.or(
+          cb.like(cb.upper(root.get("scalerLicenceNo")), startsWith, LIKE_ESCAPE),
+          cb.like(cb.upper(root.get("clientName")), startsWith, LIKE_ESCAPE),
+          cb.like(cb.upper(root.get("legalFirstName")), startsWith, LIKE_ESCAPE)));
+      if (restrictedClientNumber != null && !restrictedClientNumber.isBlank()) {
+        where.add(cb.equal(root.get("clientNumber"), restrictedClientNumber));
+      }
+      return cb.and(where.toArray(Predicate[]::new));
+    };
+  }
+
+  private static final char LIKE_ESCAPE = '\\';
+
+  /** The term as literal LIKE text: its own wildcards and escape character escaped. */
+  static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   private static void like(

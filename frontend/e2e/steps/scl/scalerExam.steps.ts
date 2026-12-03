@@ -60,10 +60,10 @@ When('I try to add an exam \\/ upgrade without selecting a type', async ({ scale
   await scalerExamsPage.saveRecord();
 });
 
-// S04 — open the create form then leave via Back (no save, no POST).
-When('I open the add exam \\/ upgrade form and click Back', async ({ scalerExamsPage }) => {
+// S04 — open the create form then leave via Cancel (the legacy Back; no save, no POST).
+When('I open the add exam \\/ upgrade form and click Cancel', async ({ scalerExamsPage }) => {
   await scalerExamsPage.openCreate();
-  await scalerExamsPage.back();
+  await scalerExamsPage.cancel();
 });
 
 // S07-DUP — select a type the scaler already has; the POST IS sent and the server rejects it (400).

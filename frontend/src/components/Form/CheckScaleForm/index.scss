@@ -1,34 +1,18 @@
 @use '@carbon/react/scss/spacing' as *;
 
-// The detail check scale's cards (View, Edit and Create step 2).
+// The detail check scale's cards (View, Edit and Create step 2), and Create step 1's fields.
 
-// Check Scale # and Return Type, then the DDN/DDV table, then the fields: each group spaced apart.
-.check-scale-form__header,
-.check-scale-form__ddn {
+// Check Scale # and Return Type, then the fields: the two groups spaced apart.
+.check-scale-form__header {
   margin-block-end: $spacing-07;
 }
 
-// The comparison table holds inputs; keep them level with the row labels.
-.check-scale-form__comparison {
-  .cds--text-input-wrapper {
-    margin: 0;
-  }
+// Starts a new row of the grid: Create step 1's Return Type stands alone on its row.
+.check-scale-form__row-start {
+  grid-column-start: 1;
 }
 
-// The form's buttons at the foot of the last card, right-aligned as nr-cbr's page actions.
-.check-scale-form__actions.form-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: $spacing-03;
-  margin: $spacing-07 0 0;
-}
-
-// Create step 1: the Return Type choice above the DDN/DDV table.
-.check-scale-form__return-type {
-  margin-block-end: $spacing-06;
-}
-
-// Edit in place: Cancel / Save changes under the comparison table.
+// Edit in place: Cancel / Save changes under the original and check scale fields.
 .check-scale-form__edit-actions {
   margin-block-start: $spacing-06;
 }

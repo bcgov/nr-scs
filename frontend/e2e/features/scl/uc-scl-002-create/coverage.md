@@ -17,8 +17,9 @@ live stack 2026-07-30. Concrete values pinned in `fixtures/scl/scaler-test-data.
 
 **Re-grounding — the new create form ≠ the legacy screen:** the Scaling/Waste licence-type checkboxes and
 the Expiry Date field are **edit-mode only** (create hard-codes `licenceTypes:['SCS']`), and there is **no
-Back button** (only Reset + Save). So legacy slices S05 (Waste/Expiry), FLD-006 (licence-type-required) and
-S07 (Back) are UI-unreachable — logged as Coverage-gaps, not tested. Messages asserted are the NEW form's
+Back button**: the page's actions are nr-cbr's Cancel + Save beside the title (Reset was removed). So legacy
+slices S05 (Waste/Expiry) and FLD-006 (licence-type-required) are UI-unreachable, and S07 (Back) is now
+Cancel, which leaves the way the user came — logged as Coverage-gaps, not tested. Messages asserted are the NEW form's
 copy, not the legacy FLD-/ERR- text.
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
@@ -39,7 +40,7 @@ copy, not the legacy FLD-/ERR- text.
 | Licence # read-only, system-assigned (STA-002) | technical.md:64 | no Licence # field on the create form (assigned on save) | — | not-applicable | display-only state |
 | Happy path — create + Appointment (Scaling) (S01) | slices.md S01 | `ScalerService.createScaler` + Appointment insert + read-back | create.feature `@S01 @p0` | covered | — |
 | Happy path — create + Exam instead of Appointment (S06) | slices.md S06 | create + Exam insert + read-back | create.feature `@S06 @p1` | covered | — |
-| Back without saving → welcome (S07) | slices.md S07 | (none — new create form has no Back button, only Reset + Save) | — | not-applicable | UI redesign (defects.md Coverage gap #3) |
+| Back without saving → welcome (S07) | slices.md S07 | Cancel beside the title (no Back button; Reset removed) — not driven | — | not-applicable | UI redesign (defects.md Coverage gap #3) |
 | No `scalerCreate` permission → notAuthorized (S09) | slices.md S09 | route/`@IsScsEditor` guard | — | blocked | mock auth (defects.md Coverage gap #2) |
 | One scaler per client (`SCLR_UK`) — server reject | (not in slices — app-enforced) | `ScalerService.clientHasScaler` L76-79 → 400 "A scaler already exists for this client." | create.feature (dup scenario) `@p1` | covered (+ spec-gap) | defects.md Spec gap #1 |
 | Appointment/Exam sub-field required guards (Province Wide, Appt Effective Date, Appointment, Exam/Upgrade, Completed By) | technical.md:104,106,107 / ScalerForm L202-219 | ScalerForm L202/206/211/218/219 (conditional-required) | — (positive path fills them; guards not asserted) | deferred | defects.md Coverage gap #4 |

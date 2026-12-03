@@ -56,6 +56,14 @@ vi.mock('@/pages/Queries/Client', () => ({
   default: () => <div>Client Search</div>,
 }));
 
+// The owner type-ahead as a plain box reporting what is typed: the page's ClientLocCombo still reads a
+// typed client number (and location) out of it, as it does in the app.
+vi.mock('@/components/core/ClientCombo', () => ({
+  default: ({ id, onTermChange }: { id: string; onTermChange?: (term: string) => void }) => (
+    <input id={id} role="combobox" onChange={(e) => onTermChange?.(e.target.value)} />
+  ),
+}));
+
 describe('ScaleSitesSearchPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
   const mockUseLovOptions = vi.mocked(lovOptionsModule.useLovOptions);
@@ -136,11 +144,9 @@ describe('ScaleSitesSearchPage', () => {
     fireEvent.change(screen.getByLabelText('Scale Site Name'), {
       target: { value: '%MAIN%' },
     });
+    // A client number typed with its location sets both (picking a suggestion would too).
     fireEvent.change(document.getElementById('ownerClientNumber') as HTMLInputElement, {
-      target: { value: '123456' },
-    });
-    fireEvent.change(document.getElementById('ownerClientLocnCode') as HTMLInputElement, {
-      target: { value: '00' },
+      target: { value: '123456-00' },
     });
     fireEvent.click(getMainSearchButton());
 
@@ -171,12 +177,28 @@ describe('ScaleSitesSearchPage', () => {
     renderPage();
 
     expect(screen.getByLabelText('Scale Site #')).toHaveAttribute('maxlength', '8');
-    expect(screen.getByPlaceholderText('Client')).toHaveAttribute('maxlength', '8');
-    expect(screen.getByPlaceholderText('Loc')).toHaveAttribute('maxlength', '2');
+    // The owner is one type-ahead now; only a client number of up to 8 digits (and a 2-digit
+    // location) typed into it counts (see the next test).
+    expect(document.getElementById('ownerClientNumber')).toHaveAttribute('role', 'combobox');
     expect(screen.getByLabelText('Scale Site Name')).toHaveAttribute('maxlength', '40');
 
     // A field of the form (nr-cbr layout), not an accordion panel.
     expect(screen.getByLabelText('Inspection #')).toHaveAttribute('maxlength', '10');
+  });
+
+  it('sends no owner client for text that is not a client number of up to 8 digits', async () => {
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText('Scale Site #'), { target: { value: 'SITE001' } });
+    fireEvent.change(document.getElementById('ownerClientNumber') as HTMLInputElement, {
+      target: { value: '123456789' },
+    });
+    fireEvent.click(getMainSearchButton());
+
+    await waitFor(() => expect(mockSearchScaleSites).toHaveBeenCalled());
+    const [params] = mockSearchScaleSites.mock.calls[0];
+    expect(params.ownerClientNumber).toBeUndefined();
+    expect(params.ownerClientLocnCode).toBeUndefined();
   });
 
   it('caps the modal lookup inputs at the same legacy lengths', () => {

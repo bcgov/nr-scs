@@ -91,7 +91,9 @@ describe('Check Scale — edit in place', () => {
 
     await loaded(container);
     const form = within(screen.getByTestId('check-scale-edit-form'));
-    expect(form.getByText('Net Value').querySelector('.scs__required')?.textContent).toBe('*');
+    for (const label of ['Original Net Value', 'Check Net Value']) {
+      expect(form.getByText(label).querySelector('.scs__required')?.textContent).toBe('*');
+    }
   });
 
   it('renders the tally fields', async () => {

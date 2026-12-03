@@ -23,11 +23,12 @@ describe('Queries — Scale Sites', () => {
     expect(controlById(container, 'orgUnitNo')).toBeInTheDocument();
   });
 
-  it('renders the owner client fields', () => {
+  it('renders the owner client type-ahead', () => {
     const { container } = renderPage();
 
-    expect(controlById(container, 'ownerClientNumber')).toBeInTheDocument();
-    expect(controlById(container, 'ownerClientLocnCode')).toBeInTheDocument();
+    // One combo box for the client and its location (no separate Loc box, no Search dialog).
+    expect(controlById(container, 'ownerClientNumber')).toHaveAttribute('role', 'combobox');
+    expect(container.querySelector('#ownerClientLocnCode')).toBeNull();
   });
 
   it('offers the alternate search by inspection #', () => {

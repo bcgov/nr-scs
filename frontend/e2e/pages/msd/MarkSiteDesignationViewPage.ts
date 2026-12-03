@@ -46,6 +46,8 @@ export class MarkSiteDesignationViewPage {
   readonly msdNumber: Locator;
   readonly editButton: Locator;
   readonly deleteButton: Locator;
+  /** The delete confirm dialog (nr-cbr's: the sentence, then Cancel / Delete), mounted only while open. */
+  readonly deleteDialog: Locator;
   readonly createLetterButton: Locator;
   readonly viewLetterButton: Locator;
   readonly scaleSitesTable: Locator;
@@ -62,6 +64,9 @@ export class MarkSiteDesignationViewPage {
     // Carbon `danger` buttons expose a "danger "-prefixed accessible name, so an exact "Delete" match
     // misses (documented Carbon quirk). Substring match is unambiguous here — only one Delete button.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
+    this.deleteDialog = page
+      .locator('.cds--modal.is-visible')
+      .filter({ hasText: 'Are you sure you want to delete this record?' });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
     this.viewLetterButton = page.getByRole('button', { name: 'View Letter' });
     // Scope each table by a column header unique to it, so cell lookups can't cross-match another table
@@ -91,33 +96,34 @@ export class MarkSiteDesignationViewPage {
     await expect(this.msdNumber).toBeVisible();
   }
 
-  /**
-   * Click Delete and ACCEPT the browser confirm (`window.confirm`). Returns the confirm's message text so
-   * the caller can assert it (legacy CNF-001 "Are you sure you want to delete this record?"). Accepting
-   * triggers the app's `POST …/{id}/workbench/remove` then navigation to /dashboard (a soft workbench-remove
-   * — NOT a hard delete; see uc-msd-004-delete/defects.md Divergence #1). Mirrors CheckScaleViewPage.
-   */
-  async confirmDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.accept();
-    });
+  /** Click the page's Delete, wait for the confirm dialog and return its sentence. */
+  private async openDeleteDialog(): Promise<string> {
     await this.deleteButton.click();
+    await expect(this.deleteDialog).toBeVisible();
+    return (await this.deleteDialog.locator('.scs-dialog__message').innerText()).trim();
+  }
+
+  /**
+   * Click Delete and confirm in the page's dialog (it was a browser `window.confirm`). Returns the dialog's
+   * sentence so the caller can assert it (legacy CNF-001 "Are you sure you want to delete this record?").
+   * Confirming triggers the app's `POST …/{id}/workbench/remove` then navigation to /dashboard (a soft
+   * workbench-remove — NOT a hard delete; see uc-msd-004-delete/defects.md Divergence #1).
+   */
+  async confirmDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    await this.deleteDialog.getByRole('button', { name: 'Delete' }).click();
     return message;
   }
 
   /**
-   * Click Delete and DISMISS (cancel) the confirm — the app then does nothing (no workbench-remove POST,
-   * stays on the view). Returns the confirm's message text for assertion.
+   * Click Delete and Cancel the dialog — the app then does nothing (no workbench-remove POST, stays on the
+   * view). Returns the dialog's sentence for assertion.
    */
-  async cancelDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.dismiss();
-    });
-    await this.deleteButton.click();
+  async cancelDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    await this.deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(this.deleteDialog).toBeHidden();
     return message;
   }
 

@@ -224,7 +224,6 @@ const ExamUpgradesAdminPage: FC = () => {
       <MaintenanceFormModal
         modalMode={crud.modalMode}
         onClose={crud.closeModal}
-        className="scs__modal--lg"
         headings={{
           create: 'Maintain Exams / Upgrades - Create',
           edit: 'Maintain Exams / Upgrades - Edit',

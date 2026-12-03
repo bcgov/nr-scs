@@ -46,18 +46,18 @@ export class AuthorizationClausesPage {
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
     // The page's main modal carries its entity class (`authz-clauses__modal`) while the shared
-    // ConfirmDeleteModal carries `scs__modal--lg` — disjoint classes, so each locator matches exactly one
+    // ConfirmDeleteModal carries `data-testid="confirm-delete-dialog"` — so each locator matches exactly one
     // modal even when both are open at once (view + delete-confirm).
     this.modal = page.locator('.cds--modal.authz-clauses__modal');
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Clause', exact: true });
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

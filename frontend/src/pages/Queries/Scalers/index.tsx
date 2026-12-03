@@ -586,7 +586,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     return (
       <Grid className="scaler-search-page scaler-search-page--modal">
         <Column lg={16} md={8} sm={4}>
-          {!hidePageTitle ? <PageTitle title="Queries - Scalers" noGutter useColumn={false} /> : null}
+          {!hidePageTitle ? <PageTitle title="Queries - Scalers" noGutter useColumn={false} trail={false} /> : null}
           <div className="scaler-search-form scs__form" role="form">
             <h4 className="scs__form__section-title">Choose your search parameters.</h4>
             {errorBanner}

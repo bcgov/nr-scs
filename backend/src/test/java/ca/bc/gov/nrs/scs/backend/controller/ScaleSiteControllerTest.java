@@ -82,6 +82,19 @@ class ScaleSiteControllerTest {
   }
 
   @Test
+  void suggestScaleSites_passesTheTermAndReturnsTheList() throws Exception {
+    when(scaleSiteService.suggestScaleSites("6s"))
+        .thenReturn(List.of(new ScaleSiteSearchResult().scaleSiteIdNmbr("6SL").siteName("BARRETT").district("RCB")));
+
+    mockMvc.perform(get("/scale-sites/suggest").param("term", "6s").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(content().string(Matchers.containsString("\"scaleSiteIdNmbr\":\"6SL\"")))
+        .andExpect(content().string(Matchers.containsString("\"district\":\"RCB\"")));
+
+    org.mockito.Mockito.verify(scaleSiteService).suggestScaleSites("6s");
+  }
+
+  @Test
   void getScaleSiteTombstone_returns200() throws Exception {
     when(scaleSiteService.getScaleSiteTombstone("SITE001"))
         .thenReturn(new ScaleSiteTombstone("SITE001")

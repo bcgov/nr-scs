@@ -84,7 +84,7 @@ Feature: Create Scale Site Authorization — Validation
     Given I am on the Scale Site Authorization create form
     When I fill valid scale site auth basics except "Scale Site #" is "9999"
     And I click Add Conditions
-    And I click Save Record
+    And I click Save
     Then I should see the error "Scale Site # does not exist."
     And I should remain on the scale site authorization create form
 
@@ -97,14 +97,16 @@ Feature: Create Scale Site Authorization — Validation
     Given I am on the Scale Site Authorization create form
     When I fill scale site auth basics with a window exceeding the max authorization length
     And I click Add Conditions
-    And I click Save Record
+    And I click Save
     Then I should see the error "cannot exceed"
     And I should remain on the scale site authorization create form
 
-  @S02 @p2
-  Scenario: Reset clears the create form and collapses the conditions section
+  # Reset and Back are gone from the page; Cancel (beside the step's primary) leaves without saving.
+  @S04 @p2
+  Scenario: Cancel leaves the create form without creating an authorization
     Given I am on the Scale Site Authorization create form
     When I fill valid scale site auth basics
     And I click Add Conditions
-    And I reset the scale site auth create form
-    Then the scale site auth create form is cleared
+    And I cancel the scale site auth create form
+    Then I should have left the scale site authorization create form
+    And no scale site authorization should be created

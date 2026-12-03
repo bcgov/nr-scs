@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,7 +34,7 @@ const loaded = async () =>
   waitFor(() => expect(screen.getByRole('button', { name: 'Edit Check Scale Details' })).toBeInTheDocument());
 // Both are Carbon danger buttons, whose accessible names carry a hidden "danger" prefix.
 const pageDelete = () => screen.getByRole('button', { name: /^danger Delete$/ });
-const confirmDelete = () => screen.getByRole('button', { name: /Confirm Delete$/ });
+const confirmDelete = () => within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ });
 
 describe('View Check Scale — deleting', () => {
   it('deletes on confirmation and goes back', async () => {

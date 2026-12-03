@@ -8,7 +8,7 @@ Sources reconciled: `gherkin/UC-SCL-004-S01..S09.feature` + `UC-SCL-004-slices.m
 `ScalerAppointmentController.createScalerAppointment`; `ScalerAppointmentService`).
 
 **Re-grounding — appointments are a tab, not a page.** The legacy `.scalerAppointmentCreate` (P019) page is
-replaced by the **View Scaler → Appointments tab → "Scaler Appointment - Create" modal**
+replaced by the **View Scaler → Appointments tab → "Add Appointment" modal**
 (`AppointmentsTab` → `ScalerAppointmentForm`), saved with **POST /api/scalers/{no}/appointments**. Messages
 asserted are the NEW form's copy. The parent scaler carries an intrinsic appointment (A/C) from create; the
 slices add a distinct **'Acting - Interior' (A/I)** appointment so the read-back finds the added one by

@@ -11,19 +11,15 @@ import * as lovOptionsModule from '../../../hooks/useLovOptions';
 
 import ScalerCreatePage from './index';
 
-type ClientLocSearchMockProps = {
-  labelText?: ReactNode;
-  client: string;
-  loc: string;
-  onClientChange: (value: string) => void;
-  onLocChange: (value: string) => void;
-  clientId?: string;
-  locId?: string;
-  clientInvalid?: boolean;
-  clientInvalidText?: string;
-  locInvalid?: boolean;
-  locInvalidText?: string;
-  rowInvalidText?: string;
+type ClientLocComboMockProps = {
+  id: string;
+  titleText?: ReactNode;
+  clientNumber: string;
+  clientLocnCode: string;
+  onChange: (clientNumber: string, clientLocnCode: string) => void;
+  fixedLocnCode?: string;
+  invalid?: boolean;
+  invalidText?: string;
 };
 
 type DateInputMockProps = {
@@ -89,40 +85,31 @@ vi.mock('@/pages/Queries/Client', () => ({
   default: () => <div>Client Search</div>,
 }));
 
-vi.mock('@/components/core/ClientLocSearch', () => ({
+// The client type-ahead, as a plain box; a fixed location is what every change reports.
+vi.mock('@/components/core/ClientLocCombo', () => ({
   default: ({
-    labelText,
-    client,
-    loc,
-    onClientChange,
-    onLocChange,
-    clientId = 'client',
-    locId = 'loc',
-    clientInvalid,
-    clientInvalidText,
-    locInvalid,
-    locInvalidText,
-    rowInvalidText,
-  }: ClientLocSearchMockProps) => (
+    id,
+    titleText,
+    clientNumber,
+    clientLocnCode,
+    onChange,
+    fixedLocnCode,
+    invalid,
+    invalidText,
+  }: ClientLocComboMockProps) => (
     <div>
-      <div>{labelText}</div>
+      <div>{titleText}</div>
       <input
-        id={clientId}
+        id={id}
         aria-label="Scaler Client"
-        value={client}
-        onChange={(e) => onClientChange(e.target.value)}
-        aria-invalid={rowInvalidText || clientInvalid ? 'true' : 'false'}
+        value={clientNumber}
+        onChange={(e) => onChange(e.target.value, fixedLocnCode ?? clientLocnCode)}
+        aria-invalid={invalid ? 'true' : 'false'}
       />
-      {clientInvalidText ? <div>{clientInvalidText}</div> : null}
-      <input
-        id={locId}
-        aria-label="Scaler Location"
-        value={loc}
-        onChange={(e) => onLocChange(e.target.value)}
-        aria-invalid={rowInvalidText || locInvalid ? 'true' : 'false'}
-      />
-      {locInvalidText ? <div>{locInvalidText}</div> : null}
-      {rowInvalidText ? <div>{rowInvalidText}</div> : null}
+      <output aria-label="Scaler Location" data-fixed={fixedLocnCode}>
+        {clientLocnCode}
+      </output>
+      {invalidText ? <div>{invalidText}</div> : null}
     </div>
   ),
 }));
@@ -238,12 +225,14 @@ describe('ScalerCreatePage', () => {
   it('keeps location fixed at 00', () => {
     renderPage();
 
-    const locationInput = screen.getByLabelText('Scaler Location') as HTMLInputElement;
-    expect(locationInput.value).toBe('00');
+    const location = screen.getByLabelText('Scaler Location');
+    expect(location).toHaveTextContent('00');
+    // Only location-00 clients are suggested, and the location stays 00 whatever is picked or typed.
+    expect(location).toHaveAttribute('data-fixed', '00');
 
-    fireEvent.change(locationInput, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Scaler Client'), { target: { value: '12345678' } });
 
-    expect(locationInput.value).toBe('00');
+    expect(screen.getByLabelText('Scaler Location')).toHaveTextContent('00');
   });
 
   it('highlights the missing appointment field and saves once the appointment path is complete', async () => {
@@ -253,7 +242,7 @@ describe('ScalerCreatePage', () => {
     fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaler).not.toHaveBeenCalled();
     expect(screen.getAllByText('Province Wide is required.').length).toBeGreaterThan(0);
@@ -266,7 +255,7 @@ describe('ScalerCreatePage', () => {
       expect(screen.queryByText('Please fix the errors below.')).toBeNull();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => {
       expect(mockCreateScaler).toHaveBeenCalledWith(
@@ -312,7 +301,7 @@ describe('ScalerCreatePage', () => {
     fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
     fireEvent.change(document.getElementById('province-wide') as HTMLSelectElement, { target: { value: 'Yes' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(mockCreateScaler).toHaveBeenCalledTimes(1));
     // Field-scoped message on the client input; the banner keeps its standard behavior

@@ -134,7 +134,7 @@ describe('ExamUpgradesTab', () => {
     const addButton = await screen.findByRole('button', { name: 'Add Exam / Upgrade' });
     await userEvent.click(addButton);
 
-    expect(await screen.findByText('Exams / Upgrades - Create')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Add Exam / Upgrade' })).toBeInTheDocument();
   });
 
   it('creates an exam with the derived class code omitted from the payload', async () => {
@@ -145,7 +145,7 @@ describe('ExamUpgradesTab', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add Exam / Upgrade' }));
     await userEvent.selectOptions(trainingTypeSelect(container), 'SCEX');
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
       expect(mockCreateScalerExam).toHaveBeenCalledWith(
@@ -162,7 +162,7 @@ describe('ExamUpgradesTab', () => {
     renderTab();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add Exam / Upgrade' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByText('Exam / Upgrade is required.')).toBeInTheDocument();
     expect(mockCreateScalerExam).not.toHaveBeenCalled();
@@ -184,10 +184,10 @@ describe('ExamUpgradesTab', () => {
     const table = within(await screen.findByRole('table'));
     await userEvent.click(table.getByRole('button', { name: 'Edit' }));
 
-    expect(await screen.findByText('Exams / Upgrades - Edit')).toBeInTheDocument();
+    expect(await screen.findByText('Edit Exam / Upgrade')).toBeInTheDocument();
     expect(trainingTypeSelect(container).disabled).toBe(true);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
       expect(mockUpdateScalerExam).toHaveBeenCalledWith(
@@ -216,7 +216,7 @@ describe('ExamUpgradesTab', () => {
     await userEvent.click(table.getByRole('button', { name: /Delete/ }));
 
     await userEvent.click(
-      await screen.findByRole('button', { name: /Confirm Delete/ }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete/ }),
     );
 
     await waitFor(() =>

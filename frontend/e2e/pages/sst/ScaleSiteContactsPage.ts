@@ -11,7 +11,8 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * "scale-site-contact-edit-form"`) from its header's "Edit Site Contact" — a list row's Edit opens the
  * detail with that card already in edit — and Cancel / Save changes return to the detail. The add form
  * (card `data-testid="scale-site-contact-form"`) has the same Cancel / Save changes. Writes:
- *   POST   /scale-sites/{id}/contacts           (create — clientContactId set manually or via Search)
+ *   POST   /scale-sites/{id}/contacts           (create — clientContactId typed in full, or picked from the
+ *                                                 #contact-client-contact-id type-ahead of the owner's contacts)
  *   PUT    /scale-sites/{id}/contacts/{cc}       (update — clientContactId read-only)
  *   DELETE /scale-sites/{id}/contacts/{cc}       (delete — confirm modal)
  * Client-side `validateContactForm` blocks create/update writes (inline errors, no request). Form field
@@ -61,8 +62,13 @@ export class ScaleSiteContactsPage {
     this.cancelButton = this.contactForm.getByRole('button', { name: 'Cancel', exact: true });
     this.backButton = page.getByRole('button', { name: 'Back' });
     this.editSiteContactButton = page.getByRole('button', { name: 'Edit Site Contact', exact: true });
-    this.deleteConfirmModal = page.getByRole('dialog', { name: 'Are you sure you want to remove this contact?' });
-    this.confirmDeleteButton = page.getByRole('button', { name: 'Confirm Delete' });
+    // The delete confirm: a "Delete Contact" dialog with the standard sentence, then Cancel / Delete. Mounted
+    // only while open. The Delete is matched non-exact (Carbon names a danger button "danger Delete") and
+    // scoped to the dialog so it never meets the row's own Delete.
+    this.deleteConfirmModal = page
+      .locator('.cds--modal.is-visible')
+      .filter({ hasText: 'Are you sure you want to delete this record?' });
+    this.confirmDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Delete' });
   }
 
   /** Log in, navigate to the site view, open the Contacts tab, and wait for the list to render. */
@@ -87,7 +93,12 @@ export class ScaleSiteContactsPage {
 
   /** Fill only the provided create/edit-form fields. */
   async fillContactForm(values: ContactFormInput): Promise<void> {
-    if (values.clientContactId !== undefined) await this.clientContactId.fill(values.clientContactId);
+    if (values.clientContactId !== undefined) {
+      // A type-ahead on create: typing opens the owner's contact suggestions under the field. Leave it, so
+      // the list closes rather than lying over the next fields; the typed ID stays the value.
+      await this.clientContactId.fill(values.clientContactId);
+      await this.clientContactId.blur();
+    }
     if (values.siteAccess !== undefined) await this.siteAccess.selectOption(values.siteAccess);
     if (values.effectiveDate !== undefined) await setDateField(this.page, '#contact-effective-date', values.effectiveDate);
     if (values.expiryDate !== undefined) await setDateField(this.page, '#contact-expiry-date', values.expiryDate);

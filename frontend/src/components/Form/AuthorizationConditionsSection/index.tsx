@@ -1,14 +1,14 @@
 import { Rule } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
-import { type FC, useEffect, useMemo, useRef, useState } from 'react';
+import { Column, Grid, InlineNotification, Select, SelectItem } from '@carbon/react';
+import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/core/Button';
+import ConditionCombo from '@/components/core/ConditionCombo';
 import PermissionLink from '@/components/core/PermissionLink';
 import RecordCard from '@/components/core/RecordCard';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
-import ConditionSearchModal from '@/components/Modal/ConditionSearchModal';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -44,8 +44,8 @@ type Props = {
   loadDefaults?: boolean;
   conditionLinkPath?: string;
   /**
-   * Opt-in: render the section as a record card (nr-cbr's layout) — titled "Conditions", the add-by-number
-   * and template controls above the table — instead of the older heading + table + controls. Off by
+   * Opt-in: render the section as a record card (nr-cbr's layout) — titled "Conditions", the condition
+   * type-ahead and template controls above the table — instead of the older heading + table + controls. Off by
    * default so hosts not yet converted (Mark Site Designation) keep their layout.
    */
   asCard?: boolean;
@@ -75,9 +75,14 @@ const AuthorizationConditionsSection: FC<Props> = ({
   const conditionsLoadingStart = useRef<number | null>(null);
   const conditionsLoadingTimer = useRef<number | null>(null);
   const [conditionIdInput, setConditionIdInput] = useState('');
-  const [conditionModalOpen, setConditionModalOpen] = useState(false);
-  const [conditionSearchResults, setConditionSearchResults] = useState<ScaleAuthCondition[] | null>(null);
-  const [conditionSearchLoading, setConditionSearchLoading] = useState(false);
+  // The class's active conditions, for the type-ahead's suggestions: loaded once, on the first
+  // keystroke (the same lookup the old "Find a condition" dialog ran when it opened), then filtered
+  // client-side. A failed load leaves no suggestions; add-by-number still works.
+  const [conditionOptions, setConditionOptions] = useState<ScaleAuthCondition[] | null>(null);
+  const [conditionOptionsLoading, setConditionOptionsLoading] = useState(false);
+  const conditionOptionsRequested = useRef(false);
+  // Bumped after each successful add, to remount the type-ahead empty (it owns its typed text).
+  const [conditionComboKey, setConditionComboKey] = useState(0);
   const [templates, setTemplates] = useState<StaticLov[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [applyingTemplate, setApplyingTemplate] = useState(false);
@@ -218,6 +223,7 @@ const AuthorizationConditionsSection: FC<Props> = ({
       // Only cleared on a successful add, so a rejected value stays visible to be corrected — same as
       // the not-found branch above.
       setConditionIdInput('');
+      setConditionComboKey((key) => key + 1);
     } catch (error: unknown) {
       const apiError = error as ApiErrorLike | null | undefined;
       const backendMessage =
@@ -248,37 +254,58 @@ const AuthorizationConditionsSection: FC<Props> = ({
     }
   };
 
-  const openConditionSearch = async () => {
-    setConditionModalOpen(true);
+  useEffect(() => {
+    // A different class has a different list.
+    conditionOptionsRequested.current = false;
+    setConditionOptions(null);
+  }, [conditionClassCode]);
+
+  const loadConditionOptions = useCallback(async () => {
+    if (conditionOptionsRequested.current) {
+      return;
+    }
+    conditionOptionsRequested.current = true;
+    setConditionOptionsLoading(true);
     try {
-      setConditionSearchLoading(true);
       const token = await userToken();
       const results = await searchConditions({ scaleConditionClassCode: conditionClassCode }, token);
-      setConditionSearchResults(results ?? []);
+      setConditionOptions(results ?? []);
     } catch {
-      setConditionSearchResults([]);
+      setConditionOptions([]);
     } finally {
-      setConditionSearchLoading(false);
+      setConditionOptionsLoading(false);
     }
-  };
+  }, [conditionClassCode, searchConditions, userToken]);
+
+  const addedConditionIds = useMemo(
+    () => (conditions ?? []).map((item) => item.scaleAuthConditionId),
+    [conditions],
+  );
 
   const handleConditionSelect = (cond: ScaleAuthCondition) => {
     if (!cond?.scaleAuthConditionId) {
       return;
     }
-    // Same rejection rule as the numeric add-by-id above: picking an already-added condition out of the
-    // search modal used to no-op silently. The modal still closes either way, so the inline message is
-    // visible on the section behind it rather than trapped under an open overlay.
-    if (conditions.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId)) {
+    // Same rejection rule as the numeric add-by-id above. The type-ahead leaves added conditions out of
+    // its suggestions, so this only catches a list that changed under an open suggestion list.
+    if (conditionsRef.current.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId)) {
       setConditionsError(duplicateConditionMessage(cond.scaleAuthConditionId));
-      setConditionModalOpen(false);
       return;
     }
+    setConditionsError(null);
     setConditions((prev) =>
       prev.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId) ? prev : [...prev, cond],
     );
-    setConditionModalOpen(false);
+    setConditionIdInput('');
+    setConditionComboKey((key) => key + 1);
   };
+
+  // After an add the type-ahead remounts empty; keep the focus in it, ready for the next condition.
+  useEffect(() => {
+    if (conditionComboKey > 0) {
+      document.getElementById('condition-id')?.focus();
+    }
+  }, [conditionComboKey]);
 
   const onRemoveCondition = (scaleAuthConditionId?: number | null) => {
     if (!scaleAuthConditionId) {
@@ -437,23 +464,28 @@ const AuthorizationConditionsSection: FC<Props> = ({
 
   const conditionInputRow = (
     <div className="authorization-conditions__input-row">
-      <TextInput
+      {/* Type part of a condition # or title and pick a suggestion to add it; or type a whole
+          condition # and Add, as before. */}
+      <ConditionCombo
+        key={conditionComboKey}
         id="condition-id"
-        value={conditionIdInput}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-          setConditionIdInput(e.target.value);
+        titleText="Condition #"
+        options={conditionOptions}
+        loading={conditionOptionsLoading}
+        excludeIds={addedConditionIds}
+        onPick={handleConditionSelect}
+        onTermChange={(term) => {
+          setConditionIdInput(term);
           setConditionsError(null);
+          if (term.trim()) {
+            void loadConditionOptions();
+          }
         }}
-        labelText="Condition #"
-        maxLength={10}
         disabled={disabled}
       />
       <div style={{ display: 'flex', gap: '8px' }}>
         <Button kind="secondary" className="scs__input-search-button" buttonLabel="Add" onClick={onAddConditionById} disabled={disabled || addingCondition || !conditionIdInput.trim()}>
           Add
-        </Button>
-        <Button kind="secondary" className="scs__input-search-button" buttonLabel="Search" onClick={openConditionSearch} disabled={disabled}>
-          Search
         </Button>
       </div>
     </div>
@@ -488,16 +520,6 @@ const AuthorizationConditionsSection: FC<Props> = ({
     </div>
   );
 
-  const conditionSearchModal = (
-    <ConditionSearchModal
-      open={conditionModalOpen}
-      onRequestClose={() => setConditionModalOpen(false)}
-      loading={conditionSearchLoading}
-      results={conditionSearchResults}
-      onSelect={handleConditionSelect}
-    />
-  );
-
   if (asCard) {
     // nr-cbr's card: the controls above the table, as a field next to its button; the table scrolls
     // inside the card.
@@ -511,7 +533,6 @@ const AuthorizationConditionsSection: FC<Props> = ({
           </div>
         ) : null}
         <div className="record-card__table-scroll">{tableNode}</div>
-        {showControls ? conditionSearchModal : null}
       </RecordCard>
     );
   }
@@ -537,8 +558,6 @@ const AuthorizationConditionsSection: FC<Props> = ({
               {templateControls}
             </Column>
           </Grid>
-
-          {conditionSearchModal}
         </>
       ) : null}
     </>

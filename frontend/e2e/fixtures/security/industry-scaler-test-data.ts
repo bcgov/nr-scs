@@ -176,7 +176,7 @@ export const hiddenNavLinks = [
  */
 export const readableScalerTabs = [
   'Summary',
-  'Address',
+  // Address is no longer a tab of its own: its Contact Info and Address cards are on Summary (2026-12-03).
   'Authorizations',
   'Check Scales',
   'Summary Check Scales',

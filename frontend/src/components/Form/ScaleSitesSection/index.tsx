@@ -1,12 +1,14 @@
-import { Add, Location, Search } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, TextInput } from '@carbon/react';
+import { Add, Location } from '@carbon/icons-react';
+import { Column, Grid, InlineNotification } from '@carbon/react';
 import type { FC, ReactNode } from 'react';
 
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import Button from '@/components/core/Button';
 import RecordCard from '@/components/core/RecordCard';
+import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
+import { type ScaleSiteSearchResult } from '@/services/scaleSites.service';
 
 import './index.scss';
 
@@ -20,12 +22,15 @@ type ScaleSitesSectionProps = {
   scaleSiteInput: string;
   onScaleSiteInputChange: (value: string) => void;
   scaleSites: SelectedScaleSite[];
+  /** Adds the site # typed in full (the host looks it up first). */
   onAddScaleSite: () => void;
-  onOpenSearch: () => void;
+  /** A site picked from the Site # type-ahead's suggestions: the host adds it to the list. */
+  onPickScaleSite: (site: ScaleSiteSearchResult) => void;
   onRemoveScaleSite: (scaleSiteIdNmbr: string) => void;
   isAddingScaleSite?: boolean;
   addDisabled?: boolean;
-  searchDisabled?: boolean;
+  /** Disables the Site # type-ahead. */
+  pickDisabled?: boolean;
   labelText: ReactNode;
   invalid?: boolean;
   invalidText?: string;
@@ -44,11 +49,11 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
   onScaleSiteInputChange,
   scaleSites,
   onAddScaleSite,
-  onOpenSearch,
+  onPickScaleSite,
   onRemoveScaleSite,
   isAddingScaleSite = false,
   addDisabled = false,
-  searchDisabled = false,
+  pickDisabled = false,
   labelText,
   invalid = false,
   invalidText,
@@ -80,23 +85,24 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
     />
   ) : null;
 
+  // The Site # type-ahead: a pick goes straight into the list (as the search dialog's pick did) and
+  // the field empties for the next; a site # typed in full is added with Add.
   const inputRow = (
     <div className="scale-sites-section__input-row">
-      <TextInput
+      <ScaleSiteCombo
         id="scale-site-number"
+        titleText={labelText}
         value={scaleSiteInput}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onScaleSiteInputChange(e.target.value)}
-        labelText={labelText}
-        maxLength={10}
+        onChange={onScaleSiteInputChange}
+        onPick={onPickScaleSite}
+        clearOnSelect
+        disabled={pickDisabled}
         invalid={invalid}
         invalidText={invalidText}
       />
       <div className="scale-sites-section__button-group">
         <Button kind="secondary" className="scs__input-search-button" onClick={onAddScaleSite} disabled={addDisabled} renderIcon={Add}>
           {isAddingScaleSite ? 'Adding...' : 'Add'}
-        </Button>
-        <Button kind="secondary" className="scs__input-search-button" onClick={onOpenSearch} disabled={searchDisabled} renderIcon={Search}>
-          Search
         </Button>
       </div>
     </div>

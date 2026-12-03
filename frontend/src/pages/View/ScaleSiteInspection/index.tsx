@@ -1,5 +1,5 @@
 import { Edit } from "@carbon/icons-react";
-import { Column, Grid, InlineNotification, Modal, SkeletonText } from "@carbon/react";
+import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -7,6 +7,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
 import ScaleSiteInspectionQuestions from "@/components/Form/ScaleSiteInspectionQuestions";
 import Button from "@/components/core/Button";
+import Dialog, { DialogActions } from "@/components/core/Dialog";
 import PageTitle from "@/components/core/PageTitle";
 import PermissionGate from "@/components/PermissionGate";
 import { PERMISSIONS } from "@/context/auth/permissions";
@@ -18,6 +19,7 @@ import { extractApiError } from "@/utils/extractApiError";
 import ScaleSiteInspectionEditForm from "./ScaleSiteInspectionEditForm";
 
 import "./index.scss";
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 type DisplayFieldValue = string | number | null;
 
@@ -43,6 +45,8 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
     inspectionId: string;
   }>();
   const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const trailNavigate = useTrailNavigate();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -182,7 +186,7 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
         <div className="page-title-actions">
           <Button
             kind="secondary"
-            onClick={() => navigate(returnToScaleSitePath)}
+            onClick={() => trailNavigate(returnToScaleSitePath)}
           >
             Back
           </Button>
@@ -276,17 +280,31 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
           )}
         </div>
       </Column>
-      <Modal
-        open={deleteConfirmOpen}
-        onRequestClose={() => setDeleteConfirmOpen(false)}
-        onSecondarySubmit={() => setDeleteConfirmOpen(false)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteConfirmOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteConfirmOpen(false)}
+          heading="Delete Inspection"
+          variant="confirm"
+          data-testid="scale-site-inspection-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteConfirmOpen(false)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Grid>
   );
 };

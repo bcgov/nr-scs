@@ -77,7 +77,7 @@ describe('SignatureBlocksAdminPage', () => {
     await screen.findByRole('button', { name: '5' });
     fireEvent.click(screen.getByRole('button', { name: /Add Signatory/ }));
     await screen.findByText('Signature Block - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('First Name is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -95,9 +95,9 @@ describe('SignatureBlocksAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '5' }));
     await screen.findByText('Signature Block Details');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(5, 'token'));
   });
 
@@ -125,6 +125,6 @@ describe('SignatureBlocksAdminPage', () => {
 
     // Edit survives (the U); Delete does not — no §J row grants this column a D.
     expect(screen.getByRole('button', { name: /Edit Signatory/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
   });
 });

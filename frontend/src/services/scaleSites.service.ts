@@ -131,6 +131,19 @@ export class ScaleSitesService {
     return response.data;
   }
 
+  /**
+   * Calls GET /api/scale-sites/suggest — the Scale Site # type-ahead: a site # or site name starting
+   * with the term (a name containing it, from 3 characters), at most 50, by site #. A client-restricted
+   * caller only gets their own client's sites.
+   */
+  async suggestScaleSites(term: string, token?: string): Promise<ScaleSiteSearchResult[]> {
+    const response = await axios.get<ScaleSiteSearchResult[]>(`${BackendApiConfig.BASE}/scale-sites/suggest`, {
+      params: { term },
+      headers: jsonHeaders(token),
+    });
+    return response.data;
+  }
+
   async getScaleSiteTombstone(scaleSiteIdNmbr: string, token?: string): Promise<ScaleSiteTombstone> {
     const response = await axios.get<ScaleSiteTombstone>(
       `${BackendApiConfig.BASE}/scale-sites/${encodeURIComponent(scaleSiteIdNmbr)}/tombstone`,

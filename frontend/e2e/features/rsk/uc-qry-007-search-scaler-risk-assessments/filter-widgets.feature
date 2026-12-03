@@ -3,13 +3,13 @@
 # plain filters can't exercise:
 #   • Reg / Dist  → DistrictSelect (#orgUnitNo): the chosen LOV code is coerced with Number() and sent as
 #     `orgUnitNo` (index.tsx:293);
-#   • Scaler (Client / Loc) → ClientLocSearch (#clientNumber): the typed client number is sent as
+#   • Scaler (Client / Loc) → client type-ahead (#clientNumber): the typed client number is sent as
 #     `clientNumber` (index.tsx:294) — the "/ Loc" box is a dead input (defects.md Bug #1), so only the
 #     Client # half is driven here.
 # These were previously logged "covered (symmetry)" / deferred (coverage.md gap #7) on the argument that the
 # param path is shared with the covered arms — true for the params object, but NOT proof the widget commits
 # its selection. Each scenario here drives the real widget and asserts the resulting rows, closing that gap.
-# The picker-MODAL writeback path (open modal → pick a client) stays deferred (gap #7). Values pinned in
+# The pick-a-suggestion path (type, then pick a client from the type-ahead) stays deferred (gap #7). Values pinned in
 # fixtures/rsk/scaler-risk-assessment-test-data.ts (districtFilter / clientFilter), drift-guarded in preflight.
 @rsk @UC-QRY-007
 Feature: Search Scaler Risk Assessments — filter widgets
@@ -24,10 +24,10 @@ Feature: Search Scaler Risk Assessments — filter widgets
     Then the scaler risk assessment results should list assessment "723"
     And the scaler risk assessment results should show 9 records
 
-  # ClientLocSearch (Client # box): typing 00047212 (zero-padded) sends clientNumber=00047212, resolving the
+  # Client type-ahead: typing 00047212 (zero-padded) sends clientNumber=00047212, resolving the
   # 5-row set for that scaler (the same scaler as licence 9710), which includes the anchor 723.
   @S01 @p2
-  Scenario: Filtering by Scaler Client # through the ClientLocSearch widget
+  Scenario: Filtering by Scaler Client # through the client type-ahead
     Given I am on the Scaler Risk Assessment Search page
     When I filter scaler risk assessments by Scaler Client # "00047212"
     Then the scaler risk assessment results should list assessment "723"

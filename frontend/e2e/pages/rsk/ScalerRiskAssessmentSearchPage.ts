@@ -8,10 +8,10 @@ import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
  * new app renders the filter form and the results table together on ONE page — there is no legacy
  * two-screen search → results → Back flow.
  *
- * SCOPING NOTE: the "Scaler (Client / Loc)" filter embeds a `ClientLocSearch`, which renders its OWN
- * "Search" button (class `scs__input-search-button`) and a client-picker modal that portals a second
- * `#clientNumber` to document.body. So a bare `getByRole('button', {name:'Search'})` / `#clientNumber` is
- * ambiguous. The main Search/Clear buttons are therefore scoped to the page's own action row
+ * SCOPING NOTE: the "Scaler (Client / Loc)" filter is a client type-ahead (one combo box, `#clientNumber`;
+ * only location-00 clients). It used to be a Client / Loc pair with its own "Search" button and a
+ * client-picker modal that portaled a second `#clientNumber` to document.body; the scoping that kept those
+ * apart is kept. The main Search/Clear buttons are therefore scoped to the page's own action row
  * (`.criteria-actions` in the page's form), and results locators to the results column (`.scaler-risk-assessment-results`).
  *
  * Read-only entry point — searches never mutate, so pinned real records are shared safely in parallel.
@@ -23,8 +23,8 @@ export class ScalerRiskAssessmentSearchPage {
   readonly assessmentIdInput: Locator;
   readonly searchButton: Locator;
   readonly resetButton: Locator;
-  // The page's own filter form — scopes the widget locators so the ClientLocSearch picker modal's portaled
-  // duplicates (a second `#clientNumber`, `#primary-sort`, …) can never match.
+  // The page's own filter form — scopes the widget locators so a portaled duplicate (a second
+  // `#clientNumber`, `#primary-sort`, …, as the old client-picker modal rendered) can never match.
   readonly form: Locator;
   readonly results: Locator;
   readonly resultsTotal: Locator;
@@ -128,9 +128,9 @@ export class ScalerRiskAssessmentSearchPage {
     await this.form.locator('#orgUnitNo').selectOption({ label });
   }
 
-  /** Scaler (Client / Loc) filter via the `ClientLocSearch` widget's Client # box (`#clientNumber`). Scoped
-   *  to the form so the picker modal's portaled duplicate can never match. Only `clientNumber` reaches the
-   *  search (the "/ Loc" box is a dead input — defects.md Bug #1), so this drives the Client # half alone. */
+  /** Scaler (Client / Loc) filter via the client type-ahead (`#clientNumber`, a combo box), scoped to the
+   *  form. A client number typed in full counts without picking a suggestion. Only `clientNumber` reaches
+   *  the search (the location, fixed at 00, is not sent — defects.md Bug #1). */
   async fillClientNumber(value: string): Promise<void> {
     await this.form.locator('#clientNumber').fill(value);
   }
@@ -150,7 +150,7 @@ export class ScalerRiskAssessmentSearchPage {
   }
 
   /** Advance to the next page of results via the Carbon Pagination "Next page" control (scoped to the
-   *  results column so it never collides with the ClientLocSearch widget's own controls). */
+   *  results column so it never collides with the filter form's own controls). */
   async gotoNextPage(): Promise<void> {
     await this.results.getByRole('button', { name: 'Next page' }).click();
   }
@@ -158,11 +158,11 @@ export class ScalerRiskAssessmentSearchPage {
   /** Choose the Primary and Secondary sort options (by visible label) before searching. The SortOptions
    *  form renders `#primary-sort` / `#secondary-sort` Selects whose option labels are the SORT_OPTIONS
    *  labels (Assessment ID, Level, …); selecting them updates the same formData `doSearch` reads.
-   *  SCOPED to the main form: the embedded ClientLocSearch picker modal (portaled to <body>) also renders
-   *  its own `#primary-sort`/`#secondary-sort`, so a bare `#primary-sort` is ambiguous (2 matches). */
+   *  SCOPED to the main form: a portaled dialog (as the old client-picker modal was) would render its own
+   *  `#primary-sort`/`#secondary-sort`, making a bare `#primary-sort` ambiguous. */
   async setSort(primaryLabel: string, secondaryLabel: string): Promise<void> {
-    // Reuse the single `this.form` scope (defined in the constructor) — the ClientLocSearch picker modal
-    // portals its own `#primary-sort`/`#secondary-sort` to <body>, so a bare id is ambiguous. Sharing the
+    // Reuse the single `this.form` scope (defined in the constructor) — a portaled dialog (as the old
+    // client-picker modal was) would render its own `#primary-sort`/`#secondary-sort` to <body>. Sharing the
     // one locator keeps a form-class rename from silently leaving only this helper broken.
     await this.form.locator('#primary-sort').selectOption({ label: primaryLabel });
     await this.form.locator('#secondary-sort').selectOption({ label: secondaryLabel });

@@ -8,7 +8,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Single route: list + Carbon Modal (create/edit/view; `ConditionsAdminPage` + `ConditionsModal`) + the
  * shared ConfirmDeleteModal. Record key is COMPOSITE (scaleConditionClassCode + server-generated
  * scaleAuthConditionId). The main modal carries its entity class `conditions__modal`; the ConfirmDeleteModal
- * carries `scs__modal--lg` — disjoint classes, so each locator matches exactly one modal.
+ * carries `data-testid="confirm-delete-dialog"` — so each locator matches exactly one modal.
  *
  * The Conditions list is large (~159 rows). To reach a specific row deterministically under
  * `fullyParallel`, `narrowToClass()` applies the class filter (server-side reload to that class only) AND
@@ -52,15 +52,15 @@ export class ConditionsPage {
     this.filterSelect = page.locator('#condition-filter');
 
     this.modal = page.locator('.cds--modal.conditions__modal');
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Condition', exact: true });
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

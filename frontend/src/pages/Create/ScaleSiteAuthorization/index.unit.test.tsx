@@ -39,7 +39,7 @@ describe('Create Scale Site Authorization', () => {
     renderPage();
 
     expect(screen.getByRole('button', { name: /Add Conditions/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
   });
 
   it('reports every required field on an empty form', async () => {
@@ -109,7 +109,7 @@ describe('Create Scale Site Authorization', () => {
     await addConditions();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
   });
 
@@ -125,17 +125,18 @@ describe('Create Scale Site Authorization', () => {
     await addConditions();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
     );
   });
 
-  it('clears the form on reset', async () => {
-    const { container } = renderPage();
+  it('cancels back through history without saving, with no Back or Reset', async () => {
+    renderPage();
 
-    fireEvent.change(controlById(container, 'scale-site-number'), { target: { value: 'SS-1' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    expect(screen.queryByRole('button', { name: /^(Back|Reset)$/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
-    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue(''));
+    expect(navigate).toHaveBeenCalledWith(-1);
+    expect(apiMock.scaleSiteAuthorizations.createScaleSiteAuthorization).not.toHaveBeenCalled();
   });
 });
 
@@ -146,7 +147,7 @@ describe('Create Scale Site Authorization — through to save', () => {
     fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '2026-12-31' } });
     fireEvent.change(controlById(container, 'expected-annual-scale-volume'), { target: { value: '100' } });
     await addConditions();
-    await waitFor(() => expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument());
   };
 
   it('creates the authorization and opens the new record', async () => {
@@ -154,7 +155,7 @@ describe('Create Scale Site Authorization — through to save', () => {
     const { container } = renderPage();
 
     await fillAndOpen(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() => expect(apiMock.scaleSiteAuthorizations.createScaleSiteAuthorization).toHaveBeenCalled());
     const [payload] = apiMock.scaleSiteAuthorizations.createScaleSiteAuthorization.mock.calls[0];
@@ -168,7 +169,7 @@ describe('Create Scale Site Authorization — through to save', () => {
     const { container } = renderPage();
 
     await fillAndOpen(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     await waitFor(() => expect(apiMock.scaleSiteAuthorizations.createScaleSiteAuthorization).toHaveBeenCalled());
     expect(navigate).not.toHaveBeenCalled();
@@ -179,7 +180,7 @@ describe('Create Scale Site Authorization — through to save', () => {
     const { container } = renderPage();
 
     await fillAndOpen(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
     expect((await screen.findAllByText(/Create refused\./i)).length).toBeGreaterThan(0);
     expect(controlById(container, 'expected-annual-scale-volume')).toHaveValue('100');

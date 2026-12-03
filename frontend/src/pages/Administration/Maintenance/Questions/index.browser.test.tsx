@@ -110,7 +110,7 @@ describe('QuestionsAdminPage', () => {
       fireEvent.click(row);
       await screen.findByText('Inspection Question - Details');
       expect(screen.queryByRole('button', { name: /Edit Record/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
     });
 
     it('keeps all three for an administrator', async () => {
@@ -119,7 +119,7 @@ describe('QuestionsAdminPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: '42' }));
       await screen.findByText('Inspection Question - Details');
       expect(screen.getByRole('button', { name: /Edit Record/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Delete/ })).toBeInTheDocument();
+      expect(screen.getByTestId('maintenance-dialog-delete')).toBeInTheDocument();
     });
   });
 
@@ -136,7 +136,7 @@ describe('QuestionsAdminPage', () => {
     await screen.findByRole('button', { name: '42' });
     fireEvent.click(screen.getByRole('button', { name: /Add Question/ }));
     await screen.findByText('Maintain Questions - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Question is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -154,9 +154,9 @@ describe('QuestionsAdminPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '42' }));
     await screen.findByText('Inspection Question - Details');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    fireEvent.click(screen.getByTestId('maintenance-dialog-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(42, 'token'));
   });
 
@@ -211,7 +211,7 @@ describe('QuestionsAdminPage', () => {
     await openCreate();
     // effective === expiry: the strict `expiry < effective` guard must NOT trip.
     await fillValid({ effective: '2030-06-15', expiry: '2030-06-15' });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.queryByText('Expiry date must be on or after Effective date.')).not.toBeInTheDocument();
   });
@@ -219,7 +219,7 @@ describe('QuestionsAdminPage', () => {
   it('rejects a non-numeric sort order', async () => {
     await openCreate();
     await fillValid({ sortOrder: 'abc' });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Sort order must be a whole number.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -228,13 +228,13 @@ describe('QuestionsAdminPage', () => {
     mockCreate.mockResolvedValue({});
     await openCreate();
     await fillValid({ responses: ['Yes'] });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Select at least two valid responses.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
 
     // Selecting a second valid response clears the error and lets the save through.
     await pick('valid-responses', 'No');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
   });
 

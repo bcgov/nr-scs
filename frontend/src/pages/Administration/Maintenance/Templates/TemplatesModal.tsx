@@ -1,16 +1,16 @@
 import {
+    Button,
     Column,
     Form,
     Grid,
-    Modal,
     Select,
     SelectItem,
     SkeletonText,
     TextInput
 } from '@carbon/react';
 import React from 'react';
-  import Button from '@/components/core/Button';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
 import PermissionGate from '@/components/PermissionGate';
@@ -269,23 +269,14 @@ const TemplatesModal: React.FC<Props> = ({
   }, [modalMode, detail]);
 
   return (
-    <Modal
+    <Dialog
       open={modalMode !== null}
-      modalHeading={modalMode === 'create' ? 'Template - Create' : modalMode === 'edit' ? 'Template - Edit' : 'Template Details'}
-      className="templates__modal scs__modal scs__modal--lg scs__modal--no-footer"
-      danger={false}
+      heading={modalMode === 'create' ? 'Template - Create' : modalMode === 'edit' ? 'Template - Edit' : 'Template Details'}
+      variant="wide"
+      data-testid="templates-dialog"
+      className="templates__modal"
       onRequestClose={() => {
         if (!isSaving) {
-          setModalMode(null);
-        }
-      }}
-      onSecondarySubmit={() => {
-        if (modalMode === 'view') {
-          setModalMode(null);
-        }
-      }}
-      onRequestSubmit={() => {
-        if (modalMode === 'view') {
           setModalMode(null);
         }
       }}
@@ -401,29 +392,36 @@ const TemplatesModal: React.FC<Props> = ({
                 />
               </div>
 
+              <AuditFields audit={detail} loading={detailQueryLoading} layout="standalone" />
               {/*
                 Templates supplies its own modal rather than MaintenanceFormModal, so it gates these two
                 directly. §J gives the district and regional scaling managers "Maintain Template"
                 CRU — authored, never deleted — so Delete is the administrator's alone.
               */}
-              <div className="form-actions">
-                <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE}>
-                  <Button kind="secondary" type="button" className="action-btn" onClick={() => setModalMode('edit')}>
-                    Edit Template
-                  </Button>
-                </PermissionGate>
+              <DialogActions>
                 <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_DELETE}>
                   <Button
                     kind="danger"
-                    className="action-btn"
+                    size="md"
                     type="button"
+                    data-testid="maintenance-dialog-delete"
                     onClick={() => setDeleteModalOpen(true)}
                   >
                     Delete
                   </Button>
                 </PermissionGate>
-                <WhoDidIt audit={detail} loading={detailQueryLoading} />
-              </div>
+                <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE}>
+                  <Button
+                    kind="primary"
+                    size="md"
+                    type="button"
+                    data-testid="maintenance-dialog-edit"
+                    onClick={() => setModalMode('edit')}
+                  >
+                    Edit Template
+                  </Button>
+                </PermissionGate>
+              </DialogActions>
             </>
           )}
         </div>
@@ -544,33 +542,33 @@ const TemplatesModal: React.FC<Props> = ({
             </>
           )}
 
-          <div className="form-actions">
-                <Button kind="secondary" type="button" className="action-btn" onClick={() => setModalMode(null)} disabled={isSaving}>
-              Back
-            </Button>
-            <Button kind="secondary" type="button" className="action-btn" onClick={resetForm} disabled={isSaving}>
+          <DialogActions>
+            <Button kind="ghost" size="md" type="button" onClick={resetForm} disabled={isSaving}>
               Reset
+            </Button>
+            <Button kind="tertiary" size="md" type="button" onClick={() => setModalMode(null)} disabled={isSaving}>
+              Cancel
             </Button>
             <Button
               kind="primary"
+              size="md"
               type="button"
-              className="action-btn"
-                  onClick={() => {
-                    setLocalSubmitting(true);
-                    handleSave(selectedConditionsArray);
-                  }}
+              onClick={() => {
+                setLocalSubmitting(true);
+                handleSave(selectedConditionsArray);
+              }}
               disabled={isSaving || !isFormValid}
               onWheel={isSaving ? (e: React.WheelEvent<HTMLButtonElement>) => {
                 e.preventDefault();
                 e.stopPropagation();
               } : undefined}
             >
-              {isSaving ? 'Saving…' : 'Save Record'}
+              {isSaving ? 'Saving…' : modalMode === 'edit' ? 'Save' : 'Add'}
             </Button>
-          </div>
+          </DialogActions>
         </Form>
       )}
-    </Modal>
+    </Dialog>
   );
 };
 

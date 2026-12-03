@@ -10,7 +10,7 @@
 #
 # Re-grounding notes:
 #  - Legacy used a JS window.confirm("Are you sure you want to delete this record?"); the new app uses a
-#    Carbon <Modal> with the SAME heading and a "Confirm Delete" / "Cancel" pair.
+#    confirm dialog with the SAME sentence and a "Cancel" / "Delete" pair (was "Confirm Delete").
 #  - The legacy list screens (.scalerCheckScales) are re-grounded to the Scaler Check Scales tab; the
 #    Delete affordance lives on the detail VIEW screen (/check-scales/view/{id}), reached from that tab.
 

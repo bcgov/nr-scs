@@ -23,7 +23,7 @@ interface Props {
   checkScale: CheckScaleApiModel;
   checkScaleTypeOptions: StaticLov[];
   checkScaleNumber?: ReactNode;
-  /** The details card's header actions while editing (the "Who Did It" link). */
+  /** The details card's header actions while editing. */
   cardAction?: ReactNode;
   /** Back to the record's values: after a save, or on Cancel (what was typed is dropped). */
   onDone: () => void;

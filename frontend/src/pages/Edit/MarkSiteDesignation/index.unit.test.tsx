@@ -433,7 +433,8 @@ describe('Edit Mark Site Designation — sparse and fully populated records', ()
 
     await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
     expect(container.textContent ?? '').toContain('SS-77');
-    expect(container.textContent ?? '').toContain('No night hauling');
+    // The conditions table shows a placeholder while its default conditions load (at least 350 ms).
+    await waitFor(() => expect(container.textContent ?? '').toContain('No night hauling'));
     expect(controlById(container, 'estimated-volume')).toHaveValue('1000');
   });
 });

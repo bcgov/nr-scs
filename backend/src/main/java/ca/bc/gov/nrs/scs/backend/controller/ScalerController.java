@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.scs.backend.security.annotations.RequiresPermission;
 
 import ca.bc.gov.nrs.scs.backend.api.ScalerApi;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
+import ca.bc.gov.nrs.scs.backend.model.ScalerResult;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSearchPage;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSortColumn;
 import ca.bc.gov.nrs.scs.backend.model.SortDirection;
@@ -127,5 +128,12 @@ public class ScalerController implements ScalerApi {
             pageSize == null ? 20 : pageSize,
             sortBy,
             sortDirection));
+  }
+
+  @RateLimited(RateLimitCategory.SEARCH)
+  @Override
+  @RequiresPermission(Permissions.SCALER_QUERY)
+  public ResponseEntity<List<ScalerResult>> suggestScalers(String term) {
+    return ResponseEntity.ok(scalerSearchService.suggest(term));
   }
 }

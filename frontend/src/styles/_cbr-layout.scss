@@ -155,3 +155,20 @@ $page-bottom: 2rem;
     padding-block-start: 0;
   }
 }
+
+// A required field's asterisk (utils/requiredLabel), red everywhere — on a page, in a card, in a
+// dialog — as nr-cbr's `.required-asterisk`. `line-height: 0` keeps the larger glyph out of the line
+// box, so a required field's box sits level with an optional one beside it; on the baseline, it
+// reads as an asterisk rather than a subscript.
+.required-asterisk {
+  margin-inline-start: 0.125rem;
+  color: var(--cds-text-error);
+  font-size: 1rem;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+// On a disabled field the marker fades with its label.
+.cds--label--disabled .required-asterisk {
+  color: inherit;
+}

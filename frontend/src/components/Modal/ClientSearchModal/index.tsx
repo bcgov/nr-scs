@@ -1,6 +1,7 @@
-import { Modal } from "@carbon/react";
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
+
+import Dialog from "@/components/core/Dialog";
 
 import ClientSearchPage from "@/pages/Queries/Client";
 import type { Client } from "@/services/clients.service";
@@ -33,23 +34,23 @@ const ClientSearchModal: React.FC<Props> = ({
   const stopBubbleToOuterModal = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const modal = (
-    <Modal
-      className="scs__modal scs__modal--lg scs__modal--content-scroll scs__modal--stacked"
+    <Dialog
+      // `scs__modal--stacked` lifts this picker above the dialog that opened it (styles/index.scss) and
+      // marks it as the one left interactive by the effect below.
+      className="scs__modal--stacked scs__modal--content-scroll"
+      variant="wide"
+      data-testid="client-search-dialog"
       open={open}
       onRequestClose={onRequestClose}
-      passiveModal
-      size="lg"
-      modalHeading={modalHeading ?? "Queries - Clients"}
+      heading={modalHeading ?? "Find a client"}
       onClick={stopBubbleToOuterModal}
     >
-      <div className="scs__modal-body-pad scs__modal-body-pad-top">
-        <ClientSearchPage
-          modalMode
-          hidePageTitle={Boolean(hidePageTitle)}
-          onClientSelect={onClientSelect}
-        />
-      </div>
-    </Modal>
+      <ClientSearchPage
+        modalMode
+        hidePageTitle={Boolean(hidePageTitle)}
+        onClientSelect={onClientSelect}
+      />
+    </Dialog>
   );
 
   useEffect(() => {

@@ -10,11 +10,12 @@ test-data note).
 
 ## Coverage gaps
 
-- **S03 — CIMS client-contact search modal not automated**
-  - **What's wrong (test coverage, not the app):** The create form can populate the Client Contact ID via
-    a Search modal (`ContactSearchModal`, `GET /client-contacts/search`). The tests enter the id directly
-    (both paths converge on the same create), so the modal's search/select UI is not exercised.
-  - **Action:** add a scenario that opens Search, queries by the owner client, and selects a row — once a
+- **S03 — CIMS client-contact lookup not automated**
+  - **What's wrong (test coverage, not the app):** The create form can populate the Client Contact ID by
+    picking one of the site owner's contacts from the field's type-ahead (`ContactCombo`, which replaced
+    the `ContactSearchModal` dialog; `GET /client-contacts/search?clientNumber=<owner>`). The tests enter
+    the id directly (both paths converge on the same create), so the suggestion/pick UI is not exercised.
+  - **Action:** add a scenario that types part of a contact's name and picks the suggestion — once a
     client with resolvable SI contacts under the seeded owner is pinned.
   - **Register / classification:** Coverage gap · deferred
   - **Status:** OPEN · **Found:** 2026-08-12

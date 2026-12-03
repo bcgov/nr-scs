@@ -6,7 +6,7 @@ import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
+import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DistrictSelect from '@/components/core/DistrictSelect';
 
 import { useMutation } from '@tanstack/react-query';
@@ -369,18 +369,16 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
         disabled={isLovLoading || searchMutation.isPending}
       />
 
-      {/* ClientLocSearch renders a label and a row as siblings: one wrapper keeps them in one cell,
-          two columns wide for the client, location and Search button. */}
+      {/* nr-cbr's type-ahead client picker, across every location. */}
       <div className="criteria-grid__wide">
-        <ClientLocSearch
-          labelText="Site Owner (Client / Loc)"
-          client={formData.ownerClientNumber}
-          loc={formData.ownerClientLocnCode}
-          onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
-          onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
-          showSearchButton
-          clientId="ownerClientNumber"
-          locId="ownerClientLocnCode"
+        <ClientLocCombo
+          id="ownerClientNumber"
+          titleText="Site Owner (Client / Loc)"
+          clientNumber={formData.ownerClientNumber}
+          clientLocnCode={formData.ownerClientLocnCode}
+          onChange={(ownerClientNumber, ownerClientLocnCode) =>
+            setFormData((prev) => ({ ...prev, ownerClientNumber, ownerClientLocnCode }))
+          }
         />
       </div>
     </RiskAssessmentSearchLayout>

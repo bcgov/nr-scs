@@ -1,5 +1,5 @@
 import { Chat, Edit as EditIcon, Misuse, Save as SaveIcon, TrashCan } from '@carbon/icons-react';
-import { InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import PermissionLink from '@/components/core/PermissionLink';
@@ -9,6 +9,7 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 import { usePermissions } from '@/context/auth/usePermissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import RecordCard from '@/components/core/RecordCard';
 import TableResource from '@/components/Form/TableResource';
 import { toPageableContent, useClientTableSort } from '@/components/Form/TableResource/clientTable';
@@ -62,7 +63,10 @@ const PerformanceRemarksTab: FC<Props> = ({
   ]);
 
   // 'detail' is one remark's card, edited in place while `editingDetail` (nr-cbr's pattern).
-  const [formState, setFormState] = useState<'view' | 'create' | 'detail'>('view');
+  const [formState, setFormState] = useState<'view' | 'detail'>('view');
+  // The list's Add and row Edit: a dialog over the list. `null` remark → add.
+  const [dialogRemark, setDialogRemark] = useState<ScalerPerformanceRemarkDetail | null | undefined>(undefined);
+  const dialogOpen = dialogRemark !== undefined;
   const [selectedRemark, setSelectedRemark] = useState<ScalerPerformanceRemarkDetail | null>(null);
   const [editingDetail, setEditingDetail] = useState(false);
   const [deleteCandidate, setDeleteCandidate] =
@@ -178,12 +182,7 @@ const PerformanceRemarksTab: FC<Props> = ({
               size="sm"
               type="button"
               renderIcon={EditIcon}
-              onClick={() => {
-                // The remark's detail card, opened already in edit.
-                setSelectedRemark(row);
-                setEditingDetail(true);
-                setFormState('detail');
-              }}
+              onClick={() => setDialogRemark(row)}
             >
               Edit
             </Button>
@@ -311,25 +310,6 @@ const PerformanceRemarksTab: FC<Props> = ({
     );
   }
 
-  if (formState === 'create') {
-    // The add form, laid out as the detail card's edit in place (Cancel / Save changes).
-    return (
-      <div className="scs__tab-view__panel">
-        <RecordCard
-          title="Scaler Performance Remark - Create"
-          icon={Chat}
-          testId="scaler-section-performance-remark-form"
-        >
-          <PerformanceRemarksAction
-            scalerLicenceNo={scalerLicenceNo}
-            onCancel={() => setFormState('view')}
-            onSaved={() => setFormState('view')}
-          />
-        </RecordCard>
-      </div>
-    );
-  }
-
   return (
     <div className="scs__tab-view__panel record-card-stack">
       {loadError ? (
@@ -358,7 +338,7 @@ const PerformanceRemarksTab: FC<Props> = ({
         testId="scaler-section-performance-remarks"
         action={
           <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_CREATE}>
-            <Button kind="tertiary" size="sm" type="button" onClick={() => setFormState('create')}>
+            <Button kind="tertiary" size="sm" type="button" onClick={() => setDialogRemark(null)}>
               Add Performance Remark
             </Button>
           </PermissionGate>
@@ -436,17 +416,49 @@ const PerformanceRemarksTab: FC<Props> = ({
         </div>
       </RecordCard>
 
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {dialogOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setDialogRemark(undefined)}
+          heading={dialogRemark ? 'Edit Performance Remark' : 'Add Performance Remark'}
+          variant="form"
+          data-testid="performance-remark-dialog"
+        >
+          <PerformanceRemarksAction
+            inDialog
+            scalerLicenceNo={scalerLicenceNo}
+            remark={dialogRemark}
+            onCancel={() => setDialogRemark(undefined)}
+            onSaved={() => setDialogRemark(undefined)}
+          />
+        </Dialog>
+      ) : null}
+
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Performance Remark"
+          variant="confirm"
+          data-testid="performance-remark-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };

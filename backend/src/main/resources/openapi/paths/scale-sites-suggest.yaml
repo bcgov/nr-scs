@@ -1,0 +1,36 @@
+get:
+  tags:
+    - ScaleSite
+  summary: Scale site type-ahead suggestions
+  description: |
+    Suggestions for a scale site # picker (the client picker's type-ahead): one term, at least 1
+    character. The sites whose site # starts with it, then those whose site name starts with it
+    (contains it, from 3 characters), each by site #, case-insensitively; `%` and `_` are dropped.
+    At most 50. Served by the
+    same legacy package as `/scale-sites/search` (`scs_scale_site_search_vw_pkg.search_recs`), with
+    the same override for a client-restricted caller: only their own client's sites.
+  operationId: suggestScaleSites
+  parameters:
+    - name: term
+      in: query
+      description: The text typed into the picker.
+      required: false
+      schema:
+        type: string
+        maxLength: 40
+        default: ""
+  responses:
+    '200':
+      description: Matching scale sites (empty when the term is blank)
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '../root.yaml#/components/schemas/ScaleSiteSearchResult'
+    '400':
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '../root.yaml#/components/schemas/Error'

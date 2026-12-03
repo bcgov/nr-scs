@@ -45,10 +45,10 @@ const fillBasics = async (container: HTMLElement) => {
 const openConditions = async (container: HTMLElement) => {
   await fillBasics(container);
   await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
-  await waitFor(() => expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument());
 };
 
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 const siteInput = (container: HTMLElement) => container.querySelector('#scale-site-number') as HTMLInputElement;
 const siteAdd = (container: HTMLElement) =>
   within(container.querySelector('.scale-sites-section__button-group') as HTMLElement).getByRole('button', { name: /^Add$/ });
@@ -67,7 +67,7 @@ describe('Create Mark Site Designation — before the conditions open', () => {
     await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
 
     expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
   });
 });
 

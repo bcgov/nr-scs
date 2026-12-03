@@ -55,7 +55,7 @@ describe('Create Check Scale — lookups and backend errors', () => {
     expect(await screen.findByText(/Check version missing\./)).toBeInTheDocument();
     expect(screen.getByText(/Original tally unknown\./)).toBeInTheDocument();
     expect(screen.getByText(/Original version missing\./)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/ })).not.toBeInTheDocument();
   });
 
   it('treats a validation reply without errors as a refusal', async () => {
@@ -66,7 +66,7 @@ describe('Create Check Scale — lookups and backend errors', () => {
     await next();
 
     await waitFor(() => expect(apiMock.checkScale.validateCheckScale).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Save$/ })).not.toBeInTheDocument();
   });
 });
 
@@ -183,8 +183,10 @@ describe('Create Check Scale — reading the validated return', () => {
     fillStepOne(container);
     await next();
 
-    const netValueLabel = await screen.findByText('Net Value');
-    expect(netValueLabel.querySelector('.scs__required')?.textContent).toBe('*');
+    for (const label of ['Original Net Value', 'Check Net Value']) {
+      const netValueLabel = await screen.findByText(label);
+      expect(netValueLabel.querySelector('.scs__required')?.textContent).toBe('*');
+    }
   });
 
   it('describes the species rows through the code lookups and keeps unknown codes raw', async () => {

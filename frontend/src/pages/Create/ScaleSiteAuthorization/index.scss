@@ -11,40 +11,6 @@
   color: var(--cds-text-error);
 }
 
-.scale-site-authorization-create__scale-site-row {
-  display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-  position: relative;
-}
-
-.scale-site-authorization-create__scale-site-row > *:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.scale-site-authorization-create__scale-site-row > *:not(:first-child) {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: stretch;
-}
-
-.scale-site-authorization-create__scale-site-row :global(.cds--text-input-wrapper) {
-  flex: 1 1 auto;
-  min-width: 0;
-  position: relative;
-}
-
-.scale-site-authorization-create__scale-site-row :global(.cds--form-requirement) {
-  position: absolute !important;
-  left: 0;
-  top: calc(100% + 4px) !important;
-  width: 100% !important;
-  text-align: left !important;
-  margin: 0 !important;
-  z-index: 1 !important;
-}
-
 .scale-site-authorization-create-form :global(.cds--form-requirement),
 .scs-date-input :global(.cds--form-requirement) {
   margin-top: 0.5rem;

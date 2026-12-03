@@ -290,16 +290,18 @@ export const readableScaleSiteTabs = [
 export const withheldScaleSiteTab = 'Risk Rating';
 
 /**
- * The Scaler Record tabs the role reads. Only three — and two of them exist because of a **recorded
+ * The Scaler Record tabs the role reads (the address is on Summary now). Two of the original three exist because of a **recorded
  * decision, not a plain matrix reading**: §3.C is `-` for `OWN` on both "Scaler Record – Address" and
  * "– Exams / Upgrades", while §4 says the owner views "addresses, exam and upgrade history" for scalers
  * at their sites. §4 was taken as authoritative for those two rows only
  * (`RolePermissions.scaleSiteOwner()` decision 1, Jonah 2026-08-18).
  *
- * If that decision is ever reverted to §3, this list becomes `['Summary']` and the two names move to
- * `withheldScalerTabs` — which is precisely why the two lists are separate constants.
+ * If that decision is ever reverted to §3, this list becomes `['Summary']` and Exams / Upgrades moves to
+ * `withheldScalerTabs` (the address cards on Summary would then need hiding too) — which is precisely why
+ * the two lists are separate constants.
  */
-export const readableScalerTabs = ['Summary', 'Address', 'Exams / Upgrades'] as const;
+// Address is no longer a tab: its cards are on Summary (2026-12-03), so Summary carries that decision too.
+export const readableScalerTabs = ['Summary', 'Exams / Upgrades'] as const;
 
 /**
  * The scaler tabs withheld. §3 and §4 agree on all six: the owner reads a scaler's identity,

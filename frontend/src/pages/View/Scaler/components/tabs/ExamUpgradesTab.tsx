@@ -1,15 +1,7 @@
+import { Edit as EditIcon, Education, TrashCan } from '@carbon/icons-react';
 import {
-  Edit as EditIcon,
-  Education,
-  Reset as ResetIcon,
-  Save as SaveIcon,
-  TrashCan,
-} from '@carbon/icons-react';
-import {
-  Column,
-  Grid,
+  Button as CarbonButton,
   InlineNotification,
-  Modal,
   Select,
   SelectItem,
   SkeletonText,
@@ -27,6 +19,7 @@ import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
@@ -239,6 +232,10 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   });
 
   const isMutating = createMutation.isPending || updateMutation.isPending;
+  let saveLabel = editorMode === 'create' ? 'Add' : 'Save';
+  if (isMutating) {
+    saveLabel = 'Saving…';
+  }
 
   function buildPayload() {
     return {
@@ -273,18 +270,6 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditorOpen(false);
     setEditingExam(null);
     setFormValues(createEmptyFormValues());
-    setEditorError(null);
-  };
-
-  const resetEditorForm = () => {
-    setFormValues(
-      editorMode === 'edit' && editingExam
-        ? {
-            scalerTrainingTypeId: editingExam.scalerTrainingTypeId ?? '',
-            completionDate: editingExam.completionDate ?? '',
-          }
-        : createEmptyFormValues(),
-    );
     setEditorError(null);
   };
 
@@ -465,29 +450,25 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         ) : null}
       </RecordCard>
 
-      <Modal
-        open={editorOpen}
-        onRequestClose={closeEditor}
-        modalHeading={
-          editorMode === 'create'
-            ? 'Exams / Upgrades - Create'
-            : 'Exams / Upgrades - Edit'
-        }
-        passiveModal
-        size="lg"
-      >
-        {editorError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Please fix the exam / upgrade form."
-            subtitle={editorError}
-            className="view-scaler__notification"
-          />
-        ) : null}
+      {editorOpen ? (
+        <Dialog
+          open
+          onRequestClose={closeEditor}
+          heading={editorMode === 'create' ? 'Add Exam / Upgrade' : 'Edit Exam / Upgrade'}
+          variant="form"
+          data-testid="scaler-exam-dialog"
+        >
+          {editorError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Please fix the exam / upgrade form."
+              subtitle={editorError}
+              className="view-scaler__notification"
+            />
+          ) : null}
 
-        <Grid className="view-scaler__modal-grid">
-          <Column lg={8} md={4} sm={4}>
+          <div className="scs-dialog__fields">
             <Select
               id="exam-training-type"
               labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
@@ -509,8 +490,6 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
                 />
               ))}
             </Select>
-          </Column>
-          <Column lg={8} md={4} sm={4}>
             <DateInput
               id="exam-completion-date"
               labelText="Completed By"
@@ -523,55 +502,50 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
                 }))
               }
             />
-          </Column>
-        </Grid>
+          </div>
 
-        <div className="scs__form__divider scs__form__divider--actions" />
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={closeEditor} disabled={isMutating}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="primary"
+              size="md"
+              type="button"
+              onClick={handleSave}
+              disabled={isMutating || isLovLoading}
+            >
+              {saveLabel}
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
 
-        <div className="form-actions">
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={closeEditor}
-            disabled={isMutating}
-          >
-            Back
-          </Button>
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={resetEditorForm}
-            renderIcon={ResetIcon}
-            disabled={isMutating}
-          >
-            Reset
-          </Button>
-          <Button
-            kind="primary"
-            type="button"
-            className="action-btn"
-            onClick={handleSave}
-            renderIcon={SaveIcon}
-            disabled={isMutating || isLovLoading}
-          >
-            Save Record
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Exam / Upgrade"
+          variant="confirm"
+          data-testid="scaler-exam-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };

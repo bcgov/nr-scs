@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,7 +158,6 @@ describe('MarkSiteDesignationViewPage', () => {
   });
 
   it('shows the legacy action row and deletes from workbench when confirmed', async () => {
-    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
 
     render(
       <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
@@ -180,18 +179,20 @@ describe('MarkSiteDesignationViewPage', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
+
+    // The confirm is the page's own dialog (it was a browser confirm()).
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Are you sure you want to delete this record?')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete/ }));
 
     await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled();
       expect(mockRemoveMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(12345, 'token');
       expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
     });
-
-    confirmSpy.mockRestore();
   });
 
   it('does not remove from workbench when the delete confirm is cancelled', async () => {
-    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
 
     render(
       <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
@@ -207,11 +208,12 @@ describe('MarkSiteDesignationViewPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
 
-    await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalledWith('/dashboard');
-
-    confirmSpy.mockRestore();
   });
 
   it('navigates to the letter route when Create Letter is clicked (letterless record)', async () => {

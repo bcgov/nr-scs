@@ -166,12 +166,12 @@ export const districtFilter = {
 } as const;
 
 /**
- * Scaler (Client / Loc) filter driven through the `ClientLocSearch` WIDGET's Client # box (`#clientNumber`),
+ * Scaler (Client / Loc) filter driven through the client type-ahead (`#clientNumber`),
  * proving the widget commits `clientNumber` to the search param. `doSearch` sends only `clientNumber`
  * (index.tsx:294) — the "/ Loc" box is a dead input (defects.md Bug #1), so this anchor deliberately drives
  * the Client # half alone. Client 00047212 is the same scaler as licence 9710, so it resolves the same
  * 5-row set (incl. the anchor 723). The Client # must be ZERO-PADDED to 8 digits — `?clientNumber=47212`
- * returns [] (ground-truth 2026-08-20). NB the picker-MODAL writeback path (open modal -> pick a client)
+ * returns [] (ground-truth 2026-08-20). NB the pick-a-suggestion path (type, then pick a client from the type-ahead)
  * remains deferred (defects.md Coverage gap #7); this anchor covers the type-in path.
  * Query: GET /api/scaler-risk-assessments/search?clientNumber=00047212 -> 5 rows (incl. 723).
  */

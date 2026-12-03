@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
 import RecordCard from '@/components/core/RecordCard';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
 import { PERMISSIONS } from '@/context/auth/permissions';
 
 import type { ScalerPerformanceRemarkDetail } from '@/services/scalerPerformanceRemarks.types';
@@ -48,7 +48,6 @@ const PerformanceRemarkDetailView: FC<Props> = ({ scalerLicenceNo, remark, editi
         testId="scaler-section-performance-remark"
         action={
           <>
-            <WhoDidIt audit={remark} />
             {/* Gone while the card is being edited: its own Cancel / Save changes end the edit. */}
             {!editing ? (
               <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_UPDATE}>
@@ -81,6 +80,9 @@ const PerformanceRemarkDetailView: FC<Props> = ({ scalerLicenceNo, remark, editi
               issueNumber={issueNumber}
               issueTypeDisplay={issueTypeLabel(remark)}
             />
+
+            {/* The remark form lays its values out in a Carbon grid, not a card field grid. */}
+            <AuditFields audit={remark} layout="standalone" />
 
             <div className="scs__form__divider scs__form__divider--actions" />
 

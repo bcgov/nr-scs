@@ -7,14 +7,7 @@
   flex: 0 0 auto;
 }
 
-/* Create page (cards): the "select one" note over the appointment fields, and Reset / Save at the foot
-   of the last card, set off from the fields above. */
+/* Create page (cards): the "select one" note over the appointment fields. */
 .scaler-form__choice-note {
   margin-block-end: 1.5rem;
-}
-
-.record-page__pane .scaler-search__actions.form-actions {
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-block: 2rem 0;
 }

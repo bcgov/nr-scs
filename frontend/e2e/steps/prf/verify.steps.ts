@@ -17,7 +17,8 @@ Then('I should be returned to the remarks list', async ({ performanceRemarksTabP
   await performanceRemarksTabPage.expectOnList();
 });
 
-// Edit in place: Save changes / Cancel return the card to the remark's values, not the list.
+// The detail card edit in place: Save changes / Cancel return the card to the remark's values (the row
+// Edit dialog closes back onto the list instead: "I should be returned to the remarks list").
 Then("I should be returned to the remark's detail view", async ({ performanceRemarksTabPage }) => {
   await performanceRemarksTabPage.expectOnDetail();
 });

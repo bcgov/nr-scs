@@ -8,6 +8,7 @@ import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
+import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import StatusTag from '@/components/core/StatusTag';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
@@ -15,7 +16,6 @@ import AuthorizationConditionsSection from '@/components/Form/AuthorizationCondi
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
-import ScaleSiteSearchModal from '@/components/Modal/ScaleSiteSearchModal';
 import { useAuth } from '@/context/auth/useAuth';
 import {
   toOutcome,
@@ -125,8 +125,6 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
     setScaleSiteInput,
     scaleSitesError,
     setScaleSitesError,
-    scaleSiteModalOpen,
-    setScaleSiteModalOpen,
     onAddScaleSite,
     handleScaleSiteSelect,
     onRemoveScaleSite,
@@ -492,21 +490,24 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
               <div className="criteria-grid scaler-authorization-edit__scale-site-controls">
                 <div className="criteria-grid__wide">
                   <div className="scaler-authorization-create__input-row">
-                    <TextInput
+                    {/* The Site # type-ahead: a pick goes straight into the list (as the search
+                        dialog's pick did); a site # typed in full is added with Add. */}
+                    <ScaleSiteCombo
                       id="scale-site-number"
+                      titleText={requiredLabel('Site #', 'scaler-authorization-create__required')}
                       value={scaleSiteInput}
-                      onChange={(e) => {
-                        setScaleSiteInput(e.target.value);
+                      onChange={(value) => {
+                        setScaleSiteInput(value);
                         setScaleSitesError(null);
                         clearFieldError('scaleSites');
                       }}
-                      labelText={requiredLabel('Site #', 'scaler-authorization-create__required')}
-                      maxLength={10}
+                      onPick={handleScaleSiteSelect}
+                      clearOnSelect
                       invalid={showError('scaleSites') || Boolean(scaleSitesError)}
                       invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
                       disabled={letterExists}
                     />
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div className="scaler-authorization-edit__scale-site-buttons">
                       <Button
                         kind="secondary"
                         className="scs__input-search-button"
@@ -514,14 +515,6 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                         disabled={letterExists || !scaleSiteInput.trim()}
                       >
                         Add
-                      </Button>
-                      <Button
-                        kind="secondary"
-                        className="scs__input-search-button"
-                        onClick={() => setScaleSiteModalOpen(true)}
-                        disabled={letterExists}
-                      >
-                        Search
                       </Button>
                     </div>
                   </div>
@@ -574,12 +567,6 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
               ) : null}
             </RecordCard>
           ) : null}
-
-          <ScaleSiteSearchModal
-            open={scaleSiteModalOpen}
-            onRequestClose={() => setScaleSiteModalOpen(false)}
-            onScaleSiteSelect={handleScaleSiteSelect}
-          />
 
           <AuthorizationConditionsSection
             asCard

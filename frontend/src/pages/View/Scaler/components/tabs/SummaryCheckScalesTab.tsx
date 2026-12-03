@@ -2,7 +2,7 @@ import { ChartColumn } from '@carbon/icons-react';
 import { InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { type FC } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
@@ -12,6 +12,7 @@ import SummaryCheckScaleListTable from '@/components/core/SummaryCheckScaleListT
 import { useAuth } from '@/context/auth/useAuth';
 import { useCheckScaleTypeLov } from '@/hooks/useCheckScaleTypeLov';
 import API from '@/services/APIs';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -27,7 +28,8 @@ interface Props {
  */
 const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
   const location = useLocation();
 
   const normalizedScalerLicenceNo = scalerLicenceNo.trim();

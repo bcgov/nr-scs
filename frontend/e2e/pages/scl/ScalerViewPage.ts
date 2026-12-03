@@ -114,12 +114,12 @@ export class ScalerViewPage {
     await expect(this.editModal).toBeVisible();
   }
 
-  // --- Address tab (read-only, S09) ---
+  // --- Address (read-only, S09): its Contact Info and Address cards are on the Summary tab now ---
   async openAddressTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: 'Address' }).click();
+    await this.page.getByRole('tab', { name: 'Summary', exact: true }).click();
   }
   /**
-   * The Address tab's panel (the whole `role="tabpanel"`, identified by its "Contact Info" heading) — NOT
+   * The Summary panel holding the address (the whole `role="tabpanel"`, identified by its "Contact Info" heading) — NOT
    * just the display table. Scoping the read-only assertion to the panel means it fails if the tab ever
    * gains an editable control, instead of tautologically passing against a table built only from text.
    */

@@ -88,15 +88,18 @@ const PerformanceRemarksForm: FC<Props> = ({
 
   return (
     <Grid className="scs__modal-grid">
-      <Column lg={8} md={4} sm={4}>
-        <TextInput
-          id="performance-remark-issue-number"
-          labelText="Issue #"
-          value={issueNumber}
-          disabled={!readOnly}
-          readOnly
-        />
-      </Column>
+      {/* A new remark has no Issue # until it is saved, so the field shows only once there is one. */}
+      {issueNumber ? (
+        <Column lg={8} md={4} sm={4}>
+          <TextInput
+            id="performance-remark-issue-number"
+            labelText="Issue #"
+            value={issueNumber}
+            disabled={!readOnly}
+            readOnly
+          />
+        </Column>
+      ) : null}
 
       <Column lg={8} md={4} sm={4}>
         {readOnly ? (

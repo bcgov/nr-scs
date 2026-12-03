@@ -38,8 +38,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Children too: the step's Cancel / Next (or Save) sit beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 const renderPage = () =>
@@ -183,7 +189,7 @@ describe('CheckScaleCreatePage', () => {
       target: { value: '99.5' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0][0]).toMatchObject({

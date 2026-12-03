@@ -1,7 +1,9 @@
 import { Column, Grid } from '@carbon/react';
+import { Save as SaveIcon } from '@carbon/icons-react';
 import { type FC, useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
+import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
 import ScalerForm, { type ScalerFormValues } from '@/components/Form/ScalerForm';
 import { buildCreateRequest, createEmptyScalerFormValues, validateScalerForm } from '@/components/Form/ScalerForm/logic';
@@ -14,6 +16,8 @@ import './index.scss';
 
 const ScalerCreatePage: FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo;
   const { userToken } = useAuth();
 
   const [values, setValues] = useState<ScalerFormValues>(createEmptyScalerFormValues);
@@ -31,13 +35,6 @@ const ScalerCreatePage: FC = () => {
     },
     [],
   );
-
-  const onReset = () => {
-    setValues(createEmptyScalerFormValues());
-    setSubmitAttempted(false);
-    setFormError(null);
-    setFieldErrors({});
-  };
 
   useEffect(() => {
     if (!submitAttempted) {
@@ -78,11 +75,29 @@ const ScalerCreatePage: FC = () => {
     }
   };
 
+  // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
+  const onCancel = () => {
+    if (backTo) {
+      navigate(backTo);
+    } else {
+      navigate(-1);
+    }
+  };
+
   return (
-    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane (the
-    // form draws them in create mode), Reset / Save at the foot of the last card.
+    // Laid out as nr-cbr's Add Site: the title with the page's two actions beside it, then the form's
+    // sections as cards on a grey pane (the form draws them in create mode).
     <Grid fullWidth className="default-grid scaler-create">
-      <PageTitle title="Scaler - Create" />
+      <PageTitle title="Scaler - Create">
+        <div className="page-title-actions">
+          <Button kind="secondary" onClick={onCancel} disabled={isSubmitting} noIcon>
+            Cancel
+          </Button>
+          <Button kind="primary" onClick={onSaveRecord} renderIcon={SaveIcon} disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
         <ScalerForm
           mode="create"
@@ -97,7 +112,6 @@ const ScalerCreatePage: FC = () => {
           appointmentTypesError={appointmentTypesError}
           trainingTypesError={trainingTypesError}
           onSave={onSaveRecord}
-          onReset={onReset}
         />
       </Column>
     </Grid>

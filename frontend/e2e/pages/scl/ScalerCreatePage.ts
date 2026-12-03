@@ -7,11 +7,12 @@ import { onScalerView } from '../../steps/scl/scalerRoutes';
  * Page object for the new Create Scaler screen (route /scalers/create). All DOM selectors for scaler
  * create live here; steps call these methods. The form (components/Form/ScalerForm, mode="create") has a
  * core section plus a "Please select one of the following" choice between an Appointment section and an
- * Exam / Upgrade section (exactly one required — client-side XOR). The ONLY write
- * (POST /api/scalers) fires from "Save Record"; on success the app navigates to /scalers/view/{licenceNo}.
+ * Exam / Upgrade section (exactly one required — client-side XOR). The page's actions are nr-cbr's two,
+ * beside the title: Cancel (leaves the way the user came) and Save. The ONLY write (POST /api/scalers)
+ * fires from "Save"; on success the app navigates to /scalers/view/{licenceNo}.
  *
- * Field ids are the app's stable Carbon ids (ScalerForm/index.tsx): #clientNumber, #clientLocnCode
- * (readOnly, pinned "00"), #district (Reg/Dist select), #effective-date, #scaler-oath-taken; Appointment
+ * Field ids are the app's stable Carbon ids (ScalerForm/index.tsx): #clientNumber (the client type-ahead;
+ * the location is pinned "00" and has no box of its own), #district (Reg/Dist select), #effective-date, #scaler-oath-taken; Appointment
  * section #appointment, #province-wide, #appointment-effective-date, #appointment-expiry-date; Exam
  * section #exam-upgrade, #completed-by. The Scaling/Waste licence-type checkboxes and Expiry Date are
  * EDIT-mode only (not present on Create — create always sends licenceTypes ['SCS']).
@@ -39,24 +40,19 @@ export type ExamInput = {
 export class ScalerCreatePage {
   readonly page: Page;
   readonly clientNumber: Locator;
-  readonly saveRecordButton: Locator;
+  readonly saveButton: Locator;
+  readonly cancelButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    // Scope to the create FORM's Client/Loc row. Three overlapping `#clientNumber` sources make this
-    // fiddlier than it looks:
-    //   1. this form's own ClientLocSearch;
-    //   2. the Client Search picker modal it mounts (always in the DOM, hidden until opened);
-    //   3. since nr-scs `4041715` (2026-08-17), the Client *Queries* screen that modal embeds is itself
-    //      built from a ClientLocSearch — so it contributes its own `.client-loc-row #clientNumber`.
-    // (3) is what broke the previous `.client-loc-row #clientNumber` selector: that class is the
-    // ClientLocSearch *component* container, and once two of them were on the page it stopped
-    // identifying this form. `ScalerForm` renders a real <form class="scs__form">, whereas the modal's
-    // embedded search form is a <div class="client-search-form scs__form">, so the element type is what
-    // separates them. If the modal's form ever becomes a real <form>, give this page a root class and
-    // scope to that instead — as ScalerSearchPage does with `.scaler-search__client-loc`.
-    this.clientNumber = page.locator('form.scs__form .client-loc-row #clientNumber');
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
+    // The create form's Scaler (Client / Loc) field: a client type-ahead (Carbon combo box) whose input
+    // keeps the old client box's id. It replaced the Client / Loc boxes and their Search button, whose
+    // Client Search dialog put more `#clientNumber` inputs on the page; scoping to the real <form> keeps
+    // this unambiguous should a dialog ever return. Typing a client number in full sets it (the location
+    // is always 00); picking a suggestion does too.
+    this.clientNumber = page.locator('form.scs__form #clientNumber');
+    this.saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /** Log in (mock IDIR) then client-side navigate to the create route so the in-memory session survives. */
@@ -87,22 +83,22 @@ export class ScalerCreatePage {
     if (exam.completedBy) await setDateField(this.page, '#completed-by', exam.completedBy);
   }
 
-  async clickSaveRecord(): Promise<void> {
-    await this.saveRecordButton.click();
+  async clickSave(): Promise<void> {
+    await this.saveButton.click();
   }
 
   /** Happy path: fill core + Appointment section, then Save. */
   async createWithAppointment(core: Partial<ScalerCore>, appt: AppointmentInput): Promise<void> {
     await this.fillCore(core);
     await this.fillAppointment(appt);
-    await this.clickSaveRecord();
+    await this.clickSave();
   }
 
   /** Happy path: fill core + Exam section, then Save. */
   async createWithExam(core: Partial<ScalerCore>, exam: ExamInput): Promise<void> {
     await this.fillCore(core);
     await this.fillExam(exam);
-    await this.clickSaveRecord();
+    await this.clickSave();
   }
 
   /**

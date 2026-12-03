@@ -7,8 +7,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  *
  * Single route: list + Carbon Modal (create/edit/view; `ExamUpgradesAdminPage` + `ExamUpgradesModal`) +
  * the shared ConfirmDeleteModal. Record key is COMPOSITE (Type class code + server-generated typeId).
- * The main modal and the ConfirmDeleteModal carry identical classes, so they are told apart by the
- * confirm modal's unique body text (as on the Signatories screen).
+ * The main modal and the ConfirmDeleteModal are told apart by their test ids (`maintenance-dialog`,
+ * `confirm-delete-dialog`).
  */
 
 /** Visible label -> create/edit form element id (ExamUpgradesModal.tsx). */
@@ -45,19 +45,18 @@ export class ExamUpgradesPage {
     this.addButton = page.getByRole('button', { name: 'Add Exam / Upgrade', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The main modal and the shared ConfirmDeleteModal share identical classes; split them by the confirm
-    // modal's unique body text so neither locator matches two modals at once.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal--lg').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    // The main modal and the shared ConfirmDeleteModal each carry their own test id, so neither locator
+    // matches two modals at once.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Record', exact: true });
     this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 

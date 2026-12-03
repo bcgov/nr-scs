@@ -8,7 +8,7 @@ against the app's record-training write path (`ExamUpgradesTab.tsx` →
 
 **Re-grounding.** The legacy `.scalerTrainingList` / `.scalerTrainingCreate` Struts pages are the new app's
 **Exams / Upgrades** tab on the View Scaler screen (`ExamUpgradesTab`). "Add Exam / Upgrade" opens the
-**"Exams / Upgrades - Create"** passive modal (type Select `#exam-training-type` + Carbon DatePicker
+**"Add Exam / Upgrade"** passive modal (type Select `#exam-training-type` + Carbon DatePicker
 `#exam-completion-date`), saved with **POST /api/scalers/{no}/exams**. The list has a class **Filter**
 Select that narrows the loaded rows client-side. Required-type validation is **client-side**
 (`handleSave` → `editorError`); the only server-side rejection reachable from the UI is the DB **unique-key**

@@ -182,6 +182,8 @@ paths:
     $ref: ./paths/summary-check-scales-spg-rows.yaml
   /scalers/search:
     $ref: ./paths/scalers-search.yaml
+  /scalers/suggest:
+    $ref: ./paths/scalers-suggest.yaml
   /scaler-risk-assessments/search:
     $ref: ./paths/scaler-risk-assessments-search.yaml
   /scaler-risk-assessments/{riskQuestionnaireId}:
@@ -196,6 +198,8 @@ paths:
     $ref: ./paths/scale-sites-create.yaml
   /scale-sites/search:
     $ref: ./paths/scale-sites-search.yaml
+  /scale-sites/suggest:
+    $ref: ./paths/scale-sites-suggest.yaml
   /scale-site-risk-assessments/search:
     $ref: ./paths/scale-site-risk-assessments-search.yaml
   /scale-site-risk-assessments/{riskQuestionnaireId}:

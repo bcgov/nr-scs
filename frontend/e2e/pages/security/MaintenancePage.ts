@@ -16,10 +16,11 @@ import { type Locator, type Page, expect } from '@playwright/test';
  *
  * TWO TRAPS, both of which produce a FALSE PASS rather than a failure:
  *
- * 1. **There are two `.form-actions` rows in the DOM.** The second belongs to the delete-confirmation
- *    modal and is mounted-but-hidden, carrying its own `cds--btn--danger` ("OK"). A locator that asks
- *    for a danger button finds it and reports Delete as offered to a role that is correctly never shown
- *    it. Both action controls are therefore matched on `.action-btn`, which only the real ones carry.
+ * 1. **There are two danger "Delete" buttons in the DOM.** The second belongs to the delete-confirmation
+ *    dialog and is mounted-but-hidden. A locator that asks for a danger button finds it and reports
+ *    Delete as offered to a role that is correctly never shown it. Both action controls are therefore
+ *    matched on their own test ids (`maintenance-dialog-edit` / `maintenance-dialog-delete`), which only
+ *    the detail dialog's real ones carry (`MaintenanceFormModal` and the Templates dialog alike).
  *
  * 2. **Absence is meaningless unless the modal actually opened.** A row click that silently failed also
  *    yields "no Edit button". Every absence assertion is anchored on the modal's own heading first, so
@@ -37,14 +38,14 @@ export class MaintenancePage {
     return this.page.locator('button.scs__list-add-btn');
   }
 
-  /** The detail modal's Edit control — secondary kind, and an `action-btn` unlike the confirm modal's. */
+  /** The detail modal's Edit control, by its test id. */
   get editControl(): Locator {
-    return this.page.locator('.form-actions button.action-btn.cds--btn--secondary');
+    return this.page.getByTestId('maintenance-dialog-edit');
   }
 
-  /** The detail modal's Delete control. `.action-btn` is what excludes the confirm modal's OK — trap 1. */
+  /** The detail modal's Delete control. Its test id is what excludes the confirm dialog's Delete — trap 1. */
   get deleteControl(): Locator {
-    return this.page.locator('.form-actions button.action-btn.cds--btn--danger');
+    return this.page.getByTestId('maintenance-dialog-delete');
   }
 
   /** The detail modal's heading. Appears as soon as the modal opens — see `openFirstRecord` for why

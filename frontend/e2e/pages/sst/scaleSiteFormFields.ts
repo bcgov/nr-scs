@@ -30,11 +30,21 @@ async function fillDms(root: Locator, dimension: 'latitude' | 'longitude', dms: 
   if (dms.seconds !== undefined) await root.locator(`#${dimension}-seconds`).fill(dms.seconds);
 }
 
+/**
+ * The Owner field is one client type-ahead (`#client`, a Carbon combo box), not a Client box and a Loc
+ * box. A client number typed in full, with its location ("00105328-00"), sets both without waiting for a
+ * suggestion; typed without one, the location is 00. Typing the location too keeps the value exact.
+ */
+function ownerText(client: string, loc?: string): string {
+  return client && loc ? `${client}-${loc}` : client;
+}
+
 /** Apply only the provided fields, scoped to `root`; anything omitted keeps its current value. */
 export async function fillScaleSiteFields(root: Locator, values: ScaleSiteFormInput): Promise<void> {
   if (values.siteName !== undefined) await root.locator('#scale-site-name').fill(values.siteName);
-  if (values.ownerClient !== undefined) await root.locator('#client').fill(values.ownerClient);
-  if (values.ownerLoc !== undefined) await root.locator('#loc').fill(values.ownerLoc);
+  if (values.ownerClient !== undefined || values.ownerLoc !== undefined) {
+    await root.locator('#client').fill(ownerText(values.ownerClient ?? '', values.ownerLoc));
+  }
   if (values.regDist !== undefined) await root.locator('#reg-dist').selectOption(values.regDist);
   if (values.timberBrand !== undefined) await root.locator('#timber-brand').fill(values.timberBrand);
   if (values.latitude !== undefined) await fillDms(root, 'latitude', values.latitude);

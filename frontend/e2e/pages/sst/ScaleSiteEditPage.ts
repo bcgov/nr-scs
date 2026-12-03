@@ -17,8 +17,8 @@ export class ScaleSiteEditPage {
   readonly editRecordButton: Locator;
   readonly modal: Locator;
   readonly siteName: Locator;
+  /** The owner's client type-ahead (one combo box for the client number and location). */
   readonly ownerClient: Locator;
-  readonly ownerLoc: Locator;
   readonly timberBrand: Locator;
   readonly siteLocation: Locator;
   readonly saveRecordButton: Locator;
@@ -38,7 +38,6 @@ export class ScaleSiteEditPage {
     this.modal = page.getByTestId('scale-site-edit-form');
     this.siteName = this.modal.locator('#scale-site-name');
     this.ownerClient = this.modal.locator('#client');
-    this.ownerLoc = this.modal.locator('#loc');
     this.timberBrand = this.modal.locator('#timber-brand');
     this.siteLocation = this.modal.locator('#site-location-description');
     this.saveRecordButton = this.modal.getByRole('button', { name: 'Save changes' });

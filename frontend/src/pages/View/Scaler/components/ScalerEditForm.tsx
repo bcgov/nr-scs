@@ -1,8 +1,9 @@
-import { InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ScalerForm, { type ScalerFormValues } from '@/components/Form/ScalerForm';
 import { buildUpdateRequest, createEmptyScalerFormValues, toScalerFormValues, validateScalerForm } from '@/components/Form/ScalerForm/logic';
 import {
@@ -219,19 +220,29 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
         />
       )}
       {confirmDeleteOpen ? (
-        <Modal
+        <Dialog
           open
-          danger
-          modalHeading="Delete Scaler Record"
-          primaryButtonText="Delete"
-          secondaryButtonText="Cancel"
-          primaryButtonDisabled={deleteMutation.isPending}
-          size="sm"
+          heading="Delete Scaler Record"
+          variant="confirm"
+          data-testid="scaler-delete-dialog"
           onRequestClose={() => setConfirmDeleteOpen(false)}
-          onRequestSubmit={() => deleteMutation.mutate()}
         >
-          Are you sure you want to delete this record?
-        </Modal>
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setConfirmDeleteOpen(false)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
       ) : null}
     </>
   );

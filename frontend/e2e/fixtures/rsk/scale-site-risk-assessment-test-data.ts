@@ -158,11 +158,11 @@ export const districtFilter = {
 } as const;
 
 /**
- * Site Owner (Client / Loc) filter driven through the `ClientLocSearch` WIDGET's Client # box
+ * Site Owner (Client / Loc) filter driven through the client type-ahead
  * (`#ownerClientNumber`). Unlike the scaler page, `doSearch` here sends BOTH `ownerClientNumber` and
- * `ownerClientLocnCode` (index.tsx:290-291); the loc box defaults to blank, so typing just the client
+ * `ownerClientLocnCode` (index.tsx:290-291); the location defaults to blank, so typing just the client
  * number sends `ownerClientNumber` alone. Client 00055821 owns exactly the site-614 assessment 1822. The
- * Client # must be ZERO-PADDED to 8 digits (ground-truth 2026-08-20). NB the picker-MODAL writeback path
+ * Client # must be ZERO-PADDED to 8 digits (ground-truth 2026-08-20). NB the pick-a-suggestion path
  * remains deferred (defects.md Coverage gap #6); this anchor covers the type-in path.
  * Query: GET /api/scale-site-risk-assessments/search?ownerClientNumber=00055821 -> 1 row (1822).
  */

@@ -76,7 +76,7 @@ Scaler/Scale-Site auth):
 | Condition not-found (ERR-014) | `onAddConditionById` → "Condition N was not found." | `conditions.feature` `@p1 @ERR-014` (999999) | covered |
 | Condition duplicate (ERR-015) | `onAddConditionById` rejects an already-listed condition; wording comes from the per-host `duplicateConditionMessage` prop, so MSD shows `errors.dup_condition` rather than the authorization default (**FIXED 2026-09-08**) | `conditions.feature` `@p1 @ERR-015` (re-add mandatory 185 — QA's repro) | covered |
 | Apply a condition template (S10 positive) | `onApplyTemplate` → `getScaleAuthTemplateConditions` | `conditions.feature` `@S10 @p1` (template 443 → 190,191) | covered |
-| Add a condition via the search modal | `openConditionSearch` → `ConditionSearchModal` → `handleConditionSelect` | `conditions.feature` `@p2` (194) | covered |
+| Add a condition from the type-ahead suggestions (replaced the search modal) | `ConditionCombo` (class list loaded once on first keystroke, filtered by number/title) → `handleConditionSelect` | `conditions.feature` `@p2` (194, typed "additional") | covered |
 
 This **closes** the S10 `deferred` row below and Coverage gap #3 (positive apply/remove) — and satisfies
 UC-MSD-002 Coverage gap #1 (ERR-014) + gap #3 (positive apply) for the shared component. This also closes

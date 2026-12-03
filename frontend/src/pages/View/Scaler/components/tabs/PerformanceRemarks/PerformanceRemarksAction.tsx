@@ -1,8 +1,9 @@
-import { Form, InlineNotification } from '@carbon/react';
+import { Button as CarbonButton, Form, InlineNotification } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useMemo, useState } from 'react';
 
 import Button from '@/components/core/Button';
+import { DialogActions } from '@/components/core/Dialog';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
@@ -30,6 +31,11 @@ interface Props {
   /** Cancel: what was typed is dropped. */
   onCancel: () => void;
   onSaved: () => void;
+  /**
+   * Inside a `Dialog` (the list's Add / row Edit): the dialog's own Cancel / Add (or Save) at its
+   * foot. Otherwise the detail card's edit in place, with Cancel / Save changes under the fields.
+   */
+  inDialog?: boolean;
 }
 
 const ACTN_LOV = 'SCALER_PERFORMANCE_ACTN_CODE';
@@ -40,11 +46,11 @@ const OUTCM_LOV = 'SCALER_PERFORMANCE_OUTCM_CODE';
  * seed values, the submit call, and a few labels, so they share one component (mirroring
  * ExamUpgradesTab). Passing a `remark` switches it into edit mode.
  *
- * Only the form, for its caller's card: the remark's detail card edits in place with it (nr-cbr's
- * pattern, "Edit Performance Remark"), and the create card holds it the same way. Inputs grey on the
- * white card, Cancel / Save changes small at the right under them.
+ * Only the form, for its caller: the remark's detail card edits in place with it (nr-cbr's pattern,
+ * "Edit Performance Remark"), with Cancel / Save changes small at the right under the fields; the
+ * list's Add and row Edit open it in a dialog (`inDialog`), as nr-cbr's Add monitoring item.
  */
-const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel, onSaved }) => {
+const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel, onSaved, inDialog = false }) => {
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
@@ -192,7 +198,7 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   return (
     <Form
       onSubmit={(event) => event.preventDefault()}
-      className="record-edit"
+      className={inDialog ? undefined : 'record-edit'}
       data-testid={isEdit ? 'scaler-performance-remark-edit-form' : 'scaler-performance-remark-create-form'}
     >
       {lovError ? (
@@ -225,21 +231,38 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
         onChange={handleFieldChange}
       />
 
-      <div className="record-edit__actions">
-        <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button
-          kind="primary"
-          size="sm"
-          type="button"
-          noIcon
-          onClick={handleSave}
-          disabled={isSubmitting || isLovLoading || Boolean(lovError)}
-        >
-          {isSubmitting ? 'Saving…' : 'Save changes'}
-        </Button>
-      </div>
+      {inDialog ? (
+        <DialogActions>
+          <CarbonButton kind="tertiary" size="md" type="button" onClick={onCancel} disabled={isSubmitting}>
+            Cancel
+          </CarbonButton>
+          <CarbonButton
+            kind="primary"
+            size="md"
+            type="button"
+            onClick={handleSave}
+            disabled={isSubmitting || isLovLoading || Boolean(lovError)}
+          >
+            {isSubmitting ? 'Saving…' : isEdit ? 'Save' : 'Add'}
+          </CarbonButton>
+        </DialogActions>
+      ) : (
+        <div className="record-edit__actions">
+          <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button
+            kind="primary"
+            size="sm"
+            type="button"
+            noIcon
+            onClick={handleSave}
+            disabled={isSubmitting || isLovLoading || Boolean(lovError)}
+          >
+            {isSubmitting ? 'Saving…' : 'Save changes'}
+          </Button>
+        </div>
+      )}
     </Form>
   );
 };

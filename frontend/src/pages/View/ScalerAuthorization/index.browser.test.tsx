@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,8 +61,8 @@ vi.mock('@/components/core/PageTitle', () => ({
   ),
 }));
 
-vi.mock('@/components/core/WhoDidIt', () => ({
-  default: () => <div>Who Did It</div>,
+vi.mock('@/components/core/AuditFields', () => ({
+  default: () => <div>Audit fields</div>,
 }));
 
 vi.mock('@/components/Form/AuthorizationConditionsSection', () => ({
@@ -128,6 +128,10 @@ const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 // Regex, not an exact name: the shared core Button appends a TrashCan icon whose SVG
 // <title> joins the accessible name ("Delete Trash can").
 const deleteButton = () => screen.getByRole('button', { name: /delete/i });
+// The confirm is the page's own dialog (it was a browser confirm()).
+const confirmDialog = () => screen.findByRole('dialog');
+const confirmDelete = async () =>
+  fireEvent.click(within(await confirmDialog()).getByRole('button', { name: /delete/i }));
 const letterButton = () => screen.getByRole('button', { name: /letter/i });
 
 describe('ScalerAuthorizationViewPage', () => {
@@ -297,61 +301,53 @@ describe('ScalerAuthorizationViewPage', () => {
   });
 
   // Letter-lock delete guard — E2E defers this (UC-SCA-004 coverage gap #1, same data blocker).
-  it('blocks Delete with an alert and never submits when a letter exists', async () => {
-    const alertSpy = vi.fn();
-    const confirmSpy = vi.fn().mockReturnValue(true);
-    vi.stubGlobal('alert', alertSpy);
-    vi.stubGlobal('confirm', confirmSpy);
-
+  it('blocks Delete with a notice and never submits when a letter exists', async () => {
     await renderView({ ...baseDetail, letterExists: true });
 
     fireEvent.click(deleteButton());
 
-    expect(alertSpy).toHaveBeenCalledTimes(1);
-    expect(alertSpy.mock.calls[0][0]).toContain('cannot be deleted');
-    // The alert short-circuits ahead of the confirm and the request.
-    expect(confirmSpy).not.toHaveBeenCalled();
+    // Said on the page (it was a browser alert), ahead of any confirm and the request.
+    expect(await screen.findByText(/Designation Letter associated to it and cannot be deleted/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mockDeleteScalerAuthorization).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('deletes and returns to the scaler authorizations tab when confirmed', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
-
     await renderView();
 
     fireEvent.click(deleteButton());
+    expect(mockDeleteScalerAuthorization).not.toHaveBeenCalled();
+    await confirmDelete();
 
     await waitFor(() => expect(mockDeleteScalerAuthorization).toHaveBeenCalledWith(4001, 'token'));
     expect(mockNavigate).toHaveBeenCalledWith('/scalers/view/8437?tab=authorizations');
   });
 
   it('falls back to history when the deleted record carries no licence', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
-
     await renderView({ ...baseDetail, scalerLicenceNo: '' });
 
     fireEvent.click(deleteButton());
+    await confirmDelete();
 
     await waitFor(() => expect(mockDeleteScalerAuthorization).toHaveBeenCalledWith(4001, 'token'));
     expect(mockNavigate).toHaveBeenCalledWith(-1);
   });
 
   it('skips the delete when the confirm dialog is cancelled', async () => {
-    const confirmSpy = vi.fn().mockReturnValue(false);
-    vi.stubGlobal('confirm', confirmSpy);
-
     await renderView();
 
     fireEvent.click(deleteButton());
+    const dialog = await confirmDialog();
+    expect(within(dialog).getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    expect(confirmSpy).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mockDeleteScalerAuthorization).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('surfaces the server message when the delete is rejected', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
     mockDeleteScalerAuthorization.mockRejectedValue({
       response: { data: { message: 'Authorization is referenced by a check scale.' } },
     });
@@ -359,6 +355,7 @@ describe('ScalerAuthorizationViewPage', () => {
     await renderView();
 
     fireEvent.click(deleteButton());
+    await confirmDelete();
 
     expect(await screen.findByText('Authorization is referenced by a check scale.')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();

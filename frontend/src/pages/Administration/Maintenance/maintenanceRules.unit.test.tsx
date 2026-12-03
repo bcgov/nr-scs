@@ -16,7 +16,7 @@ import SignatureBlocks from './SignatureBlocks';
 
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(container.querySelector(`#${id}`)!, { target: { value } });
-const save = () => fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+const save = () => fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 const openAdd = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
 const waitForOptions = (container: HTMLElement, id: string) =>
   waitFor(() => expect((container.querySelector(`#${id}`) as HTMLSelectElement).options.length).toBeGreaterThan(1));

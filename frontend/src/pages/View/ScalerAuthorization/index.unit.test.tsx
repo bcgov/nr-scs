@@ -137,41 +137,43 @@ describe('View Scaler Authorization — delete and letter', () => {
   const ready = async () =>
     waitFor(() => expect(screen.getByRole('button', { name: /Edit Scaler Authorization/i })).toBeInTheDocument());
 
+  const confirmDialog = () => screen.getByRole('dialog');
+
   it('does nothing when the delete confirmation is declined', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(within(confirmDialog()).getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: 'Cancel' }));
 
     expect(apiMock.scalerAuthorizations.deleteScalerAuthorization).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('deletes the authorization once confirmed', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     apiMock.scalerAuthorizations.deleteScalerAuthorization.mockResolvedValue(undefined);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(apiMock.scalerAuthorizations.deleteScalerAuthorization).not.toHaveBeenCalled();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() =>
       expect(apiMock.scalerAuthorizations.deleteScalerAuthorization).toHaveBeenCalledWith(5, expect.anything()),
     );
-    confirm.mockRestore();
   });
 
   it('reports a failed delete', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     apiMock.scalerAuthorizations.deleteScalerAuthorization.mockRejectedValue(new Error('Delete refused.'));
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
-    confirm.mockRestore();
   });
 
   it('goes to the letter options when no letter exists yet', async () => {
