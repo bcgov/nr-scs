@@ -21,7 +21,7 @@ Feature: Industry Scaler — URL access
 
     Examples: screens the IND column grants
       | route                    |
-      | /welcome                 |
+      | /dashboard                 |
       | /client                  |
       | /scalers                 |
       | /mark-site-designations  |
@@ -76,7 +76,7 @@ Feature: Industry Scaler — URL access
   @p1
   Scenario: An industry scaler with no forest client reaches nothing at all
     Given I am signed in as an industry scaler with no forest client
-    When I browse directly to "/welcome"
+    When I browse directly to "/dashboard"
     Then I should be refused with the unauthorized page
 
   # Contrast: the refused routes above are real, working screens — they resolve for a role that holds

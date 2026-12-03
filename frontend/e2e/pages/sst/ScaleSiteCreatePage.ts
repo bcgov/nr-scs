@@ -19,10 +19,11 @@ export type { Dms, ScaleSiteFormInput } from './scaleSiteFormFields';
  * components/Form/ScaleSiteForm). All DOM selectors for scale-site create live here; steps call these.
  *
  * Field ids are the form's stable Carbon ids (ScaleSiteForm index.tsx): #scale-site-name, the embedded
- * ClientLocSearch inputs #client (owner) / #loc, DistrictSelect #reg-dist (native <select>), #timber-brand,
+ * owner client type-ahead #client (one combo box for the client number and location), DistrictSelect #reg-dist (native <select>), #timber-brand,
  * the DmsInput parts #latitude-degrees/-minutes/-seconds and #longitude-*, the #site-location-description
- * textarea, and the Site Type <select>s #site-type-primary/-secondary/-tertiary. The ONLY write
- * (POST /api/scale-sites) fires from "Save Record"; the form validates required/duplicate/timber/coordinate
+ * textarea, and the Site Type <select>s #site-type-primary/-secondary/-tertiary. The page's actions sit
+ * beside its title: Cancel (leaves the way the user came) and Save. The ONLY write
+ * (POST /api/scale-sites) fires from "Save"; the form validates required/duplicate/timber/coordinate
  * rules CLIENT-side and does not POST when they fail. On success the app navigates to /scale-sites/view/{id}.
  */
 
@@ -30,12 +31,12 @@ export class ScaleSiteCreatePage {
   readonly page: Page;
   readonly formRoot: Locator;
   readonly siteName: Locator;
+  /** The owner's client type-ahead (one combo box for the client number and location). */
   readonly ownerClient: Locator;
-  readonly ownerLoc: Locator;
   readonly timberBrand: Locator;
   readonly siteLocation: Locator;
-  readonly saveRecordButton: Locator;
-  readonly resetButton: Locator;
+  readonly saveButton: Locator;
+  readonly cancelButton: Locator;
   readonly formBanner: Locator;
 
   /** The system-generated id of the last site created via this page (from the post-save view URL). */
@@ -47,11 +48,10 @@ export class ScaleSiteCreatePage {
     this.formRoot = page.locator('.scale-site-create-form');
     this.siteName = page.locator('#scale-site-name');
     this.ownerClient = page.locator('#client');
-    this.ownerLoc = page.locator('#loc');
     this.timberBrand = page.locator('#timber-brand');
     this.siteLocation = page.locator('#site-location-description');
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    this.saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
     // The "Save failed." InlineNotification the form shows when the POST is rejected/errors.
     this.formBanner = page.locator('.cds--inline-notification--error');
   }
@@ -66,7 +66,7 @@ export class ScaleSiteCreatePage {
   /** Readiness: the create form's first field is the stable anchor (PageTitle text is not asserted). */
   async expectShown(): Promise<void> {
     await expect(this.siteName).toBeVisible({ timeout: 30_000 });
-    await expect(this.saveRecordButton).toBeVisible();
+    await expect(this.saveButton).toBeVisible();
   }
 
   /** Apply only the provided fields (shared fill helper, scoped to the form); omitted fields keep defaults. */
@@ -89,7 +89,16 @@ export class ScaleSiteCreatePage {
   }
 
   async clickSave(): Promise<void> {
-    await this.saveRecordButton.click();
+    await this.saveButton.click();
+  }
+
+  /**
+   * Empty the owner type-ahead, leaving both the client number and the location blank (the form's
+   * default location 00 included). Text is typed first: filling an already-empty box changes nothing.
+   */
+  async clearOwner(): Promise<void> {
+    await this.ownerClient.fill('x');
+    await this.ownerClient.fill('');
   }
 
   /**
@@ -138,7 +147,7 @@ export class ScaleSiteCreatePage {
         // the assertion so a button that never re-enables fails with THIS message, not a bare toBeEnabled
         // timeout that would discard the attempt/banner context.
         await expect(
-          this.saveRecordButton,
+          this.saveButton,
           `Save button did not re-enable after a transient collision (attempt ${attempt}/${maxAttempts}). Banner: ${bannerText}`,
         ).toBeEnabled();
       }

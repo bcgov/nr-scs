@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,8 +56,8 @@ describe('View Mark Site Designation', () => {
   it('shows the timber mark and mark holder', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    expect(controlById(container, 'mark-holder-name')).toHaveValue('Acme Forestry');
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    expect(controlById(container, 'mark-holder-name')).toHaveTextContent('Acme Forestry');
   });
 
   it('shows the authorization dates and location', async () => {
@@ -71,7 +71,7 @@ describe('View Mark Site Designation', () => {
   it('renders each detail section', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     const text = container.textContent ?? '';
     ['MSD Authorization', 'Scale Sites', 'Species Content', 'Exemptions', 'Conditions'].forEach(
       (section) => expect(text).toContain(section),
@@ -82,27 +82,55 @@ describe('View Mark Site Designation', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
     );
-    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
+    // nr-cbr: no Back button (the breadcrumb leads back), and Delete is tertiary-danger and last.
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    const del = screen.getByRole('button', { name: /Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
   });
 
-  it('navigates to the edit screen', async () => {
-    renderPage();
+  it('opens the record for editing in place', async () => {
+    const { container } = renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Edit MSD Authorization/i }));
 
-    expect(navigate).toHaveBeenCalled();
+    // No separate page: the cards turn into the form, and the Edit button goes while it is open.
+    expect(navigate).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('msd-edit-form')).toBeInTheDocument();
+    expect(container.querySelector('input#timber-mark')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Edit MSD Authorization/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Save changes/i })).toBeInTheDocument();
+  });
+
+  it('saves in place, then shows the record read again', async () => {
+    apiMock.markSiteDesignation.updateMarkSiteDesignation.mockResolvedValue({});
+    // A record that passes the form's validation as loaded (district and District Wide set).
+    apiMock.markSiteDesignation.getMarkSiteDesignation.mockResolvedValue(
+      record({ orgUnitNo: 43, districtWideInd: 'Y' }),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /Edit MSD Authorization/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
+
+    await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(apiMock.markSiteDesignation.getMarkSiteDesignation).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('deletes nothing without confirmation', async () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
     );
 
     expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
@@ -132,46 +160,47 @@ describe('View Mark Site Designation', () => {
 
 describe('View Mark Site Designation — delete and letter', () => {
   const ready = async () =>
-    waitFor(() => expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument());
+    waitFor(() => expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument());
+
+  const confirmDialog = () => screen.getByRole('dialog');
 
   it('does nothing when the delete confirmation is declined', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(within(confirmDialog()).getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: 'Cancel' }));
 
-    expect(confirm).toHaveBeenCalledWith('Are you sure you want to delete this record?');
     expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('removes the designation once confirmed and returns to welcome', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench.mockResolvedValue(undefined);
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(5, expect.anything()),
     );
-    expect(navigate).toHaveBeenCalledWith('/welcome');
-    confirm.mockRestore();
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
   it('reports a failed delete and stays on the record', async () => {
-    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
     apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench.mockRejectedValue(new Error('Delete refused.'));
     renderPage();
 
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    await userEvent.click(within(confirmDialog()).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
-    expect(navigate).not.toHaveBeenCalledWith('/welcome');
-    confirm.mockRestore();
+    expect(navigate).not.toHaveBeenCalledWith('/dashboard');
   });
 
   it('goes to the letter options when no letter exists yet', async () => {
@@ -180,7 +209,8 @@ describe('View Mark Site Designation — delete and letter', () => {
     await ready();
     await userEvent.click(screen.getByRole('button', { name: /Create Letter/i }));
 
-    expect(navigate).toHaveBeenCalledWith('/mark-site-designations/5/letter');
+    // Carrying the breadcrumb trail (context/breadcrumbTrail) in its state; the destination is the point.
+    expect(navigate.mock.lastCall?.[0]).toBe('/mark-site-designations/5/letter');
     expect(apiMock.markSiteDesignation.getMarkSiteDesignationLetter).not.toHaveBeenCalled();
   });
 
@@ -237,8 +267,8 @@ describe('View Mark Site Designation — sparse and fully populated records', ()
     });
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    expect(controlById(container, 'mark-holder-name')).toHaveValue('');
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    expect(controlById(container, 'mark-holder-name')).toHaveTextContent('—');
   });
 
   it('renders a designation carrying every collection', async () => {
@@ -258,7 +288,7 @@ describe('View Mark Site Designation — sparse and fully populated records', ()
     );
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     expect(container.textContent ?? '').toContain('SS-77');
     expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
     expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);

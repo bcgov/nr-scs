@@ -1,4 +1,4 @@
-import { Reset as ResetIcon, Save as SaveIcon } from "@carbon/icons-react";
+import { Save as SaveIcon, Settings } from "@carbon/icons-react";
 import {
   Checkbox,
   Column,
@@ -10,12 +10,12 @@ import {
   SkeletonText,
 } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { type ChangeEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import EmptySection from "@/components/core/EmptySection";
 import Button from "@/components/core/Button";
 import PageTitle from "@/components/core/PageTitle";
+import RecordCard from "@/components/core/RecordCard";
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
 import { mapInspectionServerFieldErrors } from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
 import {
@@ -507,6 +507,8 @@ const buildReturnToScaleSitePath = (scaleSiteIdNmbr: string): string => {
 const ScaleSiteInspectionCreatePage = () => {
   const { scaleSiteIdNmbr } = useParams<{ scaleSiteIdNmbr: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo;
   const queryClient = useQueryClient();
   const { userToken } = useAuth();
 
@@ -524,8 +526,6 @@ const ScaleSiteInspectionCreatePage = () => {
   const [submittedStageOneValues, setSubmittedStageOneValues] =
     useState<StageOneValues | null>(null);
   const [formValues, setFormValues] =
-    useState<ScaleSiteInspectionFormValues | null>(null);
-  const [initialValues, setInitialValues] =
     useState<ScaleSiteInspectionFormValues | null>(null);
   const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>(
     {},
@@ -611,7 +611,6 @@ const ScaleSiteInspectionCreatePage = () => {
     }
 
     const nextFormValues = toFormValues(createInitQuery.data);
-    setInitialValues(nextFormValues);
     setFormValues(cloneFormValues(nextFormValues));
     setFormErrors({});
     setBannerMessage(null);
@@ -701,7 +700,6 @@ const ScaleSiteInspectionCreatePage = () => {
   const resetStageTwoState = () => {
     setSubmittedStageOneValues(null);
     setFormValues(null);
-    setInitialValues(null);
     setFormErrors({});
     setBannerMessage(null);
     setBannerMode(null);
@@ -859,19 +857,10 @@ const ScaleSiteInspectionCreatePage = () => {
     setBannerMode(null);
   };
 
-  const handleStageTwoBack = () => {
-    resetStageTwoState();
-  };
-
-  const handleReset = () => {
-    if (!initialValues) {
-      return;
-    }
-
-    setFormValues(cloneFormValues(initialValues));
-    setFormErrors({});
-    setBannerMessage(null);
-    setBannerMode(null);
+  // Cancel leaves the page from either step, the way the user came: the caller's `backTo`, else the
+  // scale site's Inspections tab.
+  const handleCancel = () => {
+    navigate(backTo ?? returnToScaleSitePath);
   };
 
   const submitForm = () => {
@@ -910,104 +899,99 @@ const ScaleSiteInspectionCreatePage = () => {
   const isStageTwoLoaded = Boolean(createInitQuery.data && formValues);
   const isSubmitting = createMutation.isPending;
 
+  const breadCrumbs = [
+    { name: "Scale Sites", path: "/scale-sites" },
+    ...(hasValidScaleSiteId
+      ? [{ name: `Scale Site ${normalizedScaleSiteIdNmbr}`, path: returnToScaleSitePath }]
+      : []),
+  ];
+
+  /** The page before the form can show: the title over a skeleton or a load error. */
+  const renderShell = (content: ReactNode) => (
+    <Grid fullWidth className="default-grid scale-site-inspection-edit scale-site-inspection-create">
+      <PageTitle title="Site Inspection - Create" breadCrumbs={breadCrumbs} />
+      <Column lg={16} md={8} sm={4}>
+        {content}
+      </Column>
+    </Grid>
+  );
+
   if (!hasValidScaleSiteId) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Inspection create not available"
-              description="A valid scale site number was not provided in the route."
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Inspection create not available"
+        subtitle="A valid scale site number was not provided in the route."
+      />,
     );
   }
 
   if (isOptionsLoading) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            {
-              name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-              path: returnToScaleSitePath,
-            },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <div className="scale-site-inspection-edit__panel">
-              <SkeletonText paragraph lineCount={10} />
-            </div>
-          </div>
-        </Column>
-      </Grid>
-    );
+    return renderShell(<SkeletonText paragraph lineCount={10} />);
   }
 
   if (isOptionsError) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            {
-              name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-              path: returnToScaleSitePath,
-            },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Could not load create options"
-              description={
-                inspectionTypesQuery.error?.message ??
-                siteTypesQuery.error?.message ??
-                "The inspection create options could not be retrieved."
-              }
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Could not load create options"
+        subtitle={
+          inspectionTypesQuery.error?.message ??
+          siteTypesQuery.error?.message ??
+          "The inspection create options could not be retrieved."
+        }
+      />,
     );
   }
 
   return (
-    <Grid className="scale-site-inspection-edit scale-site-inspection-create">
+    // Laid out as nr-cbr's New Inspection: the title with the step's actions beside it, the form's
+    // sections as cards on a grey pane, grey inputs on the white cards.
+    <Grid fullWidth className="default-grid scale-site-inspection-edit scale-site-inspection-create">
       <PageTitle
         title={`Site Inspection - Create${inspectionTypeName ? ` - ${inspectionTypeName}` : ""}`}
-        breadCrumbs={[
-          { name: "Scale Sites", path: "/scale-sites" },
-          {
-            name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-            path: returnToScaleSitePath,
-          },
-          { name: "Inspection Create" },
-        ]}
-      />
+        breadCrumbs={breadCrumbs}
+      >
+        <div className="page-title-actions">
+          <Button
+            kind="secondary"
+            type="button"
+            onClick={handleCancel}
+            disabled={isInitializingStageTwo || isSubmitting}
+            noIcon
+          >
+            Cancel
+          </Button>
+          {!isStageTwoLoaded ? (
+            <Button
+              kind="primary"
+              type="button"
+              onClick={handleStageOneNext}
+              disabled={isInitializingStageTwo}
+            >
+              Next
+            </Button>
+          ) : (
+            <Button
+              kind="primary"
+              type="button"
+              renderIcon={SaveIcon}
+              onClick={submitForm}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Saving…" : "Save"}
+            </Button>
+          )}
+        </div>
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
         {!isStageTwoLoaded ? (
           <Form
-            className="scale-site-inspection-edit__content scs__form"
+            className="scale-site-inspection-edit__content scs__form record-page__pane"
             onSubmit={(event) => event.preventDefault()}
           >
             {createInitQuery.isError ? (
@@ -1023,126 +1007,103 @@ const ScaleSiteInspectionCreatePage = () => {
               />
             ) : null}
 
-            <h4 className="scs__form__section-title">
-              Choose your inspection parameters
-            </h4>
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <Select
-                  id="inspection-type-code"
-                  labelText={requiredLabel(
-                    "Inspection Type",
-                    "scale-site-inspection-edit__required",
-                  )}
-                  value={stageOneValues.inspectionTypeCode}
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                    handleInspectionTypeChange(event.target.value)
-                  }
-                  invalid={Boolean(stageOneErrors.inspectionTypeCode)}
-                  invalidText={stageOneErrors.inspectionTypeCode}
-                  disabled={isInitializingStageTwo}
-                >
-                  <SelectItem value="" text="Select" />
-                  {inspectionTypeOptions.map((option) => (
-                    <SelectItem
-                      key={option.code}
-                      value={option.code}
-                      text={option.description}
-                    />
-                  ))}
-                </Select>
-              </Column>
-
-              <Column
-                lg={8}
-                md={8}
-                sm={4}
-                className="scale-site-inspection-create__stage-one-site-type"
-              >
-                <fieldset
-                  className="scale-site-inspection-create__stage-one-fieldset"
-                  aria-invalid={Boolean(stageOneErrors.siteTypeCodes)}
-                  aria-describedby={
-                    stageOneErrors.siteTypeCodes
-                      ? "site-type-codes-error"
-                      : undefined
-                  }
-                >
-                  <legend className="scale-site-inspection-create__stage-one-legend">
-                    {requiredLabel(
-                      "Site Type",
+            <RecordCard
+              title="Choose your inspection parameters"
+              icon={Settings}
+              testId="inspection-parameters"
+            >
+              <div className="criteria-grid">
+                <div>
+                  <Select
+                    id="inspection-type-code"
+                    labelText={requiredLabel(
+                      "Inspection Type",
                       "scale-site-inspection-edit__required",
                     )}
-                  </legend>
-
-                  <div className="scale-site-inspection-create__stage-one-checkbox-group">
-                    {siteTypeOptions.map((option) => (
-                      <Checkbox
+                    value={stageOneValues.inspectionTypeCode}
+                    onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                      handleInspectionTypeChange(event.target.value)
+                    }
+                    invalid={Boolean(stageOneErrors.inspectionTypeCode)}
+                    invalidText={stageOneErrors.inspectionTypeCode}
+                    disabled={isInitializingStageTwo}
+                  >
+                    <SelectItem value="" text="Select" />
+                    {inspectionTypeOptions.map((option) => (
+                      <SelectItem
                         key={option.code}
-                        id={`site-type-code-${option.code}`}
-                        labelText={option.description}
-                        checked={stageOneValues.siteTypeCodes.includes(
-                          option.code,
-                        )}
-                        onChange={(_, data) =>
-                          handleSiteTypesChange(option.code, data.checked)
-                        }
-                        disabled={
-                          isInitializingStageTwo || isAutomatedInspection
-                        }
+                        value={option.code}
+                        text={option.description}
                       />
                     ))}
-                  </div>
+                  </Select>
+                </div>
 
-                  {stageOneErrors.siteTypeCodes ? (
-                    <p
-                      id="site-type-codes-error"
-                      className="scale-site-inspection-create__stage-one-error cds--form-requirement"
-                    >
-                      {stageOneErrors.siteTypeCodes}
-                    </p>
-                  ) : null}
+                <div className="criteria-grid__wide scale-site-inspection-create__stage-one-site-type">
+                  <fieldset
+                    className="scale-site-inspection-create__stage-one-fieldset"
+                    aria-invalid={Boolean(stageOneErrors.siteTypeCodes)}
+                    aria-describedby={
+                      stageOneErrors.siteTypeCodes
+                        ? "site-type-codes-error"
+                        : undefined
+                    }
+                  >
+                    <legend className="scale-site-inspection-create__stage-one-legend">
+                      {requiredLabel(
+                        "Site Type",
+                        "scale-site-inspection-edit__required",
+                      )}
+                    </legend>
 
-                  {isAutomatedInspection ? (
-                    <p className="scale-site-inspection-create__stage-one-helper">
-                      Automated inspections require Weight Scale and this
-                      selection has been applied automatically.
-                    </p>
-                  ) : null}
-                </fieldset>
-              </Column>
-            </Grid>
+                    <div className="scale-site-inspection-create__stage-one-checkbox-group">
+                      {siteTypeOptions.map((option) => (
+                        <Checkbox
+                          key={option.code}
+                          id={`site-type-code-${option.code}`}
+                          labelText={option.description}
+                          checked={stageOneValues.siteTypeCodes.includes(
+                            option.code,
+                          )}
+                          onChange={(_, data) =>
+                            handleSiteTypesChange(option.code, data.checked)
+                          }
+                          disabled={
+                            isInitializingStageTwo || isAutomatedInspection
+                          }
+                        />
+                      ))}
+                    </div>
 
-            {isInitializingStageTwo ? (
-              <section className="scale-site-inspection-create__stage-one-skeleton">
-                <SkeletonText paragraph lineCount={8} />
-              </section>
-            ) : null}
+                    {stageOneErrors.siteTypeCodes ? (
+                      <p
+                        id="site-type-codes-error"
+                        className="scale-site-inspection-create__stage-one-error cds--form-requirement"
+                      >
+                        {stageOneErrors.siteTypeCodes}
+                      </p>
+                    ) : null}
 
-            <div className="scs__form__divider scs__form__divider--actions" />
+                    {isAutomatedInspection ? (
+                      <p className="scale-site-inspection-create__stage-one-helper">
+                        Automated inspections require Weight Scale and this
+                        selection has been applied automatically.
+                      </p>
+                    ) : null}
+                  </fieldset>
+                </div>
+              </div>
 
-            <div className="form-actions">
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={() => navigate(returnToScaleSitePath)}
-                disabled={isInitializingStageTwo}
-              >
-                Back
-              </Button>
-              <Button
-                kind="primary"
-                type="button"
-                onClick={handleStageOneNext}
-                disabled={isInitializingStageTwo}
-              >
-                Next
-              </Button>
-            </div>
+              {isInitializingStageTwo ? (
+                <section className="scale-site-inspection-create__stage-one-skeleton">
+                  <SkeletonText paragraph lineCount={8} />
+                </section>
+              ) : null}
+            </RecordCard>
           </Form>
         ) : (
           <Form
-            className="scale-site-inspection-edit__content scs__form"
+            className="scale-site-inspection-edit__content scs__form record-page__pane"
             onSubmit={handleSubmit}
           >
             {bannerMessage ? (
@@ -1194,8 +1155,6 @@ const ScaleSiteInspectionCreatePage = () => {
               onFieldChange={handleRootFieldChange}
             />
 
-            <div className="scs__form__divider" />
-
             <ScaleSiteInspectionQuestions
               mode="edit"
               questions={formValues.questionResponses}
@@ -1205,35 +1164,6 @@ const ScaleSiteInspectionCreatePage = () => {
               emptyStateDescription="This inspection context does not require any question responses before save."
               onFieldChange={handleQuestionFieldChange}
             />
-
-            <div className="scale-site-inspection-edit__actions form-actions">
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={handleStageTwoBack}
-                disabled={isSubmitting}
-              >
-                Back
-              </Button>
-              <Button
-                kind="secondary"
-                type="button"
-                renderIcon={ResetIcon}
-                onClick={handleReset}
-                disabled={isSubmitting || !initialValues}
-              >
-                Reset
-              </Button>
-              <Button
-                kind="primary"
-                type="button"
-                renderIcon={SaveIcon}
-                onClick={submitForm}
-                disabled={isSubmitting}
-              >
-                Save Record
-              </Button>
-            </div>
           </Form>
         )}
       </Column>

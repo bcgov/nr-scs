@@ -1,53 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+
+import useBreakpoint from '@/hooks/useBreakpoint';
 
 import { LayoutContext } from './LayoutContext';
 
-export const LayoutProvider = ({ children }: { children: React.ReactNode }) => {
-  const getIsLargeViewport = () => {
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      return false;
-    }
-    return window.matchMedia('(min-width: 66rem)').matches;
-  };
+/** Owns the layout state. Rendered only when nothing above already provides it. */
+const LayoutStateProvider = ({ children }: { children: React.ReactNode }) => {
+  const breakpoint = useBreakpoint();
+  // Only the mobile/desktop split matters. Keyed on the boolean rather than the breakpoint name so
+  // resizing lg → xlg doesn't re-open a nav the user deliberately collapsed; crossing into (or out
+  // of) mobile still resets it, which is the one case where the default should win.
+  const isMobile = breakpoint === 'sm' || breakpoint === 'md';
 
-  const [isLargeViewport, setIsLargeViewport] = useState(getIsLargeViewport);
-  const [isSideNavExpanded, setSideNavExpanded] = useState(getIsLargeViewport);
+  const [isSideNavExpanded, setSideNavExpanded] = useState(!isMobile);
   const [isHeaderPanelOpen, setHeaderPanelOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      return;
-    }
-
-    const mediaQueryList = window.matchMedia('(min-width: 66rem)');
-    const handleChange = (event: MediaQueryListEvent) => {
-      setIsLargeViewport(event.matches);
-      setSideNavExpanded(event.matches);
-    };
-
-    setIsLargeViewport(mediaQueryList.matches);
-    setSideNavExpanded(mediaQueryList.matches);
-
-    if (mediaQueryList.addEventListener) {
-      mediaQueryList.addEventListener('change', handleChange);
-      return () => mediaQueryList.removeEventListener('change', handleChange);
-    }
-
-    mediaQueryList.addListener(handleChange);
-    return () => mediaQueryList.removeListener(handleChange);
-  }, []);
+    setSideNavExpanded(!isMobile);
+  }, [isMobile]);
 
   return (
     <LayoutContext.Provider
       value={{
-        isLargeViewport,
         isSideNavExpanded,
-        toggleSideNav: () => {
-          if (isLargeViewport) {
-            return;
-          }
-          setSideNavExpanded((prev) => !prev);
-        },
+        toggleSideNav: () => setSideNavExpanded((prev) => !prev),
+        closeSideNav: () => setSideNavExpanded(false),
+        openSideNav: () => setSideNavExpanded(true),
         isHeaderPanelOpen,
         toggleHeaderPanel: () => setHeaderPanelOpen((prev) => !prev),
         closeHeaderPanel: () => setHeaderPanelOpen(false),
@@ -56,4 +34,22 @@ export const LayoutProvider = ({ children }: { children: React.ReactNode }) => {
       {children}
     </LayoutContext.Provider>
   );
+};
+
+/**
+ * Layout state, held at the outermost provider.
+ *
+ * Every protected route wraps its page in `<Layout>`, which renders one of these — so a provider
+ * that always owned state would be torn down and rebuilt on each navigation, resetting the side nav
+ * to expanded and closing the header panel. Nesting is therefore a pass-through: the provider above
+ * the router keeps the state, and the per-route ones defer to it. `Layout` stays self-sufficient
+ * when rendered on its own (tests, Storybook), where it is the outermost provider and owns the state
+ * itself.
+ */
+export const LayoutProvider = ({ children }: { children: React.ReactNode }) => {
+  const existing = useContext(LayoutContext);
+  if (existing) {
+    return <>{children}</>;
+  }
+  return <LayoutStateProvider>{children}</LayoutStateProvider>;
 };

@@ -1,5 +1,5 @@
 type: object
-description: Record returned from `scs_queries_scalars_vw_pkg.search_recs`.
+description: One scaler search result (the legacy `SCS_QUERIES_SCALARS_VW` row).
 properties:
   scalerLicenceNo:
     type: string

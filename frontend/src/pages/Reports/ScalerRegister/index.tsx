@@ -1,4 +1,4 @@
-import { Grid, Column, Select, SelectItem } from '@carbon/react';
+import { Select, SelectItem } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -88,6 +88,7 @@ const ScalerRegisterPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Scaler Register Report"
       subtitle="Description: This report lists all scalers, authorized or unauthorized, by District, Region or the whole Province and provides additional scaler licence and authorization details."
       formClassName="scaler-register-form"
@@ -115,88 +116,75 @@ const ScalerRegisterPage: FC = () => {
         disabled: isLoading,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="licence-status"
-            value={licenceStatus}
-            onChange={(e) => setLicenceStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Licence Status"
-          >
-            <SelectItem value="All" text="All" />
-            <SelectItem value="Cancelled" text="Cancelled" />
-            <SelectItem value="Expired" text="Expired" />
-            <SelectItem value="Suspended" text="Suspended" />
-            <SelectItem value="Valid" text="Valid" />
-          </Select>
-        </Column>
+        <Select
+          id="licence-status"
+          value={licenceStatus}
+          onChange={(e) => setLicenceStatus(e.target.value)}
+          disabled={isLoading}
+          labelText="Licence Status"
+        >
+          <SelectItem value="All" text="All" />
+          <SelectItem value="Cancelled" text="Cancelled" />
+          <SelectItem value="Expired" text="Expired" />
+          <SelectItem value="Suspended" text="Suspended" />
+          <SelectItem value="Valid" text="Valid" />
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="auth-status"
-            value={authStatus}
-            onChange={(e) => setAuthStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Authorization Status"
-          >
-            <SelectItem value="ALL" text="All" />
-            <SelectItem value="CANCELLED" text="Cancelled" />
-            <SelectItem value="EXPIRED" text="Expired" />
-            <SelectItem value="VALID" text="Valid" />
-          </Select>
-        </Column>
+        <Select
+          id="auth-status"
+          value={authStatus}
+          onChange={(e) => setAuthStatus(e.target.value)}
+          disabled={isLoading}
+          labelText="Authorization Status"
+        >
+          <SelectItem value="ALL" text="All" />
+          <SelectItem value="CANCELLED" text="Cancelled" />
+          <SelectItem value="EXPIRED" text="Expired" />
+          <SelectItem value="VALID" text="Valid" />
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="appointment-status"
-            value={appointmentStatus}
-            onChange={(e) => setAppointmentStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Appointment Type Status"
-          >
-            <SelectItem value="All" text="All" />
-            <SelectItem value="Cancelled" text="Cancelled" />
-            <SelectItem value="Expired" text="Expired" />
-            <SelectItem value="Valid" text="Valid" />
-          </Select>
-        </Column>
+        <Select
+          id="appointment-status"
+          value={appointmentStatus}
+          onChange={(e) => setAppointmentStatus(e.target.value)}
+          disabled={isLoading}
+          labelText="Appointment Type Status"
+        >
+          <SelectItem value="All" text="All" />
+          <SelectItem value="Cancelled" text="Cancelled" />
+          <SelectItem value="Expired" text="Expired" />
+          <SelectItem value="Valid" text="Valid" />
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText="From Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="from-date"
+          value={fromDate}
+          onChange={(v: string) => setFromDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Date"
+          labelText="From Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText="To Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="to-date"
+          value={toDate}
+          onChange={(v: string) => setToDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Date"
+          labelText="To Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

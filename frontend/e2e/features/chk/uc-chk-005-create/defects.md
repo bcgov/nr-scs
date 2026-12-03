@@ -37,7 +37,7 @@
   - **Status:** OPEN. Found 2026-09-30.
 
 - **S07 — Can't test the "wrong role is denied" case.**
-  - **Why not (historical):** the test login granted only the single admin role, so a role-less session could not be produced. The adjacent "not logged in → redirect to `/welcome`" branch *is* testable and remains covered.
+  - **Why not (historical):** the test login granted only the single admin role, so a role-less session could not be produced. The adjacent "not logged in → redirect to `/dashboard`" branch *is* testable and remains covered.
   - **Re-homed, not lost (2026-09-02).** This is a role × level property, and it is asserted per role in
     the `sec` suites — `sec/*/url-access.feature` for the route and `sec/*/api-access.feature` for the
     endpoint, across all eleven role columns. Restating it inside each UC would repeat one app-wide fact

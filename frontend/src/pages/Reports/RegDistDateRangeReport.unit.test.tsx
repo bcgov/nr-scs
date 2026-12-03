@@ -107,7 +107,7 @@ describe('RegDistDateRangeReport', () => {
     expect(await screen.findByText('Report service unavailable')).toBeInTheDocument();
   });
 
-  it('clears the entered window on Reset', async () => {
+  it('clears the entered window on Clear', async () => {
     renderWithProviders(
       <RegDistDateRangeReport {...baseProps} dateRules={DATE_RULES} submit={okSubmit()} />,
     );
@@ -115,7 +115,7 @@ describe('RegDistDateRangeReport', () => {
     setDate('From Date', '2026-01-01');
     expect(screen.getByLabelText(/^From Date/)).toHaveValue('2026-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /reset/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }));
 
     await waitFor(() => expect(screen.getByLabelText(/^From Date/)).toHaveValue(''));
   });

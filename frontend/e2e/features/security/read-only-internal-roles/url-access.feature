@@ -28,7 +28,7 @@ Feature: Read-only internal column — URL access
 
     Examples: SCS_CLERICAL
       | role         | route                                    |
-      | SCS_CLERICAL | /welcome                                 |
+      | SCS_CLERICAL | /dashboard                                 |
       | SCS_CLERICAL | /workbench                               |
       | SCS_CLERICAL | /client                                  |
       | SCS_CLERICAL | /scalers                                 |
@@ -49,7 +49,7 @@ Feature: Read-only internal column — URL access
 
     Examples: SCS_BRANCH_SYS_SUPPORT
       | role                   | route                                    |
-      | SCS_BRANCH_SYS_SUPPORT | /welcome                                 |
+      | SCS_BRANCH_SYS_SUPPORT | /dashboard                                 |
       | SCS_BRANCH_SYS_SUPPORT | /workbench                               |
       | SCS_BRANCH_SYS_SUPPORT | /client                                  |
       | SCS_BRANCH_SYS_SUPPORT | /scalers                                 |
@@ -62,7 +62,7 @@ Feature: Read-only internal column — URL access
 
     Examples: SCS_REGIONAL_MANAGER
       | role                 | route                                    |
-      | SCS_REGIONAL_MANAGER | /welcome                                 |
+      | SCS_REGIONAL_MANAGER | /dashboard                                 |
       | SCS_REGIONAL_MANAGER | /workbench                               |
       | SCS_REGIONAL_MANAGER | /client                                  |
       | SCS_REGIONAL_MANAGER | /scalers                                 |

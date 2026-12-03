@@ -9,13 +9,15 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * Two stages on one route (mirrors the Scaler Authorization create form): the always-visible basics (Scale
  * Site #, Effective/Expiry dates, Expected Annual Scale Volume), and a Conditions section (Condition # add,
  * Template apply) revealed by "Add Conditions" once the basics validate. The ONLY write
- * (POST /api/scale-site-authorizations) fires from "Save Record"; "Add Conditions" runs client-side
+ * (POST /api/scale-site-authorizations) fires from "Save"; "Add Conditions" runs client-side
  * validateBasics and never POSTs. On success the app navigates to /scale-site-authorizations/view/{id}.
  *
- * Field ids (pages/Create/ScaleSiteAuthorization/index.tsx): #scale-site-number (maxlength 4, uppercased),
+ * Field ids (pages/Create/ScaleSiteAuthorization/index.tsx): #scale-site-number (a type-ahead combo box —
+ * ScaleSiteCombo, no Search button; `fill()` sets the site # as typed, uppercased on save),
  * #effective-date, #expiry-date (DateInput YYYY-MM-DD), #expected-annual-scale-volume (numeric text). The
  * conditions section (AuthorizationConditionsSection classCode 'SIA') has #condition-id + Add, #template-select
- * + Apply. "Add Conditions"/"Save Record" are clicked via the shared steps (steps/common/formActions.steps.ts).
+ * + Apply. The title carries Cancel plus the step's primary ("Add Conditions", then "Save"); there is no Back
+ * or Reset. "Add Conditions"/"Save" are clicked via the shared steps (steps/common/formActions.steps.ts).
  */
 
 export type ScaleSiteAuthBasics = {
@@ -41,7 +43,7 @@ export class ScaleSiteAuthorizationCreatePage {
   readonly expectedVolume: Locator;
   readonly addConditionsButton: Locator;
   readonly saveRecordButton: Locator;
-  readonly resetButton: Locator;
+  readonly cancelButton: Locator;
   readonly conditionInput: Locator;
   readonly conditionAddButton: Locator;
 
@@ -53,8 +55,8 @@ export class ScaleSiteAuthorizationCreatePage {
     this.expiryDate = page.locator('#expiry-date');
     this.expectedVolume = page.locator('#expected-annual-scale-volume');
     this.addConditionsButton = page.getByRole('button', { name: 'Add Conditions' });
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    this.saveRecordButton = page.getByRole('button', { name: 'Save', exact: true });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
     this.conditionInput = page.locator('#condition-id');
     // exact: true is load-bearing — a substring "Add" would also match the "Add Conditions" button above;
     // the conditions section's own add-by-number button is exactly "Add".
@@ -87,22 +89,9 @@ export class ScaleSiteAuthorizationCreatePage {
     await this.saveRecordButton.click();
   }
 
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
-  }
-
-  /**
-   * Assert onReset fully cleared the form: all four basics blank AND the conditions section collapsed (Save
-   * Record gone, Add Conditions back). A weaker "site # is empty" check would pass a regression that reset
-   * only one field or left the section revealed.
-   */
-  async expectFormCleared(): Promise<void> {
-    await expect(this.scaleSiteNumber).toHaveValue('');
-    await expect(this.effectiveDate).toHaveValue('');
-    await expect(this.expiryDate).toHaveValue('');
-    await expect(this.expectedVolume).toHaveValue('');
-    await expect(this.saveRecordButton).toBeHidden();
-    await expect(this.addConditionsButton).toBeVisible();
+  /** Cancel returns the way the user came (the caller's `backTo`, else history back) with nothing saved. */
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   /** Enter a condition number and click Add (conditions section must be revealed first). */

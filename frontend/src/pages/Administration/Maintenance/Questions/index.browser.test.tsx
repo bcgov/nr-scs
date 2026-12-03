@@ -55,6 +55,10 @@ const detail = {
 
 const renderPage = () => render(<QuestionsAdminPage />, { wrapper: MemoryRouter });
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('QuestionsAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -110,16 +114,26 @@ describe('QuestionsAdminPage', () => {
       fireEvent.click(row);
       await screen.findByText('Inspection Question - Details');
       expect(screen.queryByRole('button', { name: /Edit Record/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+
+      // Holding neither row verb, it gets no Actions column at all — not a headed column of empty cells.
+      expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-row-edit')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-row-delete')).not.toBeInTheDocument();
     });
 
-    it('keeps all three for an administrator', async () => {
+    it('keeps all three for an administrator — Edit in the dialog and on the row, Delete on the row', async () => {
       renderPage();
+
+      await screen.findByRole('button', { name: '42' });
+      const row = within(rowOf('42'));
+      expect(row.getByTestId('maintenance-row-delete')).toBeInTheDocument();
+      expect(row.getByTestId('maintenance-row-edit')).toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: '42' }));
       await screen.findByText('Inspection Question - Details');
-      expect(screen.getByRole('button', { name: /Edit Record/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Delete/ })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /Edit Record/ })).toBeInTheDocument();
+      expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
     });
   });
 
@@ -136,7 +150,7 @@ describe('QuestionsAdminPage', () => {
     await screen.findByRole('button', { name: '42' });
     fireEvent.click(screen.getByRole('button', { name: /Add Question/ }));
     await screen.findByText('Maintain Questions - Create');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Question is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -150,13 +164,41 @@ describe('QuestionsAdminPage', () => {
     expect(await screen.findByText('Maintain Questions - Edit')).toBeInTheDocument();
   });
 
-  it('deletes through the confirm modal', async () => {
+  it('offers no Delete inside the record dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '42' }));
     await screen.findByText('Inspection Question - Details');
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+  });
+
+  it('gives each row an Edit and a Delete in an Actions column', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    const row = within(rowOf('42'));
+    expect(row.getByTestId('maintenance-row-edit')).toHaveTextContent('Edit');
+    expect(row.getByTestId('maintenance-row-delete')).toHaveTextContent('Delete');
+  });
+
+  it("opens the row's Edit straight into the edit form", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    fireEvent.click(within(rowOf('42')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Maintain Questions - Edit')).toBeInTheDocument();
+    expect(screen.queryByText('Inspection Question - Details')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    fireEvent.click(within(rowOf('42')).getByTestId('maintenance-row-delete'));
+
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    expect(mockDelete).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
+
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(42, 'token'));
   });
 
@@ -211,7 +253,7 @@ describe('QuestionsAdminPage', () => {
     await openCreate();
     // effective === expiry: the strict `expiry < effective` guard must NOT trip.
     await fillValid({ effective: '2030-06-15', expiry: '2030-06-15' });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.queryByText('Expiry date must be on or after Effective date.')).not.toBeInTheDocument();
   });
@@ -219,7 +261,7 @@ describe('QuestionsAdminPage', () => {
   it('rejects a non-numeric sort order', async () => {
     await openCreate();
     await fillValid({ sortOrder: 'abc' });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Sort order must be a whole number.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
@@ -228,13 +270,13 @@ describe('QuestionsAdminPage', () => {
     mockCreate.mockResolvedValue({});
     await openCreate();
     await fillValid({ responses: ['Yes'] });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     expect(await screen.findByText('Select at least two valid responses.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
 
     // Selecting a second valid response clears the error and lets the save through.
     await pick('valid-responses', 'No');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
   });
 

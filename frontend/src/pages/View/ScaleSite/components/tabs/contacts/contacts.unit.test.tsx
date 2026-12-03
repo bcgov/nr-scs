@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,6 @@ import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
 import type { ScaleSiteContact } from '@/services/scaleSiteContacts.types';
 
-import ContactSearchModal from './ContactSearchModal';
 import ContactsCreate from './ContactsCreate';
 import ContactsEdit from './ContactsEdit';
 import ContactsView from './ContactsView';
@@ -30,8 +29,7 @@ const contact = (overrides: Partial<ScaleSiteContact> = {}): ScaleSiteContact =>
   }) as ScaleSiteContact;
 
 const onClose = vi.fn();
-const onSelect = vi.fn();
-const onEdit = vi.fn();
+const onDone = vi.fn();
 
 beforeEach(() => {
   resetApiMock();
@@ -39,50 +37,7 @@ beforeEach(() => {
   // so the detail has to be stubbed or they stay on their skeleton.
   apiMock.scaleSiteContacts.getScaleSiteContact.mockResolvedValue(contact());
   onClose.mockClear();
-  onSelect.mockClear();
-  onEdit.mockClear();
-});
-
-describe('ContactSearchModal', () => {
-  const setup = (open = true) =>
-    renderWithProviders(
-      <ContactSearchModal
-        open={open}
-        defaultClientNumber="00012345"
-        onClose={onClose}
-        onSelect={onSelect}
-      />,
-    );
-
-  it('renders when open', () => {
-    const { container } = setup(true);
-
-    expect(container.textContent ?? '').not.toBe('');
-  });
-
-  it('does not search on its own', async () => {
-    setup(true);
-
-    await waitFor(() => expect(document.body.textContent ?? '').not.toBe(''));
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('selects nothing while no result is chosen', async () => {
-    apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([]);
-    setup(true);
-
-    await waitFor(() => expect(document.body.textContent ?? '').not.toBe(''));
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('survives a failed contact search', async () => {
-    apiMock.scaleSiteContacts.searchClientContacts.mockRejectedValue(
-      new Error('Contact search unavailable.'),
-    );
-    const { container } = setup(true);
-
-    await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
-  });
+  onDone.mockClear();
 });
 
 describe('ContactsCreate', () => {
@@ -118,10 +73,11 @@ describe('ContactsCreate', () => {
     );
   });
 
-  it('closes without saving from Back', async () => {
+  it('closes without saving from Cancel, beside Save changes', async () => {
     setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     expect(onClose).toHaveBeenCalled();
     expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled();
@@ -131,15 +87,13 @@ describe('ContactsCreate', () => {
 describe('ContactsEdit', () => {
   const setup = (overrides: Partial<ScaleSiteContact> = {}) =>
     renderWithProviders(
-      <ContactsEdit scaleSiteIdNmbr={SITE} contact={contact(overrides)} onClose={onClose} />,
+      <ContactsEdit scaleSiteIdNmbr={SITE} contact={contact(overrides)} onDone={onDone} />,
     );
 
-  it('renders the contact it re-fetched by id', async () => {
+  it('renders the contact it was handed, in the in-card form', async () => {
     const { container } = setup();
 
-    await waitFor(() =>
-      expect(apiMock.scaleSiteContacts.getScaleSiteContact).toHaveBeenCalled(),
-    );
+    expect(screen.getByTestId('scale-site-contact-edit-form')).toBeTruthy();
     // The role sits in an input, so it is a value rather than text content.
     await waitFor(() => {
       const values = Array.from(container.querySelectorAll('input,textarea')).map(
@@ -161,12 +115,12 @@ describe('ContactsEdit', () => {
     expect(container.textContent ?? '').not.toBe('');
   });
 
-  it('closes without saving from Back', async () => {
+  it('ends the edit without saving from Cancel', async () => {
     setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Back$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Cancel$/i }));
 
-    expect(onClose).toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalled();
     expect(apiMock.scaleSiteContacts.updateScaleSiteContact).not.toHaveBeenCalled();
   });
 });
@@ -174,12 +128,7 @@ describe('ContactsEdit', () => {
 describe('ContactsView', () => {
   const setup = (overrides: Partial<ScaleSiteContact> = {}) =>
     renderWithProviders(
-      <ContactsView
-        scaleSiteIdNmbr={SITE}
-        contact={contact(overrides)}
-        onClose={onClose}
-        onEdit={onEdit}
-      />,
+      <ContactsView scaleSiteIdNmbr={SITE} contact={contact(overrides)} onClose={onClose} />,
     );
 
   it('shows the contact details read-only', async () => {
@@ -194,12 +143,30 @@ describe('ContactsView', () => {
     });
   });
 
-  it('hands the contact back when Edit is chosen', async () => {
+  it('edits the Site Contact card in place from Edit Site Contact; Cancel returns to its values', async () => {
     setup();
 
-    await userEvent.click(await screen.findByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Site Contact' }));
 
-    expect(onEdit).toHaveBeenCalled();
+    expect(screen.getByTestId('scale-site-contact-edit-form')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Site Contact' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+
+    expect(screen.queryByTestId('scale-site-contact-edit-form')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Site Contact' })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(apiMock.scaleSiteContacts.updateScaleSiteContact).not.toHaveBeenCalled();
+  });
+
+  it('opens with the Site Contact card in edit when asked (a row Edit)', async () => {
+    renderWithProviders(
+      <ContactsView scaleSiteIdNmbr={SITE} contact={contact()} onClose={onClose} initialEditing />,
+    );
+
+    expect(await screen.findByTestId('scale-site-contact-edit-form')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
   it('renders a contact with no expiry date', () => {
@@ -209,76 +176,93 @@ describe('ContactsView', () => {
   });
 });
 
-describe('ContactSearchModal — searching and selecting', () => {
-  const setupOpen = () =>
+describe('ContactsCreate — the Client Contact ID type-ahead', () => {
+  const setupCreate = () =>
     renderWithProviders(
-      <ContactSearchModal open defaultClientNumber="00012345" onClose={onClose} onSelect={onSelect} />,
+      <ContactsCreate
+        scaleSiteIdNmbr={SITE}
+        primaryContactInd="N"
+        ownerClientNumber="00012345"
+        onClose={onClose}
+      />,
     );
-  // Anchor on the search input rather than a modal class: Carbon does not always mark the open
-  // dialog with is-visible in this environment.
-  const nameInput = () => document.querySelector('#contact-search-name') as HTMLInputElement;
-  const modal = () => (nameInput()?.closest('.cds--modal') as HTMLElement | null) ?? document.body;
-  const submit = () => fireEvent.click(within(modal()).getByRole('button', { name: /^Search$/i }));
+  const contactInput = () => document.getElementById('contact-client-contact-id') as HTMLInputElement;
+  const fillTheRest = () => {
+    fireEvent.change(document.getElementById('contact-site-info-access-ind') as HTMLSelectElement, {
+      target: { value: 'Y' },
+    });
+    fireEvent.change(document.getElementById('contact-effective-date') as HTMLInputElement, {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.change(document.getElementById('contact-role-description') as HTMLTextAreaElement, {
+      target: { value: 'Site manager' },
+    });
+  };
 
-  it('searches the client contacts with the default client and typed name', async () => {
-    apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([]);
-    setupOpen();
-
-    await waitFor(() => expect(nameInput()).not.toBeNull());
-    fireEvent.change(nameInput(), { target: { name: 'contactName', value: 'Pat' } });
-    submit();
-
-    await waitFor(() => expect(apiMock.scaleSiteContacts.searchClientContacts).toHaveBeenCalled());
-    const [params] = apiMock.scaleSiteContacts.searchClientContacts.mock.calls[0];
-    expect(JSON.stringify(params)).toContain('00012345');
-  });
-
-  it('hands the chosen contact id back and nothing else', async () => {
+  it("suggests the site owner's contacts for part of a name, and saves the picked one", async () => {
     apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([
       { clientContactId: 77, contactName: 'Pat Jones', clientNumber: '00012345', clientLocnCode: '00' },
+      { clientContactId: 78, contactName: 'Lee Smith', clientNumber: '00012345', clientLocnCode: '01' },
     ]);
-    setupOpen();
+    apiMock.scaleSiteContacts.createScaleSiteContact.mockResolvedValue(contact());
+    setupCreate();
 
-    await waitFor(() => expect(nameInput()).not.toBeNull());
-    submit();
-    await waitFor(() => expect(modal().textContent ?? '').toContain('Pat Jones'));
-    const row = within(modal()).getByText('Pat Jones').closest('tr') as HTMLElement;
-    await userEvent.click(within(row).getByRole('button'));
+    fireEvent.change(contactInput(), { target: { value: 'jon' } });
+    fireEvent.click(await screen.findByText('Pat Jones · 00012345/00 · ID 77'));
 
-    expect(onSelect).toHaveBeenCalledWith(77);
+    // The owner's contacts, all locations, as the dialog's default search: the client # alone.
+    expect(apiMock.scaleSiteContacts.searchClientContacts).toHaveBeenCalledWith(
+      { clientNumber: '00012345' },
+      expect.anything(),
+    );
+    expect(screen.queryByText(/Lee Smith/)).toBeNull();
+
+    fillTheRest();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(apiMock.scaleSiteContacts.createScaleSiteContact).toHaveBeenCalled());
+    const [site, request] = apiMock.scaleSiteContacts.createScaleSiteContact.mock.calls[0];
+    expect(site).toBe(SITE);
+    expect(request).toEqual(expect.objectContaining({ clientContactId: 77 }));
   });
 
-  it('shows an empty result without crashing', async () => {
+  it('still saves a client contact ID typed in full without picking', async () => {
     apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([]);
-    setupOpen();
+    apiMock.scaleSiteContacts.createScaleSiteContact.mockResolvedValue(contact());
+    setupCreate();
 
-    await waitFor(() => expect(nameInput()).not.toBeNull());
-    submit();
+    fireEvent.change(contactInput(), { target: { value: '2504' } });
+    fillTheRest();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await waitFor(() => expect(apiMock.scaleSiteContacts.searchClientContacts).toHaveBeenCalled());
-    expect(onSelect).not.toHaveBeenCalled();
+    await waitFor(() => expect(apiMock.scaleSiteContacts.createScaleSiteContact).toHaveBeenCalled());
+    expect(apiMock.scaleSiteContacts.createScaleSiteContact.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ clientContactId: 2504 }),
+    );
   });
 
-  it('clears the search on reset while keeping the default client', async () => {
-    apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([
-      { clientContactId: 77, contactName: 'Pat Jones', clientNumber: '00012345', clientLocnCode: '00' },
-    ]);
-    setupOpen();
+  it('refuses typed text that is not a contact ID, as the plain box did', async () => {
+    apiMock.scaleSiteContacts.searchClientContacts.mockResolvedValue([]);
+    setupCreate();
 
-    await waitFor(() => expect(nameInput()).not.toBeNull());
-    fireEvent.change(nameInput(), { target: { name: 'contactName', value: 'Pat' } });
-    submit();
-    await waitFor(() => expect(modal().textContent ?? '').toContain('Pat Jones'));
-    await userEvent.click(within(modal()).getByRole('button', { name: /^Reset$/i }));
+    fireEvent.change(contactInput(), { target: { value: 'nobody' } });
+    fillTheRest();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await waitFor(() => expect(modal().textContent ?? '').not.toContain('Pat Jones'));
-    expect(nameInput()).toHaveValue('');
+    expect(await screen.findByText('Client Contact ID must be a valid number.')).toBeInTheDocument();
+    expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled();
+  });
+
+  it('looks nothing up until something is typed', () => {
+    setupCreate();
+
+    expect(apiMock.scaleSiteContacts.searchClientContacts).not.toHaveBeenCalled();
   });
 });
 
 describe('ContactsEdit — saving', () => {
   const setupEdit = () =>
-    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onClose={onClose} />);
+    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onDone={onDone} />);
   const loadedForm = async (container: HTMLElement) =>
     waitFor(() => {
       const values = Array.from(container.querySelectorAll('input,textarea')).map((el) => (el as HTMLInputElement).value);
@@ -294,6 +278,7 @@ describe('ContactsEdit — saving', () => {
 
     await waitFor(() => expect(apiMock.scaleSiteContacts.updateScaleSiteContact).toHaveBeenCalled());
     expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
   it('reports a refused update and keeps the form open', async () => {
@@ -304,6 +289,6 @@ describe('ContactsEdit — saving', () => {
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(apiMock.scaleSiteContacts.updateScaleSiteContact).toHaveBeenCalled());
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

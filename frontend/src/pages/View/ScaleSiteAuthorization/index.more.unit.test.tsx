@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,13 +26,9 @@ const authorization = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const alert = vi.fn();
-
 beforeEach(() => {
   resetApiMock();
   navigate.mockClear();
-  alert.mockClear();
-  (window as unknown as { alert: typeof alert }).alert = alert;
   apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(authorization());
   apiMock.scaleSiteAuthorizations.deleteScaleSiteAuthorization.mockResolvedValue(undefined);
 });
@@ -52,14 +48,14 @@ describe('View Scale Site Authorization — more', () => {
 
   it('will not delete an authorization that has a letter, and says why', async () => {
     apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(authorization({ letterExists: true }));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
     await ready();
 
     await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
 
-    expect(alert).toHaveBeenCalledWith(expect.stringMatching(/cannot be deleted/));
-    expect(confirm).not.toHaveBeenCalled();
+    // Said on the page (it was a browser alert), and no confirm is offered.
+    expect(await screen.findByText(/Designation Letter associated to it and cannot be deleted/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(apiMock.scaleSiteAuthorizations.deleteScaleSiteAuthorization).not.toHaveBeenCalled();
   });
 
@@ -70,22 +66,39 @@ describe('View Scale Site Authorization — more', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Letter/i }));
 
-    expect(alert).toHaveBeenCalledWith('This authorization is cancelled and cannot have a letter created.');
+    expect(await screen.findByText('This authorization is cancelled and cannot have a letter created.')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalledWith(expect.stringMatching(/letter/));
   });
 
-  it('goes back to the scale site authorizations tab, or back in history without a site', async () => {
+  it('has no Back button (the breadcrumb leads back) and puts a tertiary-danger Delete last', async () => {
     renderPage();
     await ready();
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=authorizations');
+
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    const del = screen.getByRole('button', { name: /Delete$/i });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
+  });
+
+  it('after a delete lands on the scale site authorizations tab, or back in history without a site', async () => {
+    const deleteAndConfirm = async () => {
+      await userEvent.click(screen.getAllByRole('button', { name: /Delete$/i }).at(-1)!);
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
+    };
+    const first = renderPage();
+    await ready();
+    await deleteAndConfirm();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=authorizations'));
+    first.unmount();
 
     navigate.mockClear();
     apiMock.scaleSiteAuthorizations.getScaleSiteAuthorization.mockResolvedValue(authorization({ scaleSiteIdNmbr: null }));
-    const second = renderPage();
-    await waitFor(() => expect(second.container.querySelectorAll('button').length).toBeGreaterThan(0));
-    await userEvent.click(screen.getAllByRole('button', { name: /^Back$/i }).at(-1)!);
-    expect(navigate).toHaveBeenCalledWith(-1);
+    renderPage();
+    await ready();
+    await deleteAndConfirm();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(-1));
   });
 
   it('still shows the authorization when the scale site lookup fails', async () => {

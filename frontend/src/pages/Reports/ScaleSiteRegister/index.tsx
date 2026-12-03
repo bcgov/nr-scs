@@ -1,4 +1,4 @@
-import { Grid, Column, Select, SelectItem, TextInput } from '@carbon/react';
+import { Select, SelectItem, TextInput } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -164,6 +164,7 @@ const ScaleSiteRegisterPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Scale Site Register Report"
       subtitle="Description: This report lists all scale sites, authorized or unauthorized, by District, Region or the whole Province and provides additional scale site  authorization details."
       formClassName="scale-site-register-form"
@@ -194,93 +195,80 @@ const ScaleSiteRegisterPage: FC = () => {
         disabled: isLoading,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="scale-type"
-            value={scaleType}
-            onChange={(e) => setScaleType(e.target.value)}
-            labelText="Scale Type"
-            disabled={isLoading || isLoadingScaleTypes}
-          >
-            <SelectItem value="" text="All" />
-            {scaleTypeOptions.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value} text={opt.text} />
-            ))}
-          </Select>
-        </Column>
+        <Select
+          id="scale-type"
+          value={scaleType}
+          onChange={(e) => setScaleType(e.target.value)}
+          labelText="Scale Type"
+          disabled={isLoading || isLoadingScaleTypes}
+        >
+          <SelectItem value="" text="All" />
+          {scaleTypeOptions.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} text={opt.text} />
+          ))}
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="site-number"
-            value={siteNumber}
-            onChange={(e) => {
-              setSiteNumber(e.target.value);
-              setSiteNumberError(null);
-            }}
-            placeholder=""
-            labelText="Scale Site #"
-            // SCALE_SITE_ID_NMBR is 4 characters (legacy scaleSiteRegister.jsp used size="4" maxlength="4",
-            // and every validator declared MAXLENGTH_SCALE_SITE_ID_NMBR = 4). Without the cap a longer
-            // entry could only ever fail the existence check below, so stop it at the keystroke instead of
-            // spending a lookup to reject it. Matches Create/Edit Scale Site Authorization.
-            maxLength={4}
-            disabled={isLoading}
-            invalid={Boolean(siteNumberError)}
-            invalidText={siteNumberError ?? undefined}
-          />
-        </Column>
+        <TextInput
+          id="site-number"
+          value={siteNumber}
+          onChange={(e) => {
+            setSiteNumber(e.target.value);
+            setSiteNumberError(null);
+          }}
+          placeholder=""
+          labelText="Scale Site #"
+          // SCALE_SITE_ID_NMBR is 4 characters (legacy scaleSiteRegister.jsp used size="4" maxlength="4",
+          // and every validator declared MAXLENGTH_SCALE_SITE_ID_NMBR = 4). Without the cap a longer
+          // entry could only ever fail the existence check below, so stop it at the keystroke instead of
+          // spending a lookup to reject it. Matches Create/Edit Scale Site Authorization.
+          maxLength={4}
+          disabled={isLoading}
+          invalid={Boolean(siteNumberError)}
+          invalidText={siteNumberError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="authorization-status"
-            value={authorizationStatus}
-            onChange={(e) => setAuthorizationStatus(e.target.value)}
-            labelText="Auth Status"
-            disabled={isLoading}
-          >
-            <SelectItem value="ALL" text="All" />
-            <SelectItem value="CANCELLED" text="Cancelled" />
-            <SelectItem value="EXPIRED" text="Expired" />
-            <SelectItem value="VALID" text="Valid" />
-          </Select>
-        </Column>
+        <Select
+          id="authorization-status"
+          value={authorizationStatus}
+          onChange={(e) => setAuthorizationStatus(e.target.value)}
+          labelText="Auth Status"
+          disabled={isLoading}
+        >
+          <SelectItem value="ALL" text="All" />
+          <SelectItem value="CANCELLED" text="Cancelled" />
+          <SelectItem value="EXPIRED" text="Expired" />
+          <SelectItem value="VALID" text="Valid" />
+        </Select>
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText="From Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="from-date"
+          value={fromDate}
+          onChange={(v: string) => setFromDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Date"
+          labelText="From Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText="To Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="to-date"
+          value={toDate}
+          onChange={(v: string) => setToDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Date"
+          labelText="To Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

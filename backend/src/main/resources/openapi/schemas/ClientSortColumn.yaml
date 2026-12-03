@@ -1,0 +1,11 @@
+type: string
+description: A column the client search can be ordered by (the results table's sortable headers).
+enum:
+  - CLIENT
+  - COMPANY_NAME
+  - LAST_NAME
+  - FIRST_NAME
+  - CITY
+  - BUSINESS_PHONE
+  - CELL_PHONE
+  - EMAIL_ADDRESS

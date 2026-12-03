@@ -146,7 +146,7 @@ export const expectedReportsLeaves = [
 /** Every §C tab this column reads. `Risk Rating` is absent from the list because it is withheld. */
 export const readableScalerTabs = [
   'Summary',
-  'Address',
+  // Address is no longer a tab of its own: its Contact Info and Address cards are on Summary (2026-12-03).
   'Authorizations',
   'Check Scales',
   'Summary Check Scales',
@@ -207,7 +207,7 @@ export const offeredWriteControls = [
  */
 export const withheldWriteControls = [
   // §C `Scaler Record – Summary – Edit` is `-`
-  { record: 'scaler', tab: 'Summary', control: 'Edit Record' },
+  { record: 'scaler', tab: 'Summary', control: 'Edit Summary' },
   // §E `Scaler Authorization – Create` is `-`
   { record: 'scaler', tab: 'Authorizations', control: 'Add Authorization' },
   // §C `Scaler Exam / Upgrade – Create/Edit` is `-`
@@ -217,7 +217,7 @@ export const withheldWriteControls = [
   // SCALER_LICENCE_CANCEL — see the note above
   { record: 'scaler', tab: 'Performance Remarks', control: 'Save Record' },
   // §D `Scale Site Record – Summary – Edit` is `-`
-  { record: 'site', tab: 'Summary', control: 'Edit Record' },
+  { record: 'site', tab: 'Summary', control: 'Edit Summary' },
   // §D `Scale Site Contact – Create` is `-` (both flavours of the control)
   { record: 'site', tab: 'Contacts', control: 'Add Primary Contact' },
   { record: 'site', tab: 'Contacts', control: 'Add Site Contact' },

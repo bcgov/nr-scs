@@ -1,3 +1,4 @@
+@use '@carbon/type';
 @use '@carbon/react/scss/spacing' as spacing;
 
 .scale-site-inspection-create {
@@ -17,9 +18,8 @@
   &__stage-one-legend {
     margin-bottom: spacing.$spacing-03;
     color: var(--cds-text-primary, #161616);
-    font-size: 0.875rem;
-    font-weight: 400;
-    line-height: 1.28572;
+    // A group label for the checkboxes below, not a heading.
+    @include type.type-style('label-02');
   }
 
   &__stage-one-checkbox-group {
@@ -37,8 +37,7 @@
       display: block;
       max-block-size: none;
       color: var(--cds-text-error, #da1e28);
-      font-size: 0.75rem;
-      line-height: 1.33333;
+      @include type.type-style('helper-text-01');
     }
   }
 
@@ -46,8 +45,7 @@
     margin-top: spacing.$spacing-03;
     margin-bottom: 0;
     color: var(--cds-text-secondary, #525252);
-    font-size: 0.875rem;
-    line-height: 1.28572;
+    @include type.type-style('helper-text-01');
   }
 
   &__stage-one-skeleton {

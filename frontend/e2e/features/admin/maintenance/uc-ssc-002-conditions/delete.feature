@@ -11,15 +11,13 @@ Feature: Maintain Conditions — Delete
   Scenario: Administrator deletes a condition without dependents and it is removed
     Given a disposable condition exists
     And I am on the Conditions list
-    When I open the condition for view
-    And I delete the condition and confirm
+    When I delete the condition from its row and confirm
     Then the condition should no longer exist
 
   @S11 @p1
   Scenario: Delete is blocked when the condition has dependent records
     Given a condition with dependent records exists
     And I am on the Conditions list
-    When I open the condition for view
-    And I attempt to delete the dependent condition
+    When I attempt to delete the dependent condition from its row
     Then the condition delete should be blocked with a dependents warning
     And the condition should still exist

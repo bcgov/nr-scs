@@ -317,7 +317,7 @@ describe('Risk assessment — saving', () => {
     });
   const questionReady = async (container: HTMLElement) =>
     waitFor(() => expect(container.querySelector('#question-10')).not.toBeNull());
-  const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Assessment/i }));
+  const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
   it('refuses to create while any question is unanswered', async () => {
     const { container } = renderCreate();
@@ -385,7 +385,8 @@ describe('Risk assessment — saving', () => {
 
     await questionReady(container);
     fireEvent.change(container.querySelector('#question-10')!, { target: { value: '101' } });
-    await save();
+    // Edited in place (nr-cbr): the edit saves with "Save changes".
+    await userEvent.click(screen.getByRole('button', { name: /^Save changes$/i }));
 
     await waitFor(() =>
       expect(apiMock.scalerRiskAssessments.updateScalerRiskAssessment).toHaveBeenCalledWith(
@@ -397,7 +398,7 @@ describe('Risk assessment — saving', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
-  it('restores the loaded answers on reset', async () => {
+  it('restores the loaded answers on Cancel (nr-cbr\'s edit in place has no Reset)', async () => {
     apiMock.scalerRiskAssessments.getScalerRiskAssessment.mockResolvedValue(
       scalerDetail({
         sections: [
@@ -414,8 +415,9 @@ describe('Risk assessment — saving', () => {
     await waitFor(() => expect(container.querySelector('#question-10')).toHaveValue('100'));
     fireEvent.change(container.querySelector('#question-10')!, { target: { value: '101' } });
     expect(container.querySelector('#question-10')).toHaveValue('101');
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     await waitFor(() => expect(container.querySelector('#question-10')).toHaveValue('100'));
+    expect(apiMock.scalerRiskAssessments.updateScalerRiskAssessment).not.toHaveBeenCalled();
   });
 });

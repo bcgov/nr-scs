@@ -45,7 +45,10 @@ Then('the client results should list client {string}', async ({ clientSearchPage
 });
 
 Then('the client results should show {int} records', async ({ clientSearchPage }, count) => {
-  await expect(clientSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 15000 });
+  // The results heading, as nr-cbr's search tables word it (was legacy's "Result List: N records").
+  await expect(clientSearchPage.resultsTotal).toHaveText(`Clients — ${count} match${count === 1 ? '' : 'es'}`, {
+    timeout: 15000,
+  });
 });
 
 Then(

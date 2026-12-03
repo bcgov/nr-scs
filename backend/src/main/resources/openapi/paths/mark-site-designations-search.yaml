@@ -3,9 +3,15 @@ get:
     - MarkSiteDesignation
   summary: Search mark site designations by timber mark
   description: |
-    General timber-mark search backing the Queries > Mark Site Designations page. Returns every
-    mark site designation matching the timber mark, regardless of expiry (unlike the workbench
-    search). Based on `scs_haul_mark_auth_srch_vw_pkg.search_recs`.
+    General timber-mark search backing the Queries > Mark Site Designations page, one page at a time,
+    ordered in the database (nr-cbr's search pattern, as the scale site search). Returns every mark
+    site designation matching the timber mark, regardless of expiry (unlike the workbench search).
+    Read through JPA from `SCS_HAUL_MARK_AUTH_SRCH_VW`; the matching is legacy
+    `scs_haul_mark_auth_srch_vw_pkg.search_recs`'s, which this replaces.
+
+    Notes:
+    * The timber mark is trimmed and upper-cased, then matched with SQL LIKE, as the package did (a
+      plain value is an exact match). The page itself refuses `%` and `_`, as legacy did.
   operationId: searchMarkSiteDesignationsByTimberMark
   parameters:
     - name: timberMark
@@ -15,27 +21,79 @@ get:
       schema:
         type: string
         maxLength: 20
+
+    - name: pageNumber
+      in: query
+      description: Zero-based page number.
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+
+    - name: pageSize
+      in: query
+      description: Rows per page (bounded to 200).
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+
+    - name: sortBy
+      in: query
+      description: >-
+        Columns to order by, most significant first. Repeat the parameter for more than one. With
+        none, results are ordered by timber mark (the order the page asked the package for), then MSD #.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/MarkSiteDesignationSortColumn'
+
+    - name: sortDirection
+      in: query
+      description: Direction for each `sortBy` column, by position. A missing direction is ASC.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/SortDirection'
+
   responses:
     '200':
       description: Successful search operation
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '../root.yaml#/components/schemas/MarkSiteDesignationSearchResult'
+            $ref: '../root.yaml#/components/schemas/MarkSiteDesignationSearchPage'
           example:
-            - haulingMarkAuthorizationId: 5001
-              timberMark: "AB1234"
-              effectiveDate: "2025-01-15"
-              expiryDate: "2027-01-15"
-              orgUnitName: "Cariboo Region"
+            content:
+              - haulingMarkAuthorizationId: 5001
+                timberMark: "AB1234"
+                effectiveDate: "2025-01-15"
+                expiryDate: "2027-01-15"
+                orgUnitName: "Cariboo Region"
+            totalElements: 1
+            totalPages: 1
+            pageNumber: 0
+            pageSize: 20
     '400':
       description: Bad request
       content:
         application/json:
           schema:
             $ref: '../root.yaml#/components/schemas/Error'
+          example:
+            code: "BAD_REQUEST"
+            message: "Timber Mark is required."
     '500':
       description: Server error
       content:

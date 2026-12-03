@@ -61,7 +61,7 @@ When(
   },
 );
 
-// ---- return-to-tab landing (shared by create-save, back-out and edit-save) ----
+// ---- return-to-tab landing (shared by create-save and back-out; edit-save returns to the view) ----
 // Takes the licence so the landing is asserted by URL: each scenario states WHICH scaler's tab it expects
 // to be on, rather than inferring "we're on a Risk Rating tab somewhere" from the Add button.
 Then(
@@ -75,10 +75,10 @@ Then('the scaler Risk Rating list is empty', async ({ scalerRiskRatingTabPage })
   await scalerRiskRatingTabPage.expectEmptyList();
 });
 
-// NB there is no "returned to the Scaler Risk Assessments list" landing for edit/view Back. Since #316
-// ("fixed bug with back button in risk assessments"), edit/view Back goes to the owning scaler's Risk Rating
-// tab via config.successRedirect(detail) — the SAME destination as a successful Save — so both the edit-save
-// and edit-discard scenarios (UC-RSK-006 S05) use "I am returned to the Risk Rating tab for scaler {string}".
+// NB the view / edit page has no Back button (nr-cbr): the breadcrumb is the way back. The edit-discard
+// scenario (UC-RSK-006 S05) opens the assessment from the scaler's Risk Rating tab, so the crumb before it is
+// that tab, and it uses "I am returned to the Risk Rating tab for scaler {string}". Edit-save is edited in
+// place and returns to the read-only view.
 
 // ---- tab list read-back (scoped to this test's own assessment id — parallel-safe) ----
 Then(

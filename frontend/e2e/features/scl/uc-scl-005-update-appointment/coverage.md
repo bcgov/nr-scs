@@ -7,7 +7,7 @@ against the app's update-appointment write path
 (`appointmentFormUtils.validateAppointmentForm(…, 'edit')`; `ScalerAppointmentController.updateScalerAppointment`).
 
 **Re-grounding.** Update is reached via the Appointments-tab row **"Edit"** button → the SHARED
-`ScalerAppointmentForm` in **"Scaler Appointment - Edit"** mode → **PUT /api/scalers/{no}/appointments/{id}**.
+`ScalerAppointmentForm` in **"Edit Appointment"** mode → **PUT /api/scalers/{no}/appointments/{id}**.
 The edit modal adds the **cancellation date/reason** fields (edit-only). Crucially, the CORE validation
 (`applyCoreValidation`: required fields, invalid-date, expiry-before-effective, province-wide/reg-dist,
 duration-cap) is **mode-independent** — the exact same code runs in add mode — so those legacy slices are

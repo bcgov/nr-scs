@@ -1,0 +1,21 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// ReportPage's 'criteria' variant: nr-cbr's report criteria page. The criteria grid, the actions row
+// and the shared classes are in styles/_cbr-layout.scss; this holds only the report-specific spacing.
+
+.report-page {
+  .report-page__notifications .cds--inline-notification {
+    margin-block: 0 $spacing-05;
+  }
+
+  // The report's criteria come in their own `criteria-grid`; flattened here so they, the sort and the
+  // output options share one grid, four to a row.
+  .report-page__grid > .criteria-grid {
+    display: contents;
+  }
+
+  // The buttons sit as far under the criteria as nr-cbr's.
+  .report-page__actions {
+    margin-block-start: $spacing-07;
+  }
+}

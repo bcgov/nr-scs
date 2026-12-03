@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,9 +110,11 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
   });
 
   it('saves the header through the update endpoint', async () => {
@@ -120,7 +122,7 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
@@ -134,7 +136,7 @@ describe('Update Summary Check Scale', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
@@ -246,40 +248,13 @@ describe('Update Summary Check Scale — species product grade rows', () => {
 });
 
 describe('Update Summary Check Scale — record actions', () => {
-  it('asks for confirmation before deleting the record, then deletes and returns to create', async () => {
-    apiMock.summaryCheckScale.deleteSummaryCheckScale.mockResolvedValue(undefined);
+  it('carries no Delete Record: deleting the record is its list row\'s action', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Delete Record/i }));
-    // Nothing is deleted until the dialog is confirmed.
+    expect(screen.queryByRole('button', { name: /Delete Record/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).not.toHaveBeenCalled();
-
-    const dialog = screen.getByText('Delete summary check scale?').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    await waitFor(() =>
-      expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).toHaveBeenCalledWith(
-        '5',
-        expect.anything(),
-      ),
-    );
-    expect(navigate).toHaveBeenCalledWith('/summary-check-scales/create');
-  });
-
-  it('reports a failed delete and stays on the record', async () => {
-    apiMock.summaryCheckScale.deleteSummaryCheckScale.mockRejectedValue(
-      new Error('Delete refused.'),
-    );
-    const { container } = renderPage();
-
-    await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Delete Record/i }));
-    const dialog = screen.getByText('Delete summary check scale?').closest('.cds--modal') as HTMLElement;
-    await userEvent.click(within(dialog).getByRole('button', { name: /Delete$/i }));
-
-    expect((await screen.findAllByText(/Delete refused\./i)).length).toBeGreaterThan(0);
-    expect(navigate).not.toHaveBeenCalledWith('/summary-check-scales/create');
   });
 
   it('navigates to the advisory letter for this check scale', async () => {
@@ -291,13 +266,13 @@ describe('Update Summary Check Scale — record actions', () => {
     expect(navigate).toHaveBeenCalledWith('/check-scales/5/advisory-letter');
   });
 
-  it('reloads the persisted record on reset rather than clearing the form', async () => {
+  it('Cancel, opened with nowhere to go back to, reloads the persisted record rather than clearing the form', async () => {
     const { container } = renderPage();
 
     await loaded(container);
     await waitFor(() => expect(apiMock.summaryCheckScale.getSummaryCheckScale).toHaveBeenCalledTimes(1));
     fireEvent.change(controlById(container, 'load-arrival-number'), { target: { value: 'CHANGED' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.getSummaryCheckScale.mock.calls.length).toBeGreaterThan(1),
@@ -318,7 +293,7 @@ describe('Update Summary Check Scale — record actions', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect((await screen.findAllByText('Timber Mark is not active.')).length).toBeGreaterThan(0);
   });

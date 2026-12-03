@@ -1,10 +1,11 @@
-import { Column, Grid } from '@carbon/react';
+import { Pen } from '@carbon/icons-react';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
 import RegDistSelect from '@/components/core/RegDistSelect';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -212,6 +213,15 @@ const SignatureBlocksAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_SIGNATORIES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_SIGNATORIES_DELETE,
+  });
+
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     {
       key: 'scaleSignatoryBlockId',
@@ -227,35 +237,26 @@ const SignatureBlocksAdminPage: FC = () => {
     { key: 'fullNameLabel', header: 'Name', selected: true, sortable: true },
     { key: 'signatureTitle', header: 'Position', selected: true, sortable: true },
     { key: 'regDistLabel', header: 'Reg / Dist', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const filter = (
-    <div className="scs__filter-grid">
-      <Grid>
-        <Column lg={8} md={8} sm={4}>
-          <div className="scs__filter-row">
-            <RegDistSelect
-              id="signature-block-filter"
-              labelText="Filter"
-              hideLabel={false}
-              value={filterValue}
-              onChange={(value) => handleFilterChange(value)}
-              emptyText=""
-            />
-          </div>
-        </Column>
-      </Grid>
-    </div>
+    <RegDistSelect
+      id="signature-block-filter"
+      labelText="Filter"
+      hideLabel={false}
+      value={filterValue}
+      onChange={(value) => handleFilterChange(value)}
+      emptyText=""
+    />
   );
 
   return (
     <MaintenanceListPage
       title="Maintain Signatories"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Signatories', path: '/maintenance/signatories' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Signatories"
+      cardIcon={Pen}
       error={crud.error}
       errorTitle="Unable to load signature blocks"
       headers={headers}
@@ -267,13 +268,14 @@ const SignatureBlocksAdminPage: FC = () => {
       addLabel="Add Signatory"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_SIGNATORIES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
       <MaintenanceFormModal
         modalMode={crud.modalMode}
         onClose={crud.closeModal}
-        className="scs__modal--lg"
         headings={{
           create: 'Signature Block - Create',
           edit: 'Signature Block - Edit',
@@ -283,9 +285,7 @@ const SignatureBlocksAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_SIGNATORIES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_SIGNATORIES_DELETE}
         editLabel="Edit Signatory"
         onSave={crud.onSave}
         onReset={crud.resetForm}

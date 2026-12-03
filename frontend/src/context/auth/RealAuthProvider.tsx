@@ -6,13 +6,14 @@ import {
   type AuthProviderProps,
 } from "./AuthContext";
 import { parseToken } from "./authUtils";
+import { freshAccessToken } from "./refreshSession";
 import { type FamLoginUser, type IdpProviderType } from "./types";
 
 import { clearStoredActiveClient } from "@/context/activeClient/activeClientStorage";
 import { clearAllPersistentState } from "@/hooks/usePersistentState";
 import {
   decodeTokenClaims,
-  ensureFreshUser,
+  forceRenew,
   getUserManager,
   signIn,
   signOutRedirect,
@@ -84,9 +85,15 @@ export const RealAuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   /** A fresh ACCESS token for API calls, renewing first if it is near expiry. */
-  const userToken = useCallback(async (): Promise<string | undefined> => {
-    const fresh = await ensureFreshUser();
-    return fresh?.access_token;
+  // As nr-cbr: renew before each request, and end the session if that fails — never send unsigned.
+  const userToken = useCallback(async (): Promise<string | undefined> => freshAccessToken(), []);
+
+  const forceRefreshSession = useCallback(async (): Promise<void> => {
+    const renewed = await forceRenew();
+    if (!renewed?.access_token) {
+      throw new Error('Session refresh failed — no tokens.');
+    }
+    setUser(parseToken(decodeTokenClaims(renewed.access_token)));
   }, []);
 
   const contextValue: AuthContextType = useMemo(
@@ -98,8 +105,9 @@ export const RealAuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       logout,
       completeSignIn,
       userToken,
+      forceRefreshSession,
     }),
-    [user, isLoading, login, logout, completeSignIn, userToken],
+    [user, isLoading, login, logout, completeSignIn, userToken, forceRefreshSession],
   );
 
   return (

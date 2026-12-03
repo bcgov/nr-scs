@@ -115,54 +115,6 @@ class LovRepositoryTest {
   }
 
   @Test
-  void getAppointmentTypeLov_executesPackageCallAndMapsResults() throws Exception {
-    ResultSet resultSet = mock(ResultSet.class);
-    stubExecute(resultSet);
-    when(resultSet.next()).thenReturn(true, false);
-    when(resultSet.getString("code")).thenReturn("CS");
-    when(resultSet.getString("description")).thenReturn("Check Scaler");
-
-    List<AppointmentTypeLov> out = repository.getAppointmentTypeLov("CS", "%Check%");
-
-    assertEquals(1, out.size());
-    AppointmentTypeLov firstResult = out.iterator().next();
-    assertEquals("CS", firstResult.getCode().get());
-    assertEquals("Check Scaler", firstResult.getDescription().get());
-
-    verify(connection).prepareCall(APPOINTMENT_TYPE_SQL);
-    verify(callableStatement).setString(2, "CS");
-    verify(callableStatement).setString(3, "%Check%");
-  }
-
-  @Test
-  void getScaleMethodTypeLov_executesPackageCallAndMapsResults() throws Exception {
-    ResultSet resultSet = mock(ResultSet.class);
-    stubExecute(resultSet);
-    when(resultSet.next()).thenReturn(true, false);
-    when(resultSet.getString(1)).thenReturn("W");
-    when(resultSet.getString(2)).thenReturn("Weight Scale");
-    when(resultSet.getDate(3)).thenReturn(Date.valueOf(LocalDate.of(2025, 1, 1)));
-    when(resultSet.getDate(4)).thenReturn(Date.valueOf(LocalDate.of(2025, 12, 31)));
-
-    List<ScaleMethodTypeLov> out = repository.getScaleMethodTypeLov("W", "%Weight%");
-
-    assertEquals(1, out.size());
-    ScaleMethodTypeLov firstResult = out.iterator().next();
-    assertEquals("W", firstResult.getCode().get());
-    assertEquals("Weight Scale", firstResult.getDescription().get());
-    assertEquals(LocalDate.of(2025, 1, 1), firstResult.getEffectiveDate().get());
-    assertEquals(LocalDate.of(2025, 12, 31), firstResult.getExpiryDate().get());
-
-    verify(connection).prepareCall(SCALE_METHOD_TYPE_SQL);
-    verify(callableStatement).setString(2, "W");
-    verify(callableStatement).setString(3, "%Weight%");
-    verify(callableStatement).setNull(4, Types.DATE);
-    verify(callableStatement).setNull(5, Types.DATE);
-    verify(callableStatement).setInt(6, 2);
-    verify(callableStatement).setInt(7, 0);
-  }
-
-  @Test
   void getGradingCodeAppointmentTypeLov_executesPackageCallAndMapsResults() throws Exception {
     ResultSet resultSet = mock(ResultSet.class);
     stubExecute(resultSet);
@@ -187,52 +139,6 @@ class LovRepositoryTest {
     verify(callableStatement).setNull(5, Types.VARCHAR);
     verify(callableStatement).setNull(6, Types.DATE);
     verify(callableStatement).setNull(7, Types.DATE);
-  }
-
-  @Test
-  void getScalerTrainingTypeLov_executesPackageCallAndMapsResults() throws Exception {
-    ResultSet resultSet = mock(ResultSet.class);
-    stubExecute(resultSet);
-    when(resultSet.next()).thenReturn(true, false);
-    when(resultSet.getString("code")).thenReturn("SCEX");
-    when(resultSet.getString("description")).thenReturn("Acting Scaler Exam");
-    when(resultSet.getString("scaler_training_class_code")).thenReturn("SC");
-    when(resultSet.getString("licence_accredit_ind")).thenReturn("N");
-
-    List<ScalerTrainingTypeLov> out = repository.getScalerTrainingTypeLov();
-
-    assertEquals(1, out.size());
-    ScalerTrainingTypeLov firstResult = out.iterator().next();
-    assertEquals("SCEX", firstResult.getCode().get());
-    assertEquals("SC", firstResult.getScalerTrainingClassCode().get());
-    assertEquals("N", firstResult.getLicenceAccreditInd().get());
-
-    verify(connection).prepareCall(SCALER_TRAINING_TYPE_SQL);
-    verify(callableStatement).setNull(2, Types.VARCHAR);
-    verify(callableStatement).setNull(3, Types.VARCHAR);
-    verify(callableStatement).setNull(4, Types.VARCHAR);
-    verify(callableStatement).setNull(5, Types.VARCHAR);
-  }
-
-  @Test
-  void getStaticLov_executesPackageCallAndMapsResults() throws Exception {
-    ResultSet resultSet = mock(ResultSet.class);
-    stubExecute(resultSet);
-    when(resultSet.next()).thenReturn(true, false);
-    when(resultSet.getString("table_key")).thenReturn("SCALER_TRAINING_TYPE");
-    when(resultSet.getString("code")).thenReturn("SCEX");
-    when(resultSet.getString("description")).thenReturn("Acting Scaler Exam");
-
-    List<StaticLov> out = repository.getStaticLov("SCALER_TRAINING_TYPE");
-
-    assertEquals(1, out.size());
-    StaticLov firstResult = out.iterator().next();
-    assertEquals("SCALER_TRAINING_TYPE", firstResult.getTableKey().get());
-    assertEquals("SCEX", firstResult.getCode().get());
-    assertEquals("Acting Scaler Exam", firstResult.getDescription().get());
-
-    verify(connection).prepareCall(STATIC_LOV_SQL);
-    verify(callableStatement).setString(2, "SCALER_TRAINING_TYPE");
   }
 
   @Test

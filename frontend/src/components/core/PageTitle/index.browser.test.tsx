@@ -47,6 +47,31 @@ describe('PageTitle (browser)', () => {
     await user.click(dashboardCrumb);
   });
 
+  it('leads back the way the user came: a site reached from a scaler shows the scaler, not its own search', () => {
+    const fromScaler = [
+      { name: 'Queries', path: '/client' },
+      { name: 'Scaler Search', path: '/scalers' },
+      { name: 'Scaler 0001', path: '/scalers/view/0001?tab=authorizations' },
+    ];
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/scale-sites/view/6SL', state: { trail: fromScaler } }]}>
+        <PageTitleProvider>
+          <PageTitle
+            title="Scale Site 6SL"
+            breadCrumbs={[
+              { name: 'Queries', path: '/client' },
+              { name: 'Scale Site Search', path: '/scale-sites' },
+            ]}
+          />
+        </PageTitleProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Scaler 0001')).toBeInTheDocument();
+    expect(screen.getByText('Scaler Search')).toBeInTheDocument();
+    expect(screen.queryByText('Scale Site Search')).not.toBeInTheDocument();
+  });
+
   it('renders the experimental tag when experimental is true', () => {
     renderPageTitle({ title: 'Experimental Page', experimental: true });
     // UnderConstructionTag renders a tag with text 'Under Construction' by default

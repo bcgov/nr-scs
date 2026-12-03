@@ -1,11 +1,9 @@
-import { Column, Form, Grid, InlineLoading, InlineNotification, Modal, SkeletonText } from '@carbon/react';
+import { Button as CarbonButton, Column, Form, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import {
   Add as AddIcon,
-  ArrowLeft as BackIcon,
   Document as LetterIcon,
-  Reset as ResetIcon,
-  Save as SaveIcon,
-  TrashCan as DeleteIcon,
+  Scales,
+  Tree,
 } from '@carbon/icons-react';
 import { type FC, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -14,7 +12,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
 import SummaryCheckScaleForm, {
   type SummaryCheckScaleHeaderField,
@@ -47,7 +47,9 @@ import type {
   SummaryCheckScaleUpdateRequest,
 } from '@/services/summaryCheckScales.service';
 
-type ConfirmState = { type: 'row'; id: string } | { type: 'record' } | null;
+// The one confirm left here is a species product grade row's. Deleting the whole record is the Scaler
+// record's Summary Check Scales tab's row action (SummaryCheckScalesTab), not part of this edit.
+type ConfirmState = { type: 'row'; id: string } | null;
 
 const SummaryCheckScaleUpdatePage: FC = () => {
   const { checkScaleId } = useParams<{ checkScaleId: string }>();
@@ -55,22 +57,13 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const location = useLocation();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
-  // Any header/SPG/delete change alters the scaler tab's list rows or roll-up variances; drop the
+  // Any header/SPG change alters the scaler tab's list rows or roll-up variances; drop the
   // cached list so the Summary Check Scales tab reloads fresh on return.
   const clearSummaryTabList = () =>
     queryClient.removeQueries({ queryKey: ['scaler-summary-check-scales'] });
 
-  // Back appears only when arriving from a scaler context (legacy scalerTombstone rule); the future
-  // summary check scale tab passes { backTo, scalerName } in the route state.
+  // The summary check scale tab passes { backTo, scalerName } in the route state; Cancel returns there.
   const backState = (location.state ?? {}) as { backTo?: string; scalerName?: string };
-  const hasTombstone = Boolean(backState.scalerName);
-  const onBack = () => {
-    if (backState.backTo) {
-      navigate(backState.backTo);
-    } else {
-      navigate(-1);
-    }
-  };
 
   const { checkScaleTypeOptions, speciesLov, productLov, gradeLov, spgXref } =
     useSummaryCheckScaleLovs();
@@ -285,14 +278,6 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     setIsMutating(true);
     try {
       const token = await userToken();
-      if (pending.type === 'record') {
-        await API.summaryCheckScale.deleteSummaryCheckScale(checkScaleId, token);
-        queryClient.removeQueries({ queryKey: ['summaryCheckScale', checkScaleId] });
-        clearSummaryTabList();
-        // After deleting the whole record, return to the create form.
-        navigate('/summary-check-scales/create');
-        return;
-      }
       const key = keyById.get(pending.id);
       if (!key) {
         return;
@@ -309,6 +294,22 @@ const SummaryCheckScaleUpdatePage: FC = () => {
 
   const onCreateLetter = () => {
     navigate(`/check-scales/${checkScaleId}/advisory-letter`);
+  };
+
+  // nr-cbr's Cancel (it replaces legacy's Back and Reset): drop what was typed and leave — to the scaler
+  // context the form was reached from, else back through history. Opened directly (no history in the
+  // app to go back to), it re-seeds the form from the saved record instead.
+  const onCancel = () => {
+    if (backState.backTo) {
+      navigate(backState.backTo);
+      return;
+    }
+    const historyIdx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (historyIdx > 0) {
+      navigate(-1);
+      return;
+    }
+    void onReset();
   };
 
   const onReset = async () => {
@@ -328,12 +329,10 @@ const SummaryCheckScaleUpdatePage: FC = () => {
 
   if (isLoading || !header) {
     return (
-      <Grid className="report-grid">
-        <Column lg={16} md={8} sm={4}>
-          <PageTitle title="Summary Check Scale - Update" />
-          <SkeletonText paragraph />
-          <SkeletonText paragraph />
-          <SkeletonText paragraph />
+      <Grid fullWidth className="default-grid update-summary-check-scale">
+        <PageTitle title="Summary Check Scale - Update" />
+        <Column sm={4} md={8} lg={16}>
+          <SkeletonText paragraph lineCount={10} />
         </Column>
       </Grid>
     );
@@ -341,28 +340,35 @@ const SummaryCheckScaleUpdatePage: FC = () => {
 
   if (isError || !loaded) {
     return (
-      <Grid className="report-grid">
-        <Column lg={16} md={8} sm={4}>
-          <PageTitle title="Error" />
-          <p>Could not retrieve the summary check scale.</p>
+      <Grid fullWidth className="default-grid update-summary-check-scale">
+        <PageTitle title="Summary Check Scale - Update" />
+        <Column sm={4} md={8} lg={16}>
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load summary check scale"
+            subtitle="Could not retrieve the summary check scale."
+          />
         </Column>
       </Grid>
     );
   }
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Summary Check Scale - Update" subtitle={`Check Scale #${loaded.checkScaleId}`} />
+    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane, the
+    // form's buttons under the last card.
+    <Grid fullWidth className="default-grid update-summary-check-scale">
+      <PageTitle title="Summary Check Scale - Update" subtitle={`Check Scale #${loaded.checkScaleId}`} />
 
-        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-update-form scs__form">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-update-form record-page__pane">
           {submitAttempted && (headerFormError || Object.keys(headerErrors).length > 0) ? (
             <InlineNotification
               kind="error"
               lowContrast
               title="Please fix the errors below."
               subtitle={headerFormError ?? 'Some required fields are missing.'}
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
@@ -372,7 +378,6 @@ const SummaryCheckScaleUpdatePage: FC = () => {
               lowContrast
               title="Action failed"
               subtitle={serverError}
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
@@ -382,108 +387,96 @@ const SummaryCheckScaleUpdatePage: FC = () => {
               lowContrast
               hideCloseButton
               title="You must save the changed return type before you will be able to add species product grade."
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
-          <SummaryCheckScaleForm
-            values={header}
-            onChange={onHeaderChange}
-            errors={headerErrors}
-            showErrors={submitAttempted}
-            checkScaleTypeOptions={checkScaleTypeOptions}
-            returnTypeLocked={returnTypeLocked}
-            onReturnTypeChange={onReturnTypeChange}
-          />
+          <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
+            <SummaryCheckScaleForm
+              values={header}
+              onChange={onHeaderChange}
+              errors={headerErrors}
+              showErrors={submitAttempted}
+              checkScaleTypeOptions={checkScaleTypeOptions}
+              returnTypeLocked={returnTypeLocked}
+              onReturnTypeChange={onReturnTypeChange}
+            />
+          </RecordCard>
 
-          <div className="scs__form__divider" />
+          <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
+            <h3 className="record-card__subtitle summary-check-scale-form__add-title">Add Species Product Grade</h3>
+            <SpgRowFields
+              values={spgRow}
+              onChange={onSpgChange}
+              errors={addErrors}
+              showErrors={addAttempted}
+              returnType={header.returnType}
+              speciesLov={speciesLov}
+              productLov={productLov}
+              gradeLov={gradeLov}
+              xref={spgXref}
+              action={
+                <Button
+                  kind="tertiary"
+                  onClick={onAddSpgRow}
+                  className="action-btn"
+                  renderIcon={AddIcon}
+                  disabled={isMutating || returnTypeChanged}
+                >
+                  Add
+                </Button>
+              }
+            />
 
-          <h4 className="scs__form__section-title">Add Species Product Grade</h4>
-          <SpgRowFields
-            values={spgRow}
-            onChange={onSpgChange}
-            errors={addErrors}
-            showErrors={addAttempted}
-            returnType={header.returnType}
-            speciesLov={speciesLov}
-            productLov={productLov}
-            gradeLov={gradeLov}
-            xref={spgXref}
-            action={
-              <Button
-                kind="tertiary"
-                onClick={onAddSpgRow}
-                className="action-btn"
-                renderIcon={AddIcon}
-                disabled={isMutating || returnTypeChanged}
-              >
-                Add
-              </Button>
-            }
-          />
-
-          <div className="scs__form__divider" />
-
-          <h4 className="scs__form__section-title">Species Product Grade Summary</h4>
-          <Grid className="scs__form__grid">
-            <Column lg={16} md={8} sm={4}>
+            <div className="record-card__table-scroll summary-check-scale-form__table">
               <SpeciesProductGradeSummary
                 rows={speciesRows}
-                size="sm"
+                size="md"
                 onDelete={(id) => setConfirm({ type: 'row', id })}
                 canDelete={canDeleteRow}
                 showNetValue
                 totals={speciesRows.length > 0 ? buildSpeciesTotals(loaded.speciesSummary) : undefined}
               />
-            </Column>
-          </Grid>
+            </div>
 
-          <div className="scs__form__divider scs__form__divider--actions" />
-
-          {/* Button order mirrors legacy updateSummaryCheckScale.jsp: Back, Reset, Save Record, Delete, Create Letter. */}
-          <div className="form-actions">
-            {hasTombstone ? (
-              <Button kind="ghost" onClick={onBack} className="action-btn" renderIcon={BackIcon}>
-                Back
+            {/*
+              nr-cbr's form buttons, small and right-aligned under the last card: Create Letter, Cancel and
+              Save changes. Cancel covers legacy's Back and Reset. Delete is the list row's action.
+            */}
+            <div className="record-edit__actions summary-check-scale-update__actions">
+              <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
+                <Button kind="tertiary" size="sm" type="button" onClick={onCreateLetter} renderIcon={LetterIcon} disabled={isMutating}>
+                  Create Letter
+                </Button>
+              </PermissionGate>
+              <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isMutating}>
+                Cancel
               </Button>
-            ) : null}
-            <Button kind="secondary" onClick={onReset} className="action-btn" renderIcon={ResetIcon} disabled={isMutating}>
-              Reset
-            </Button>
-            {isMutating ? (
-              <InlineLoading description="Working…" status="active" />
-            ) : (
-              <Button kind="primary" onClick={onSaveHeader} className="action-btn" renderIcon={SaveIcon}>
-                Save Record
+              <Button kind="primary" size="sm" type="button" noIcon onClick={onSaveHeader} disabled={isMutating}>
+                {isMutating ? 'Saving…' : 'Save changes'}
               </Button>
-            )}
-            <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_DELETE}>
-              <Button kind="danger--tertiary" onClick={() => setConfirm({ type: 'record' })} className="action-btn" renderIcon={DeleteIcon} disabled={isMutating}>
-                Delete Record
-              </Button>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
-              <Button kind="tertiary" onClick={onCreateLetter} className="action-btn" renderIcon={LetterIcon} disabled={isMutating}>
-                Create Letter
-              </Button>
-            </PermissionGate>
-          </div>
+            </div>
+          </RecordCard>
         </Form>
 
         {confirm ? (
-          <Modal
+          <Dialog
             open
-            danger
-            modalHeading={confirm.type === 'record' ? 'Delete summary check scale?' : 'Delete species product grade row?'}
-            primaryButtonText="Delete"
-            secondaryButtonText="Cancel"
+            heading="Delete Species Product Grade Row"
+            variant="confirm"
+            data-testid="summary-check-scale-delete-dialog"
             onRequestClose={() => setConfirm(null)}
-            onRequestSubmit={onConfirmDelete}
           >
-            {confirm.type === 'record'
-              ? 'This permanently deletes the record and all its species product grade rows.'
-              : 'This permanently deletes the selected species product grade row.'}
-          </Modal>
+            <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+            <p className="scs-dialog__message">This permanently deletes the selected species product grade row.</p>
+            <DialogActions>
+              <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setConfirm(null)}>
+                Cancel
+              </CarbonButton>
+              <CarbonButton kind="danger" size="md" type="button" onClick={onConfirmDelete}>
+                Delete
+              </CarbonButton>
+            </DialogActions>
+          </Dialog>
         ) : null}
       </Column>
     </Grid>

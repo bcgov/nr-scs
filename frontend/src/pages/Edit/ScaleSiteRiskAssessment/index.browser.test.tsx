@@ -35,8 +35,30 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`),
+// and its breadcrumbs as links, which are the way back (there is no Back button).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({
+    title,
+    breadCrumbs,
+    children,
+  }: {
+    title: string;
+    breadCrumbs?: { name: string; path?: string }[];
+    children?: import('react').ReactNode;
+  }) => (
+    <div>
+      {breadCrumbs?.map((crumb) =>
+        crumb.path ? (
+          <a key={crumb.name} href={crumb.path}>
+            {crumb.name}
+          </a>
+        ) : null,
+      )}
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 describe('ScaleSiteRiskAssessmentEditPage', () => {
@@ -197,8 +219,8 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     expect(screen.getByText('Low Risk - 2 checks for every 12 months')).toBeTruthy();
     expect(screen.getByText('>= 50')).toBeTruthy();
     expect(screen.getByText('0 - 20')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save Assessment' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
   it('recomputes the product total when an answer changes', async () => {
@@ -249,7 +271,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     expect(await screen.findByText('Invalid Risk Assessment ID.')).toBeTruthy();
     expect(mockGetScaleSiteRiskAssessment).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: 'Edit' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Edit Risk Assessment' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error notification when the load request fails', async () => {
@@ -260,15 +282,23 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     expect(await screen.findByText('Network error')).toBeTruthy();
   });
 
-  it('view mode shows Edit and clicking it navigates to the edit URL', async () => {
+  it('view mode edits in place: Edit Risk Assessment opens the answers and comments without navigating', async () => {
     renderPage();
 
     await screen.findByDisplayValue('SITE001');
-    const editButton = screen.getByRole('button', { name: 'Edit' });
-    expect(screen.queryByRole('button', { name: 'Save Assessment' })).toBeNull();
+    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 
-    fireEvent.click(editButton);
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-site-risk-assessments/edit/99');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
+    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    // Hidden while the card is being edited.
+    expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
   });
 
   /**
@@ -290,32 +320,40 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     renderPage();
 
     await screen.findByDisplayValue('SITE001');
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    // Still a reader: Back remains, so the page is not a dead end.
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
+    // Still a reader: the breadcrumb leads back, so the page is not a dead end.
+    expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' })).toBeTruthy();
   });
 
-  it('edit mode shows reset and save buttons (no Edit)', async () => {
+  it('the edit route opens the view with the editor open: Cancel and Save changes (no Edit, no Reset)', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
     await screen.findByDisplayValue('SITE001');
 
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save Assessment' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
   });
 
-  it('resets selections to their loaded state on Reset click', async () => {
+  it('Cancel drops the changes and returns to the view (the edit route to the view address)', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
     await screen.findByDisplayValue('SITE001');
 
+    fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '103' } });
+    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).value).toBe('103');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(mockNavigate).toHaveBeenCalledWith('/scale-site-risk-assessments/view/99', { replace: true });
+    expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
     const activitySelect = screen.getByLabelText('Activity Level') as HTMLSelectElement;
-    fireEvent.change(activitySelect, { target: { value: '103' } });
-    expect(activitySelect.value).toBe('103');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(activitySelect.value).toBe('102');
+    expect(activitySelect.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
+    expect(mockUpdateScaleSiteRiskAssessment).not.toHaveBeenCalled();
   });
 
   it('caps the Comments field at 4000 characters', async () => {
@@ -327,13 +365,13 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     expect(comments.maxLength).toBe(4000);
   });
 
-  it('sends responses + comments to the API and navigates to the record risk rating tab on save', async () => {
+  it('sends responses + comments to the API and returns to the view with the saved assessment', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
     await screen.findByDisplayValue('SITE001');
 
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Updated comment' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockUpdateScaleSiteRiskAssessment).toHaveBeenCalledWith(
@@ -352,8 +390,10 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     });
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/view/SITE001?tab=risk-rating');
+      expect(mockNavigate).toHaveBeenCalledWith('/scale-site-risk-assessments/view/99', { replace: true });
     });
+    expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
   });
 
   it('shows an error notification when save fails', async () => {
@@ -362,7 +402,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
     await screen.findByDisplayValue('SITE001');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Save failed')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -380,7 +420,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     // Clear a single answer — the assessment is no longer fully answered, so the save must be blocked.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(
       await screen.findByText(
@@ -401,7 +441,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     queryClient.setQueryData(ratingsKey, [{ riskQuestionnaireId: 1, codeDescription: 'Medium' }]);
 
     await screen.findByDisplayValue('SITE001');
-    fireEvent.click(screen.getByRole('button', { name: 'Save Assessment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(mockUpdateScaleSiteRiskAssessment).toHaveBeenCalled();
@@ -410,14 +450,14 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
       expect(queryClient.getQueryData(ratingsKey)).toBeUndefined();
     });
   });
-  it('navigates back to the record risk rating tab on Back click', async () => {
+  it('has no Back button in view mode: the breadcrumb leads back', async () => {
     renderPage();
 
-    // Wait for the assessment (and its owning record) to load, so Back has the record id.
     await screen.findByDisplayValue('SITE001');
-    const backButton = await screen.findByRole('button', { name: 'Back' });
-    fireEvent.click(backButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/view/SITE001?tab=risk-rating');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' }).getAttribute('href')).toBe(
+      '/scale-site-risk-assessments',
+    );
   });
+
 });

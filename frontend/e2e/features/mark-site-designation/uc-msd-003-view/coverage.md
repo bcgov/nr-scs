@@ -28,14 +28,14 @@ Geographic Location = `geographicLocation`, Population = `population`, Est. Truc
 | Species Content section renders w/ LOV `SCALE_SPECIES_CODE` (S01) | slices.md S01; technical.md:54 | `TableResource` + `getStaticLov` label map | view.feature `@S01` (Content `100%`) | covered | — |
 | Conditions section renders (Condition #/Title/Mandatory?/Description) (S01) | slices.md S01; technical.md:56 | `TableResource` + `ministryStandardInd` Y→Yes | view.feature `@S01` (cond 185, row-scoped) | covered | — |
 | Page title "Mark Site Designation" (S01) | technical.md:14 | `PageTitle` | view.feature `@S01` | covered | — |
-| Edit Record button present (STA-002, S01) | slices.md S01; technical.md:72 | `View/…index.tsx:350` (ungated button) | view.feature `@S01` | covered | — |
+| Edit button present — "Edit MSD Authorization" on the first card (STA-002, S01) | slices.md S01; technical.md:72 | `View/…index.tsx` (gated on MSD_UPDATE) | view.feature `@S01` | covered | — |
 | Create Letter button when `letterExists=false` (STA-007, S01) | slices.md S01; technical.md:77 | `View/…index.tsx:360-362` label toggle | view.feature `@S01` | covered | — |
 | View Letter button when `letterExists=true` (STA-008, S03) | slices.md S03; technical.md:78 | `View/…index.tsx:360-362` label toggle | view.feature `@S03 @p1` | covered | — |
 | MSD not found → error (ERR-001, S06) | slices.md S06; technical.md:299 | GET → HTTP 404 → inline error notification | not-found.feature `@S06 @p1 @ERR-001` | covered | — |
 | Exemptions section (STA-009, S01) | slices.md S01; technical.md:55,79 | `MarkSiteDesignationDetail.exceptions` + `View/…index.tsx` Exemptions section (wired 2026-09-02) | — | deferred | Coverage gap #1 (was not-applicable; now writable) |
 | Scale-site # hyperlink → scale-site view (STA-001, S04) | slices.md S04; technical.md:71 | `ScaleSiteLink` → `PermissionLink` (`SCALE_SITE_READ`), MSD view index.tsx:53 | view.feature `@S01` asserts the link + href | covered (re-ground) | Divergence #2 CLOSED 2026-08-13; plain-text arm = Coverage gap #5 |
 | Delete blocking alerts — scale-sites-exist / letter-exists (STA-005/006, S02/S03) | slices.md S02,S03; technical.md:75-76 | (none — Delete = `window.confirm` → workbench-remove) | — | not-applicable | Divergence #1 (log-only) |
-| Delete confirm dialog when deletable (STA-004) | technical.md:74 | `handleDelete` → `POST …/workbench/remove` → /welcome | — | not-applicable | Divergence #1 (delete belongs to UC-MSD-004) |
+| Delete confirm dialog when deletable (STA-004) | technical.md:74 | `handleDelete` → `POST …/workbench/remove` → /dashboard | — | not-applicable | Divergence #1 (delete belongs to UC-MSD-004) |
 | Edit Record hidden without `markSiteUpdate` (STA-003, S05) | slices.md S05; technical.md:73 | (no per-button role gating; single mock role) | — | blocked | Coverage gap #2 |
 | Not authorized → notAuthorized page (ERR-002, S07) | slices.md S07; technical.md:339 | `ProtectedRoute` (route-level `SCS_SYS_ADMIN`) | — | blocked | Coverage gap #3 |
 | Who Did It audit affordance | technical.md:63,93 | `<WhoDidIt>` component (cross-cutting) | — | deferred | Coverage gap #4 |
@@ -45,7 +45,7 @@ buttons are *shown*; these assert they actually *navigate*, plus the empty child
 
 | Source item | App enforcement point | Scenario (tags) | Status |
 |---|---|---|---|
-| Edit Record → `/mark-site-designations/edit/{id}` (STA-002) | `View/…index.tsx:353` `navigate(edit)` | `navigation.feature` `@S02 @p1` (→ "Mark Site Designation - Edit") | covered |
+| Edit MSD Authorization → editor in place on the view (STA-002); old `/mark-site-designations/edit/{id}` opens it too | `View/…index.tsx` `setEditing(true)`; `Edit/…index.tsx` `initialEditing` | `navigation.feature` `@S02 @p1` / `@S02 @p2` | covered |
 | Create Letter → `/mark-site-designations/{id}/letter` (STA-007) | `View/…index.tsx:219` `handleLetterClick` | `navigation.feature` `@S07 @p1` (→ "…Letter Options") | covered |
 | Empty child sections (0 sites / 0 species) render empty tables | `TableResource showEmptyTableWhenNoResults` | `navigation.feature` `@p2` (seeded district-wide MSD) | covered |
 

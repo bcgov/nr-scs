@@ -5,14 +5,18 @@ import { escapeRegExp } from '../common/urlMatch';
 import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
 
 /**
- * Page object for the Site Inspection EDIT screen
- * (nr-scs `pages/Edit/ScaleSiteInspection`, route `/scale-sites/:id/inspections/edit/:inspectionId`).
+ * Page object for the Site Inspection EDIT form. The inspection is edited IN PLACE on its view (nr-cbr's
+ * pattern): "Edit Inspection Report Details" in the view's first card header turns both cards into their
+ * inputs (one PUT saves the whole record), with Cancel / Save changes under the questions. The old route
+ * `/scale-sites/:id/inspections/edit/:inspectionId` still works: it renders the view with the edit open
+ * (nr-scs `pages/Edit/ScaleSiteInspection` → `pages/View/ScaleSiteInspection` `initialEditing`), and
+ * leaving the edit there (Save changes or Cancel) moves to the view route.
  *
  * This screen is APP-ONLY — no legacy INS use case drives it (UC-INS-003 reached the legacy edit screen
  * only to capture compliance/enforcement, which was never built). It reuses the SAME two components as
  * create — `ScaleSiteInspectionDetails` (mode="edit") + `ScaleSiteInspectionQuestions` (mode="edit") —
- * so the field ids are identical to the create screen's; only the header layout and the action row
- * (Back / Reset / Save Record) differ. Selector strategy therefore matches
+ * so the field ids are identical to the create screen's; only the layout and the actions (Cancel /
+ * Save changes, in the form `data-testid="inspection-edit-form"`) differ. Selector strategy therefore matches
  * ScaleSiteInspectionCreatePage deliberately: stable app-rendered ids, no structural CSS.
  *
  * Which fields are editable here (verified in ScaleSiteInspectionDetails/index.tsx):
@@ -23,28 +27,33 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
 export class ScaleSiteInspectionEditPage {
   constructor(private readonly page: Page) {}
 
+  /** The in-place form: both cards and their Cancel / Save changes. */
+  private get form(): Locator {
+    return this.page.getByTestId('inspection-edit-form');
+  }
+
   // ---- header / display ----
   private field(id: string): Locator {
-    return this.page.locator(`#${id}`);
+    return this.form.locator(`#${id}`);
   }
   private get siteOperatorPresentSelect(): Locator {
     // A <select> only in edit/create mode; the VIEW screen renders the same id as a readonly TextInput,
     // so scoping to `select#` is what proves the edit form (not the view) actually painted.
-    return this.page.locator('select#site-operator-present');
+    return this.form.locator('select#site-operator-present');
   }
   private get inspectorInput(): Locator {
-    return this.page.locator('#inspector');
+    return this.form.locator('#inspector');
   }
   private get commentsTextArea(): Locator {
-    return this.page.locator('#inspection-comments');
+    return this.form.locator('#inspection-comments');
   }
 
   // ---- question controls (ids are `question-<part>-<inspectionQuestionId>`) ----
   private get answerSelects(): Locator {
-    return this.page.locator('select[id^="question-answer-"]');
+    return this.form.locator('select[id^="question-answer-"]');
   }
   private get followUpRequiredSelects(): Locator {
-    return this.page.locator('select[id^="question-follow-up-required-"]');
+    return this.form.locator('select[id^="question-follow-up-required-"]');
   }
   // Element types are NOT uniform across the follow-up group, so each locator names its real tag
   // (verified in ScaleSiteInspectionQuestions/index.tsx): Action Required and Comments are Carbon
@@ -52,32 +61,33 @@ export class ScaleSiteInspectionEditPage {
   // Required?/Complete? are <Select> (→ select). Matching `input[...]` for the TextAreas is what made
   // the first run fail with "element(s) not found".
   private get followUpActionInputs(): Locator {
-    return this.page.locator('textarea[id^="question-follow-up-action-"]');
+    return this.form.locator('textarea[id^="question-follow-up-action-"]');
   }
   private get followUpDueDateInputs(): Locator {
-    return this.page.locator('input[id^="question-follow-up-due-date-"]');
+    return this.form.locator('input[id^="question-follow-up-due-date-"]');
   }
   private get followUpCompletedSelects(): Locator {
-    return this.page.locator('select[id^="question-follow-up-completed-"]');
+    return this.form.locator('select[id^="question-follow-up-completed-"]');
   }
   private get questionCommentsInputs(): Locator {
-    return this.page.locator('textarea[id^="question-comments-"]');
+    return this.form.locator('textarea[id^="question-comments-"]');
   }
 
   // ---- actions ----
   private get saveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save Record' });
+    return this.form.getByRole('button', { name: 'Save changes' });
   }
-  private get resetButton(): Locator {
-    return this.page.getByRole('button', { name: 'Reset' });
+  private get cancelButton(): Locator {
+    return this.form.getByRole('button', { name: 'Cancel' });
   }
-  private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
+  /** On the view, in the first card's header; hidden while the form is open. */
+  private get editButton(): Locator {
+    return this.page.getByRole('button', { name: 'Edit Inspection Report Details' });
   }
 
   // ---- navigation ----------------------------------------------------------------------------
 
-  /** Log in, then client-side navigate to the edit screen and wait for the edit form to paint. */
+  /** Log in, then client-side navigate to the (old) edit route, which opens the view with the edit open. */
   async open(scaleSiteIdNmbr: string, inspectionId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await this.navigateTo(scaleSiteIdNmbr, inspectionId);
@@ -144,9 +154,9 @@ export class ScaleSiteInspectionEditPage {
     await this.commentsTextArea.fill(value);
   }
 
-  /** Current value of any field by its element id — the Reset assertion's comparand reader. */
+  /** Current value of any field by its element id — the re-opened form's comparand reader. */
   async fieldValueById(id: string): Promise<string> {
-    return this.page.locator(`#${id}`).inputValue();
+    return this.form.locator(`#${id}`).inputValue();
   }
 
   // ---- question field entry (by row index — stable across question-library changes) -----------
@@ -207,31 +217,41 @@ export class ScaleSiteInspectionEditPage {
   async clickSave(): Promise<void> {
     await this.saveButton.click();
   }
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  /** Cancel drops what was typed and returns to the record's values (no Back / Reset any more). */
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
   }
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
+  /** Re-open the edit from the view: the form re-seeds from the record (what Reset used to do). */
+  async clickEdit(): Promise<void> {
+    await this.editButton.click();
   }
 
   // ---- outcome assertions --------------------------------------------------------------------
 
-  /** After a successful Save the app navigates to this inspection's read-only view route. */
+  /**
+   * After a successful Save (or Cancel) the form closes back to the record's values: the in-place form is
+   * gone, and when it was opened from the old edit route the app has moved to the view route.
+   */
   async expectReturnedToDetailView(scaleSiteIdNmbr: string, inspectionId: string): Promise<void> {
     await expect(this.page).toHaveURL(
       new RegExp(
         `/scale-sites/${escapeRegExp(scaleSiteIdNmbr)}/inspections/view/${escapeRegExp(inspectionId)}$`,
       ),
     );
+    await expect(this.form).toHaveCount(0);
   }
 
-  /** Still on the edit route — the form did NOT navigate away (a blocked Save stays put). */
+  /**
+   * The form is still open — a blocked Save stays put. The URL is the record's (the old edit route the
+   * scenario opened, or the view route when the edit was opened in place there).
+   */
   async expectStillOnEditForm(scaleSiteIdNmbr: string, inspectionId: string): Promise<void> {
     await expect(this.page).toHaveURL(
       new RegExp(
-        `/scale-sites/${escapeRegExp(scaleSiteIdNmbr)}/inspections/edit/${escapeRegExp(inspectionId)}$`,
+        `/scale-sites/${escapeRegExp(scaleSiteIdNmbr)}/inspections/(edit|view)/${escapeRegExp(inspectionId)}$`,
       ),
     );
+    await expect(this.form).toBeVisible();
     await expect(this.siteOperatorPresentSelect).toBeVisible();
   }
 

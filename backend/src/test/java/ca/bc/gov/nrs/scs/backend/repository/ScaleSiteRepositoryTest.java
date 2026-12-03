@@ -12,9 +12,7 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteOwnerInfo;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSitePriorityCode;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchCriteria;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSummaryCore;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
 import java.sql.CallableStatement;
@@ -34,8 +32,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @ExtendWith(MockitoExtension.class)
 class ScaleSiteRepositoryTest {
 
-  private static final String SEARCH_SCALE_SITES_SQL =
-      "{ ? = call scs_scale_site_search_vw_pkg.search_recs(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) }";
   private static final String SCALE_SITE_SELECT_SQL =
       "{ ? = call scs_scale_site_pkg.select_rec(?) }";
   private static final String SCALE_SITE_OWNER_SEARCH_SQL =
@@ -67,48 +63,6 @@ class ScaleSiteRepositoryTest {
   @BeforeEach
   void setUp() {
     repository = new ScaleSiteRepository(jdbcTemplate);
-  }
-
-  @Test
-  void searchScaleSites_executesPackageCallAndMapsResults() throws Exception {
-    ResultSet resultSet = mock(ResultSet.class);
-    stubExecute(resultSet);
-
-    when(resultSet.next()).thenReturn(true, false);
-    when(resultSet.getString(1)).thenReturn("SITE001");
-    when(resultSet.getString(3)).thenReturn("Weight Scale");
-    when(resultSet.getString(8)).thenReturn("123456");
-    when(resultSet.getString(9)).thenReturn("MAIN YARD");
-    when(resultSet.getString(10)).thenReturn("00");
-    when(resultSet.getString(11)).thenReturn("South Island District");
-    when(resultSet.getString(12)).thenReturn("South Coast Natural Resource Region");
-
-    ScaleSiteSearchCriteria criteria = new ScaleSiteSearchCriteria(
-        "SITE001", 100L, "%MAIN%", "123456", "00", List.of("W", "S"), 1, 0);
-    List<ScaleSiteSearchEntry> out = repository.searchScaleSites(criteria);
-
-    assertEquals(1, out.size());
-    ScaleSiteSearchEntry firstResult = out.getFirst();
-    assertEquals("SITE001", firstResult.scaleSiteIdNmbr());
-    assertEquals("Weight Scale", firstResult.methodTypeCodeName());
-    assertEquals("00123456", firstResult.ownerClientNumber());
-    assertEquals("00", firstResult.ownerClientLocnCode());
-
-    verify(connection).prepareCall(SEARCH_SCALE_SITES_SQL);
-    verify(callableStatement).setString(2, "SITE001");
-    verify(callableStatement).setLong(3, 100L);
-    verify(callableStatement).setNull(4, Types.VARCHAR);
-    verify(callableStatement).setString(5, "Y");
-    verify(callableStatement).setNull(6, Types.VARCHAR);
-    verify(callableStatement).setString(7, "Y");
-    verify(callableStatement).setNull(8, Types.VARCHAR);
-    verify(callableStatement).setString(9, "123456");
-    verify(callableStatement).setString(10, "%MAIN%");
-    verify(callableStatement).setString(11, "00");
-    verify(callableStatement).setNull(12, Types.VARCHAR);
-    verify(callableStatement).setNull(13, Types.VARCHAR);
-    verify(callableStatement).setInt(14, 1);
-    verify(callableStatement).setInt(15, 0);
   }
 
   @Test

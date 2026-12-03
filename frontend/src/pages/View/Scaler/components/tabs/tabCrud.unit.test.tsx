@@ -68,7 +68,7 @@ describe('Scaler Appointments tab — add flow', () => {
     );
 
     await open(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
 
     await waitFor(() =>
       expect(apiMock.scalerAppointments.createScalerAppointment).not.toHaveBeenCalled(),
@@ -85,7 +85,7 @@ describe('Scaler Appointments tab — add flow', () => {
     );
 
     await open(container);
-    const cancel = screen.queryAllByRole('button').find((b) => /^Back$/i.test(b.textContent ?? ''));
+    const cancel = screen.queryAllByRole('button').find((b) => /^Cancel$/i.test(b.textContent ?? ''));
     if (cancel) {
       await userEvent.click(cancel);
     }
@@ -116,7 +116,7 @@ describe('Scaler Exam / Upgrades tab — add flow', () => {
     );
 
     await open(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
 
     await waitFor(() => expect(apiMock.scalerExams.createScalerExam).not.toHaveBeenCalled());
   });
@@ -131,7 +131,7 @@ describe('Scaler Exam / Upgrades tab — add flow', () => {
     await waitForOptions(container, 'exam-training-type');
     set(container, 'exam-training-type', 'T');
     set(container, 'exam-completion-date', '2026-01-01');
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
 
     await waitFor(() => expect(apiMock.scalerExams.createScalerExam).toHaveBeenCalled());
   });
@@ -146,7 +146,7 @@ describe('Scaler Exam / Upgrades tab — add flow', () => {
     await waitForOptions(container, 'exam-training-type');
     set(container, 'exam-training-type', 'T');
     set(container, 'exam-completion-date', '2026-01-01');
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
 
     await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
   });
@@ -203,7 +203,7 @@ describe('Scaler Appointments tab — editing and deleting a row', () => {
     await userEvent.click(within(row).getByRole('button', { name: /^Edit$/i }));
     await waitFor(() => expect(container.querySelector('#appointment-expiry-date')).not.toBeNull());
     fireEvent.change(controlById(container, 'appointment-expiry-date'), { target: { value: '2027-01-01' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(apiMock.scalerAppointments.updateScalerAppointment).toHaveBeenCalled());
     const [licence, attributeId] = apiMock.scalerAppointments.updateScalerAppointment.mock.calls[0];
@@ -220,7 +220,7 @@ describe('Scaler Appointments tab — editing and deleting a row', () => {
     await userEvent.click(within(row).getByRole('button', { name: /Delete$/i }));
     expect(apiMock.scalerAppointments.deleteScalerAppointment).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/i }));
 
     await waitFor(() => expect(apiMock.scalerAppointments.deleteScalerAppointment).toHaveBeenCalled());
   });
@@ -245,7 +245,7 @@ describe('Scaler Appointments tab — editing and deleting a row', () => {
 
     const row = await rowFor();
     await userEvent.click(within(row).getByRole('button', { name: /Delete$/i }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/i }));
 
     await waitFor(() => expect(apiMock.scalerAppointments.deleteScalerAppointment).toHaveBeenCalled());
     expect(container.textContent ?? '').not.toBe('');
@@ -269,7 +269,7 @@ describe('Scaler Exam / Upgrades tab — editing and deleting a row', () => {
     await userEvent.click(within(row).getByRole('button', { name: /^Edit$/i }));
     await waitFor(() => expect(container.querySelector('#exam-completion-date')).not.toBeNull());
     fireEvent.change(controlById(container, 'exam-completion-date'), { target: { value: '2026-03-01' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(apiMock.scalerExams.updateScalerExam).toHaveBeenCalled());
     expect(String(apiMock.scalerExams.updateScalerExam.mock.calls[0][1])).toBe('9');
@@ -283,7 +283,7 @@ describe('Scaler Exam / Upgrades tab — editing and deleting a row', () => {
     const row = await rowFor();
     await userEvent.click(within(row).getByRole('button', { name: /Delete$/i }));
     expect(apiMock.scalerExams.deleteScalerExam).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/i }));
 
     await waitFor(() => expect(apiMock.scalerExams.deleteScalerExam).toHaveBeenCalledWith(LICENCE, '9', expect.anything()));
   });
@@ -294,7 +294,7 @@ describe('Scaler Exam / Upgrades tab — editing and deleting a row', () => {
 
     const row = await rowFor();
     await userEvent.click(within(row).getByRole('button', { name: /Delete$/i }));
-    await userEvent.click(screen.getByRole('button', { name: /Confirm Delete$/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/i }));
 
     await waitFor(() => expect(apiMock.scalerExams.deleteScalerExam).toHaveBeenCalled());
     expect(screen.getByText(/2026-02-01/)).toBeInTheDocument();

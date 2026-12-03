@@ -1,11 +1,12 @@
 import { Column, Form, Grid, InlineNotification } from '@carbon/react';
-import { ArrowLeft as BackIcon, Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Save as SaveIcon, Scales, Tree } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import SummaryCheckScaleForm, {
   type SummaryCheckScaleHeaderField,
 } from '@/components/Form/SummaryCheckScaleForm';
@@ -39,7 +40,6 @@ const SummaryCheckScaleCreatePage: FC = () => {
     scalerName?: string;
     originalScalerLicenceNo?: string;
   };
-  const hasTombstone = Boolean(backState.scalerName);
   // Legacy parity: seed Original Scaler Licence # from the scaler context when present.
   const initialHeader: SummaryCheckScaleHeaderValues = backState.originalScalerLicenceNo
     ? { ...EMPTY_HEADER_VALUES, originalScalerLicence: backState.originalScalerLicenceNo }
@@ -82,14 +82,6 @@ const SummaryCheckScaleCreatePage: FC = () => {
     setHeader((prev) => ({ ...prev, returnType: value }));
     // Legacy returnTypeChange(): reset the SPG row so Product/Grade re-gate on the new type.
     setSpgRow((prev) => ({ ...prev, speciesCode: '', productCode: '', gradeCode: '' }));
-  };
-
-  const clearForm = () => {
-    setHeader(initialHeader);
-    setSpgRow(EMPTY_SPG_ROW);
-    setSubmitAttempted(false);
-    setFormError(null);
-    setFieldErrors({});
   };
 
   const onSaveRecord = async () => {
@@ -151,7 +143,8 @@ const SummaryCheckScaleCreatePage: FC = () => {
     }
   };
 
-  const onBack = () => {
+  // Cancel returns the way the user came: to the caller's `backTo` (the scaler record), else back.
+  const onCancel = () => {
     if (backState.backTo) {
       navigate(backState.backTo);
     } else {
@@ -160,66 +153,55 @@ const SummaryCheckScaleCreatePage: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Summary Check Scale - Create" />
+    // Laid out as nr-cbr's Add Site: the title with the page's two actions beside it, then the form's
+    // sections as cards on a grey pane.
+    <Grid fullWidth className="default-grid create-summary-check-scale">
+      <PageTitle title="Summary Check Scale - Create">
+        <div className="page-title-actions">
+          <Button kind="secondary" onClick={onCancel} disabled={isSaving} noIcon>
+            Cancel
+          </Button>
+          <Button kind="primary" onClick={onSaveRecord} renderIcon={SaveIcon} disabled={isSaving}>
+            {isSaving ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </PageTitle>
 
-        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-create-form scs__form">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-create-form record-page__pane">
           {submitAttempted && (formError || Object.keys(fieldErrors).length > 0) ? (
             <InlineNotification
               kind="error"
               lowContrast
               title="Please fix the errors below."
               subtitle={formError ?? 'Some required fields are missing.'}
-              style={{ marginBottom: '24px' }}
             />
           ) : null}
 
-          <SummaryCheckScaleForm
-            values={header}
-            onChange={onHeaderChange}
-            errors={fieldErrors}
-            showErrors={submitAttempted}
-            checkScaleTypeOptions={checkScaleTypeOptions}
-            onReturnTypeChange={onReturnTypeChange}
-          />
+          <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
+            <SummaryCheckScaleForm
+              values={header}
+              onChange={onHeaderChange}
+              errors={fieldErrors}
+              showErrors={submitAttempted}
+              checkScaleTypeOptions={checkScaleTypeOptions}
+              onReturnTypeChange={onReturnTypeChange}
+            />
+          </RecordCard>
 
-          <div className="scs__form__divider" />
-
-          <h4 className="scs__form__section-title">Species Product Grade Summary</h4>
-          <SpgRowFields
-            values={spgRow}
-            onChange={onSpgChange}
-            errors={fieldErrors}
-            showErrors={submitAttempted}
-            returnType={header.returnType}
-            speciesLov={speciesLov}
-            productLov={productLov}
-            gradeLov={gradeLov}
-            xref={spgXref}
-          />
-
-          <div className="scs__form__divider scs__form__divider--actions" />
-
-          <div className="form-actions">
-            {hasTombstone ? (
-              <Button kind="ghost" onClick={onBack} className="action-btn" renderIcon={BackIcon}>
-                Back
-              </Button>
-            ) : null}
-            <Button kind="secondary" onClick={clearForm} className="action-btn" renderIcon={ResetIcon}>
-              Reset
-            </Button>
-            <Button
-              kind="primary"
-              onClick={onSaveRecord}
-              className="action-btn"
-              renderIcon={SaveIcon}
-              disabled={isSaving}
-            >
-              Save Record
-            </Button>
-          </div>
+          <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
+            <SpgRowFields
+              values={spgRow}
+              onChange={onSpgChange}
+              errors={fieldErrors}
+              showErrors={submitAttempted}
+              returnType={header.returnType}
+              speciesLov={speciesLov}
+              productLov={productLov}
+              gradeLov={gradeLov}
+              xref={spgXref}
+            />
+          </RecordCard>
         </Form>
       </Column>
     </Grid>

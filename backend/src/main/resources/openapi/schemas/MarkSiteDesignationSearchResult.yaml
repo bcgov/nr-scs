@@ -2,7 +2,7 @@ type: object
 description: |
   A mark site designation row returned by the general timber-mark query (Queries > Mark Site
   Designations). Unlike the workbench search, this is not limited to expiring records.
-  Sourced from `scs_haul_mark_auth_srch_vw_pkg.search_recs`.
+  Read from `SCS_HAUL_MARK_AUTH_SRCH_VW` (formerly through `scs_haul_mark_auth_srch_vw_pkg.search_recs`).
 properties:
   haulingMarkAuthorizationId:
     type: integer

@@ -1,16 +1,6 @@
+// The assessment's sections are record cards (components/core/RecordCard) on the grey pane
+// (styles/_cbr-layout.scss `record-page__pane`), one card per question group.
 .risk-assessment-form {
-  // The shared .scs__form__grid adds a 15px left indent that the section titles and
-  // tables don't have, leaving the input rows misaligned. Drop it so every section and
-  // component lines up with the wrapper container's left edge.
-  .scs__form__grid {
-    padding-left: 0;
-  }
-
-  // Space between stacked field rows (e.g. the Scaler Record split across two rows).
-  .scs__form__grid + .scs__form__grid {
-    margin-top: 1.5rem;
-  }
-
   // Inputs/selects/textareas fill their column width.
   .cds--form-item,
   .cds--text-input,
@@ -20,12 +10,6 @@
   .cds--select-input {
     width: 100%;
   }
-}
-
-.risk-assessment__fieldset {
-  border: none;
-  margin: 0;
-  padding: 0;
 }
 
 .risk-assessment__table {
@@ -47,7 +31,9 @@
     text-align: right;
   }
 
-  .risk-assessment__total-row {
+  // The zebra stripes paint the cells, so the total row's shade goes on its cells too.
+  .risk-assessment__total-row,
+  .risk-assessment__total-row td {
     background-color: var(--cds-layer-accent, #e0e0e0);
   }
 
@@ -88,32 +74,7 @@
   max-width: 640px;
 }
 
-.risk-assessment__comments-risk-row {
-  align-items: stretch;
-
-  .risk-assessment__comments-col {
-    display: flex;
-    flex-direction: column;
-
-    .cds--form-item {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .cds--text-area-wrapper {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .cds--text-area__wrapper {
-      flex: 1;
-    }
-
-    .cds--text-area {
-      height: 100%;
-      resize: none;
-    }
-  }
+// The comments box: a few lines tall.
+.risk-assessment-form #comments {
+  min-block-size: 6rem;
 }

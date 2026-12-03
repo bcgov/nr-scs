@@ -12,8 +12,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * (`scaleConditionClassCode`) that the list can be filtered by.
  *
  * Modal disambiguation: the main modal carries its own class `templates__modal`; the ConfirmDeleteModal
- * carries `scs__modal--lg` (which the main modal ALSO has), so the confirm modal is located by
- * `scs__modal--lg` filtered to the one containing the delete-confirm body text — disjoint from the main.
+ * carries `data-testid="confirm-delete-dialog"` — disjoint from the main.
  *
  * List reachability: templates paginate (10/page). To reach a seeded row deterministically under
  * `fullyParallel`, `narrowToClass()` filters to one Type (client refetch to that class) AND sets the page
@@ -40,7 +39,8 @@ export class TemplatesPage {
   readonly resetButton: Locator;
   readonly backButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   readonly confirmDeleteModal: Locator;
   readonly confirmDeleteButton: Locator;
@@ -60,19 +60,16 @@ export class TemplatesPage {
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
     this.modal = page.locator('.cds--modal.templates__modal');
-    // The main modal also carries scs__modal--lg, so pick the confirm modal by its unique body text.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    // Save button text is "Save Record" / "Saving…" (ellipsis char) — match either.
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving/ });
+    // The action reads "Add" (create) / "Save" (edit) / "Saving…" (ellipsis char) — match any.
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Template', exact: true });
-    // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -95,11 +92,35 @@ export class TemplatesPage {
 
   /** Filter to `classCode`, enlarge the page, then click the template's NAME link to open its View modal. */
   async openViewByName(classCode: string, name: string): Promise<void> {
-    await this.narrowToClass(classCode);
-    const link = this.page.getByRole('button', { name, exact: true });
-    await expect(link).toBeVisible({ timeout: 15_000 });
-    await link.click();
+    const row = await this.revealRowByName(classCode, name);
+    await row.getByRole('button', { name, exact: true }).click();
     await expect(this.modal.getByText('Template Details')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Filter to `classCode`, enlarge the page, and return the template's row once it is listed. */
+  private async revealRowByName(classCode: string, name: string): Promise<Locator> {
+    await this.narrowToClass(classCode);
+    await expect(this.page.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 15_000 });
+    return this.rowFor(name);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(classCode: string, name: string): Promise<void> {
+    const row = await this.revealRowByName(classCode, name);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Template - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(classCode: string, name: string): Promise<void> {
+    const row = await this.revealRowByName(classCode, name);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   async openEdit(): Promise<void> {
@@ -175,11 +196,6 @@ export class TemplatesPage {
   }
 
   /** Delete happy path: open the ConfirmDeleteModal, then confirm. */
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.confirmDeleteButton.click();
   }

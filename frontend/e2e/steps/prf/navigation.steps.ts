@@ -6,8 +6,9 @@ import {
 } from '../../fixtures/prf/performance-remark-test-data';
 
 /**
- * Navigation + entry steps for the Scaler Performance Remarks tab (UC-PRF-001/002/003). The create/edit/detail
- * panels are in-tab state swaps on the same URL (no route, no modal) — see PerformanceRemarksTabPage.
+ * Navigation + entry steps for the Scaler Performance Remarks tab (UC-PRF-001/002/003). The create/detail
+ * panels are in-tab state swaps on the same URL (no route, no modal), and edit is in place in the detail
+ * card — see PerformanceRemarksTabPage.
  */
 
 Given('I am on the Performance Remarks tab for the anchor scaler', async ({ performanceRemarksTabPage, world }) => {
@@ -41,14 +42,18 @@ When('I open that remark\'s detail view', async ({ performanceRemarksTabPage, wo
   await performanceRemarksTabPage.openDetail(world.performanceRemarkId as string);
 });
 
-When('I click Edit Record on the detail view', async ({ performanceRemarksTabPage }) => {
-  await performanceRemarksTabPage.clickEditRecordOnDetail();
+When('I click Edit Performance Remark on the detail view', async ({ performanceRemarksTabPage }) => {
+  await performanceRemarksTabPage.clickEditOnDetail();
 });
 
-When('I go Back without saving', async ({ performanceRemarksTabPage }) => {
-  await performanceRemarksTabPage.clickBack();
+// Cancel replaced the form's Back (and, followed by Add / Edit again, its Reset).
+When('I cancel without saving', async ({ performanceRemarksTabPage }) => {
+  await performanceRemarksTabPage.clickCancel();
 });
 
-When('I reset the performance remark form', async ({ performanceRemarksTabPage }) => {
-  await performanceRemarksTabPage.clickReset();
+// The form's save: "Add" in the Add dialog, "Save" in the row Edit dialog, "Save changes" in the detail
+// card's edit in place (it was "Save Record"; the common "I click Save" step
+// still drives the Licence Cancellation card and other domains' forms).
+When('I save the performance remark', async ({ performanceRemarksTabPage }) => {
+  await performanceRemarksTabPage.clickSave();
 });

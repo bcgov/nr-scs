@@ -110,7 +110,7 @@ describe('Valid Licence Attributes — validation', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /^Add Attribute$/i }));
 
-    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Grading System Code is required.')).toBeInTheDocument();
     expect(screen.getByText('Appointment Type is required.')).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe('Valid Licence Attributes — validation', () => {
 
     fireEvent.change(container.querySelector('#vla-effective-date')!, { target: { value: '2026-02-01' } });
     fireEvent.change(container.querySelector('#vla-expiry-date')!, { target: { value: '2026-01-01' } });
-    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Expiry Date must be on or after Effective Date.')).toBeInTheDocument();
   });
@@ -152,7 +152,7 @@ describe('Valid Licence Attributes — appointment LOV freshness', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Add Attribute$/i }));
 
     fillCreateForm(container);
-    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.validLicenceAttributes.createValidLicenceAttribute).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(purgeLovCache).toHaveBeenCalledTimes(1));
@@ -165,7 +165,7 @@ describe('Valid Licence Attributes — appointment LOV freshness', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Add Attribute$/i }));
 
     fillCreateForm(container);
-    fireEvent.click(screen.getByRole('button', { name: /Save/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.validLicenceAttributes.createValidLicenceAttribute).toHaveBeenCalledTimes(1));
     expect(purgeLovCache).not.toHaveBeenCalled();

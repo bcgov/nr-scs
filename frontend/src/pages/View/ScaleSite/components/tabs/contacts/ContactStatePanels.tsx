@@ -1,7 +1,9 @@
+import { User } from '@carbon/icons-react';
 import { InlineNotification, SkeletonText } from '@carbon/react';
 import type { FC } from 'react';
 
 import Button from '@/components/core/Button';
+import RecordCard from '@/components/core/RecordCard';
 
 // Shared loading / error panels for the single-contact view and edit screens, so the
 // "Scale Site Contact" panel chrome and the could-not-load error UI live in one place.
@@ -13,10 +15,9 @@ interface LoadingProps {
 
 export const ContactLoadingPanel: FC<LoadingProps> = ({ title = 'Scale Site Contact', lineCount = 4 }) => (
   <div className="scs__tab-view__panel">
-    <section className="view-scale-site__section">
-      <h4 className="view-scale-site__section-title">{title}</h4>
+    <RecordCard title={title} icon={User}>
       <SkeletonText paragraph lineCount={lineCount} />
-    </section>
+    </RecordCard>
   </div>
 );
 
@@ -28,8 +29,7 @@ interface ErrorProps {
 
 export const ContactLoadError: FC<ErrorProps> = ({ subtitle, onClose, title = 'Scale Site Contact' }) => (
   <div className="scs__tab-view__panel">
-    <section className="view-scale-site__section">
-      <h4 className="view-scale-site__section-title">{title}</h4>
+    <RecordCard title={title} icon={User}>
       <InlineNotification
         kind="error"
         lowContrast
@@ -37,9 +37,9 @@ export const ContactLoadError: FC<ErrorProps> = ({ subtitle, onClose, title = 'S
         subtitle={subtitle}
         className="scs__notification"
       />
-      <div className="form-actions">
+      <div className="form-actions view-scale-site__card-actions">
         <Button kind="secondary" type="button" onClick={onClose}>Back</Button>
       </div>
-    </section>
+    </RecordCard>
   </div>
 );

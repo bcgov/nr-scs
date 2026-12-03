@@ -8,7 +8,7 @@
 # 2026-08-11 against GET /api/scale-site-risk-assessments/search).
 #
 # EXTRACT NOTE: this scale-site extract is thin (9 rows, all High, all incomplete, all distinct sites), so
-# the scaler suite's Level-single-match, client-side-pagination, and Complete=Yes arms have NO scale-site
+# the scaler suite's Level-single-match, pagination, and Complete=Yes arms have NO scale-site
 # data and are logged as data gaps in defects.md rather than authored here.
 @rsk @UC-QRY-007
 Feature: Search Scale Site Risk Assessments — Happy Path
@@ -78,27 +78,32 @@ Feature: Search Scale Site Risk Assessments — Happy Path
     When I search scale site risk assessments by "Assessment ID" of "18"
     Then the scale site risk assessment search should show no results
 
-  # S02 sort order (LEGACY SERVER behaviour, not a UI nicety): the search passes primarySort/secondarySort to
-  # the API using the legacy sort codes (index.tsx SORT_OPTIONS). All 9 rows are High, so sorting by Level
-  # cannot reorder; sorting by Site Name CAN. Sort is applied first (it feeds the same formData the search
-  # submits), then the "18%" set (6 rows) is fetched. Primary Site Name / Secondary Assessment ID reorders to
-  # [1850,1846,1844,1848,1861,1822] (alphabetical by site name) — distinct from the default Assessment-ID
-  # order [1822,1844,1846,1848,1850,1861], proving BOTH sort params are applied.
+  # S02 sort order. Legacy chose a Primary / Secondary Sort before searching; the new app sorts by the
+  # results' column headers instead (nr-cbr's multi-column header sort, done on the server — the selects
+  # are gone; see sort.feature for the header behaviour itself). All 9 High rows share a level, so Level
+  # cannot reorder; Site Name CAN. The legacy pair Primary Site Name / Secondary Assessment ID is the
+  # header clicks Scale Site Name then Assessment ID: over the "18%" set (6 rows) it reorders the default
+  # Assessment-ID order [1822,1844,1846,1848,1850,1861] to [1850,1846,1844,1848,1861,1822] (alphabetical
+  # by site name), proving both columns reach the server.
   @S02 @p1
-  Scenario: Results honour the selected primary and secondary sort
+  Scenario: Results honour the Scale Site Name then Assessment ID header sort
     Given I am on the Scale Site Risk Assessment Search page
-    When I sort scale site risk assessments by primary "Site Name" and secondary "Assessment ID"
-    And I search scale site risk assessments by "Assessment ID" of "18%"
-    Then the scale site risk assessment results appear in assessment-id order "1850, 1846, 1844, 1848, 1861, 1822"
+    When I search scale site risk assessments by "Assessment ID" of "18%"
+    Then the scale site risk assessment results appear in assessment-id order "1822, 1844, 1846, 1848, 1850, 1861"
+    When I click the scale site risk assessment results header "Scale Site Name"
+    And I click the scale site risk assessment results header "Assessment ID"
+    Then the scale site risk assessment search should have been sorted by "SITE_NAME ASC, ASSESSMENT_ID ASC"
+    And the scale site risk assessment results appear in assessment-id order "1850, 1846, 1844, 1848, 1861, 1822"
 
-  # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load; the new app
-  # renders the same text as the filter-accordion heading (index.tsx:349). A page-load anchor — no search.
+  # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load; the new app,
+  # laid out as nr-cbr's searches (no filter accordion), carries that prompt in the page subtitle "Search scale
+  # site risk assessments by parameters." (re-grounded 2026-12-02). A page-load anchor — no search.
   @S02 @p2 @MSG-001
   Scenario: The search-parameters heading is shown on page load
     Given I am on the Scale Site Risk Assessment Search page
     Then the scale site risk assessment search parameters heading is shown
 
-  # Error state — "Search failed" (index.tsx serverError / searchMutation.isError). The search endpoint is
+  # Error state — "Search failed" (index.tsx serverError / the search query's isError). The search endpoint is
   # faulted to a 500 with page.route + route.fulfill, so the InlineNotification path is exercised without a
   # real backend fault.
   @S02 @p1

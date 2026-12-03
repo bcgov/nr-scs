@@ -46,7 +46,7 @@ No `@discovered-divergence` scenarios remain open.
 The URL matrix was **derived, not hand-written**: every `path:` in `routePaths.tsx` was matched to its
 `ProtectedRoute permission=` and classified against `SCALE_SITE_OWNER_PERMISSIONS` — **9 permission-gated
 routes resolve** for this role, 49 are refused, 5 carry no permission. The feature file exercises all 9
-plus `/welcome`, so the allowed set is complete; the refused set samples every area. Two of the nine
+plus `/dashboard`, so the allowed set is complete; the refused set samples every area. Two of the nine
 (`/scalers/summary`, `/scale-site-authorizations`) have no side-nav entry pointing at them, so the URL
 level is the only place they can be caught regressing.
 
@@ -56,7 +56,7 @@ level is the only place they can be caught regressing.
 
 | Source item (matrix cell) | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| SCS Home Page — `R` | §3.A | `routePaths.tsx` `/welcome` (no permission) | url-access `@p0` outline | covered | — |
+| SCS Home Page — `R` | §3.A | `routePaths.tsx` `/dashboard` (no permission) | url-access `@p0` outline | covered | — |
 | Work Bench — `-` | §3.A | `WORKBENCH_QUERY` withheld | url-access `@p0` (`/workbench`); api-access `@p0` (both work benches) | covered | — |
 | Queries – Clients (+ Results `R (ltd)`) | §3.B | `CLIENT_QUERY` | gui-access `@p0` (nav); url-access `@p0`; api-access `@p0` | covered | — |
 | Queries – Scalers (+ Results) — `R (ltd)` | §3.C | `SCALER_QUERY` | gui-access `@p0` (nav); url-access `@p0`; api-access `@p0`; client-scoping `@p0` (locked filter) | covered | — |

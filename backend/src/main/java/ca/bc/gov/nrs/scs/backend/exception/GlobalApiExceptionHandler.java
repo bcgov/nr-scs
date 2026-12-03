@@ -318,32 +318,33 @@ public class GlobalApiExceptionHandler {
   }
 
   @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-  public Object handleNoResourceFoundException(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest request) {
-    // A non-API, extensionless GET that matched no controller or static resource is treated as a
-    // client-side (React Router) route — serve the SPA shell so deep-links/refresh work at any
-    // depth. Everything else (API misses, missing files) returns the standard 404.
-    if (isSpaNavigationRequest(request, ex.getResourcePath())) {
-      return "forward:/index.html";
-    }
-    log.warn("Static resource not found: {} - {}", ex.getResourcePath(), ex.getMessage());
-    return ResponseEntity.status(HttpStatus.NOT_FOUND)
-        .body(new Error().code("NOT_FOUND").message("The requested resource was not found."));
+  public ResponseEntity<Error> handleNoResourceFoundException(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest request) {
+    return notFound(request, ex.getResourcePath());
   }
 
   /**
-   * True when the request looks like a client-side SPA route: a GET for a path that is not under the
-   * API base and has no file extension in its last segment. A dotted last segment (e.g. index.html,
-   * main.js) is treated as a file request so a missing asset still 404s rather than looping.
+   * A path no controller or resource handler matches at all. Spring raises this rather than
+   * {@code NoResourceFoundException} when no handler is registered for the path — with
+   * {@code @EnableWebMvc} there is no catch-all static-resource handler, so a GET like
+   * {@code /clients/search} (an API path missing its {@code /api} prefix) lands here. It used to fall
+   * through to {@link #handleFallback} and answer 500; it is a 404, handled exactly like the above.
    */
-  private boolean isSpaNavigationRequest(HttpServletRequest request, String resourcePath) {
-    if (!"GET".equalsIgnoreCase(request.getMethod()) || resourcePath == null) {
-      return false;
-    }
-    if (resourcePath.equals("api") || resourcePath.startsWith("api/")) {
-      return false;
-    }
-    String lastSegment = resourcePath.substring(resourcePath.lastIndexOf('/') + 1);
-    return !lastSegment.contains(".");
+  @ExceptionHandler(org.springframework.web.servlet.NoHandlerFoundException.class)
+  public ResponseEntity<Error> handleNoHandlerFoundException(org.springframework.web.servlet.NoHandlerFoundException ex, HttpServletRequest request) {
+    String path = ex.getRequestURL();
+    return notFound(request, path == null ? null : path.replaceFirst("^/+", ""));
+  }
+
+  /**
+   * Every address the backend does not serve is a 404. There is no SPA fallback here: the app is
+   * served by Caddy (Vite locally), which sends only {@code /api*} to the backend, so a page address
+   * never reaches it. (The old {@code forward:/index.html} fallback could not work anyway:
+   * {@code @EnableWebMvc} leaves no view resolver to resolve a forward, so it answered 500.)
+   */
+  private ResponseEntity<Error> notFound(HttpServletRequest request, String resourcePath) {
+    log.warn("Not found: {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(resourcePath));
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(new Error().code("NOT_FOUND").message("The requested resource was not found."));
   }
 
   @ExceptionHandler(Exception.class)

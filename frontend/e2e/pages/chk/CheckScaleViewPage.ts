@@ -2,15 +2,17 @@ import { type Locator, type Page, expect } from '@playwright/test';
 
 import { CHECK_SCALE_VIEW_FIELD_IDS } from './checkScaleDetailShared';
 import { clientSideNavigate, loginAsMockScsUser } from '../common/authNav';
+import { previousCrumb } from '../common/breadcrumb';
 
 /**
  * Page Object for the DETAIL Check Scale — View screen (route: /check-scales/view/{id}).
  *
  * The screen renders `CheckScaleForm mode="view"` (all fields read-only) + a Check Scale Summary table
- * (Original / Check / Difference / Variance %) + the Species Product Grade Summary + the action row
- * (Back, Edit Record, Create Letter, Add Check Scale, Delete). Edit Record and Delete are DISABLED for a
- * legacy (LGCS) record; there is NO per-element permission gating in the new app, so every button always
- * renders (the legacy STA-002/005/006 hidden states have no equivalent — see coverage.md).
+ * (Original / Check / Difference / Variance %) + the Species Product Grade Summary, each a card, with the
+ * page actions beside the title (Create Letter, Add Check Scale, then Delete last; no Back — the breadcrumb
+ * is the way back, as nr-cbr) and the record's Edit in the
+ * details card's header ("Edit Check Scale Details", nr-cbr's edit in place — see CheckScaleEditPage).
+ * Edit and Delete are DISABLED for a legacy (LGCS) record.
  *
  * Used by UC-CHK-003 (the View UC) and UC-CHK-002 S04 (legacy Edit-disabled). `goto`, `editButton`, and
  * `deleteButton` keep their original shape so the UC-CHK-002 step keeps working.
@@ -19,7 +21,10 @@ export class CheckScaleViewPage {
   readonly page: Page;
   readonly heading: Locator;
   readonly checkScaleIdText: Locator;
+  /** A Back button, if one were rendered — record pages have none (asserted absent). */
   readonly backButton: Locator;
+  /** The breadcrumb crumb for the page the user came from: the way back. */
+  readonly previousCrumb: Locator;
   readonly editButton: Locator;
   readonly createLetterButton: Locator;
   readonly addCheckScaleButton: Locator;
@@ -39,13 +44,19 @@ export class CheckScaleViewPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Check Scale', exact: true });
+    // The page title names the record ("Check Scale 42"); the cards' own headings ("Check Scale
+    // Details", "Check Scale Summary") never match the pattern.
+    this.heading = page.getByRole('heading', { level: 1, name: /^Check Scale \d+$/ });
     this.checkScaleIdText = page.locator('.view-check-scale__check-scale-id');
-    // Action-row buttons — scoped to the view's form-actions row so "Add Check Scale" can't collide with
-    // the list-tab button and "Delete" can't collide with the confirm modal's "Confirm Delete".
-    const actions = page.locator('.form-actions');
+    // Page actions beside the title — scoped to that row so "Add Check Scale" can't collide with the
+    // list-tab button and "Delete" can't collide with the confirm dialog's own Delete.
+    const actions = page.locator('.page-title-actions');
     this.backButton = actions.getByRole('button', { name: 'Back', exact: true });
-    this.editButton = actions.getByRole('button', { name: 'Edit Record' });
+    this.previousCrumb = previousCrumb(page);
+    // The record's Edit is the details card's own, in its header (nr-cbr's edit in place).
+    this.editButton = page
+      .getByTestId('check-scale-details')
+      .getByRole('button', { name: 'Edit Check Scale Details' });
     this.createLetterButton = actions.getByRole('button', { name: 'Create Letter' });
     this.addCheckScaleButton = actions.getByRole('button', { name: 'Add Check Scale' });
     // Carbon renders a danger-kind button's accessible name as "danger Delete" (documented SCS quirk),
@@ -56,10 +67,10 @@ export class CheckScaleViewPage {
       has: page.getByRole('columnheader', { name: 'Species Grade' }),
     });
     this.errorMessage = page.getByText('Could not retrieve check scale data.');
-    // Delete confirmation is a Carbon <Modal> (View/CheckScale index.tsx:299-311): same heading as the
-    // legacy window.confirm, with "Confirm Delete" (danger primary) / "Cancel" (secondary). Scoped to the
-    // modal so its buttons never collide with the action-row Delete/Back. `.cds--modal` stays
-    // visibility:hidden until open, so toBeVisible()/toBeHidden() reflect the open state.
+    // Delete confirmation is nr-cbr's confirm dialog ("Delete Check Scale"): the legacy window.confirm's
+    // sentence, then "Cancel" (tertiary) / "Delete" (danger). Scoped to the dialog so its buttons never
+    // collide with the action-row Delete. The dialog is mounted only while open, so
+    // toBeVisible()/toBeHidden() reflect the open state.
     this.deleteModal = page
       .locator('.cds--modal')
       .filter({ hasText: 'Are you sure you want to delete this record?' });
@@ -67,8 +78,8 @@ export class CheckScaleViewPage {
     // The failure surface: a Carbon InlineNotification titled "Delete failed", rendered on the view (NOT
     // in the modal — the handler closes the modal first), carrying the server's message as its subtitle.
     this.deleteFailedBanner = page.getByText('Delete failed', { exact: true });
-    // Not exact: Carbon renders a danger primary's accessible name as "danger Confirm Delete".
-    this.confirmDeleteButton = this.deleteModal.getByRole('button', { name: 'Confirm Delete' });
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    this.confirmDeleteButton = this.deleteModal.getByRole('button', { name: 'Delete' });
     this.cancelDeleteButton = this.deleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -76,11 +87,11 @@ export class CheckScaleViewPage {
   /**
    * Open a check scale and wait until its record has LOADED, not just until the heading shows.
    *
-   * The view renders the "Check Scale" heading above three skeletons while its single GET is in flight
+   * The view renders the "Check Scale {id}" heading above a skeleton while its single GET is in flight
    * (`pages/View/CheckScale/index.tsx`, the `isLoading` branch), so the heading alone does not mean the data
    * arrived. The check-scale ID only renders once it has. Waiting on the heading alone raced UC-CHK-004's
    * "server refuses" scenario under load (2026-10-01, 6 workers): its next step deletes the record
-   * out-of-band, and a GET still in flight came back 404 and flipped the view to the "Error" page before
+   * out-of-band, and a GET still in flight came back 404 and flipped the view to the error state before
    * the Delete button ever rendered.
    */
   async goto(id: string): Promise<void> {
@@ -91,8 +102,8 @@ export class CheckScaleViewPage {
   }
 
   /**
-   * Navigate to a view route WITHOUT asserting the success heading — for the not-found path (S06), which
-   * renders an "Error" page instead of the "Check Scale" heading. The caller asserts the error.
+   * Navigate to a view route WITHOUT asserting the loaded record — for the not-found path (S06), which
+   * renders an error notification instead of the record. The caller asserts the error.
    */
   async gotoExpectingError(id: string): Promise<void> {
     await loginAsMockScsUser(this.page);

@@ -50,7 +50,7 @@ const fillBasics = async (container: HTMLElement) => {
 const openConditions = async (container: HTMLElement) => {
   await fillBasics(container);
   await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
-  await waitFor(() => expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument());
 };
 
 // Filterable multi-select: open with its toggle, click the option, then close it again --
@@ -65,7 +65,30 @@ const pick = async (container: HTMLElement, id: string, label: string) => {
   await waitFor(() => expect(menu.querySelectorAll('[role="option"]').length).toBe(0));
 };
 
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
+
+describe('Create Scaler Authorization — Cancel', () => {
+  it('goes back through history without saving', async () => {
+    const length = vi.spyOn(globalThis.history, 'length', 'get').mockReturnValue(3);
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+
+    expect(navigate).toHaveBeenCalledWith(-1);
+    expect(apiMock.scalerAuthorizations.createScalerAuthorization).not.toHaveBeenCalled();
+    length.mockRestore();
+  });
+
+  it('falls back to the dashboard when there is no history', async () => {
+    const length = vi.spyOn(globalThis.history, 'length', 'get').mockReturnValue(1);
+    renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    length.mockRestore();
+  });
+});
 
 describe('Create Scaler Authorization — saving', () => {
   it('creates a district-wide authorization and opens it', async () => {
@@ -142,7 +165,7 @@ describe('Create Scaler Authorization — saving', () => {
 
     expect((await screen.findAllByText(/Licence is suspended\.|Could not create scaler authorization\./)).length).toBeGreaterThan(0);
     expect(navigate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument();
   });
 
   it('goes nowhere when the create returns no id', async () => {

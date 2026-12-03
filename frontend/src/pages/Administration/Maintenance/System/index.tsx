@@ -1,3 +1,4 @@
+import { Settings } from '@carbon/icons-react';
 import {
   Column,
   Form,
@@ -12,11 +13,14 @@ import { useNavigate } from 'react-router-dom';
 import Button from '@/components/core/Button';
 import { WELCOME_SUMMARY_QUERY_KEY } from '@/config/react-query/queryKeys';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { SystemSetting, SystemSettingUpdateRequest } from '@/services/systemSettings.service';
 
 import { extractApiError } from '@/utils/extractApiError';
+
+import './index.scss';
 
 const SYSTEM_SETTING_KEY = 'WMSG';
 const NEWS_LABEL = 'Current News';
@@ -121,29 +125,32 @@ const SystemAdminPage: FC = () => {
   };
 
   return (
-    <Grid className="report-grid">
+    <Grid fullWidth className="default-grid system-settings-page">
+      <PageTitle
+        title="Maintain - System"
+        breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      />
+
       <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Maintain - System" />
+        <div className="record-page__pane">
+          <RecordCard title="System Settings" icon={Settings}>
+            {settingQuery.isLoading ? (
+              <InlineNotification kind="info" title="Loading system settings..." lowContrast />
+            ) : null}
 
-        {settingQuery.isLoading ? (
-          <InlineNotification kind="info" title="Loading system settings..." lowContrast className="mt-4" />
-        ) : null}
+            {success ? (
+              <InlineNotification kind="success" title={success} lowContrast />
+            ) : null}
 
-        {success ? (
-          <InlineNotification kind="success" title={success} lowContrast className="mt-4" />
-        ) : null}
+            {validationError ? (
+              <InlineNotification kind="error" title={validationError} lowContrast />
+            ) : null}
 
-        {validationError ? (
-          <InlineNotification kind="error" title={validationError} lowContrast className="mt-4" />
-        ) : null}
+            {errorMessage ? (
+              <InlineNotification kind="error" title="Unable to load system settings" subtitle={errorMessage} lowContrast />
+            ) : null}
 
-        {errorMessage ? (
-          <InlineNotification kind="error" title="Unable to load system settings" subtitle={errorMessage} lowContrast className="mt-4" />
-        ) : null}
-
-        <Form onSubmit={(e) => e.preventDefault()} className={`report-form system-settings-form scs__form${isLoading ? ' is-loading' : ''}`}>
-          <Grid className="scs__form__grid">
-            <Column lg={16} md={8} sm={4}>
+            <Form onSubmit={(e) => e.preventDefault()} className={`report-form system-settings-form${isLoading ? ' is-loading' : ''}`}>
               <TextArea
                 id="current-news"
                 labelText="Current News"
@@ -156,11 +163,9 @@ const SystemAdminPage: FC = () => {
                 rows={10}
                 disabled={isLoading}
               />
-            </Column>
 
-            <Column lg={16} md={8} sm={4}>
               <div className="form-actions">
-                <Button kind="secondary" type="button" onClick={() => navigate('/welcome')}>
+                <Button kind="secondary" type="button" onClick={() => navigate('/dashboard')}>
                   Back
                 </Button>
                 <Button kind="secondary" onClick={handleReset} disabled={isLoading || currentNews === initialNews}>
@@ -170,9 +175,9 @@ const SystemAdminPage: FC = () => {
                   Save Record
                 </Button>
               </div>
-            </Column>
-          </Grid>
-        </Form>
+            </Form>
+          </RecordCard>
+        </div>
       </Column>
     </Grid>
   );

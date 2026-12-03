@@ -10,9 +10,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  *
  * The tab is a DISPLAY + NAVIGATION screen — no writes. It renders (when the record loads):
  *  - an always-present "Add Mark Site Designation" button -> navigate('/mark-site-designations/create'),
- *  - an <h4>"MSD - Timber Marks" heading,
+ *  - the "MSD - Timber Marks" card heading,
  *  - either a table of timber-mark RouterLinks (-> /mark-site-designations?timberMark={mark}) OR, when the
- *    site has no designated marks, an EmptySection "No mark site designations found".
+ *    site has no designated marks, the sentence "This scale site does not have any mark site designations."
  * The new app does NOT gate the links/button by role (legacy S05/S06), so those slices are not-applicable /
  * blocked (see coverage.md). Read-only: opening a site never mutates it -> parallel-safe, no cleanup.
  */
@@ -26,8 +26,7 @@ export class ScaleSiteMsdTabPage {
     this.page = page;
     this.heading = page.getByRole('heading', { name: 'MSD - Timber Marks' });
     this.addButton = page.getByRole('button', { name: 'Add Mark Site Designation' });
-    // The site-has-no-marks EmptySection — assert the description (the title "No mark site designations
-    // found" is also shown for the no-scale-site-id guard, so the description is the unambiguous marker).
+    // The site-has-no-marks sentence in the card (record-card__empty).
     this.emptyState = page.getByText('This scale site does not have any mark site designations.');
   }
 

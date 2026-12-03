@@ -54,18 +54,17 @@ describe('AuthorizationConditionsSection — the message of a failed default loa
   });
 });
 
-describe('AuthorizationConditionsSection — picking from the search modal', () => {
-  const openAndPick = async (label: RegExp) => {
-    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
-    const pick = await screen.findAllByRole('button', { name: label });
-    await userEvent.click(pick[0]);
+describe('AuthorizationConditionsSection — picking from the condition type-ahead', () => {
+  const typeAndPick = async (term: string, label: string) => {
+    await userEvent.type(document.getElementById('condition-id') as HTMLInputElement, term);
+    await userEvent.click(await screen.findByText(label));
   };
 
-  it('adds the picked condition and closes the modal', async () => {
-    searchConditions.mockResolvedValue([condition(20, 'Findable')]);
+  it('adds the picked condition straight to the list', async () => {
+    searchConditions.mockResolvedValue([condition(20, 'Findable'), condition(21, 'Other')]);
     const { setConditions } = setup();
 
-    await openAndPick(/Findable|^20$/);
+    await typeAndPick('find', '20 · Findable');
 
     await waitFor(() => expect(setConditions).toHaveBeenCalled());
     const updater = setConditions.mock.calls.at(-1)![0];
@@ -73,16 +72,23 @@ describe('AuthorizationConditionsSection — picking from the search modal', () 
     expect(next.map((c: ScaleAuthCondition) => c.scaleAuthConditionId)).toEqual([20]);
   });
 
-  it('refuses a picked condition that is already in the list, with the host wording', async () => {
+  it('clears the field after a pick, ready for the next condition', async () => {
     searchConditions.mockResolvedValue([condition(20, 'Findable')]);
-    const { setConditions } = setup({
-      conditions: [condition(20, 'Findable')],
-      duplicateConditionMessage: (id: number) => `Condition ${id} is already here.`,
-    });
+    setup();
 
-    await openAndPick(/Findable|^20$/);
+    await typeAndPick('find', '20 · Findable');
 
-    expect((await screen.findAllByText('Condition 20 is already here.')).length).toBeGreaterThan(0);
-    expect(setConditions).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.getElementById('condition-id')).toHaveValue(''));
+    expect(screen.getByRole('button', { name: /^Add$/i })).toBeDisabled();
+  });
+
+  it('leaves conditions already in the list out of the suggestions', async () => {
+    searchConditions.mockResolvedValue([condition(20, 'Findable one'), condition(21, 'Findable two')]);
+    setup({ conditions: [condition(20, 'Findable one')] });
+
+    await userEvent.type(document.getElementById('condition-id') as HTMLInputElement, 'findable');
+
+    expect(await screen.findByText('21 · Findable two')).toBeInTheDocument();
+    expect(screen.queryByText('20 · Findable one')).toBeNull();
   });
 });

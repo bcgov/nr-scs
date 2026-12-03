@@ -33,7 +33,7 @@ describe('CheckScaleSummaryTable', () => {
       <CheckScaleSummaryTable rows={rows} checkScaleTypeDescriptions={descriptions} />,
     );
 
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())).toEqual([
+    expect(screen.getAllByRole('columnheader').map((h) => (h.querySelector('.cds--table-header-label') ?? h).textContent?.trim())).toEqual([
       'Check Scale #',
       'Primary Licence #',
       'Secondary Licence #',

@@ -30,7 +30,8 @@ export class CheckScaleListPage {
     this.page = page;
     this.scalerFilter = page.locator('#scaler-check-scales-filter');
     this.siteFilter = page.locator('#scale-site-check-scales-filter');
-    this.emptyState = page.getByText('No check scales found', { exact: true });
+    // The empty list is a sentence in the card (nr-cbr's layout), worded for the Scaler or Scale Site tab.
+    this.emptyState = page.getByText(/(has no|does not have any) check scales for the selected filter\./);
     this.statsHeading = page.getByRole('heading', { name: 'Check Scale Statistics' });
     this.statsTable = page.getByLabel('Check scale statistics');
     this.addCheckScaleButton = page.getByRole('button', { name: 'Add Check Scale' });
@@ -51,7 +52,8 @@ export class CheckScaleListPage {
   async gotoScalerCheckScales(scalerLicenceNo: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, `/scalers/view/${scalerLicenceNo}?tab=check-scales`);
-    await expect(this.page.getByRole('heading', { name: 'Scaler Record' })).toBeVisible({ timeout: 30000 });
+    // The record is titled by its number ("Scaler 1234"), as nr-cbr's Structure page.
+    await expect(this.page.getByRole('heading', { name: `Scaler ${scalerLicenceNo}`, exact: true })).toBeVisible({ timeout: 30000 });
     await expect(this.scalerFilter).toBeVisible({ timeout: 30000 });
   }
 
@@ -60,7 +62,8 @@ export class CheckScaleListPage {
   async gotoScaleSiteCheckScales(scaleSiteIdNmbr: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, `/scale-sites/view/${scaleSiteIdNmbr}?tab=check-scales`);
-    await expect(this.page.getByRole('heading', { name: 'Scale Site Record' })).toBeVisible({ timeout: 30000 });
+    // The record is titled by its number ("Scale Site 520"), as nr-cbr's Structure page.
+    await expect(this.page.getByRole('heading', { name: `Scale Site ${scaleSiteIdNmbr}`, exact: true })).toBeVisible({ timeout: 30000 });
     await expect(this.siteFilter).toBeVisible({ timeout: 30000 });
   }
 

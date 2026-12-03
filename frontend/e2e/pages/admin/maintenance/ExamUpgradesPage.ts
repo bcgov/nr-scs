@@ -7,8 +7,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  *
  * Single route: list + Carbon Modal (create/edit/view; `ExamUpgradesAdminPage` + `ExamUpgradesModal`) +
  * the shared ConfirmDeleteModal. Record key is COMPOSITE (Type class code + server-generated typeId).
- * The main modal and the ConfirmDeleteModal carry identical classes, so they are told apart by the
- * confirm modal's unique body text (as on the Signatories screen).
+ * The main modal and the ConfirmDeleteModal are told apart by their test ids (`maintenance-dialog`,
+ * `confirm-delete-dialog`).
  */
 
 /** Visible label -> create/edit form element id (ExamUpgradesModal.tsx). */
@@ -31,7 +31,8 @@ export class ExamUpgradesPage {
   readonly resetButton: Locator;
   readonly backButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   readonly confirmDeleteModal: Locator;
   readonly confirmDeleteButton: Locator;
@@ -45,19 +46,19 @@ export class ExamUpgradesPage {
     this.addButton = page.getByRole('button', { name: 'Add Exam / Upgrade', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The main modal and the shared ConfirmDeleteModal share identical classes; split them by the confirm
-    // modal's unique body text so neither locator matches two modals at once.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal--lg').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    // The main modal and the shared ConfirmDeleteModal each carry their own test id, so neither locator
+    // matches two modals at once.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Record', exact: true });
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
+
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -77,11 +78,36 @@ export class ExamUpgradesPage {
    *  whose server-generated typeId sorts last — is reachable regardless of default paging. The pager wait
    *  doubles as a "list finished loading" signal, so a cold first run doesn't race the click. */
   async openView(typeId: string): Promise<void> {
+    const row = await this.revealRow(typeId);
+    await row.getByRole('button', { name: typeId, exact: true }).click();
+    await expect(this.modal.getByText('Exam / Upgrade Detail')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Bring the exam/upgrade's row onto the visible page of the list (see `openView`) and return it. */
+  private async revealRow(typeId: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const link = this.page.getByRole('button', { name: typeId, exact: true });
     await expect(link).toBeVisible({ timeout: 20_000 });
-    await link.click();
-    await expect(this.modal.getByText('Exam / Upgrade Detail')).toBeVisible();
+    return this.rowFor(typeId);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(typeId: string): Promise<void> {
+    const row = await this.revealRow(typeId);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Maintain Exams / Upgrades - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(typeId: string): Promise<void> {
+    const row = await this.revealRow(typeId);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   /** Bump the list pager to `n` items/page. WAITS for the pager first: it only renders once
@@ -141,11 +167,6 @@ export class ExamUpgradesPage {
 
   async back(): Promise<void> {
     await this.backButton.click();
-  }
-
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   async confirmDelete(): Promise<void> {

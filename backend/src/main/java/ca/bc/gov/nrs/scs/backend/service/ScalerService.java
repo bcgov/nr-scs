@@ -11,7 +11,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerAddressRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceStatus;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceTypeEntry;
-import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
@@ -20,11 +19,11 @@ import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.Client;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
-import ca.bc.gov.nrs.scs.backend.model.ScalerResult;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerAddressApiMapper;
@@ -50,18 +49,21 @@ public class ScalerService {
   private final ScalerExamService scalerExamService;
   private final ScalerAppointmentService scalerAppointmentService;
   private final ClientScopeGuard clientScopeGuard;
+  private final ScalerSearchRepository scalerSearchRepository;
 
   public ScalerService(
       ScalerRepository scalerRepository,
       ClientRepository clientRepository,
       ScalerExamService scalerExamService,
       ScalerAppointmentService scalerAppointmentService,
-      ClientScopeGuard clientScopeGuard) {
+      ClientScopeGuard clientScopeGuard,
+      ScalerSearchRepository scalerSearchRepository) {
     this.scalerRepository = scalerRepository;
     this.clientRepository = clientRepository;
     this.scalerExamService = scalerExamService;
     this.scalerAppointmentService = scalerAppointmentService;
     this.clientScopeGuard = clientScopeGuard;
+    this.scalerSearchRepository = scalerSearchRepository;
   }
 
   @Transactional
@@ -247,52 +249,6 @@ public class ScalerService {
     return ScalerApiMapper.toTombstone(tombstone);
   }
 
-  public List<ScalerResult> searchScalers(
-      String scalerLicenceNo,
-      String clientNumber,
-      Long orgUnitNo,
-      String clientName,
-      String legalFirstName,
-      String scalarTrainingType,
-      String scalerLicenceTypeCode,
-      String scalerAppointmentType,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    // Client-restricted external users see only their own forest client — one client per login, legacy
-    // QueriesScalersSearchAction:103's "override if user messed with the form" — so the request's client
-    // value is ignored. Internal users search the client they asked for. The Scalers query screen renders
-    // the field read-only to match (scalerSearch.jsp:37 did the same, keyed on isRestrictUserToClient()).
-    //
-    // THE OWNER'S SEARCH IS DELIBERATELY WIDER THAN WHAT IT CAN OPEN. Since 2026-08-20 an owner reaches a
-    // scaler record only through an in-force authorization at a site it owns, so a row listed here that
-    // holds no such authorization answers 403 when opened. That dead link is accepted rather than filtered
-    // out: the client number is the criterion the screen states, and whatever it returns is the correct
-    // answer to it. Legacy behaved the same way and worse — scaleSiteScalersList.jsp:61 linked every
-    // licence on the Authorized Scalers tab and SecurityUtils.hasScalerAccess threw a RuntimeException.
-    // Do not "fix" this by intersecting the result with the scaler scope: that was tried on 2026-08-20 and
-    // rejected, because it makes the stated criterion and the applied one differ.
-    // (Decision: Jonah, 2026-08-20.)
-    String effectiveClientNumber = SecurityContextUtils.isClientRestricted()
-        ? SecurityContextUtils.currentUserClientNumber()
-        : clientNumber;
-
-    return scalerRepository.searchScalers(
-        SCSUtils.upperOrNull(scalerLicenceNo),
-        effectiveClientNumber,
-        orgUnitNo,
-        SCSUtils.upperOrNull(clientName),
-        SCSUtils.upperOrNull(legalFirstName),
-        scalarTrainingType,
-        scalerLicenceTypeCode,
-        scalerAppointmentType,
-        primarySort,
-        secondarySort)
-        .stream()
-        .map(ScalerApiMapper::toSearchResult)
-        .toList();
-  }
-
   /**
    * Business rules shared by create and update. {@code enforceApptExamXor} is true on create and,
    * on update, only when the persisted scaler has no prior appointment or exam — legacy
@@ -342,9 +298,7 @@ public class ScalerService {
 
   /** Mirrors SCLR_UK, matched by the exact value the insert would store. */
   private boolean clientHasScaler(String clientNumber) {
-    List<ScalerSearchEntry> existing = scalerRepository.searchScalers(
-        null, clientNumber, null, null, null, null, null, null, 1, 0);
-    return existing != null && !existing.isEmpty();
+    return clientNumber != null && scalerSearchRepository.existsByClientNumber(clientNumber);
   }
 
   private boolean clientExists(String clientNumber) {

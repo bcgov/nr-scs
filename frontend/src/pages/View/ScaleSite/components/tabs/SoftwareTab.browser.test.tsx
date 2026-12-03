@@ -99,7 +99,7 @@ describe('SoftwareTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no software found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any software history/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the request fails', async () => {

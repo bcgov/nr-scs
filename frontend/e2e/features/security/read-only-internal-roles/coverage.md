@@ -51,7 +51,7 @@ Only `api-access.feature` carries security assertions; the other two are usabili
 
 | Cell | Spec | Permission | Where asserted | Verdict |
 |---|---|---|---|---|
-| SCS Home Page `R` | §A | `WELCOME_READ` | `url`: `/welcome`; `api`: `/api/welcome` | ✅ |
+| SCS Home Page `R` | §A | `WELCOME_READ` | `url`: `/dashboard`; `api`: `/api/welcome` | ✅ |
 | Work Bench `R` — the read | §A | `WORKBENCH_QUERY` | `gui`: Administration offers Work Bench; `url`: `/workbench`; `api`: all three queues | ✅ |
 | Work Bench — no `C`/`U` (cannot renew) | §A | *(none held)* | `api`: the three queues are read-only; no renew verb is granted to probe | ⚠️ CG-2 |
 | Work Bench `(ltd)` = district / region scoping | §1, §A | *(none)* | `org-unit`: asserted **inert**, plus the premise scenario | ⚠️ SG-1 |

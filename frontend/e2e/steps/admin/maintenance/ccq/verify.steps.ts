@@ -126,9 +126,14 @@ Then('the view should show the question\'s saved values', async ({ questionsPage
   await expect(questionsPage.page.locator('#view-expiry-date')).toHaveValue(body.expiryDate);
 });
 
-Then('the Edit Record and Delete actions should be visible', async ({ questionsPage }) => {
+// The view offers Edit Record only; Delete (and a second Edit) sit on the question's list row.
+Then("the view should offer Edit Record, with Delete on the question's row", async ({ questionsPage, world }) => {
+  if (!world.questionId) throw new Error('[verify] no question id in world');
   await expect(questionsPage.editRecordButton).toBeVisible();
-  await expect(questionsPage.deleteButton).toBeVisible();
+  await expect(questionsPage.dialogDeleteButton).toHaveCount(0);
+  const row = questionsPage.rowFor(world.questionId);
+  await expect(row.getByTestId('maintenance-row-delete')).toBeVisible();
+  await expect(row.getByTestId('maintenance-row-edit')).toBeVisible();
 });
 
 Then('an info banner should explain only Sort Order and Expiry Date can be updated', async ({ questionsPage }) => {

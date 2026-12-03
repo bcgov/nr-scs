@@ -1,6 +1,6 @@
 # Re-grounded from UC-SCL-004 S01 (province-wide appointment) and S02 (district-specific). The new app has
 # NO separate appointment-create page: the View Scaler screen's Appointments tab has an "Add Appointment"
-# button that opens the "Scaler Appointment - Create" modal (ScalerAppointmentForm), saved with POST
+# button that opens the "Add Appointment" dialog (ScalerAppointmentForm), saved with POST
 # /api/scalers/{no}/appointments. Success is PROVEN by an API read-back of the appointment list. Each slice
 # seeds its OWN parent scaler (which carries an intrinsic A/C appointment) and adds a distinct 'Acting -
 # Interior' (A/I) appointment, so the read-back finds the added one by grading. Teardown deletes the added

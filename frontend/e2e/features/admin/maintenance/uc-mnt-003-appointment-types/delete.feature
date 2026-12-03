@@ -17,15 +17,13 @@ Feature: Maintain Appointment Types — Delete
   Scenario: Administrator deletes an appointment type with no dependents
     Given a disposable appointment type exists
     And I am on the Appointment Types list
-    When I open the appointment type for view
-    And I delete the appointment type and confirm
+    When I delete the appointment type from its row and confirm
     Then the appointment type should no longer exist
 
   @S09 @p1
   Scenario: Delete is blocked when the appointment type has dependent records
     Given an appointment type with dependent records exists
     And I am on the Appointment Types list
-    When I open the appointment type for view
-    And I delete the appointment type and confirm
+    When I delete the appointment type from its row and confirm
     Then I should see the error "Appointment type has dependent records and cannot be deleted."
     And the appointment type should still exist

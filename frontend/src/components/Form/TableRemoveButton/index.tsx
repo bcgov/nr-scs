@@ -22,12 +22,13 @@ const TableRemoveButton: FC<TableRemoveButtonProps> = ({
   <TableActionButton
     onClick={onClick}
     disabled={disabled}
+    // The trash can beside "Remove", as nr-cbr's row Delete: red and iconned before it is pressed.
+    noIcon={false}
     ariaLabel={ariaLabel}
     kind={kind}
     size={size}
     type={type}
     buttonLabel={typeof children === 'string' ? children : undefined}
-    noIcon
   >
     {children}
   </TableActionButton>

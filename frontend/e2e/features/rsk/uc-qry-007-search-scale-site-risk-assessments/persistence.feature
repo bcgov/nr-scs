@@ -2,9 +2,9 @@
 # filters/paging restored across navigation"). Same mechanism as the scaler twin: usePersistentState keeps
 # the filters, sort, paging, AND the last search PARAMS in a module-level store that survives a client-side
 # remount but resets on a full reload — so this navigates CLIENT-SIDE (history.pushState, no reload). The
-# result ROWS are deliberately NOT persisted (index.tsx "Result rows are ephemeral: re-fetched on mount");
-# on remount an effect replays the persisted lastSearchParams, so the count reappears via a fresh fetch, not
-# from a stored result set.
+# result ROWS are deliberately NOT persisted (index.tsx: "Persisted (not the rows), so returning to the page
+# re-fetches fresh data"); on remount the search query runs again from the persisted lastSearchParams (with
+# the persisted page and header sort), so the count reappears via a fresh fetch, not from a stored result set.
 @rsk @UC-QRY-007
 Feature: Search Scale Site Risk Assessments — filter persistence across navigation
 

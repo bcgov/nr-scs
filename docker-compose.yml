@@ -5,10 +5,9 @@
 # frontend/e2e/README.md at jdbc:oracle:thin:@//host.docker.internal:1525/DBDOCK_01.
 #
 # Day-to-day development is still `mvn spring-boot:run` (backend) + `npm start` (frontend, Vite on
-# :3000 with mock auth); see README.md. The frontend image is a production build, so it signs in
-# through BC Gov SSO (Keycloak) and cannot use the mock user. To sign in locally, register
-# http://localhost:3000/authCallback on the CSS integration and set the two KEYCLOAK values below
-# (and KEYCLOAK_ISSUER_URI / KEYCLOAK_CLIENT_ID in backend/.env).
+# :3000); see README.md. Both sign in through BC Gov SSO (Keycloak): register
+# http://localhost:3000/authCallback on the CSS integration and set KEYCLOAK_ISSUER_URI /
+# KEYCLOAK_CLIENT_ID in backend/.env (the frontend below takes the same two values).
 services:
   backend:
     build: ./backend

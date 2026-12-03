@@ -1,8 +1,10 @@
+import { Document } from '@carbon/icons-react';
 import { type FC, useEffect, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -159,6 +161,15 @@ const AuthorizationClausesAdminPage: FC = () => {
   const methodTypeLabel = (code?: string | null) =>
     methodTypes.find((m) => m.code === code)?.description ?? code ?? '';
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<ScaleMethodAuthClauseDetail>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_AUTHORIZATION_CLAUSES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_AUTHORIZATION_CLAUSES_DELETE,
+  });
+
   const headers: TableHeaderType<ScaleMethodAuthClauseDetail>[] = [
     {
       key: 'scaleMethodAuthClauseId',
@@ -179,6 +190,7 @@ const AuthorizationClausesAdminPage: FC = () => {
       renderAs: (value) => methodTypeLabel(value as string),
     },
     { key: 'scalerAuthorizationClause', header: 'Clause', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const rows = crud.items.map((item, index) => ({
@@ -200,11 +212,9 @@ const AuthorizationClausesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Authorization Clauses"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Authorization Clauses', path: '/maintenance/authorization-clauses' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Authorization Clauses"
+      cardIcon={Document}
       error={crud.error}
       errorTitle="Unable to load Authorization Clauses"
       headers={headers}
@@ -216,6 +226,8 @@ const AuthorizationClausesAdminPage: FC = () => {
       addLabel="Add Authorization Clause"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_AUTHORIZATION_CLAUSES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
@@ -232,9 +244,7 @@ const AuthorizationClausesAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_AUTHORIZATION_CLAUSES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_AUTHORIZATION_CLAUSES_DELETE}
         editLabel="Edit Clause"
         onSave={crud.onSave}
         onReset={crud.resetForm}

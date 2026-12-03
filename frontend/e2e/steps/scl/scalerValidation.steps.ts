@@ -23,7 +23,7 @@ When('I try to save a scaler with the {string} field blank', async ({ scalerCrea
   if (!field) throw new Error(`Unknown required core field label: "${label}"`);
   await scalerCreatePage.fillCore({ ...validCore(negativeClientNumber), [field.key]: '' });
   await scalerCreatePage.fillAppointment(validAppointment());
-  await scalerCreatePage.clickSaveRecord();
+  await scalerCreatePage.clickSave();
 });
 
 // S03 — both sections filled (mutual-exclusion).
@@ -31,20 +31,20 @@ When('I try to save a scaler with both an appointment and an exam', async ({ sca
   await scalerCreatePage.fillCore(validCore(negativeClientNumber));
   await scalerCreatePage.fillAppointment(validAppointment());
   await scalerCreatePage.fillExam(validExam());
-  await scalerCreatePage.clickSaveRecord();
+  await scalerCreatePage.clickSave();
 });
 
 // S04 — neither section filled.
 When('I try to save a scaler with neither an appointment nor an exam', async ({ scalerCreatePage }) => {
   await scalerCreatePage.fillCore(validCore(negativeClientNumber));
-  await scalerCreatePage.clickSaveRecord();
+  await scalerCreatePage.clickSave();
 });
 
 // S08 — a client number absent from the SCS client registry (server-reject).
 When('I try to save a scaler for an unknown client', async ({ scalerCreatePage }) => {
   await scalerCreatePage.fillCore(validCore(absentClientNumber));
   await scalerCreatePage.fillAppointment(validAppointment());
-  await scalerCreatePage.clickSaveRecord();
+  await scalerCreatePage.clickSave();
 });
 
 // One-scaler-per-client (SCLR_UK) — seed a scaler via API, then a UI create on the SAME client is
@@ -56,7 +56,7 @@ Given('a scaler already exists for client {string}', async ({ seedScaler }, clie
 When('I try to create another scaler for client {string}', async ({ scalerCreatePage }, client) => {
   await scalerCreatePage.fillCore(validCore(client));
   await scalerCreatePage.fillAppointment(validAppointment());
-  await scalerCreatePage.clickSaveRecord();
+  await scalerCreatePage.clickSave();
 });
 
 // EXACT match: the message renders as its own element (the notification subtitle and the field's

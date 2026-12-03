@@ -15,6 +15,7 @@ import SummaryCheckScalesTab from './SummaryCheckScalesTab';
 
 const mockGetScalerSummaryCheckScales = vi.fn();
 const mockGetStaticLov = vi.fn();
+const mockDeleteSummaryCheckScale = vi.fn();
 
 vi.mock('@/context/auth/useAuth', () => ({
   useAuth: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('@/services/APIs', () => ({
   default: {
     summaryCheckScale: {
       getScalerSummaryCheckScales: (...args: unknown[]) => mockGetScalerSummaryCheckScales(...args),
+      deleteSummaryCheckScale: (...args: unknown[]) => mockDeleteSummaryCheckScale(...args),
     },
     lov: {
       getStaticLov: (...args: unknown[]) => mockGetStaticLov(...args),
@@ -59,10 +61,10 @@ const sampleRow = {
 describe('SummaryCheckScalesTab', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
-  const createAuthContextValue = (): AuthContextType => ({
-    // An administrator, so permission-gated controls render: these tests are about the
+  const createAuthContextValue = (roles: string[] = [SYS_ADMIN_ROLE]): AuthContextType => ({
+    // An administrator by default, so permission-gated controls render: these tests are about the
     // component behaviour, not authorization (see permissions.unit.test.ts for that).
-    user: { roles: [SYS_ADMIN_ROLE], privileges: { [SYS_ADMIN_ROLE]: null } },
+    user: { roles, privileges: Object.fromEntries(roles.map((role) => [role, null])) },
     isLoggedIn: true,
     isLoading: false,
     login: vi.fn(),
@@ -88,6 +90,7 @@ describe('SummaryCheckScalesTab', () => {
   beforeEach(() => {
     mockGetScalerSummaryCheckScales.mockReset();
     mockGetStaticLov.mockReset();
+    mockDeleteSummaryCheckScale.mockReset();
     mockGetStaticLov.mockResolvedValue([{ code: 'FRST', description: 'First' }]);
     mockUseAuth.mockReturnValue(createAuthContextValue());
   });
@@ -130,7 +133,7 @@ describe('SummaryCheckScalesTab', () => {
     renderTab();
 
     expect(
-      await screen.findByText('This scaler does not have any summary check scales.'),
+      await screen.findByText('This scaler has no summary check scales.'),
     ).toBeInTheDocument();
   });
 
@@ -171,6 +174,106 @@ describe('SummaryCheckScalesTab', () => {
       expect(loc).toContain('"scalerName":"1234"');
       // Pre-fills the create form's Original Scaler Licence # (legacy tombstone seed).
       expect(loc).toContain('"originalScalerLicenceNo":"1234"');
+    });
+  });
+
+  describe('row actions (nr-cbr: Edit ghost, Delete danger--ghost, in an Actions column)', () => {
+    const rowActions = async () => {
+      const table = within(await screen.findByRole('table'));
+      const row = table.getByRole('link', { name: '146943' }).closest('tr') as HTMLElement;
+      return within(row);
+    };
+
+    it('gives each row Edit and Delete under an "Actions" column', async () => {
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      renderTab();
+
+      const row = await rowActions();
+      expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+      expect(row.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
+      expect(row.getByRole('button', { name: /Delete/ })).toBeInTheDocument();
+    });
+
+    it('Edit opens the update page with the same state as the Check Scale # link', async () => {
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      renderTab();
+
+      await userEvent.click((await rowActions()).getByRole('button', { name: /Edit/ }));
+
+      await waitFor(() => {
+        const loc = screen.getByTestId('loc').textContent ?? '';
+        expect(loc).toContain('/summary-check-scales/146943/edit');
+        expect(loc).toContain(`"backTo":"${TAB_URL}"`);
+        expect(loc).toContain('"scalerName":"1234"');
+      });
+    });
+
+    it('Delete asks first, and Cancel deletes nothing', async () => {
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      renderTab();
+
+      await userEvent.click((await rowActions()).getByRole('button', { name: /Delete/ }));
+      const dialog = within(screen.getByTestId('summary-check-scale-delete-dialog'));
+      expect(dialog.getByText('Delete Summary Check Scale')).toBeInTheDocument();
+      expect(dialog.getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('summary-check-scale-delete-dialog')).not.toBeInTheDocument(),
+      );
+      expect(mockDeleteSummaryCheckScale).not.toHaveBeenCalled();
+    });
+
+    it('Delete, once confirmed, deletes the record and reloads the list', async () => {
+      mockGetScalerSummaryCheckScales
+        .mockResolvedValueOnce({ summaryCheckScales: [sampleRow] })
+        .mockResolvedValue({ summaryCheckScales: [] });
+      mockDeleteSummaryCheckScale.mockResolvedValue(undefined);
+      renderTab();
+
+      await userEvent.click((await rowActions()).getByRole('button', { name: /Delete/ }));
+      await userEvent.click(
+        within(screen.getByTestId('summary-check-scale-delete-dialog')).getByRole('button', { name: /Delete$/ }),
+      );
+
+      await waitFor(() => expect(mockDeleteSummaryCheckScale).toHaveBeenCalledWith(146943, 'token'));
+      expect(await screen.findByText('This scaler has no summary check scales.')).toBeInTheDocument();
+      expect(mockGetScalerSummaryCheckScales).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports a failed delete above the table and keeps the row', async () => {
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      mockDeleteSummaryCheckScale.mockRejectedValue(new Error('Delete refused.'));
+      renderTab();
+
+      await userEvent.click((await rowActions()).getByRole('button', { name: /Delete/ }));
+      await userEvent.click(
+        within(screen.getByTestId('summary-check-scale-delete-dialog')).getByRole('button', { name: /Delete$/ }),
+      );
+
+      expect(await screen.findByText('Could not delete the summary check scale.')).toBeInTheDocument();
+      expect(screen.getByText('Delete refused.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '146943' })).toBeInTheDocument();
+    });
+
+    it('gives a Check Scaler Edit but not Delete (the D is the administrator\'s)', async () => {
+      mockUseAuth.mockReturnValue(createAuthContextValue(['SCS_CHECK_SCALER']));
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      renderTab();
+
+      const row = await rowActions();
+      expect(row.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
+      expect(row.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    });
+
+    it('drops the Actions column for a role holding neither verb', async () => {
+      mockUseAuth.mockReturnValue(createAuthContextValue(['SCS_CLERICAL']));
+      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
+      renderTab();
+
+      await screen.findByRole('table');
+      expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
     });
   });
 });

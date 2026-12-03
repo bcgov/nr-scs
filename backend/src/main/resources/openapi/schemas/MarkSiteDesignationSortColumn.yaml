@@ -1,0 +1,10 @@
+type: string
+description: >-
+  A column the mark site designation search can be ordered by (the results table's sortable headers):
+  MSD #, timber mark, effective date, expiry date and designated district (org unit name).
+enum:
+  - MSD_NUMBER
+  - TIMBER_MARK
+  - EFFECTIVE_DATE
+  - EXPIRY_DATE
+  - DESIGNATED_DISTRICT

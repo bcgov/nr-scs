@@ -1,0 +1,174 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// Page layouts shared app-wide, as nr-cbr lays its pages out. Cards themselves are
+// components/core/RecordCard (record-card__*); this file holds the page-level pieces around them.
+//
+// - A record (view, create or edit): `<Grid fullWidth className="default-grid …">`, a PageTitle
+//   ("Scaler 1234", breadcrumbs, page actions as children in `.page-title-actions`), then the
+//   sections in `.record-page__tabs` (Carbon contained Tabs, icons on the tabs) or, for a page with
+//   one section, `.record-page__pane` — both a grey pane running to the page's edges, the cards on
+//   it. See pages/View/Scaler.
+// - A search or report criteria page: the criteria in `.criteria-grid` (four per row), the buttons
+//   in `.criteria-actions` under them, right-aligned; the results under that. See
+//   pages/Queries/Scalers.
+
+// The page's own side inset: the grid's padding — 20px from md (`_overrides.scss` on
+// `.cds--content .cds--css-grid`), `.default-grid`'s 1rem below md — and its 2rem bottom padding.
+$page-inset-md: 20px;
+$page-inset-sm: 1rem;
+$page-bottom: 2rem;
+
+@mixin grey-pane {
+  margin-inline: -$page-inset-sm;
+  margin-block-end: -$page-bottom;
+  padding: $spacing-06 $page-inset-sm $page-bottom;
+  background-color: var(--cds-layer-01);
+
+  @media (min-width: 672px) {
+    margin-inline: -$page-inset-md;
+    padding-inline: $page-inset-md;
+  }
+}
+
+// The tabs over a grey pane that runs full width — to the side nav on the left, the window's edge on
+// the right and the page's foot — by breaking out of the page's padding; padding as wide brings the
+// cards back in line with the tab bar and the title.
+//
+// Child combinators: <Tabs> renders no element, so the tab list and the panels are the wrapper's
+// direct children, and Carbon paints the panel from `.cds--tabs--contained ~ .cds--tab-content` —
+// one class more wins.
+.record-page__tabs > .cds--tabs--contained ~ .cds--tab-content {
+  @include grey-pane;
+}
+
+// The same pane without tabs, for a record or form with a single section (Create pages).
+.record-page__pane {
+  @include grey-pane;
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+  inline-size: auto;
+}
+
+// On a form that also carries the older `.scs__form` (width 100%, max 82rem, a top margin), the pane
+// still runs to the page's edges: a 100% width under negative margins stops short on the right.
+.record-page__pane.scs__form {
+  inline-size: auto;
+  max-inline-size: none;
+  margin-block-start: 0;
+}
+
+// The older tab panels inside the pane are bare wrappers; the cards in them carry the look.
+.record-page__tabs .scs__tab-view__panel,
+.record-page__pane .scs__tab-view__panel {
+  padding: 0;
+  background: none;
+}
+
+// A card holding a form: its inputs grey (field-01) on the white card, as nr-cbr's Add Site.
+.record-card--form,
+.record-page__pane .record-card {
+  --cds-field: var(--cds-field-01);
+  --cds-field-hover: var(--cds-field-hover-01);
+  --cds-border-subtle: var(--cds-border-subtle-01);
+}
+
+// Page actions beside the title (Cancel / Save on a create page, Create … on a search page).
+.page-title-col .title-container .page-title-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: $spacing-03;
+  margin-inline-start: auto;
+}
+
+// Search and report criteria: four per row, fixed columns so the rows don't reflow with the window;
+// two, then one, at Carbon's lg and md. Top-aligned so the inputs line up when one has helper text.
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $spacing-05;
+  align-items: start;
+
+  @media (max-width: 1055px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 671px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// A criterion that needs two columns (a date range, a pair of fields).
+.criteria-grid__wide {
+  grid-column: span 2;
+
+  @media (max-width: 671px) {
+    grid-column: auto;
+  }
+}
+
+// Clear / Search (or Generate) on a row of their own, right-aligned.
+.criteria-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-block-start: $spacing-06;
+}
+
+// Every data table, as nr-cbr's (styles/_overrides.scss there): white rows with a faint grey
+// alternate on any surface (layer-02 / layer-01 — white and #f4f4f4 in the White theme), hover
+// re-asserted over the stripe, and bold column headers. Applies with or without `useZebraStyles`;
+// selected and expandable parent rows keep Carbon's own backgrounds.
+.cds--data-table tbody {
+  background-color: var(--cds-layer-02);
+}
+
+.cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected) td {
+  background-color: inherit;
+}
+
+.cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected):nth-child(even) {
+  background-color: var(--cds-layer-01);
+}
+
+.cds--data-table tbody tr:not(.cds--parent-row):not(.cds--data-table--selected):hover {
+  background-color: var(--cds-layer-hover);
+}
+
+.cds--table-header-label,
+.cds--data-table thead th,
+.cds--data-table thead .cds--table-header {
+  font-weight: 700;
+}
+
+// A results table's frame, as nr-cbr's search results: a thin border with rounded corners round the
+// title bar, the table and nothing else. (styles/index.scss keeps the older scoped copy.)
+.bordered-table {
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: 0.25rem;
+  overflow: hidden;
+
+  &.cds--data-table-container {
+    padding-block-start: 0;
+  }
+}
+
+// A required field's asterisk (utils/requiredLabel), red everywhere — on a page, in a card, in a
+// dialog — as nr-cbr's `.required-asterisk`. `line-height: 0` keeps the larger glyph out of the line
+// box, so a required field's box sits level with an optional one beside it; on the baseline, it
+// reads as an asterisk rather than a subscript.
+.required-asterisk {
+  margin-inline-start: 0.125rem;
+  color: var(--cds-text-error);
+  font-size: 1rem;
+  line-height: 0;
+  vertical-align: baseline;
+}
+
+// On a disabled field the marker fades with its label.
+.cds--label--disabled .required-asterisk {
+  color: inherit;
+}

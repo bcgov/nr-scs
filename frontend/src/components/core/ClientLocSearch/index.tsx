@@ -108,7 +108,7 @@ const ClientLocSearch: FC<Props> = ({
         {showSearchButton ? (
           <>
             <Button kind="secondary" className="scs__input-search-button" onClick={handleModalOpen}>Search</Button>
-            <ClientSearchModal open={modalOpen} onRequestClose={() => setModalOpen(false)} onClientSelect={handleClientSelect} hidePageTitle modalHeading="Queries - Clients" />
+            <ClientSearchModal open={modalOpen} onRequestClose={() => setModalOpen(false)} onClientSelect={handleClientSelect} hidePageTitle modalHeading="Find a client" />
           </>
         ) : null}
       </div>

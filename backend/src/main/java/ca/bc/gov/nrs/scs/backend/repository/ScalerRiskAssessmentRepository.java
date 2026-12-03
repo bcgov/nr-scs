@@ -6,6 +6,16 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+/**
+ * One scaler risk assessment's header (the detail page's licence, client, rating and level), read by id
+ * through {@code scs_risk_scaler_vw_pkg.search_recs}. The search itself is
+ * {@link ScalerRiskAssessmentSearchRepository} (JPA).
+ *
+ * <p>Kept on JDBC on purpose: the update and create paths re-read the header after their PL/SQL save,
+ * in the same transaction, to pick up the level the view derives from the new responses. A JPA entity
+ * read earlier in that transaction would come back from the persistence context with its pre-save
+ * values.
+ */
 @Repository
 public class ScalerRiskAssessmentRepository extends AbstractRepository {
 
@@ -15,44 +25,35 @@ public class ScalerRiskAssessmentRepository extends AbstractRepository {
     super(jdbcTemplate);
   }
 
-  public List<ScalerRiskAssessmentSearchResult> searchScalerRiskAssessments(
-      Long riskQuestionnaireId,
-      String riskTypeCode,
-      String completeInd,
-      String scalerLicenceNo,
-      Long orgUnitNo,
-      String clientNumber,
-      String scalerLicenceTypeCode,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    return queryCursorCall(
+  /** The assessment's header, or null when no row of the view has that id. */
+  public ScalerRiskAssessmentSearchResult getScalerRiskAssessment(Long riskQuestionnaireId) {
+    List<ScalerRiskAssessmentSearchResult> matches = queryCursorCall(
         buildSearchRecsCall(SCS_RISK_SCALER_VW_PKG, 24),
         cs -> ParameterBinder.afterReturn(cs)
             .longValue(riskQuestionnaireId)
             .nullNumeric()                    // risk_rating
-            .string(scalerLicenceNo)
+            .nullString()                     // scaler_licence_no
             .nullNumeric()                    // version_no
             .nullNumeric()                    // max_risk_rating
             .nullString()                     // rating_description
-            .string(riskTypeCode)
+            .nullString()                     // risk_type_code
             .nullString()                     // code_description
             .nullNumeric()                    // range_low_value
             .nullNumeric()                    // range_high_value
             .nullNumeric()                    // num_resp
             .nullNumeric()                    // quest_count
-            .string(completeInd)
+            .nullString()                     // complete_ind
             .nullString()                     // org_unit_name
-            .longValue(orgUnitNo)
-            .string(clientNumber)
+            .nullNumeric()                    // org_unit_no
+            .nullString()                     // client_number
             .nullString()                     // client_name
             .nullString()                     // licence_type
             .nullString()                     // scaler_client_loc
             .nullString()                     // scalar_training_type
-            .string(scalerLicenceTypeCode)
+            .nullString()                     // scaler_licence_type_code
             .nullString()                     // scaler_appointment_type
-            .intValue(primarySort)
-            .intValue(secondarySort),
+            .intValue(1)                      // primary sort: assessment id
+            .intValue(0),                     // no secondary sort
         rs -> {
           List<ScalerRiskAssessmentSearchResult> out = new ArrayList<>();
           while (rs.next()) {
@@ -75,11 +76,6 @@ public class ScalerRiskAssessmentRepository extends AbstractRepository {
           }
           return out;
         });
-  }
-
-  public ScalerRiskAssessmentSearchResult getScalerRiskAssessment(Long riskQuestionnaireId) {
-    List<ScalerRiskAssessmentSearchResult> matches =
-        searchScalerRiskAssessments(riskQuestionnaireId, null, null, null, null, null, null, 1, 0);
     return matches.isEmpty() ? null : matches.get(0);
   }
 }

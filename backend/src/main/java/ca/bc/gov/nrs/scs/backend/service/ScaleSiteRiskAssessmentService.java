@@ -1,11 +1,5 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.filterByWildcardId;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.parseRiskQuestionnaireId;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumberCriterion;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.resolveSort;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.upperOrNull;
-
 import ca.bc.gov.nrs.scs.backend.domain.riskassessment.RiskAssessmentCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.riskassessment.RiskAssessmentUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
@@ -22,26 +16,21 @@ import ca.bc.gov.nrs.scs.backend.repository.OrgUnitRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRiskAssessmentRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
-import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.service.mapper.RiskAssessmentApiMapper;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Composes the scale site risk assessment detail and search results. The data-driven questionnaire
+ * Composes the scale site risk assessment detail. The data-driven questionnaire
  * structure (sections, questions, answers, risk levels) and the response/comment save are handled
  * by the shared {@link RiskQuestionnaireService}; this service only adds the scale-site-specific
- * header (scale site id/name, region/district) and search.
+ * header (scale site id/name, region/district). The search is
+ * {@link ScaleSiteRiskAssessmentSearchService}.
  */
 @Service
 public class ScaleSiteRiskAssessmentService {
-
-  private static final Set<Integer> PRIMARY_SORTS = Set.of(1, 8, 4, 3, 21, 22, 19);
-  private static final Set<Integer> SECONDARY_SORTS = Set.of(0, 1, 8, 4, 3, 21, 22, 19);
 
   // A new scale-site assessment always binds to the active scale-site template type. Legacy
   // Constants.TEMPLATE_TYPE_SCALE_SITE_2.
@@ -272,90 +261,5 @@ public class ScaleSiteRiskAssessmentService {
           "Scale site risk assessment not found for id: " + riskQuestionnaireId);
     }
     return questionnaire;
-  }
-
-  // --- search -------------------------------------------------------------------------------
-
-  public List<ScaleSiteRiskAssessmentSearchResult> searchScaleSiteRiskAssessments(
-      String riskQuestionnaireIdInput,
-      String riskTypeCode,
-      String completeInd,
-      String scaleSiteIdNmbr,
-      Long orgUnitNo,
-      List<String> methodTypes,
-      String siteName,
-      String ownerClientNumber,
-      String ownerClientLocnCode,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    var parsed = parseRiskQuestionnaireId(riskQuestionnaireIdInput);
-    Long exactId = parsed.exactId();
-    String wildcardPattern = parsed.wildcardPattern();
-
-    int resolvedPrimarySort = resolveSort(primarySort, PRIMARY_SORTS, 1);
-    int resolvedSecondarySort = resolveSort(secondarySort, SECONDARY_SORTS, 0);
-    Set<String> normalizedMethodTypes = normalizeMethodTypes(methodTypes);
-
-    // Client-restricted external users see only their own forest client, so the request's owner client
-    // is ignored — the same override ScaleSiteService.searchScaleSites applies. No external role reaches
-    // this search today (the Scale Site Owner was given _ASSESSMENT_READ without _ASSESSMENT_QUERY on
-    // 2026-09-03, so it works from the scale-site record instead), but the override stays: it is the
-    // precondition for granting the permission, and removing it would silently re-open the hole.
-    String effectiveOwnerClientNumber = SecurityContextUtils.isClientRestricted()
-        ? SecurityContextUtils.currentUserClientNumber()
-        : padClientNumberCriterion(ownerClientNumber);
-
-    List<ScaleSiteRiskAssessmentSearchResult> results = scaleSiteRiskAssessmentRepository.searchScaleSiteRiskAssessments(
-        exactId,
-        upperOrNull(riskTypeCode),
-        upperOrNull(completeInd),
-        upperOrNull(scaleSiteIdNmbr),
-        null,
-        orgUnitNo,
-        normalizedMethodTypes.contains("W"),
-        normalizedMethodTypes.contains("P"),
-        normalizedMethodTypes.contains("S"),
-        effectiveOwnerClientNumber,
-        upperOrNull(ownerClientLocnCode),
-        normalizeWildcardText(siteName),
-        resolvedPrimarySort,
-        resolvedSecondarySort);
-
-    return filterByWildcardId(results, wildcardPattern, ScaleSiteRiskAssessmentSearchResult::getRiskQuestionnaireId);
-  }
-
-  private Set<String> normalizeMethodTypes(List<String> methodTypes) {
-    LinkedHashSet<String> normalized = new LinkedHashSet<>();
-    if (methodTypes == null) {
-      return normalized;
-    }
-
-    for (String methodType : methodTypes) {
-      String value = upperOrNull(methodType);
-      if (value == null) {
-        continue;
-      }
-      if (Set.of("W", "P", "S").contains(value)) {
-        normalized.add(value);
-      }
-    }
-
-    return normalized;
-  }
-
-
-  private String normalizeWildcardText(String value) {
-    String normalized = upperOrNull(value);
-    if (normalized == null || !normalized.contains("%")) {
-      return normalized;
-    }
-
-    return normalizeContainsWildcard(normalized);
-  }
-
-  private static String normalizeContainsWildcard(String pattern) {
-    String withLeading = pattern.startsWith("%") ? pattern : "%" + pattern;
-    return withLeading.endsWith("%") ? withLeading : withLeading + "%";
   }
 }

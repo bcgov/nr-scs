@@ -35,7 +35,7 @@ describe('AuthorizationsTab', () => {
     await waitFor(() =>
       expect(screen.getByRole('table', { name: 'Scaler authorizations' })).toBeInTheDocument(),
     );
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())).toEqual([
+    expect(screen.getAllByRole('columnheader').map((h) => (h.querySelector('.cds--table-header-label') ?? h).textContent?.trim())).toEqual([
       'Authorization #',
       'Effective Date',
       'Expiry Date',
@@ -79,7 +79,10 @@ describe('AuthorizationsTab', () => {
 
     renderWithProviders(<AuthorizationsTab isActive scalerLicenceNo="A1234" />);
 
-    expect(await screen.findByText('No authorizations found')).toBeInTheDocument();
+    // A sentence in the card, as nr-cbr's empty lists.
+    expect(
+      await screen.findByText('This scaler has no authorizations with the selected status.'),
+    ).toBeInTheDocument();
   });
 
   it('links the authorization number to its view page', async () => {

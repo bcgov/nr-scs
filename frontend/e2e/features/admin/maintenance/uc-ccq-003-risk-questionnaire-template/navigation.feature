@@ -1,7 +1,7 @@
 # Chain: UC-CCQ-003.md › -detailed.md › -slices.md › gherkin/UC-CCQ-003-S05/S06 › THIS FILE
 #
 # Re-grounded from UC-CCQ-003 S05 (Reset discards unsaved changes) and S06 (Back without saving). In the
-# new app both act on the create/edit modal: Reset restores the form (empty in create mode); Back closes
+# new app both act on the create/edit modal: Reset restores the form (empty in create mode); Back (the dialog's Cancel) closes
 # the modal to the list. Neither persists anything — proven by a search-by-name read-back returning empty.
 @ccq @UC-CCQ-003
 Feature: Maintain Templates — Reset and Back
@@ -31,8 +31,7 @@ Feature: Maintain Templates — Reset and Back
   Scenario: Reset restores the edited template's saved name
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     And I set the template Name field to "E2E CCQ003 edit-reset probe"
     And I reset the template form
     Then the Template Name field should show the template's saved name
@@ -41,8 +40,7 @@ Feature: Maintain Templates — Reset and Back
   Scenario: Back from the edit form leaves the saved template unchanged
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     And I set the template Name field to "E2E CCQ003 edit-back probe"
     And I go back from the template form
     Then the template modal should be closed

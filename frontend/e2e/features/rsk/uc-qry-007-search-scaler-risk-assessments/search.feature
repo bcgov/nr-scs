@@ -54,43 +54,46 @@ Feature: Search Scaler Risk Assessments — Happy Path
     When I search scaler risk assessments by "Assessment ID" of "72"
     Then the scaler risk assessment search should show no results
 
-  # S01 result-set pagination (INF-001 count vs. the rendered page). The page fetches ALL matching rows in
-  # one call and paginates CLIENT-SIDE at 10/page (index.tsx:246-259): the "Result List: N records" total
-  # is the full match count while the table renders only the current page's slice. Level = High returns 14
-  # rows (a stable 2-page set: 10 + 4), so this asserts the total reads 14 throughout while page 1 shows 10
-  # rows and page 2 shows the remaining 4 — exercising the slice math and the partial last page. (Result-set
-  # paging was previously mis-deferred as a "persisted filters/paging" nicety — see coverage.md / gap #9.)
+  # S01 result-set pagination (INF-001 count vs. the rendered page). The search is paged in the DATABASE
+  # (as Scale Site Search, 2026-12-03): one page of 20 rows per request, the "Scaler Risk Assessments — N
+  # matches" total counted by the server. A blank search (browse-all, more than one page — guarded by
+  # preflight) shows a full first page of 20; Next page asks the server for page 2 (pageNumber=1) and shows
+  # what is left of the total, up to 20. Data-independent beyond "more than 20 rows", so the extract
+  # growing cannot break it.
   @S01 @p1
-  Scenario: The result set paginates client-side at 10 rows per page
+  Scenario: The result set is paged in the database at 20 rows per page
     Given I am on the Scaler Risk Assessment Search page
-    When I search scaler risk assessments by "Level" of "High"
-    Then the scaler risk assessment results should show 14 records
-    And the scaler risk assessment results should show 10 rows on the current page
+    When I submit the scaler risk assessment search with no filters
+    Then the scaler risk assessment results should show 20 rows on the current page
     When I go to the next page of scaler risk assessment results
-    Then the scaler risk assessment results should show 4 rows on the current page
+    Then the scaler risk assessment results should show the rest of the matches after the first 20 on the current page
 
-  # S01 sort order (LEGACY SERVER behaviour, not a UI nicety): legacy S01 selects a Primary Sort and the
-  # search runs searchScalerAssessments(searchDto, primarySort, secondarySort); the new app passes both to
-  # the API using the legacy sort codes (scaler-risk-assessments-search.yaml:78-111). Sort is applied first
-  # (it feeds the same formData the search submits), then the 9710 licence set (5 rows) is fetched. Primary
-  # Level / Secondary Assessment ID reorders to [1144,1224,1341,1226,723] — distinct from the default
-  # Assessment-ID order [723,...] (723 sorts first by id, last by level), proving BOTH params are applied.
+  # S01 sort order. Legacy S01 chose a Primary / Secondary Sort before searching; the new app sorts by the
+  # results' column headers instead (nr-cbr's multi-column header sort, done on the server — the selects
+  # are gone; see sort.feature for the header behaviour itself). The legacy pair Primary Level / Secondary
+  # Assessment ID is the header clicks Level then Assessment ID: over the 9710 licence set (5 rows) it
+  # reorders the default Assessment-ID order [723,1144,1224,1226,1341] to [1144,1224,1341,1226,723]
+  # (723 sorts first by id, last by level), proving both columns reach the server.
   @S01 @p1
-  Scenario: Results honour the selected primary and secondary sort
+  Scenario: Results honour the Level then Assessment ID header sort
     Given I am on the Scaler Risk Assessment Search page
-    When I sort scaler risk assessments by primary "Level" and secondary "Assessment ID"
-    And I search scaler risk assessments by "Licence #" of "9710"
-    Then the scaler risk assessment results appear in assessment-id order "1144, 1224, 1341, 1226, 723"
+    When I search scaler risk assessments by "Licence #" of "9710"
+    Then the scaler risk assessment results appear in assessment-id order "723, 1144, 1224, 1226, 1341"
+    When I click the scaler risk assessment results header "Level"
+    And I click the scaler risk assessment results header "Assessment ID"
+    Then the scaler risk assessment search should have been sorted by "LEVEL ASC, ASSESSMENT_ID ASC"
+    And the scaler risk assessment results appear in assessment-id order "1144, 1224, 1341, 1226, 723"
 
   # MSG-001 (search.choose.params): legacy renders "Choose your search parameters." on page load and the
-  # S01 gherkin asserts it; the new app renders the same text as the filter-accordion heading
-  # (index.tsx:354). A page-load message anchor — no search required.
+  # S01 gherkin asserts it; the new app, laid out as nr-cbr's searches (no filter accordion), carries that
+  # prompt in the page subtitle "Search scaler risk assessments by parameters." (re-grounded 2026-12-02).
+  # A page-load message anchor — no search required.
   @S01 @p2 @MSG-001
   Scenario: The search-parameters heading is shown on page load
     Given I am on the Scaler Risk Assessment Search page
     Then the scaler risk assessment search parameters heading is shown
 
-  # Error state — "Search failed" (index.tsx serverError / searchMutation.isError). The search endpoint is
+  # Error state — "Search failed" (index.tsx serverError / the search query's isError). The search endpoint is
   # faulted to a 500 with page.route + route.fulfill (the established pattern from steps/chk/verify.steps.ts),
   # so the InlineNotification path is exercised without a real backend fault.
   @S01 @p1

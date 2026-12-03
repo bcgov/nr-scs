@@ -14,7 +14,7 @@ coordinate rules **client-side** (blocks the POST); owner-existence and the BC-b
 | Read-back incl. site-type rows | S01; Data Field Ref | `GET /scale-sites/{id}/summary` (`siteTypes[]`) | `@S01` (poll read-back) | covered | — |
 | Required: Scale Site Name (FLD-001) | S02; technical FLD-001 | `validateScaleSiteForm` (`scaleSiteName`) | `validation.feature @S02 @p1` | covered | — |
 | Required: Owner Client (FLD-002) | S02; FLD-002 | `validateScaleSiteForm` (`ownerClient`) | `@S02` | covered | — |
-| Required: Owner Client Location (FLD-003) | S02; FLD-003 | `validateScaleSiteForm` (`ownerLoc`) — loc default `00` cleared to exercise it | `@S02` | covered | — |
+| Required: Owner Client Location (FLD-003) | S02; FLD-003 | `validateScaleSiteForm` (`ownerLoc`) — loc default `00` blanked by emptying the owner type-ahead to exercise it | `@S02` | covered | — |
 | Required: Reg / Dist (FLD-004) | S02; FLD-004 | `validateScaleSiteForm` (`regDist`) | `@S02` | covered | — |
 | Required: Description of Site Location (FLD-005) | S02; FLD-005 | `validateScaleSiteForm` (`siteLocation`) | `@S02` | covered | — |
 | At least 1 Site Type / Primary required (ERR-002) | S02; ERR-002 | `validateScaleSiteForm` (`primarySiteType`) — new text "Primary site type is required." | `@S02` | covered | — |

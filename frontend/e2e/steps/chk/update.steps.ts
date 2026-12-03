@@ -1,7 +1,7 @@
 import { daysAhead } from '../../fixtures/common/dates';
-import { secondSpgRow } from '../../fixtures/chk/chk-test-data';
+import { secondSpgRow, summaryCheckScaleHappyPath } from '../../fixtures/chk/chk-test-data';
 import { Given, Then, When, expect } from '../fixtures';
-import { onCreate, onUpdate } from './checkScaleRoutes';
+import { onUpdate } from './checkScaleRoutes';
 
 /**
  * UC-CHK-006 (Update Summary Check Scale) steps. Each scenario SEEDS a fresh, DB-grounded record via
@@ -56,6 +56,16 @@ Given(
   },
 );
 
+// The seed's original scaler: its record's Summary Check Scales tab lists the seeded record.
+Given(
+  "a summary check scale is listed on its scaler's Summary Check Scales tab",
+  async ({ seedCheckScale, summaryCheckScalesTab, world }) => {
+    world.checkScaleId = await seedCheckScale(1);
+    await summaryCheckScalesTab.goto(summaryCheckScaleHappyPath.originalScalerLicence);
+    await expect(summaryCheckScalesTab.row(world.checkScaleId)).toBeVisible();
+  },
+);
+
 // --- When: edit / act --------------------------------------------------------------------------
 
 When('I change the {string} field to {string}', async ({ updatePage, world }, label, value) => {
@@ -83,16 +93,24 @@ When('I save the summary check scale', async ({ updatePage }) => {
   await updatePage.save();
 });
 
-When('I reset the form', async ({ updatePage }) => {
-  await updatePage.reset();
+When('I cancel the update form', async ({ updatePage }) => {
+  await updatePage.cancel();
+});
+
+When('I open the summary check scale update form again', async ({ updatePage, world }) => {
+  await updatePage.reopen(world.checkScaleId!);
 });
 
 When('I delete the first SPG row', async ({ updatePage }) => {
   await updatePage.deleteSpgRow(0);
 });
 
-When('I delete the entire record', async ({ updatePage }) => {
-  await updatePage.deleteRecord();
+When('I delete that summary check scale from its row', async ({ summaryCheckScalesTab, world }) => {
+  await summaryCheckScalesTab.deleteRow(world.checkScaleId!);
+});
+
+When('I edit that summary check scale from its row', async ({ summaryCheckScalesTab, world }) => {
+  await summaryCheckScalesTab.editRow(world.checkScaleId!);
 });
 
 // --- Then: assert ------------------------------------------------------------------------------
@@ -195,8 +213,25 @@ Then('the summary check scale record should no longer exist', async ({ page, wor
     .toBe(0);
 });
 
-Then('I should be taken to the create form', async ({ page }) => {
-  await expect(page).toHaveURL(onCreate);
+Then('it should no longer be listed on the Summary Check Scales tab', async ({ summaryCheckScalesTab, world }) => {
+  // The tab reloads its list after the delete; the row goes without leaving the scaler record.
+  await expect(summaryCheckScalesTab.row(world.checkScaleId!)).toHaveCount(0);
+  await expect(summaryCheckScalesTab.card).toBeVisible();
+});
+
+Then('the update form for that summary check scale should be displayed', async ({ updatePage, page, world }) => {
+  await expect(page).toHaveURL(new RegExp(`/summary-check-scales/${world.checkScaleId}/edit$`));
+  await expect(updatePage.saveButton).toBeVisible();
+});
+
+Then('the {string} row action should be visible for that summary check scale', async ({ summaryCheckScalesTab, world }, name) => {
+  const id = world.checkScaleId!;
+  const button =
+    name === 'Edit' ? summaryCheckScalesTab.rowEditButton(id)
+    : name === 'Delete' ? summaryCheckScalesTab.rowDeleteButton(id)
+    : null;
+  if (!button) throw new Error(`Unknown summary check scale row action: "${name}".`);
+  await expect(button).toBeVisible();
 });
 
 Then('the Return Type options should be disabled', async ({ page }) => {
@@ -208,13 +243,14 @@ Then('the Return Type options should be disabled', async ({ page }) => {
 // --- update-form action-row visibility (button state) ------------------------------------------
 
 const ACTION_BUTTONS = {
-  Reset: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.resetButton,
-  'Save Record': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.saveButton,
+  Cancel: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.cancelButton,
+  'Save changes': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
+    p.saveButton,
+  // Kept only to prove it is gone: deleting the record is the scaler tab's row action now.
   'Delete Record': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
     p.deleteRecordButton,
   'Create Letter': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
     p.createLetterButton,
-  Back: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.backButton,
 } as const;
 
 Then('the {string} action should be visible on the update form', async ({ updatePage }, name) => {

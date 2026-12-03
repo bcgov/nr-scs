@@ -28,7 +28,15 @@
     .title-container {
       display: flex;
       flex-direction: row;
+      align-items: center;
       column-gap: 0.5rem;
+
+      // Page-level actions passed as PageTitle children (e.g. "Create Scaler"), at the right edge.
+      .page-title-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-inline-start: auto;
+      }
 
       h1 {
         @include type.type-style('heading-05');

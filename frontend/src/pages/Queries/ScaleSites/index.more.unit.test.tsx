@@ -12,11 +12,18 @@ vi.mock('react-router-dom', async () => {
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearAllPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesScaleSites from './index';
 
+/** A page of results, as GET /scale-sites/search returns it. */
+const pageOf = (content: unknown[]) =>
+  ({ content, totalElements: content.length, totalPages: 1, pageNumber: 0, pageSize: 20 }) as never;
+
 beforeEach(() => {
   resetApiMock();
+  // The page keeps its last search in module-level state; start each test without one.
+  clearAllPersistentState();
   navigate.mockClear();
   // The page persists its criteria; the LOV hook caches in sessionStorage.
   localStorage.clear();
@@ -31,8 +38,8 @@ beforeEach(() => {
 
 const renderPage = () => renderWithProviders(<QueriesScaleSites />);
 const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
+// The Inspection # is a field of the form (nr-cbr layout): filled in, Search looks the inspection up.
 const toInspectionMode = async (container: HTMLElement) => {
-  await userEvent.click(screen.getByRole('button', { name: /OR enter inspection #/i }));
   await waitFor(() => expect(container.querySelector('#inspectionId')).not.toBeNull());
 };
 const lookup = () => apiMock.scaleSiteInspections.searchScaleSiteInspection;
@@ -49,14 +56,14 @@ describe('Queries — Scale Sites — site types', () => {
   });
 
   it('sends no site types when none are chosen', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS-1' } });
     submit(container);
 
-    await waitFor(() => expect(apiMock.scaleSites.searchScaleSites).toHaveBeenCalled());
-    expect(apiMock.scaleSites.searchScaleSites.mock.calls[0][0].methodTypes).toBeUndefined();
+    await waitFor(() => expect(apiMock.scaleSites.searchScaleSitesPage).toHaveBeenCalled());
+    expect(apiMock.scaleSites.searchScaleSitesPage.mock.calls[0][0].methodTypes).toBeUndefined();
   });
 
   it('offers only the site types that have both a code and a description', async () => {
@@ -113,12 +120,12 @@ describe('Queries — Scale Sites — inspection lookup replies', () => {
 
 describe('Queries — Scale Sites — results and criteria', () => {
   it('shows the owner as client/location, however much of it is known', async () => {
-    apiMock.scaleSites.searchScaleSites.mockResolvedValue([
+    apiMock.scaleSites.searchScaleSitesPage.mockResolvedValue(pageOf([
       { scaleSiteIdNmbr: 'SS-1', siteName: 'Both', ownerClientNumber: '00012345', ownerClientLocnCode: '01' },
       { scaleSiteIdNmbr: 'SS-2', siteName: 'Number only', ownerClientNumber: '00099999' },
       { scaleSiteIdNmbr: 'SS-3', siteName: 'Location only', ownerClientLocnCode: '02' },
       { scaleSiteIdNmbr: 'SS-4', siteName: 'Neither' },
-    ]);
+    ]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS' } });
@@ -131,7 +138,7 @@ describe('Queries — Scale Sites — results and criteria', () => {
   });
 
   it('lets a failed search be dismissed', async () => {
-    apiMock.scaleSites.searchScaleSites.mockRejectedValue(new Error('Search exploded.'));
+    apiMock.scaleSites.searchScaleSitesPage.mockRejectedValue(new Error('Search exploded.'));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scaleSiteIdNmbr'), { target: { value: 'SS-1' } });

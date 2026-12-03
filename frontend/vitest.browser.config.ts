@@ -29,6 +29,9 @@ export default defineConfig(({ mode }) => ({
     browser: {
       enabled: true,
       provider: playwright(),
+      // No visible browser window popping up and taking focus during a run (Vitest otherwise runs
+      // headed outside CI). To watch a run: npx vitest --config vitest.browser.config.ts --browser.headless=false
+      headless: true,
       instances: [{ browser: 'chromium' }],
     },
   },

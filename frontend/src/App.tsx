@@ -1,15 +1,21 @@
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { type FC } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import Layout from '@/components/Layout';
 import ScrollToTop from '@/components/ScrollToTop';
+import SessionTimeout from '@/components/SessionTimeout';
+import { useAuth } from '@/context/auth/useAuth';
 import { APP_ROUTES } from '@/routes/routePaths';
 import { getAppBasePath } from '@/utils/appBasePath';
 
 const App: FC = () => {
+  const { isLoggedIn } = useAuth();
+
   return (
     <>
+      {/* As nr-cbr: while signed in, warn after 20 minutes idle and sign out at 25 ("Stay logged in"
+          renews the session), and keep the token fresh while the user is active. */}
+      {isLoggedIn && <SessionTimeout />}
       {/*
         BrowserRouter should wrap the entire application that uses routing.
         It's placed here to keep main.tsx focused on providers.
@@ -30,7 +36,6 @@ const App: FC = () => {
           </Route>
         </Routes>
       </BrowserRouter>
-      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
     </>
   );
 };

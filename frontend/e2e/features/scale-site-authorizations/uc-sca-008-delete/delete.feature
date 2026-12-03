@@ -1,5 +1,5 @@
 # Re-grounded from UC-SCA-008 (delete scale site authorization). Delete is triggered from the read-only view
-# (pages/View/ScaleSiteAuthorization handleDelete): a letterless record pops window.confirm (CNF-001 "Are you
+# (pages/View/ScaleSiteAuthorization handleDelete): a letterless record opens the confirm dialog (was window.confirm) (CNF-001 "Are you
 # sure you want to delete this record?"), then DELETE /api/scale-site-authorizations/{id} → navigates to
 # /scale-sites/view/{scaleSiteIdNmbr}?tab=authorizations. Each scenario API-SEEDS its own record (site 520)
 # and registers it for DELETE teardown (idempotent — the happy path deletes it, teardown then 404s cleanly).

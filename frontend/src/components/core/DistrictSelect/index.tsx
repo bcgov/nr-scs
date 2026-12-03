@@ -16,6 +16,11 @@ interface Props {
   invalidText?: string;
   disabled?: boolean;
   useApi?: boolean;
+  /**
+   * Text of the blank option. Search filters pass "Any district" (nr-cbr's wording: a blank filter
+   * means no filter); forms leave it empty, where blank means "not chosen yet".
+   */
+  emptyText?: string;
 }
 
 type DistrictOption = {
@@ -33,6 +38,7 @@ const DistrictSelect: FC<Props> = ({
   invalidText,
   disabled = false,
   useApi = true,
+  emptyText = '',
 }) => {
   const { userToken } = useAuth();
 
@@ -79,7 +85,7 @@ const DistrictSelect: FC<Props> = ({
       invalidText={invalidText}
       disabled={disabled || (useApi && isLoadingApi)}
     >
-      <SelectItem value="" text="" />
+      <SelectItem value="" text={emptyText} />
       {apiDistricts.map((opt) => (
         <SelectItem
           key={opt.value}

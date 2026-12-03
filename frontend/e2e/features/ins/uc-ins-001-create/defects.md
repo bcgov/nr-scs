@@ -44,7 +44,7 @@
 - **#2 — Can't test the wrong-role / unauthorized direct-URL case (S09).**
   - **Why not:** mock auth grants the single `SCS_SYS_ADMIN` role, so a user *without* the create
     permission can't be simulated (same limit as every other domain). The logged-out redirect to
-    `/welcome` is a different (auth, not role) behaviour and is not what S09 specifies.
+    `/dashboard` is a different (auth, not role) behaviour and is not what S09 specifies.
   - **Future action:** cover the role guard as a component (Vitest) test; revisit as true E2E once
     finer-grained roles exist.
   - **Status:** OPEN. Found 2026-07-15. (No scenario authored — the state is not reproducible.)

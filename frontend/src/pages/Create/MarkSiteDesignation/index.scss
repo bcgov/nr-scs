@@ -1,7 +1,8 @@
+@use '@carbon/type';
 
 .mark-site-designation-create__field-error {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 
@@ -49,3 +50,10 @@
 }
 
 
+
+// Shared with the Edit page (it imports this file): the record-layout pieces of the MSD form.
+
+// The species table under its add row.
+.mark-site-designation-create__table {
+  margin-block-start: 1.5rem;
+}

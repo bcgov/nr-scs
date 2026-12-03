@@ -1,9 +1,12 @@
+import { Certificate } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
+import DeleteBlockedDialog from '@/components/Maintenance/DeleteBlockedDialog';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -250,6 +253,15 @@ const ValidLicenceAttributesAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_DELETE,
+  });
+
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     {
       key: 'gradingSystemName',
@@ -264,6 +276,7 @@ const ValidLicenceAttributesAdminPage: FC = () => {
     },
     { key: 'scalerAppointmentType', header: 'Appointment Type', selected: true, sortable: true },
     { key: 'appointmentTypeDescShort', header: 'Appointment Type Description', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const filter = (
@@ -279,11 +292,9 @@ const ValidLicenceAttributesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Valid Licence Attributes"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Maintain Valid Licence Attributes', path: '/maintenance/valid-licence-attributes' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Valid Licence Attributes"
+      cardIcon={Certificate}
       error={crud.error}
       errorTitle="Unable to load valid licence attributes"
       headers={headers}
@@ -295,6 +306,8 @@ const ValidLicenceAttributesAdminPage: FC = () => {
       addLabel="Add Attribute"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
@@ -310,11 +323,8 @@ const ValidLicenceAttributesAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_DELETE}
         editLabel="Edit"
-        deleteBlockedMessage={crud.deleteBlocked ? DELETE_BLOCKED_MESSAGE : null}
         onSave={crud.onSave}
         onReset={crud.resetForm}
         onBack={crud.cancelEdit}
@@ -340,6 +350,12 @@ const ValidLicenceAttributesAdminPage: FC = () => {
             isEdit={crud.modalMode === 'edit'}
           />
         )}
+      />
+
+      <DeleteBlockedDialog
+        open={crud.deleteBlocked}
+        message={DELETE_BLOCKED_MESSAGE}
+        onClose={crud.dismissDeleteBlocked}
       />
 
       <ConfirmDeleteModal

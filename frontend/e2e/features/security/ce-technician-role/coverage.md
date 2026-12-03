@@ -59,7 +59,7 @@ verbs it holds.
 
 | Cell | Spec | Permission | Where asserted | Verdict |
 |---|---|---|---|---|
-| SCS Home Page `R` | §A | `WELCOME_READ` | `url`: `/welcome`; `api` | ✅ |
+| SCS Home Page `R` | §A | `WELCOME_READ` | `url`: `/dashboard`; `api` | ✅ |
 | Work Bench `-` | §A | *(none)* | `gui`: leaf hidden; `url`: `/workbench` refused; `api`: **all three queues** refused | ✅ |
 
 ### §B / §C / §D — reads

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthTemplate;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthTemplateSaveRequest;
 import ca.bc.gov.nrs.scs.backend.model.StaticLov;
+import ca.bc.gov.nrs.scs.backend.repository.CodeTableRepository;
 import ca.bc.gov.nrs.scs.backend.repository.LovRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleAuthTemplateRepository;
 import java.util.List;
@@ -55,7 +56,7 @@ class ScaleAuthTemplateCacheEvictionTest {
 
     @Bean
     LovService lovService(LovRepository repo) {
-      return new LovService(repo);
+      return new LovService(repo, mock(CodeTableRepository.class));
     }
 
     @Bean

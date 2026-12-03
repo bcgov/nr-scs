@@ -12,16 +12,13 @@ import { SCALE_SITE_PRIORITY_CODE } from '@/services/scaleSites.service';
 
 import ScaleSiteCreatePage from './index';
 
-type ClientLocSearchMockProps = {
-  labelText?: ReactNode;
-  client: string;
-  loc: string;
-  onClientChange: (value: string) => void;
-  onLocChange: (value: string) => void;
-  clientInvalid?: boolean;
-  clientInvalidText?: string;
-  locInvalid?: boolean;
-  locInvalidText?: string;
+type ClientLocComboMockProps = {
+  titleText?: ReactNode;
+  clientNumber: string;
+  clientLocnCode: string;
+  onChange: (clientNumber: string, clientLocnCode: string) => void;
+  invalid?: boolean;
+  invalidText?: string;
 };
 
 type DistrictSelectMockProps = {
@@ -81,38 +78,28 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Children too: Cancel / Save sit beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
-vi.mock('@/components/core/ClientLocSearch', () => ({
-  default: ({
-    labelText,
-    client,
-    loc,
-    onClientChange,
-    onLocChange,
-    clientInvalid,
-    clientInvalidText,
-    locInvalid,
-    locInvalidText,
-  }: ClientLocSearchMockProps) => (
+// The owner type-ahead, as a plain box: a typed client number keeps the location (00 by default).
+vi.mock('@/components/core/ClientLocCombo', () => ({
+  default: ({ titleText, clientNumber, clientLocnCode, onChange, invalid, invalidText }: ClientLocComboMockProps) => (
     <div>
-      <div>{labelText}</div>
+      <div>{titleText}</div>
       <input
         aria-label="Owner Client Number"
-        value={client}
-        onChange={(e) => onClientChange(e.target.value)}
-        aria-invalid={clientInvalid ? 'true' : 'false'}
+        value={clientNumber}
+        onChange={(e) => onChange(e.target.value, clientLocnCode)}
+        aria-invalid={invalid ? 'true' : 'false'}
       />
-      {clientInvalidText ? <div>{clientInvalidText}</div> : null}
-      <input
-        aria-label="Owner Loc"
-        value={loc}
-        onChange={(e) => onLocChange(e.target.value)}
-        aria-invalid={locInvalid ? 'true' : 'false'}
-      />
-      {locInvalidText ? <div>{locInvalidText}</div> : null}
+      {invalidText ? <div>{invalidText}</div> : null}
     </div>
   ),
 }));
@@ -234,7 +221,7 @@ describe('ScaleSiteCreatePage', () => {
     renderPage();
     await fillRequiredFields();
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(mockCreateScaleSite).toHaveBeenCalledTimes(1));
     expect(mockCreateScaleSite).toHaveBeenCalledWith(
@@ -255,7 +242,7 @@ describe('ScaleSiteCreatePage', () => {
 
   it('blocks submit and shows local errors when required fields are missing', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaleSite).not.toHaveBeenCalled();
     expect(screen.queryByText('Save failed.')).toBeNull();
@@ -268,7 +255,7 @@ describe('ScaleSiteCreatePage', () => {
     await fillRequiredFields();
 
     fireEvent.change(document.getElementById('site-type-secondary') as HTMLSelectElement, { target: { value: 'W' } });
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaleSite).not.toHaveBeenCalled();
     expect(screen.getAllByText('Site type codes must be distinct.').length).toBeGreaterThan(0);
@@ -285,7 +272,7 @@ describe('ScaleSiteCreatePage', () => {
     fireEvent.change(screen.getByLabelText('Longitude Minutes'), { target: { value: '56' } });
     fireEvent.change(screen.getByLabelText('Longitude Seconds'), { target: { value: '31' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaleSite).not.toHaveBeenCalled();
     expect(screen.getAllByText('Latitude seconds must be an integer.').length).toBeGreaterThan(0);
@@ -303,7 +290,7 @@ describe('ScaleSiteCreatePage', () => {
     fireEvent.change(screen.getByLabelText('Longitude Minutes'), { target: { value: '56' } });
     fireEvent.change(screen.getByLabelText('Longitude Seconds'), { target: { value: '31' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaleSite).not.toHaveBeenCalled();
     // Both failures are shown, not just the first.
@@ -323,7 +310,7 @@ describe('ScaleSiteCreatePage', () => {
     renderPage();
     await fillRequiredFields();
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() =>
       expect(screen.getByText('Owner client 12345678 / 00 does not exist.')).toBeTruthy(),

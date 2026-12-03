@@ -6,6 +6,16 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+/**
+ * One scale site risk assessment's header (the detail page's site, owner, rating and level), read by id
+ * through {@code scs_risk_scale_site_vw_pkg.search_recs}. The search itself is
+ * {@link ScaleSiteRiskAssessmentSearchRepository} (JPA).
+ *
+ * <p>Kept on JDBC on purpose: the update and create paths re-read the header after their PL/SQL save,
+ * in the same transaction, to pick up the level the view derives from the new responses. A JPA entity
+ * read earlier in that transaction would come back from the persistence context with its pre-save
+ * values.
+ */
 @Repository
 public class ScaleSiteRiskAssessmentRepository extends AbstractRepository {
 
@@ -15,49 +25,35 @@ public class ScaleSiteRiskAssessmentRepository extends AbstractRepository {
     super(jdbcTemplate);
   }
 
-  public List<ScaleSiteRiskAssessmentSearchResult> searchScaleSiteRiskAssessments(
-      Long riskQuestionnaireId,
-      String riskTypeCode,
-      String completeInd,
-      String scaleSiteIdNmbr,
-      Long versionNo,
-      Long orgUnitNo,
-      boolean weightScale,
-      boolean pieceScale,
-      boolean specialForestProduct,
-      String ownerClientNumber,
-      String ownerClientLocnCode,
-      String siteName,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    return queryCursorCall(
+  /** The assessment's header, or null when no row of the view has that id. */
+  public ScaleSiteRiskAssessmentSearchResult getScaleSiteRiskAssessment(Long riskQuestionnaireId) {
+    List<ScaleSiteRiskAssessmentSearchResult> matches = queryCursorCall(
         buildSearchRecsCall(RISK_SCALE_SITE_VW_PKG, 24),
         cs -> ParameterBinder.afterReturn(cs)
             .longValue(riskQuestionnaireId)
             .nullNumeric()                                   // risk_rating
-            .string(scaleSiteIdNmbr)
-            .longValue(versionNo)
+            .nullString()                                    // scale_site_id_nmbr
+            .nullNumeric()                                   // version_no
             .nullNumeric()                                   // max_risk_rating
             .nullString()                                    // rating_description
-            .string(riskTypeCode)
+            .nullString()                                    // risk_type_code
             .nullString()                                    // code_description
             .nullNumeric()                                   // range_low_value
             .nullNumeric()                                   // range_high_value
             .nullNumeric()                                   // num_resp
             .nullNumeric()                                   // quest_count
-            .string(completeInd)
-            .longValue(orgUnitNo)
+            .nullString()                                    // complete_ind
+            .nullNumeric()                                   // org_unit_no
             .nullString()                                    // method_type_code_name
-            .string(toLegacyFlag(weightScale))
-            .string(toLegacyFlag(pieceScale))
-            .string(toLegacyFlag(specialForestProduct))
-            .string(ownerClientNumber)
-            .string(ownerClientLocnCode)
-            .string(siteName)
+            .nullString()                                    // ws
+            .nullString()                                    // ps
+            .nullString()                                    // sf
+            .nullString()                                    // owner_client_number
+            .nullString()                                    // owner_client_locn_code
+            .nullString()                                    // site_name
             .nullString()                                    // district
-            .intValue(primarySort)
-            .intValue(secondarySort),
+            .intValue(1)                                     // primary sort: assessment id
+            .intValue(0),                                    // no secondary sort
         rs -> {
           List<ScaleSiteRiskAssessmentSearchResult> out = new ArrayList<>();
           while (rs.next()) {
@@ -84,29 +80,6 @@ public class ScaleSiteRiskAssessmentRepository extends AbstractRepository {
           }
           return out;
         });
-  }
-
-  public ScaleSiteRiskAssessmentSearchResult getScaleSiteRiskAssessment(Long riskQuestionnaireId) {
-    List<ScaleSiteRiskAssessmentSearchResult> matches =
-        searchScaleSiteRiskAssessments(
-            riskQuestionnaireId,
-            /*riskTypeCode*/       null,
-            /*completeInd*/        null,
-            /*scaleSiteIdNmbr*/    null,
-            /*versionNo*/          null,
-            /*orgUnitNo*/          null,
-            /*weightScale*/        false,
-            /*pieceScale*/         false,
-            /*specialForestProduct*/ false,
-            /*ownerClientNumber*/  null,
-            /*ownerClientLocnCode*/ null,
-            /*siteName*/           null,
-            /*primarySort*/        1,
-            /*secondarySort*/      0);
     return matches.isEmpty() ? null : matches.get(0);
-  }
-
-  private String toLegacyFlag(boolean selected) {
-    return selected ? "Y" : null;
   }
 }

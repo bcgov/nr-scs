@@ -34,7 +34,7 @@ beforeEach(() => {
 const renderPage = (route = '/scale-site-authorizations/5/edit') =>
   renderWithProviders(<EditScaleSiteAuthorization />, { route, path: '/scale-site-authorizations/:scaleSiteAuthorizationId/edit' });
 const loaded = (container: HTMLElement) => waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue('SS-1'));
-const save = () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = () => userEvent.click(screen.getByRole('button', { name: /^Save changes$/ }));
 
 describe('Edit Scale Site Authorization — more', () => {
   it('refuses an id that is not a number', async () => {

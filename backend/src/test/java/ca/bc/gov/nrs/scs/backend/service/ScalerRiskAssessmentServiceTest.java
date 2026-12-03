@@ -4,10 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -105,86 +103,6 @@ class ScalerRiskAssessmentServiceTest {
   private RiskAssessmentUpdateCommand updateCommand(
       Optional<String> comments, List<RiskQuestionResponseInput> responses) {
     return new RiskAssessmentUpdateCommand(comments, responses);
-  }
-
-  @Nested
-  @DisplayName("searchScalerRiskAssessments")
-  class Search {
-
-    @Test
-    @DisplayName("delegates normalized params to repository and returns results")
-    void search_delegatesToRepository() {
-      when(repository.searchScalerRiskAssessments(
-              eq(42L), eq("MEDIUM"), eq("Y"), eq("LIC001"), eq(10L),
-              eq("12345678"), eq("SCS"), eq(1), eq(0)))
-          .thenReturn(List.of(stubSearchResult(42L)));
-
-      List<ScalerRiskAssessmentSearchResult> results = service.searchScalerRiskAssessments(
-          "42", "medium", "y", "lic001", 10L, "12345678", "scs", null, null);
-
-      assertEquals(1, results.size());
-      assertEquals(42L, results.get(0).getRiskQuestionnaireId().get());
-    }
-
-    @Test
-    @DisplayName("filters results in-memory when riskQuestionnaireId contains a wildcard")
-    void search_withWildcardId_filtersInMemory() {
-      when(repository.searchScalerRiskAssessments(
-              isNull(), isNull(), isNull(), isNull(), isNull(),
-              isNull(), isNull(), eq(1), eq(0)))
-          .thenReturn(List.of(
-              stubSearchResult(100L),
-              stubSearchResult(200L),
-              stubSearchResult(105L)));
-
-      List<ScalerRiskAssessmentSearchResult> results = service.searchScalerRiskAssessments(
-          "10%", null, null, null, null, null, null, null, null);
-
-      assertEquals(2, results.size());
-      assertTrue(results.stream().allMatch(r -> {
-        Long id = r.getRiskQuestionnaireId().get();
-        return id == 100L || id == 105L;
-      }));
-    }
-
-    @Test
-    @DisplayName("filters results in-memory for a suffix wildcard (e.g. %05)")
-    void search_withSuffixWildcard_filtersInMemory() {
-      when(repository.searchScalerRiskAssessments(
-              isNull(), isNull(), isNull(), isNull(), isNull(),
-              isNull(), isNull(), eq(1), eq(0)))
-          .thenReturn(List.of(
-              stubSearchResult(105L),
-              stubSearchResult(205L),
-              stubSearchResult(210L)));
-
-      List<ScalerRiskAssessmentSearchResult> results = service.searchScalerRiskAssessments(
-          "%05", null, null, null, null, null, null, null, null);
-
-      assertEquals(2, results.size());
-      assertTrue(results.stream().allMatch(r -> {
-        Long id = r.getRiskQuestionnaireId().get();
-        return id == 105L || id == 205L;
-      }));
-    }
-
-    @Test
-    @DisplayName("throws BadRequestException when riskQuestionnaireId is not numeric and not a wildcard")
-    void search_withInvalidAssessmentId_throwsBadRequest() {
-      BadRequestException ex = assertThrows(BadRequestException.class, () ->
-          service.searchScalerRiskAssessments(
-              "abc", null, null, null, null, null, null, null, null));
-
-      assertTrue(ex.getMessage().contains("Assessment ID must be a number"));
-    }
-
-    @Test
-    @DisplayName("throws BadRequestException for a primary sort outside the allowed set")
-    void search_withInvalidPrimarySort_throwsBadRequest() {
-      assertThrows(BadRequestException.class, () ->
-          service.searchScalerRiskAssessments(
-              null, null, null, null, null, null, null, 999, null));
-    }
   }
 
   @Nested

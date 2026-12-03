@@ -46,7 +46,7 @@ beforeEach(() => {
 
 const renderPage = (route = '/scale-sites/SS-1/inspections/view/7') =>
   renderWithProviders(<ViewScaleSiteInspection />, { route, path: '/scale-sites/:scaleSiteIdNmbr/inspections/view/:inspectionId' });
-const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^Back$/ })).toBeInTheDocument());
+const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^danger Delete$/ })).toBeInTheDocument());
 const confirmDelete = async () => {
   await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
   const dialog = screen.getByText('Are you sure you want to delete this record?').closest('.cds--modal') as HTMLElement;
@@ -69,21 +69,29 @@ describe('View Scale Site Inspection', () => {
     expect(apiMock.scaleSiteInspections.getScaleSiteInspectionDetail).not.toHaveBeenCalled();
   });
 
-  it('goes back to the scale site inspections tab', async () => {
+  it('has no Back button (the breadcrumb leads back) and puts a tertiary-danger Delete last', async () => {
     renderPage();
     await loaded();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/ }));
-
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=inspections');
+    expect(screen.queryByRole('button', { name: /^Back$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Scale Site SS-1' })).toHaveAttribute(
+      'href',
+      '/scale-sites/view/SS-1?tab=inspections',
+    );
+    const del = screen.getByRole('button', { name: /^danger Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
+    expect(screen.getByRole('button', { name: 'Send / View Report' })).toHaveClass('cds--btn--tertiary');
   });
 
-  it('opens the edit screen and the compliance report', async () => {
+  it('opens the edit in place and the compliance report', async () => {
+    apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(detail() as never);
     renderPage();
     await loaded();
 
-    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/SS-1/inspections/edit/7');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Inspection Report Details' }));
+    expect(await screen.findByTestId('inspection-edit-form')).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/ }));
     expect(navigate).toHaveBeenCalledWith('/reports/scale-site-compliance/7');

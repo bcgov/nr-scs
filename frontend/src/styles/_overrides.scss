@@ -1,9 +1,20 @@
 @use "sass:map";
+@use "sass:string";
 
-@use "@bcgov-nr/nr-theme/design-tokens/type-family.scss" as types;
+/* BC Sans everywhere, set up as in nr-cbr. The faces (light, regular, bold) are BC Sans 2 from
+   @bcgov/bc-sans, loaded in main.tsx. Not nr-theme's type-family tokens: those ship an older BC Sans
+   with no Light face and map Carbon's "light" weight to 400, so the large light headings rendered
+   heavier than in nr-cbr. Carbon's default weights apply (light 300, regular 400, semibold 600);
+   BC Sans has no semibold, so 600 renders bold. Mono and serif get the same stack so nothing
+   renders in another typeface. */
+$bc-sans: string.unquote("'BC Sans', 'Noto Sans', Verdana, Arial, sans-serif");
+
 @use "@carbon/type/scss/font-family.scss" with (
-  $font-families: types.$type-family,
-  $font-weights: types.$font-weights
+  $font-families: (
+    "sans": $bc-sans,
+    "mono": $bc-sans,
+    "serif": $bc-sans,
+  )
 );
 
 @use "@carbon/themes/scss/utilities";
@@ -31,6 +42,7 @@
 @use "@bcgov-nr/nr-theme/design-tokens/dark-notifications.scss" as dark-notification-overrides;
 
 @use "@carbon/react";
+@use "@carbon/react/scss/type" as type;
 @use "@carbon/styles/scss/grid";
 @use '@carbon/react/scss/spacing' as *;
 @use '@carbon/react/scss/breakpoint' as *;
@@ -85,6 +97,22 @@
 ---------------------------------------------------- */
 .#{variables.$bcgov-prefix}--btn {
   border-radius: 0.25rem;
+}
+
+/* As nr-cbr: Carbon pins a button's icon absolutely to its right edge and reserves extra right
+   padding for it, which makes text and text+icon buttons look lopsided (a wide Search button with its
+   icon at the far end). Centre the contents, let the icon flow just after the label, and equalize
+   the padding. */
+.#{variables.$bcgov-prefix}--btn:not(.#{variables.$bcgov-prefix}--btn--icon-only) {
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline-end: 1rem;
+
+  .#{variables.$bcgov-prefix}--btn__icon {
+    position: static;
+    inset-inline-end: auto;
+    transform: translateY(1px);
+  }
 }
 
 /* --------------- Table row action "Edit" button -----------------
@@ -201,6 +229,13 @@
 .#{variables.$bcgov-prefix}--inline-notification,
 .#{variables.$bcgov-prefix}--toast-notification {
   border-radius: 0.25rem;
+}
+
+/* Inline notifications fill their container, as nr-cbr. Carbon caps them at a breakpoint-dependent
+   width (288px to 832px), so an error banner stopped short of the form and table it sits above. */
+.#{variables.$bcgov-prefix}--inline-notification {
+  max-inline-size: 100%;
+  inline-size: 100%;
 }
 
 // Light mode
@@ -386,54 +421,50 @@ legend.#{variables.$bcgov-prefix}--label {
   color: var(--#{variables.$bcgov-prefix}-text-primary);
 }
 
-/* ------------------  Left Panel ---------------------------
-- List item height: 48px
-- Left icons use "link-primary" color
-- Add a right border for the panel
------------------------------------------------------- */
-.#{variables.$bcgov-prefix}--side-nav__menu
-  .#{variables.$bcgov-prefix}--side-nav__menu-item
-  a.#{variables.$bcgov-prefix}--side-nav__link,
+/* ------------------  Side nav (as in nr-cbr) --------------------------
+- Row height: 3rem (sections, child rows and plain links alike). `__menu` itself is NOT capped: it is
+  the <ul> holding an open section's children, and capping it clips all but the first child.
+- Nav icons in link-primary, except the submenu chevron, which keeps Carbon's grey
+- A right border on the expanded panel
+---------------------------------------------------------------------- */
+.#{variables.$bcgov-prefix}--side-nav__menu-item,
+a.#{variables.$bcgov-prefix}--side-nav__link,
 button.#{variables.$bcgov-prefix}--side-nav__submenu,
 .#{variables.$bcgov-prefix}--side-nav__link {
-  height: 3rem;
+  height: variables.$layout-side-nav-row-height;
 }
 
-// Note: this changed to link-primary, previous code is secondary
-.#{variables.$bcgov-prefix}--side-nav__icon {
+.#{variables.$bcgov-prefix}--side-nav__icon:not(
+    .#{variables.$bcgov-prefix}--side-nav__submenu-chevron
+  ) {
   svg {
     fill: var(--#{variables.$bcgov-prefix}-link-primary) !important;
   }
 }
 
-nav.#{variables.$bcgov-prefix}--side-nav--expanded {  
-    border-right: 0.063rem solid var(--#{variables.$bcgov-prefix}-border-subtle-01);
+nav.#{variables.$bcgov-prefix}--side-nav--expanded {
+  border-right: 0.063rem solid var(--#{variables.$bcgov-prefix}-border-subtle-01);
 }
 
-/* ------------------ Header ---------------------------
-- Update the background color
-- Set the height
-- Adjust the side nav position for the new header height
+/* ------------------ Header (as in nr-cbr) -------------
+- nr-cbr's blue bar, in both themes
+- Adjust the side nav position for the header height
 ------------------------------------------------------ */
 .#{variables.$bcgov-prefix}--header {
-  background-color: var(--#{variables.$bcgov-prefix}-background-brand);
-  //height: 3.5rem; //TODO: height seems kinda arbitrary and doesn't reflect the rest of the menus
+  background-color: variables.$header-blue;
 }
 
-// this is new added for the side nav layout
 .#{variables.$bcgov-prefix}--header ~ .#{variables.$bcgov-prefix}--side-nav {
   inset-block-start: 3.5rem;
 }
 
 a.#{variables.$bcgov-prefix}--header__name {
-  // previously was .#{variables.$bcgov-prefix}--header-site-name
-  font-family: "BCSans", "Noto Sans", Verdana, Arial, sans-serif;
-  font-size: 0.875rem;
+  @include type.type-style('body-compact-01');
+
   font-weight: 700;
   color: #f3f3f5;
   padding-left: 2rem;
 }
-
 
 /* ------------------ Other Overrides-------------------
 - Sets the grid gutter
@@ -452,21 +483,27 @@ a.#{variables.$bcgov-prefix}--header__name {
 
 /// Padding was introduced in 10.3.0, needs an option to let grid set the viewport gutter
 /// @link https://github.com/carbon-design-system/carbon/issues/3010
+// Not html/body: the app renders inside Carbon's <Theme> (ThemeProvider), whose dark grey differs
+// slightly from the root NR-theme grey, so the content area fills the viewport instead and the page
+// behind it never shows.
+.#{variables.$bcgov-prefix}--content,
+nav.#{variables.$bcgov-prefix}--side-nav,
+.#{variables.$bcgov-prefix}--side-nav__items {
+  background: var(--cds-background);
+}
+
 .#{variables.$bcgov-prefix}--content {
   padding: 0;
-  background: var(--cds-background);
+  // Fill the viewport below its top margin exactly: any taller and the page scrolls by the
+  // difference even when the content is short.
+  min-block-size: calc(100vh - #{$layout-05});
 }
 
 .#{variables.$bcgov-prefix}--header ~ .#{variables.$bcgov-prefix}--content, div:has(.#{variables.$bcgov-prefix}--header) ~ .#{variables.$bcgov-prefix}--content {
     margin-block-start: $layout-05;
 }
 
-@include breakpoint(lg) {
-  .#{variables.$bcgov-prefix}--header:has(.#{variables.$bcgov-prefix}--side-nav--fixed) ~ .#{variables.$bcgov-prefix}--content:not(.app-content--no-sidenav),
-  .#{variables.$bcgov-prefix}--header:has(.#{variables.$bcgov-prefix}--side-nav--expanded) ~ .#{variables.$bcgov-prefix}--content:not(.app-content--no-sidenav) {
-    margin-inline-start: 16rem;
-  }
-}
+// The content offset for the side nav (rail or expanded) is in components/Layout/index.scss.
 
 .#{variables.$bcgov-prefix}--content .#{variables.$bcgov-prefix}--css-grid {
   max-width: 100%;
@@ -480,4 +517,73 @@ a.#{variables.$bcgov-prefix}--header__name {
   @include breakpoint(lg) {
     padding-right: 0;
   }
+}
+
+/* ------------------ Text sizes (team standard, as in nr-cbr) -------------------
+   BC Sans throughout (font stack at the top of this file). Field labels at label-02 and text content
+   at body-02 / body-compact-02: one step above Carbon's defaults, because people in usability testing
+   found the defaults hard to read and browser zoom leaves the work with them. Helper text stays at
+   helper-text-01, quieter than its label.
+
+   Anything DataTable renders keeps Carbon's sizes: larger text no longer fits its row heights. The
+   rules below don't reach into a table except to put Carbon's size back on inputs SCS edits inline
+   in table rows (TableResource). The table toolbar search is deliberately not in the input list.
+-------------------------------------------------------------------------------- */
+.cds--label,
+.cds--form-item__label,
+.cds--fieldset > legend.cds--label {
+  @include type.type-style('label-02');
+}
+
+.cds--text-input,
+.cds--text-area,
+.cds--select-input,
+.cds--date-picker__input,
+.cds--number input[type='number'],
+.cds--list-box__label,
+.cds--list-box__menu-item__option,
+.cds--combo-box .cds--text-input,
+.cds--radio-button__label-text,
+.cds--checkbox-label-text {
+  @include type.type-style('body-compact-02');
+}
+
+.cds--form__helper-text {
+  @include type.type-style('helper-text-01');
+}
+
+// Dialog text is page text, not table text.
+.cds--modal-content {
+  @include type.type-style('body-02');
+}
+
+// Inside a DataTable: Carbon's sizes, for inline-edit inputs as for the cells around them.
+.cds--data-table {
+  .cds--label,
+  .cds--text-input,
+  .cds--text-area,
+  .cds--select-input,
+  .cds--date-picker__input,
+  .cds--number input[type='number'],
+  .cds--list-box__label,
+  .cds--radio-button__label-text,
+  .cds--checkbox-label-text {
+    @include type.type-style('body-compact-01');
+  }
+}
+
+// Pagination sits under a table and belongs to it visually: its selects keep Carbon's size.
+.cds--pagination .cds--select-input {
+  @include type.type-style('body-compact-01');
+}
+
+/* A dropdown showing its empty "Any …" choice reads as a placeholder: Carbon's placeholder grey,
+   matching the multi-selects, whose "Any …" is a real placeholder. Only while that empty option is
+   selected; the options list itself keeps the normal text colour. */
+.cds--select-input:has(> option[value=""]:checked) {
+  color: var(--cds-text-placeholder);
+}
+
+.cds--select-input option {
+  color: var(--cds-text-primary);
 }

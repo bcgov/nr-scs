@@ -27,7 +27,7 @@ const ProtectedRoute: FC<ProtectedRouteProps> = ({ permission, children }) => {
       return;
     }
     if (!isLoggedIn) {
-      navigate('/welcome', { replace: true });
+      navigate('/dashboard', { replace: true });
     } else if (!isAuthorized) {
       navigate('/unauthorized', { replace: true });
     }

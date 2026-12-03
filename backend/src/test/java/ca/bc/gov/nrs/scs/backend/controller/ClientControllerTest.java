@@ -2,18 +2,30 @@ package ca.bc.gov.nrs.scs.backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ca.bc.gov.nrs.scs.backend.exception.GlobalApiExceptionHandler;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.openapitools.jackson.nullable.JsonNullableModule;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import ca.bc.gov.nrs.scs.backend.model.Client;
+import ca.bc.gov.nrs.scs.backend.model.ClientSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.ClientSortColumn;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.service.ClientService;
+import ca.bc.gov.nrs.scs.backend.specification.ClientSearchSpecifications;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,10 +38,9 @@ import org.springframework.validation.beanvalidation.MethodValidationInterceptor
  * <p>The client number and location code filters accept both the {@code %} (multi-character) and
  * {@code _} (single-character) wildcards, matching the legacy {@code clientSearch.do} form
  * (free-text inputs, no validation rules in {@code validation.xml}).
- * {@code ClientRepository.searchClients} already passes a wildcard value straight through to
- * {@code scs_client_vw_pkg.search_recs}, which matches with LIKE — so the OpenAPI {@code pattern}
- * on these two parameters must not reject {@code %} or {@code _}, or the search 400s before reaching
- * the package.
+ * The search ({@code ClientSearchSpecifications}) passes a wildcard value straight to a LIKE, as the
+ * legacy package did — so the OpenAPI {@code pattern} on these two parameters must not reject
+ * {@code %} or {@code _}, or the search 400s before it runs.
  *
  * <p>The controller is wrapped in a method-validation proxy, which is what the runtime
  * {@code MethodValidationPostProcessor} does to every controller — without it the generated
@@ -44,9 +55,9 @@ class ClientControllerTest {
   @BeforeEach
   void setUp() {
     service = mock(ClientService.class);
-    when(service.searchClients(
-            any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(List.of());
+    when(service.searchClients(any(), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ClientSearchPage()
+            .content(List.of()).totalElements(0L).totalPages(0).pageNumber(0).pageSize(20));
 
     ClientController target = new ClientController(service);
     ProxyFactory proxyFactory = new ProxyFactory(target);
@@ -54,9 +65,16 @@ class ClientControllerTest {
     proxyFactory.addAdvice(new MethodValidationInterceptor());
     ClientController validatingController = (ClientController) proxyFactory.getProxy();
 
+    // Mirror WebConfig's ObjectMapper so JsonNullable fields serialize as values.
+    MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
+    converter.setObjectMapper(new ObjectMapper()
+        .registerModule(new JsonNullableModule())
+        .registerModule(new JavaTimeModule()));
+
     mockMvc = MockMvcBuilders
         .standaloneSetup(validatingController)
         .setControllerAdvice(new GlobalApiExceptionHandler(), new RequestParamTrimmingAdvice())
+        .setMessageConverters(converter)
         .build();
   }
 
@@ -67,8 +85,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("00021%"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("00021%");
   }
 
   @Test
@@ -78,8 +96,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("%"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("%");
   }
 
   @Test
@@ -89,8 +107,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), any(), eq("0%"), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientLocnCode()).isEqualTo("0%");
   }
 
   /** Legacy single-character wildcard: "25_0" must reach the LIKE search, not 400 at binding. */
@@ -101,8 +119,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("25_0"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("25_0");
   }
 
   @Test
@@ -112,8 +130,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), any(), eq("0_"), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientLocnCode()).isEqualTo("0_");
   }
 
   @Test
@@ -124,8 +142,9 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("21"), eq("00"), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("21");
+    assertThat(criteria.clientLocnCode()).isEqualTo("00");
   }
 
   /** Widening for % must not open the filters to arbitrary text. */
@@ -173,8 +192,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("21"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("21");
   }
 
   @Test
@@ -184,8 +203,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), any(), eq("00"), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientLocnCode()).isEqualTo("00");
   }
 
   /** A full-width client number plus surrounding spaces exceeds {@code @Size(max = 8)} untrimmed. */
@@ -196,8 +215,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("00000021"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("00000021");
   }
 
   @Test
@@ -207,8 +226,8 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), any(), any(), any(), any(), any(), any(), any(), eq("00021%"), any(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.clientNumber()).isEqualTo("00021%");
   }
 
   /** Whitespace-only is an empty filter, not a value to match — it must not 400 either. */
@@ -221,8 +240,10 @@ class ClientControllerTest {
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    verify(service).searchClients(
-        any(), isNull(), any(), any(), any(), any(), any(), any(), isNull(), isNull(), any(), any());
+    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
+    assertThat(criteria.companyName()).isNull();
+    assertThat(criteria.clientNumber()).isNull();
+    assertThat(criteria.clientLocnCode()).isNull();
   }
 
   /** Trimming must not widen the filters: interior whitespace is still not a legal client number. */
@@ -231,6 +252,74 @@ class ClientControllerTest {
     mockMvc.perform(get("/clients/search")
             .param("clientNumber", "12 34")
             .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+  }
+
+  private ClientSearchSpecifications.Criteria capturedCriteria() {
+    ArgumentCaptor<ClientSearchSpecifications.Criteria> captor =
+        ArgumentCaptor.forClass(ClientSearchSpecifications.Criteria.class);
+    verify(service).searchClients(captor.capture(), anyInt(), anyInt(), any(), any());
+    return captor.getValue();
+  }
+
+  // ---- paging and header sort (nr-cbr's parameters) ----
+
+  @Test
+  void searchClients_withoutPaging_asksForTheFirstPageOfTwenty() throws Exception {
+    mockMvc.perform(get("/clients/search").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    verify(service).searchClients(any(), eq(0), eq(20), any(), any());
+  }
+
+  @Test
+  void searchClients_passesPagingAndSortThrough() throws Exception {
+    mockMvc.perform(get("/clients/search")
+            .param("pageNumber", "2")
+            .param("pageSize", "50")
+            .param("sortBy", "COMPANY_NAME", "CITY")
+            .param("sortDirection", "DESC", "ASC")
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    verify(service).searchClients(
+        any(),
+        eq(2),
+        eq(50),
+        eq(List.of(ClientSortColumn.COMPANY_NAME, ClientSortColumn.CITY)),
+        eq(List.of(SortDirection.DESC, SortDirection.ASC)));
+  }
+
+  @Test
+  void searchClients_returnsThePage() throws Exception {
+    when(service.searchClients(any(), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ClientSearchPage()
+            .content(List.of(new Client().client("00000021 / 00").companyName("ACME")))
+            .totalElements(41L).totalPages(3).pageNumber(1).pageSize(20));
+
+    mockMvc.perform(get("/clients/search").param("pageNumber", "1").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].companyName").value("ACME"))
+        .andExpect(jsonPath("$.totalElements").value(41))
+        .andExpect(jsonPath("$.totalPages").value(3))
+        .andExpect(jsonPath("$.pageNumber").value(1));
+  }
+
+  @Test
+  void searchClients_unknownSortColumn_returns400() throws Exception {
+    mockMvc.perform(get("/clients/search").param("sortBy", "PASSWORD").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void searchClients_oversizedPage_returns400() throws Exception {
+    mockMvc.perform(get("/clients/search").param("pageSize", "201").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void searchClients_negativePage_returns400() throws Exception {
+    mockMvc.perform(get("/clients/search").param("pageNumber", "-1").accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest());
   }
 }

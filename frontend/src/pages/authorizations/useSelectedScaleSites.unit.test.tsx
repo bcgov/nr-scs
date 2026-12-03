@@ -24,7 +24,6 @@ describe('useSelectedScaleSites', () => {
 
     expect(result.current.scaleSites).toEqual([]);
     expect(result.current.scaleSitesError).toBeNull();
-    expect(result.current.scaleSiteModalOpen).toBe(false);
   });
 
   it('adds a site that the lookup finds, and clears the input', async () => {
@@ -147,36 +146,30 @@ describe('useSelectedScaleSites', () => {
     expect(result.current.scaleSites[0].scaleSiteIdNmbr).toBe('SS-1');
   });
 
-  describe('handleScaleSiteSelect', () => {
-    it('adds the chosen site and closes the modal', () => {
+  describe('handleScaleSiteSelect (a pick from the Scale Site # type-ahead)', () => {
+    it('adds the picked site', () => {
       const { result } = setup();
 
-      act(() => result.current.setScaleSiteModalOpen(true));
       act(() => result.current.handleScaleSiteSelect({ scaleSiteIdNmbr: 'SS-2', siteName: 'Two' }));
 
       expect(result.current.scaleSites).toEqual([{ scaleSiteIdNmbr: 'SS-2', siteName: 'Two' }]);
-      expect(result.current.scaleSiteModalOpen).toBe(false);
     });
 
-    it('ignores a selection with no site number, leaving the modal open', () => {
+    it('ignores a pick with no site number', () => {
       const { result } = setup();
 
-      act(() => result.current.setScaleSiteModalOpen(true));
       act(() => result.current.handleScaleSiteSelect({ scaleSiteIdNmbr: null }));
 
       expect(result.current.scaleSites).toEqual([]);
-      expect(result.current.scaleSiteModalOpen).toBe(true);
     });
 
-    it('does not add a duplicate, but still closes the modal', () => {
+    it('does not add a duplicate', () => {
       const { result } = setup();
 
       act(() => result.current.handleScaleSiteSelect({ scaleSiteIdNmbr: 'SS-2' }));
-      act(() => result.current.setScaleSiteModalOpen(true));
       act(() => result.current.handleScaleSiteSelect({ scaleSiteIdNmbr: 'SS-2' }));
 
       expect(result.current.scaleSites).toHaveLength(1);
-      expect(result.current.scaleSiteModalOpen).toBe(false);
     });
   });
 

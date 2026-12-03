@@ -22,6 +22,8 @@ When('I open the authorization clause for view', async ({ authorizationClausesPa
   await authorizationClausesPage.openView(world.authClauseId);
 });
 
-When('I open the authorization clause edit form', async ({ authorizationClausesPage }) => {
-  await authorizationClausesPage.openEdit();
+// The row's Edit opens the record straight into its form — no view in between.
+When('I open the authorization clause edit form from its row', async ({ authorizationClausesPage, world }) => {
+  if (!world.authClauseId) throw new Error('[step] no authorization clause id in world — seed one first');
+  await authorizationClausesPage.openEditFromRow(world.authClauseId);
 });

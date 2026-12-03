@@ -74,7 +74,7 @@ const fillHeader = (container: HTMLElement) => {
 const answer = (container: HTMLElement, value = 'Y') =>
   fireEvent.change(controlById(container, 'question-answer-1'), { target: { value } });
 
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 const create = () => apiMock.scaleSiteInspections.createScaleSiteInspection;
 const firstQuestionSent = () => create().mock.calls[0][1].questionResponses[0];
 

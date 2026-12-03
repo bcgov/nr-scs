@@ -1,9 +1,7 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Edit as EditIcon, Education, TrashCan } from '@carbon/icons-react';
 import {
-  Column,
-  Grid,
+  Button as CarbonButton,
   InlineNotification,
-  Modal,
   Select,
   SelectItem,
   SkeletonText,
@@ -21,6 +19,8 @@ import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -143,7 +143,8 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     [exams, classCodeFilter],
   );
 
-  const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(filteredExams);
+  const { sortedRows, sortKey, sortDirection, onSortChange } =
+    useSortableTable(filteredExams);
 
   const isLovLoading =
     trainingTypeLovQuery.isLoading || classCodeLovQuery.isLoading;
@@ -231,6 +232,10 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   });
 
   const isMutating = createMutation.isPending || updateMutation.isPending;
+  let saveLabel = editorMode === 'create' ? 'Add' : 'Save';
+  if (isMutating) {
+    saveLabel = 'Saving…';
+  }
 
   function buildPayload() {
     return {
@@ -268,18 +273,6 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditorError(null);
   };
 
-  const resetEditorForm = () => {
-    setFormValues(
-      editorMode === 'edit' && editingExam
-        ? {
-            scalerTrainingTypeId: editingExam.scalerTrainingTypeId ?? '',
-            completionDate: editingExam.completionDate ?? '',
-          }
-        : createEmptyFormValues(),
-    );
-    setEditorError(null);
-  };
-
   const handleSave = () => {
     if (formValues.scalerTrainingTypeId.trim() === '') {
       setEditorError('Exam / Upgrade is required.');
@@ -303,48 +296,55 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return classCodeDescriptions.get(code) ?? asText(code);
   };
 
+  // In the card's header, as nr-cbr's "Add …" buttons.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.SCALER_EXAM_CREATE}>
+      <Button
+        kind="tertiary"
+        size="sm"
+        type="button"
+        onClick={openCreateEditor}
+        disabled={Boolean(loadError) || isLovLoading}
+      >
+        Add Exam / Upgrade
+      </Button>
+    </PermissionGate>
+  );
+
   return (
     <div className="scs__tab-view__panel">
-      {loadError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Exams / upgrades unavailable."
-          subtitle={loadError}
-          className="view-scaler__notification"
-        />
-      ) : null}
+      <RecordCard
+        title="Exams / Upgrades"
+        icon={Education}
+        testId="scaler-section-exams"
+        action={addAction}
+      >
+        {loadError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Exams / upgrades unavailable."
+            subtitle={loadError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      {bannerError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Exams / upgrades action failed."
-          subtitle={bannerError}
-          className="view-scaler__notification"
-        />
-      ) : null}
+        {bannerError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Exams / upgrades action failed."
+            subtitle={bannerError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={PERMISSIONS.SCALER_EXAM_CREATE}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            onClick={openCreateEditor}
-            disabled={Boolean(loadError) || isLovLoading}
-          >
-            Add Exam / Upgrade
-          </Button>
-        </PermissionGate>
-      </div>
-
-      {!loading && !loadError ? (
-        <Grid className="scs__tab-view__filter">
-          <Column lg={8} md={4} sm={4}>
+        {!loading && !loadError ? (
+          <div className="record-card__toolbar">
             <Select
               id="exam-class-code-filter"
               labelText="Filter"
+              size="sm"
               value={classCodeFilter}
               onChange={(event: ChangeEvent<HTMLSelectElement>) =>
                 setClassCodeFilter(event.target.value)
@@ -352,115 +352,123 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
               disabled={isLovLoading}
             >
               <SelectItem value={CLASS_CODE_FILTER_ALL} text="All" />
-              {[...classCodeDescriptions.entries()].map(([code, description]) => (
-                <SelectItem key={code} value={code} text={description} />
-              ))}
+              {[...classCodeDescriptions.entries()].map(
+                ([code, description]) => (
+                  <SelectItem key={code} value={code} text={description} />
+                ),
+              )}
             </Select>
-          </Column>
-        </Grid>
-      ) : null}
-
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-      {!loading && filteredExams.length === 0 ? (
-        <p>No exams / upgrades found for this scaler.</p>
-      ) : null}
-
-      {!loading && filteredExams.length > 0 ? (
-        <Table size="sm" useZebraStyles>
-          <TableHead>
-            <TableRow>
-              <SortableTableHeader
-                label="Type"
-                sortKeyName="scalerTrainingTypeId"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Description"
-                sortKeyName="scalerTrainingClassCode"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Completion Date"
-                sortKeyName="completionDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <TableHeader>Actions</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortedRows.map((exam) => (
-              <TableRow
-                key={String(
-                  exam.scalerTrainingTypeId ??
-                    `${exam.scalerTrainingClassCode}`,
-                )}
-              >
-                <TableCell>{typeLabel(exam)}</TableCell>
-                <TableCell>{classCodeLabel(exam)}</TableCell>
-                <TableCell>{asText(exam.completionDate)}</TableCell>
-                <TableCell>
-                  <div className="scs__table-actions">
-                    <PermissionGate permission={PERMISSIONS.SCALER_EXAM_UPDATE}>
-                      <Button
-                        kind="ghost"
-                        size="sm"
-                        type="button"
-                        noIcon
-                        onClick={() => openEditEditor(exam)}
-                        disabled={isLovLoading}
-                      >
-                        Edit
-                      </Button>
-                    </PermissionGate>
-                    <PermissionGate permission={PERMISSIONS.SCALER_EXAM_DELETE}>
-                      <Button
-                        kind="danger--ghost"
-                        size="sm"
-                        type="button"
-                        noIcon
-                        onClick={() => setDeleteCandidate(exam)}
-                      >
-                        Delete
-                      </Button>
-                    </PermissionGate>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      ) : null}
-
-      <Modal
-        open={editorOpen}
-        onRequestClose={closeEditor}
-        modalHeading={
-          editorMode === 'create'
-            ? 'Exams / Upgrades - Create'
-            : 'Exams / Upgrades - Edit'
-        }
-        passiveModal
-        size="lg"
-      >
-        {editorError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Please fix the exam / upgrade form."
-            subtitle={editorError}
-            className="view-scaler__notification"
-          />
+          </div>
         ) : null}
 
-        <Grid className="view-scaler__modal-grid">
-          <Column lg={8} md={4} sm={4}>
+        {loading ? <SkeletonText paragraph lineCount={6} /> : null}
+
+        {!loading && filteredExams.length === 0 ? (
+          <p className="record-card__empty">
+            No exams / upgrades found for this scaler.
+          </p>
+        ) : null}
+
+        {!loading && filteredExams.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <Table size="md" useZebraStyles aria-label="Exams / upgrades">
+              <TableHead>
+                <TableRow>
+                  <SortableTableHeader
+                    label="Type"
+                    sortKeyName="scalerTrainingTypeId"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Description"
+                    sortKeyName="scalerTrainingClassCode"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Completion Date"
+                    sortKeyName="completionDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <TableHeader>Actions</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {sortedRows.map((exam) => (
+                  <TableRow
+                    key={String(
+                      exam.scalerTrainingTypeId ??
+                        `${exam.scalerTrainingClassCode}`,
+                    )}
+                  >
+                    <TableCell>{typeLabel(exam)}</TableCell>
+                    <TableCell>{classCodeLabel(exam)}</TableCell>
+                    <TableCell className="record-card__nowrap">
+                      {asText(exam.completionDate)}
+                    </TableCell>
+                    <TableCell className="record-card__nowrap">
+                      <div className="record-card__row-actions">
+                        <PermissionGate
+                          permission={PERMISSIONS.SCALER_EXAM_UPDATE}
+                        >
+                          <Button
+                            kind="ghost"
+                            size="sm"
+                            type="button"
+                            renderIcon={EditIcon}
+                            onClick={() => openEditEditor(exam)}
+                            disabled={isLovLoading}
+                          >
+                            Edit
+                          </Button>
+                        </PermissionGate>
+                        <PermissionGate
+                          permission={PERMISSIONS.SCALER_EXAM_DELETE}
+                        >
+                          <Button
+                            kind="danger--ghost"
+                            size="sm"
+                            type="button"
+                            renderIcon={TrashCan}
+                            onClick={() => setDeleteCandidate(exam)}
+                          >
+                            Delete
+                          </Button>
+                        </PermissionGate>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </RecordCard>
+
+      {editorOpen ? (
+        <Dialog
+          open
+          onRequestClose={closeEditor}
+          heading={editorMode === 'create' ? 'Add Exam / Upgrade' : 'Edit Exam / Upgrade'}
+          variant="form"
+          data-testid="scaler-exam-dialog"
+        >
+          {editorError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Please fix the exam / upgrade form."
+              subtitle={editorError}
+              className="view-scaler__notification"
+            />
+          ) : null}
+
+          <div className="scs-dialog__fields">
             <Select
               id="exam-training-type"
               labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
@@ -482,8 +490,6 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
                 />
               ))}
             </Select>
-          </Column>
-          <Column lg={8} md={4} sm={4}>
             <DateInput
               id="exam-completion-date"
               labelText="Completed By"
@@ -496,55 +502,50 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
                 }))
               }
             />
-          </Column>
-        </Grid>
+          </div>
 
-        <div className="scs__form__divider scs__form__divider--actions" />
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={closeEditor} disabled={isMutating}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="primary"
+              size="md"
+              type="button"
+              onClick={handleSave}
+              disabled={isMutating || isLovLoading}
+            >
+              {saveLabel}
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
 
-        <div className="form-actions">
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={closeEditor}
-            disabled={isMutating}
-          >
-            Back
-          </Button>
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={resetEditorForm}
-            renderIcon={ResetIcon}
-            disabled={isMutating}
-          >
-            Reset
-          </Button>
-          <Button
-            kind="primary"
-            type="button"
-            className="action-btn"
-            onClick={handleSave}
-            renderIcon={SaveIcon}
-            disabled={isMutating || isLovLoading}
-          >
-            Save Record
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Exam / Upgrade"
+          variant="confirm"
+          data-testid="scaler-exam-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };

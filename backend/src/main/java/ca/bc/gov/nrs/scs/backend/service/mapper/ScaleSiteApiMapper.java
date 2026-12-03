@@ -6,11 +6,9 @@ import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.upperOrNull;
 
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCoordinate;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteCreateRequest;
-import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummarySiteType;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteTombstone;
@@ -110,24 +108,6 @@ public final class ScaleSiteApiMapper {
         .siteName(tombstone.siteName())
         .regionName(tombstone.regionName())
         .districtName(tombstone.districtName());
-  }
-
-  public static List<ScaleSiteSearchResult> toSearchResultResponses(List<ScaleSiteSearchEntry> entries) {
-    if (entries == null) return List.of();
-    return entries.stream()
-        .map(ScaleSiteApiMapper::toSearchResultResponse)
-        .toList();
-  }
-
-  private static ScaleSiteSearchResult toSearchResultResponse(ScaleSiteSearchEntry entry) {
-    return new ScaleSiteSearchResult()
-        .scaleSiteIdNmbr(entry.scaleSiteIdNmbr())
-        .siteName(entry.siteName())
-        .region(entry.region())
-        .district(entry.district())
-        .methodTypeCodeName(entry.methodTypeCodeName())
-        .ownerClientNumber(entry.ownerClientNumber())
-        .ownerClientLocnCode(entry.ownerClientLocnCode());
   }
 
   private static List<SiteScalingMethod> toDomainScalingMethods(List<SiteScalingMethodInput> inputs) {

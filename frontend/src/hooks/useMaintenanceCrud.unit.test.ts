@@ -207,6 +207,128 @@ describe("useMaintenanceCrud delete flow", () => {
   });
 });
 
+// The list rows' own Edit and Delete (nr-cbr's row actions): no view dialog in between.
+describe("useMaintenanceCrud row actions", () => {
+  beforeEach(() => {
+    [search, create, update, remove, checkDependents].forEach((m) => m.mockReset());
+    search.mockResolvedValue([existing]);
+    remove.mockResolvedValue(undefined);
+    update.mockResolvedValue(saved);
+  });
+
+  it("opens a row's Edit straight into the edit form, and Cancel closes it", async () => {
+    const { result } = renderCrud();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+
+    await act(async () => {
+      await result.current.openEditRow(existing);
+    });
+    expect(result.current.modalMode).toBe("edit");
+    expect(result.current.selected).toEqual(existing);
+    expect(result.current.formState).toEqual({ name: "Existing" });
+
+    // Not opened from a view, so Cancel does not fall back to one.
+    act(() => result.current.cancelEdit());
+    expect(result.current.modalMode).toBeNull();
+  });
+
+  it("still returns to the view when the edit form was opened from it", async () => {
+    const { result } = renderCrud();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await act(async () => {
+      await result.current.openView(existing);
+    });
+    act(() => result.current.openEdit());
+
+    act(() => result.current.cancelEdit());
+    expect(result.current.modalMode).toBe("view");
+  });
+
+  it("saves a row Edit with the same update as before", async () => {
+    const { result } = renderCrud();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await act(async () => {
+      await result.current.openEditRow(existing);
+    });
+    act(() => result.current.updateForm({ name: "Saved" }));
+    await act(async () => {
+      await result.current.onSave();
+    });
+
+    expect(update).toHaveBeenCalledWith(existing, { name: "Saved" }, "token");
+  });
+
+  it("confirms and deletes a row without opening its dialog, then reloads", async () => {
+    const { result } = renderCrud();
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.requestDeleteRow(existing);
+    });
+    expect(result.current.modalMode).toBeNull();
+    expect(result.current.deleteModalOpen).toBe(true);
+    expect(remove).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.confirmDelete();
+    });
+    expect(remove).toHaveBeenCalledWith(existing, "token");
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(result.current.deleteModalOpen).toBe(false);
+    expect(result.current.selected).toBeNull();
+  });
+
+  it("reports a refused row delete on the list, not in a dialog", async () => {
+    remove.mockRejectedValue({ response: { data: { message: "Record is in use." } } });
+    const { result } = renderCrud();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await act(async () => {
+      await result.current.requestDeleteRow(existing);
+    });
+    await act(async () => {
+      await result.current.confirmDelete();
+    });
+
+    expect(result.current.listMessage).toBe("Record is in use.");
+    expect(result.current.formMessage).toBeNull();
+    expect(result.current.deleteModalOpen).toBe(false);
+
+    act(() => result.current.clearListMessage());
+    expect(result.current.listMessage).toBeNull();
+  });
+
+  it("blocks a row delete when dependents exist, with no confirm", async () => {
+    checkDependents.mockResolvedValue(true);
+    const { result } = renderGuarded();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+
+    await act(async () => {
+      await result.current.requestDeleteRow(existing);
+    });
+
+    expect(checkDependents).toHaveBeenCalledWith(existing, "token");
+    expect(result.current.deleteBlocked).toBe(true);
+    expect(result.current.deleteModalOpen).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+
+    act(() => result.current.dismissDeleteBlocked());
+    expect(result.current.deleteBlocked).toBe(false);
+  });
+
+  it("reports a failed dependents check for a row on the list", async () => {
+    checkDependents.mockRejectedValue({ response: { data: { message: "Dependent check failed." } } });
+    const { result } = renderGuarded();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+
+    await act(async () => {
+      await result.current.requestDeleteRow(existing);
+    });
+
+    expect(result.current.listMessage).toBe("Dependent check failed.");
+    expect(result.current.deleteModalOpen).toBe(false);
+  });
+});
+
 // Save/detail failures surface a message and keep the modal in place — the
 // browser suite only ever drives the happy paths.
 describe("useMaintenanceCrud error paths", () => {

@@ -34,14 +34,13 @@ const renderPage = () =>
     path: '/scale-site-authorizations/:scaleSiteAuthorizationId/edit',
   });
 
+// The edit route opens the view with its edit in place showing; Save changes sits under the last card.
+const editForm = (container: HTMLElement) =>
+  container.querySelector('[data-testid="scale-site-authorization-edit-form"]') as HTMLElement;
+
 const save = async (container: HTMLElement) => {
-  const actions = container.querySelector('.form-actions') as HTMLElement;
-  const button = actions
-    ? within(actions).queryByRole('button', { name: /Save Record/i })
-    : screen.queryByRole('button', { name: /Save Record/i });
-  if (button) {
-    await userEvent.click(button);
-  }
+  const button = within(editForm(container)).getByRole('button', { name: /^Save changes$/ });
+  await userEvent.click(button);
   return button;
 };
 
@@ -136,19 +135,18 @@ describe('Edit Scale Site Authorization', () => {
     expect(controlById(container, 'expected-annual-scale-volume')).toHaveValue('250');
   });
 
-  it('restores the loaded values on reset', async () => {
+  it('drops what was typed on Cancel, saving nothing', async () => {
     const { container } = renderPage();
 
     await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue('SS-1'));
     fireEvent.change(controlById(container, 'expected-annual-scale-volume'), {
       target: { value: '999' },
     });
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(actions).getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(within(editForm(container)).getByRole('button', { name: /^Cancel$/ }));
 
-    await waitFor(() =>
-      expect(controlById(container, 'expected-annual-scale-volume')).toHaveValue('100'),
-    );
+    // The edit route leaves for the view's own route, which this harness does not mount.
+    await waitFor(() => expect(editForm(container)).toBeNull());
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).not.toHaveBeenCalled();
   });
 
   it('surfaces a load failure', async () => {

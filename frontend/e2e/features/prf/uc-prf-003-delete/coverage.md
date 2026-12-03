@@ -9,7 +9,7 @@ Ground-truthed 2026-08-17 (seed via POST → DELETE → list empty; DELETE retur
 
 **Re-grounding.** Legacy delete used a browser `confirm()` then a `window.location` GET to
 `/scalerPerformanceRemarkDelete.do`; the new app uses a Carbon confirm **Modal** — heading
-"Are you sure you want to delete this record?" (CNF-001 text preserved), primary "Confirm Delete", secondary
+"Are you sure you want to delete this record?" (CNF-001 text preserved), primary "Delete" (was "Confirm Delete"), secondary
 "Cancel" — and a REST `DELETE`. The shared re-grounding (licence in URL not tombstone; single-role auth) is
 documented in UC-PRF-001.
 
@@ -19,7 +19,7 @@ cancel scenario leaves it (cleanup DELETEs it).
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| Delete a remark after confirming (removed from DB + list) | S01 / BR-PRF-003-01 | row Delete → Modal "Confirm Delete" → DELETE; UI row gone + GET read-back absent | delete `@S01 @p0` | covered | — |
+| Delete a remark after confirming (removed from DB + list) | S01 / BR-PRF-003-01 | row Delete → dialog "Delete" → DELETE; UI row gone + GET read-back absent | delete `@S01 @p0` | covered | — |
 | Confirm dialog text (CNF-001) | S01 / CNF-001 | Carbon Modal heading "Are you sure you want to delete this record?" | delete `@S01` (modal asserted visible) | covered (re-ground) | verified-not-defect #1 |
 | Cancel at the confirmation keeps the remark | S02 | Modal "Cancel" → `deleteCandidate=null`, no DELETE | delete `@S02 @p1` (still listed + read-back present) | covered | — |
 | Session tombstone lost → "LicenceNo not found" (ERR-001) | S03 | re-ground: stateless — scaler licence is a URL path param, no tombstone | — | not-applicable | Coverage gap #1 |

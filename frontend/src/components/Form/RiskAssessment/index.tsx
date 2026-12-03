@@ -1,11 +1,13 @@
+import { Edit, Identification, Save as SaveIcon } from '@carbon/icons-react';
 import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import RecordCard from '@/components/core/RecordCard';
+import AuditFields from '@/components/core/AuditFields';
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
@@ -22,7 +24,10 @@ import { buildSelections, type Selections } from './riskAssessmentQuestionnaireU
 
 import './index.scss';
 
-/** view = read-only, edit = update an existing assessment, create = add a new one. */
+/**
+ * view = the assessment read-only, with "Edit Risk Assessment" to edit it in place; edit = the same
+ * view with the editor already open (the `/edit/:id` route); create = add a new one.
+ */
 export type RiskAssessmentFormMode = 'view' | 'edit' | 'create';
 
 /** A read-only field shown in the assessment's domain-specific header (e.g. Licence #, Site Name). */
@@ -43,14 +48,13 @@ export interface RiskAssessmentFormConfig<D extends RiskAssessmentDetailBase> {
   /** List/search route; also the base for the edit route and the post-save redirect. */
   listPath: string;
   /**
-   * The permission the edit route requires, so view mode can gate its Edit button on it. Injected per
+   * The permission the edit route requires, so view mode can gate its "Edit Risk Assessment" on it. Injected per
    * subject rather than hardcoded, because the scaler and scale-site assessments are governed by
    * different permissions — the same reason `RiskRatingTable` takes a `viewPermission`.
    *
    * Who it actually hides Edit from: the **read-only** columns that can open an assessment but not
    * author one — `SCS_CLERICAL`, `SCS_BRANCH_SYS_SUPPORT`, `SCS_REGIONAL_MANAGER` and
-   * `SCS_DIST_MANAGER`. Without it the view page would offer them an Edit that lands on
-   * `/unauthorized`.
+   * `SCS_DIST_MANAGER`. Without it the view page would offer them an editor whose save the API refuses.
    *
    * (This gate was added while §D's lone "Risk Rating Criteria" `CR` was read as the ceiling, when it
    * hid Edit from the scaling managers too. They now hold `_UPDATE` under the "risk follows the record"
@@ -90,7 +94,7 @@ export interface RiskAssessmentFormConfig<D extends RiskAssessmentDetailBase> {
    * field {@link successRedirect} builds its path from.
    */
   entityIdFromDetail: (detail: D) => string | null | undefined;
-  /** Where Cancel/Back returns from the create surface — the record's Risk Rating tab. */
+  /** Where Cancel returns from the create surface — the record's Risk Rating tab. */
   createReturnPath?: (entityId: string) => string;
   /**
    * Breadcrumb trail for the create surface. Create is launched from (and returns to) the owning
@@ -98,9 +102,9 @@ export interface RiskAssessmentFormConfig<D extends RiskAssessmentDetailBase> {
    * assessment search trail used by view/edit. Required only for the create surface.
    */
   createBreadcrumbs?: (entityId: string) => { name: string; path?: string }[];
-  /** The domain header fields, rendered read-only two per row. */
+  /** The domain header fields, rendered read-only in a four-column grid. */
   headerFields: (detail: D | null) => RiskAssessmentHeaderField[];
-  /** Where to navigate after a successful save — the record's Risk Rating tab. */
+  /** The record's Risk Rating tab: where a successful create lands. */
   successRedirect: (detail: D) => string;
 }
 
@@ -137,7 +141,10 @@ function toResponses(sections: RiskAssessmentSection[], selections: Selections) 
 
 /**
  * The data-driven risk assessment form shared by the scaler and scale-site features across all three
- * surfaces — view (read-only), edit (update an existing assessment), and create (add a new one). The
+ * surfaces — view (read-only), edit (update an existing assessment), and create (add a new one). View
+ * and edit are one page, edited in place as nr-cbr edits a card: "Edit Risk Assessment" in the first
+ * card's header turns the questionnaire's answers and comments into inputs, with Cancel / Save changes
+ * under the last card; the `/edit/:id` route opens the page with the editor open. The
  * questionnaire, product-rule totals, comments field, and Risk Levels table come from
  * {@link RiskAssessmentQuestionnaire}; only the header fields, labels, routes, and API calls differ,
  * and those come from {@link RiskAssessmentFormConfig}. View/edit read the assessment id from the
@@ -160,14 +167,15 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
 }) {
   const { riskQuestionnaireId } = useParams<{ riskQuestionnaireId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
   const isCreate = mode === 'create';
-  // Edit and create are both editable; view is read-only (but still offers an Edit button that
-  // navigates to the /edit/ route, so history stays meaningful).
-  const isEditing = mode !== 'view';
-  const readOnly = mode === 'view';
+  // The view's edit in place; the /edit/ route opens with it already on.
+  const [editingInPlace, setEditingInPlace] = useState(mode === 'edit');
+  const isEditing = isCreate || editingInPlace;
+  const readOnly = !isEditing;
 
   const [detail, setDetail] = useState<D | null>(null);
   const [selections, setSelections] = useState<Selections>({});
@@ -249,6 +257,23 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   };
 
   /**
+   * Back to the read-only view. Opened from the `/edit/:id` route, the address goes back to the view's
+   * too (replaced, so the browser's Back does not reopen the editor).
+   */
+  const leaveEditInPlace = () => {
+    setEditingInPlace(false);
+    if (mode === 'edit' && resolvedId > 0) {
+      navigate(`${config.listPath}/view/${resolvedId}`, { replace: true });
+    }
+  };
+
+  /** Cancel: what was changed is dropped and the view shows the saved assessment again. */
+  const cancelEditInPlace = () => {
+    resetToSnapshot();
+    leaveEditInPlace();
+  };
+
+  /**
    * Drop the owning record's cached Risk Rating tab list, so a save is reflected on return instead of
    * the pre-save row. Queries default to refetchOnMount:false + a 3h staleTime, so removing forces a
    * fresh fetch when the tab remounts (invalidate alone would keep serving the stale cached list).
@@ -313,7 +338,19 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
       dropCachedRiskRatings(
         config.entityIdFromDetail(updated) ?? config.entityIdFromDetail(detail),
       );
-      navigate(config.successRedirect(detail));
+      // Back to the view with the saved assessment: the update's response when it carries the
+      // questionnaire, else what was just saved.
+      if (updated?.sections) {
+        const savedSelections = buildSelections(updated.sections);
+        const savedComments = updated.comments ?? '';
+        setDetail(updated);
+        setSelections(savedSelections);
+        setComments(savedComments);
+        setSnapshot({ selections: savedSelections, comments: savedComments });
+      } else {
+        setSnapshot({ selections, comments });
+      }
+      leaveEditInPlace();
     } catch (e) {
       setFormError(extractApiError(e, 'Could not save record.'));
     } finally {
@@ -321,16 +358,19 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
   };
 
-  const onBack = () => {
-    if (isCreate && entityId && config.createReturnPath) {
+  /**
+   * Create's Cancel leaves the page the way the user came: the caller's `backTo`, else the record's
+   * Risk Rating tab, else the previous page.
+   */
+  const onCancelCreate = () => {
+    const backTo = (location.state as { backTo?: string } | null)?.backTo;
+    if (backTo) {
+      navigate(backTo);
+    } else if (entityId && config.createReturnPath) {
       navigate(config.createReturnPath(entityId));
-      return;
+    } else {
+      navigate(-1);
     }
-    // View/edit return to the owning record's Risk Rating tab (matching legacy), not the assessment
-    // search page. `successRedirect` builds that record path and already falls back to `listPath`
-    // when the record id is missing; `detail` is null only if the assessment never loaded, so fall
-    // back to the search page in that case too.
-    navigate(detail ? config.successRedirect(detail) : config.listPath);
   };
 
   // The editable controls (answer dropdowns, comments) are disabled outside edit/create mode and
@@ -338,29 +378,49 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const editingDisabled = !isEditing || isSubmitting || isLoading;
 
   return (
-    <Grid className="report-grid">
+    // Laid out as nr-cbr's inspection record: the title with the actions beside it, then the record
+    // header, the questionnaire's sections, the totals and the comments as cards on a grey pane.
+    <Grid fullWidth className="default-grid risk-assessment-page">
+      <PageTitle
+        title={title}
+        breadCrumbs={
+          isCreate
+            ? entityId && config.createBreadcrumbs
+              ? config.createBreadcrumbs(entityId)
+              : [{ name: 'Create' }]
+            : [
+                { name: config.listLabel, path: config.listPath },
+                { name: resolvedId > 0 ? String(resolvedId) : '' },
+              ]
+        }
+      >
+        {/* Create has its two page actions; an existing assessment is edited in place (below), and
+            has no Back button — the breadcrumb is the way back, as nr-cbr. */}
+        {isCreate ? (
+          <div className="page-title-actions">
+            <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
+              Cancel
+            </Button>
+            <Button
+              kind="primary"
+              renderIcon={SaveIcon}
+              onClick={onSave}
+              disabled={isSubmitting || isLoading || !detail}
+            >
+              {isSubmitting ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        ) : null}
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        <PageTitle
-          title={title}
-          breadCrumbs={
-            isCreate
-              ? entityId && config.createBreadcrumbs
-                ? config.createBreadcrumbs(entityId)
-                : [{ name: 'Create' }]
-              : [
-                  { name: config.listLabel, path: config.listPath },
-                  { name: resolvedId > 0 ? String(resolvedId) : '' },
-                ]
-          }
-        />
-
         <Form
           onSubmit={(e) => e.preventDefault()}
           className={`risk-assessment-form scs__form${
             readOnly ? ' risk-assessment-form--view' : ''
-          }`}
+          }${editingInPlace ? ' record-edit' : ''}`}
+          data-testid={editingInPlace ? 'risk-assessment-edit-form' : undefined}
         >
-          <div className="risk-assessment__fieldset scs__disabled-plain">
+          <div className="risk-assessment__fieldset scs__disabled-plain record-page__pane">
             {formError ? (
               <InlineNotification
                 id="risk-assessment-form-error"
@@ -368,28 +428,46 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
                 lowContrast
                 title="Error"
                 subtitle={formError}
-                style={{ marginBottom: '24px' }}
               />
             ) : null}
 
-            <h4 className="scs__form__section-title">{config.recordSectionTitle}</h4>
-            {chunkInPairs(headerFields).map((pair, rowIndex) => (
-              <Grid className="scs__form__grid" key={pair.map((f) => f.id).join('-') || rowIndex}>
-                {pair.map((field) => (
-                  <Column lg={8} md={4} sm={4} key={field.id}>
-                    <TextInput
-                      id={field.id}
-                      labelText={field.label}
-                      value={field.value}
-                      onChange={() => undefined}
-                      readOnly
-                    />
-                  </Column>
+            {/* Read-only inputs, not text: create and edit share them, and they are read by id. */}
+            <RecordCard
+              title={config.recordSectionTitle}
+              icon={Identification}
+              testId="risk-assessment-record"
+              action={
+                // nr-cbr's edit in place; gone while editing — Cancel / Save changes end it.
+                !isCreate && !editingInPlace ? (
+                  <PermissionGate permission={config.updatePermission}>
+                    <Button
+                      kind="tertiary"
+                      size="sm"
+                      type="button"
+                      renderIcon={Edit}
+                      onClick={() => setEditingInPlace(true)}
+                      disabled={isLoading || !detail}
+                    >
+                      Edit Risk Assessment
+                    </Button>
+                  </PermissionGate>
+                ) : undefined
+              }
+            >
+              <div className="criteria-grid">
+                {headerFields.map((field) => (
+                  <TextInput
+                    key={field.id}
+                    id={field.id}
+                    labelText={field.label}
+                    value={field.value}
+                    onChange={() => undefined}
+                    readOnly
+                  />
                 ))}
-              </Grid>
-            ))}
-
-            <div className="scs__form__divider" />
+                {!isCreate && !editingInPlace ? <AuditFields audit={detail} loading={isLoading} /> : null}
+              </div>
+            </RecordCard>
 
             <RiskAssessmentQuestionnaire
               sections={sections}
@@ -401,58 +479,28 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               onCommentsChange={setComments}
               assessmentId={resolvedId > 0 ? String(resolvedId) : ''}
             />
-          </div>
 
-          <div className="form-actions">
-            <Button kind="secondary" onClick={onBack} className="action-btn">
-              Back
-            </Button>
-            {isEditing ? (
-              <>
-                <Button
-                  kind="secondary"
-                  onClick={resetToSnapshot}
-                  className="action-btn"
-                  disabled={isSubmitting}
-                >
-                  Reset
+            {editingInPlace ? (
+              <div className="record-edit__actions">
+                <Button kind="tertiary" size="sm" noIcon onClick={cancelEditInPlace} disabled={isSubmitting}>
+                  Cancel
                 </Button>
                 <Button
                   kind="primary"
+                  size="sm"
+                  noIcon
                   onClick={onSave}
-                  className="action-btn"
                   disabled={isSubmitting || isLoading || !detail}
                 >
-                  Save Assessment
+                  {isSubmitting ? 'Saving…' : 'Save changes'}
                 </Button>
-              </>
-            ) : (
-              <PermissionGate permission={config.updatePermission}>
-                <Button
-                  kind="primary"
-                  onClick={() => navigate(`${config.listPath}/edit/${resolvedId}`)}
-                  className="action-btn"
-                  disabled={isLoading || !detail}
-                >
-                  Edit
-                </Button>
-              </PermissionGate>
-            )}
-            <WhoDidIt audit={detail} loading={isLoading} />
+              </div>
+            ) : null}
           </div>
         </Form>
       </Column>
     </Grid>
   );
-}
-
-/** Group header fields into rows of two, matching the two-per-row read-only header layout. */
-function chunkInPairs(fields: RiskAssessmentHeaderField[]): RiskAssessmentHeaderField[][] {
-  const rows: RiskAssessmentHeaderField[][] = [];
-  for (let i = 0; i < fields.length; i += 2) {
-    rows.push(fields.slice(i, i + 2));
-  }
-  return rows;
 }
 
 export default RiskAssessmentForm;

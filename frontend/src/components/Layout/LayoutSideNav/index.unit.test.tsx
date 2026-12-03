@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
+// Desktop: the side nav starts expanded (the full panel). Mutable so a test can collapse it to
+// the rail (see the rail test below).
+const breakpoint = vi.hoisted(() => ({ current: 'lg' }));
+vi.mock('@/hooks/useBreakpoint', () => ({ default: () => breakpoint.current }));
+
 import { resetApiMock } from '@/config/tests/apiMock';
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
 import { LayoutProvider } from '@/context/layout/LayoutProvider';
@@ -12,7 +17,10 @@ import { ThemeProvider } from '@/context/theme/ThemeProvider';
 
 import { LayoutSideNav } from './index';
 
-beforeEach(() => resetApiMock());
+beforeEach(() => {
+  resetApiMock();
+  breakpoint.current = 'lg';
+});
 
 const renderNav = (options: Record<string, unknown> = {}) =>
   renderWithProviders(
@@ -46,6 +54,16 @@ describe('LayoutSideNav', () => {
       document.querySelector('[aria-current="page"], .cds--side-nav__link--current, .cds--side-nav__menu-item--current'),
     ).not.toBeNull();
     expect(document.querySelector('.cds--side-nav__submenu[aria-expanded="true"]')).not.toBeNull();
+  });
+
+  it('collapses each menu to a single rail button that opens the nav', () => {
+    // Below lg the nav starts collapsed; groups render as rail buttons, not disclosures.
+    breakpoint.current = 'sm';
+    renderNav();
+
+    const queries = screen.getByTestId('side-nav-section-Queries');
+    expect(queries.tagName).toBe('BUTTON');
+    expect(document.querySelectorAll('[data-testid^="side-nav-menu-item-"]').length).toBe(0);
   });
 
   it('shows nothing to a user without welcome access', () => {

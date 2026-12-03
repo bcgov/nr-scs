@@ -1,6 +1,6 @@
 # Spec: the roles & permissions matrix §J (Reference-Data Maintenance)
 #       › RolePermissions.scalingManagerColumn() / .ceTechnician() › MaintenanceListPage.addPermission
-#       + MaintenanceFormModal.editPermission / .deletePermission › THIS FILE
+#       + MaintenanceFormModal.editPermission + useRowActionsHeader's edit/deletePermission › THIS FILE
 #
 # THE §J WRITE CONTROLS — the gap three role suites deferred, closed in one place.
 #
@@ -9,7 +9,7 @@
 #
 #   Add    is on the LIST page.
 #   Edit   is inside a row's DETAIL MODAL — you must open a record first.
-#   Delete is in the same modal.
+#   Delete is on each LIST ROW (nr-cbr's row actions) — no longer in the modal.
 #
 # So they sat in `ALL_WRITE_CONTROLS`'s blind spot and were logged as gaps instead:
 #   CET  CG-2 — Questions create/update/delete withheld, "needs a maintenance-page control sweep"
@@ -19,13 +19,14 @@
 #
 # WHY IT IS WORTH THE TROUBLE. Both gates are OPT-IN PROPS, not a shared wrapper: `MaintenanceListPage`
 # renders its Add button ungated when no `addPermission` is passed, and `MaintenanceFormModal` does the
-# same for Edit and Delete. A page that simply omits a prop shows the control to every role that can
-# open the screen, and nothing else in the suite is positioned to notice.
+# same for Edit. A page that simply omits a prop shows the control to every role that can open the
+# screen, and nothing else in the suite is positioned to notice. (The row's Delete always names its
+# permission, but the sweep still judges it: a page wired to the wrong one would show here.)
 #
 # Two traps are handled in `MaintenancePage` and both fail in the REASSURING direction, so read them
 # before changing a locator: a second, hidden `.form-actions` belonging to the delete-confirmation modal
-# carries its own danger button; and an absence assertion is vacuous unless the detail modal actually
-# opened, so every one of them is anchored on the modal heading first.
+# carries its own danger button; and an absence assertion is vacuous unless the screen actually
+# rendered, so Edit's is anchored on the detail modal's heading and Delete's on a painted list row.
 @sec @SEC-11 @cross-cutting @maintenance-controls
 Feature: Cross-cutting — §J maintenance write controls
 
@@ -77,7 +78,7 @@ Feature: Cross-cutting — §J maintenance write controls
   @p0
   Scenario Outline: A district scaling manager is not offered Delete on <page>
     Given I am signed in as the "SCS_DIST_SCALING_MANAGER" role
-    When I open the first record on the maintenance list "<page>"
+    When I open the maintenance list "<page>"
     Then the maintenance "Delete" control should not be offered
 
     Examples: every maintenance area
@@ -171,9 +172,10 @@ Feature: Cross-cutting — §J maintenance write controls
   @p0
   Scenario Outline: An administrator is offered Edit and Delete on <page>
     Given I am signed in as the "SCS_SYS_ADMIN" role
+    When I open the maintenance list "<page>"
+    Then the maintenance "Delete" control should be offered
     When I open the first record on the maintenance list "<page>"
     Then the maintenance "Edit" control should be offered
-    And the maintenance "Delete" control should be offered
 
     Examples: the Delete column no other role is offered anywhere
       | page                                   |

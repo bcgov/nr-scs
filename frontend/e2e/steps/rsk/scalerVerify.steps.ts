@@ -64,17 +64,17 @@ Then('the saved scaler assessment reads back with my answers and comments', asyn
   expect(detail.comments).toBe((world.expected as { comments?: string } | undefined)?.comments ?? '');
 });
 
-// ---- S05: edit Back (discard) — prove the in-progress change did NOT persist ----
+// ---- S05: edit back-out by breadcrumb (discard) — prove the in-progress change did NOT persist ----
 // The edit step flips q243 (326 -> 325, which WOULD raise the rating 90 -> 108). Backing out without Save
 // must leave the seeded record untouched: rating still 90 AND q243 still on its original answer. Reading the
-// record back UNCHANGED is the prove-the-negative for "without saving" (the Back handler never issues a PUT).
+// record back UNCHANGED is the prove-the-negative for "without saving" (leaving by the breadcrumb never issues a PUT).
 Then(
   'the scaler edit is discarded and the assessment still reads back with rating {string}',
   async ({ request, world }, rating) => {
     // Guard the feature literal against the pinned fixture (the original, unchanged rating).
     expect(Number(rating)).toBe(scalerExpectedRating.riskRating);
     const detail = await readAssessment(request, SCALER_READBACK_BASE, world.riskAssessmentId as string);
-    expect(detail.riskRating, 'rating unchanged — Back discarded the edit').toBe(Number(rating));
+    expect(detail.riskRating, 'rating unchanged — leaving by the breadcrumb discarded the edit').toBe(Number(rating));
     const selections = selectionsOf(detail);
     const originalAnswer = scalerInRangeAnswers.find(
       (a) => a.questionId === scalerEditAnswerChange.questionId,

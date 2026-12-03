@@ -102,9 +102,12 @@ are recorded for BA/QA to confirm the intent. The green tests assert the app's A
   - **Severity/Priority:** — / p2 · **Status:** OPEN — `not-applicable` (permanent). **Found:** 2026-07-30.
 
 - **Coverage gap #4 — sort ordering (primary/secondary) not asserted**
-  - **What's wrong:** nothing. The form exposes primary/secondary Sort options (a `SortOptions` control);
-    the resulting row ordering is not asserted — only that searches return the right rows. UI nicety, not a
+  - **What's wrong:** nothing. The form exposed primary/secondary Sort options (a `SortOptions` control);
+    the resulting row ordering was not asserted — only that searches return the right rows. UI nicety, not a
     legacy S01-S08 outcome (slices.md:46,407 explicitly excludes sort-order variation as producing no
     different observable outcome).
   - **Register / classification:** Coverage gap · deferred (UI nicety).
-  - **Severity/Priority:** — / p2 · **Status:** OPEN — `deferred`. **Found:** 2026-07-30.
+  - **Severity/Priority:** — / p2 · **Status:** CLOSED 2026-12-03. **Found:** 2026-07-30.
+  - **Resolution:** the selects are gone; the results sort by their headers on the server, several at once.
+    `sort.feature` asserts the `sortBy` / `sortDirection` each header click sends, the headers' `aria-sort`,
+    the row order for Scale Site # (asc / desc / cleared), and Clear sort.

@@ -1,26 +1,20 @@
 package ca.bc.gov.nrs.scs.backend.repository;
 
-import ca.bc.gov.nrs.scs.backend.model.AppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.GradingCodeAppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictLov;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictRollupLov;
-import ca.bc.gov.nrs.scs.backend.model.ScaleMethodTypeLov;
-import ca.bc.gov.nrs.scs.backend.model.ScalerTrainingTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.SpeciesProductGradeXref;
 import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import java.sql.ResultSet;
 import java.sql.Types;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class LovRepository extends AbstractRepository {
 
-  private static final String STATIC_LOV_PKG = "scs_static_lov_pkg";
 
 
   static final String DESCRIPTION = "description";
@@ -71,44 +65,6 @@ public class LovRepository extends AbstractRepository {
           });
   }
 
-  public List<AppointmentTypeLov> getAppointmentTypeLov(String code, String description) {
-    return queryCursorCall(buildSearchRecsCall("scs_sclr_appt_lov_vw_pkg", 2),
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(code)
-            .string(description),
-        rs -> {
-          List<AppointmentTypeLov> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(new AppointmentTypeLov()
-                .code(rs.getString("code"))
-                .description(rs.getString(DESCRIPTION)));
-          }
-          return out;
-        });
-  }
-
-  public List<ScaleMethodTypeLov> getScaleMethodTypeLov(String code, String description) {
-    return queryCursorCall(buildSearchRecsCall("SCS_SCALE_METHOD_TYP_CD_VW_PKG", 6),
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(code)
-            .string(description)
-            .nullDate()
-            .nullDate()
-            .intValue(2)
-            .intValue(0),
-        rs -> {
-          List<ScaleMethodTypeLov> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(new ScaleMethodTypeLov()
-                .code(rs.getString(1))
-                .description(rs.getString(2))
-                .effectiveDate(rs.getDate(3) != null ? rs.getDate(3).toLocalDate() : null)
-                .expiryDate(rs.getDate(4) != null ? rs.getDate(4).toLocalDate() : null));
-          }
-          return out;
-        });
-  }
-
   public List<GradingCodeAppointmentTypeLov> getGradingCodeAppointmentTypeLov() {
     return queryCursorCall(buildSearchRecsCall("scs_sgcd_sapt_lov_vw_pkg", 6),
         cs -> ParameterBinder.afterReturn(cs)
@@ -126,53 +82,6 @@ public class LovRepository extends AbstractRepository {
                 .description(rs.getString(DESCRIPTION))
                 .scaleGradingSystemCode(rs.getString("scale_grading_system_code"))
                 .scalerAppointmentType(rs.getString("scaler_appointment_type")));
-          }
-          return out;
-        });
-  }
-
-  /**
-   * Returns a map of scalerAppointmentType → actingInd (Y/N) by reading all
-   * records from SCS_SCALER_APPOINTMENT_TYP_PKG.search_recs.
-   */
-  public Map<String, String> getAppointmentTypeActingMap() {
-    return queryCursorCall(buildSearchRecsCall("SCS_SCALER_APPOINTMENT_TYP_PKG", 7),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullString() // scalerAppointmentType
-            .nullString() // description
-            .nullString() // actingInd
-            .nullDate()   // effectiveDate
-            .nullDate()   // expiryDate
-            .nullString() // entryUserid
-            .nullString(), // updateUserid
-        rs -> {
-          Map<String, String> map = new HashMap<>();
-          while (rs.next()) {
-            String code = rs.getString(1);   // scaler_appointment_type
-            String acting = rs.getString(3); // acting_ind
-            if (code != null) {
-              map.put(code, acting);
-            }
-          }
-          return map;
-        });
-  }
-
-  public List<ScalerTrainingTypeLov> getScalerTrainingTypeLov() {
-    return queryCursorCall(buildSearchRecsCall("scs_scty_lov_vw_pkg", 4),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullString()
-            .nullString()
-            .nullString()
-            .nullString(),
-        rs -> {
-          List<ScalerTrainingTypeLov> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(new ScalerTrainingTypeLov()
-                .code(rs.getString("code"))
-                .description(rs.getString(DESCRIPTION))
-                .scalerTrainingClassCode(rs.getString("scaler_training_class_code"))
-                .licenceAccreditInd(rs.getString("licence_accredit_ind")));
           }
           return out;
         });
@@ -199,22 +108,6 @@ public class LovRepository extends AbstractRepository {
                 .scaleSpeciesCode(rs.getString("scale_species_code"))
                 .scaleProductCode(rs.getString("scale_product_code"))
                 .scaleGradeCode(rs.getString("scale_grade_code")));
-          }
-          return out;
-        });
-  }
-
-  public List<StaticLov> getStaticLov(String tableKey) {
-    return queryCursorCall("{ ? = call " + STATIC_LOV_PKG + ".static_lov_recs(?) }",
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(tableKey),
-        rs -> {
-          List<StaticLov> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(new StaticLov()
-                .tableKey(rs.getString("table_key"))
-                .code(rs.getString("code"))
-                .description(rs.getString(DESCRIPTION)));
           }
           return out;
         });

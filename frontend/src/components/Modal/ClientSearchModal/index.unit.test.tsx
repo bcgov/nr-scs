@@ -36,7 +36,7 @@ describe('ClientSearchModal', () => {
   it('renders the client query with the default heading, portaled to the body', () => {
     setup(true);
 
-    expect(screen.getAllByText('Queries - Clients').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Find a client').length).toBeGreaterThan(0);
     expect(document.body.classList.contains('scs--modal-stack-open')).toBe(true);
   });
 

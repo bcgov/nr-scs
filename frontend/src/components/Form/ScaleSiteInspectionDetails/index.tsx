@@ -1,14 +1,15 @@
+import { DocumentTasks } from '@carbon/icons-react';
 import {
-  Column,
-  Grid,
   Select,
   SelectItem,
   TextArea,
   TextInput,
 } from '@carbon/react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
 import type { ScaleSiteInspectionRecipientOption } from '@/services/scaleSiteInspections.service';
 import { requiredLabel } from '@/utils/requiredLabel';
 
@@ -66,6 +67,8 @@ type Props = {
   disabled?: boolean;
   requiredIndicatorClassName: string;
   onFieldChange: (field: EditableFieldName, value: string) => void;
+  /** The card's header action, e.g. the record's "Edit Inspection Report Details". Optional. */
+  action?: ReactNode;
 };
 
 const textValue = (value: string | number | null | undefined): string => {
@@ -85,69 +88,150 @@ const ScaleSiteInspectionDetails = ({
   disabled = false,
   requiredIndicatorClassName,
   onFieldChange,
+  action,
 }: Props) => {
   const isCreate = mode === 'create';
   const isView = mode === 'view';
 
+  // The read-only view: label-over-value fields in nr-cbr's four-column grid. Each value keeps the id
+  // its read-only input carried, which the E2E suite reads it by.
+  if (isView) {
+    return (
+      <RecordCard
+        title="Inspection Report Details"
+        icon={DocumentTasks}
+        testId="inspection-report-details"
+        action={action}
+      >
+        <div className="record-card__fields">
+          <ReadOnlyField label="Inspection #" valueId="inspection-id" value={textValue(displayValues.inspectionId)} />
+          <ReadOnlyField
+            label="Scale Site #"
+            valueId="inspection-scale-site-number"
+            value={textValue(displayValues.scaleSiteIdNmbr)}
+          />
+          <ReadOnlyField
+            label="Scale Site Name"
+            valueId="inspection-scale-site-name"
+            value={textValue(displayValues.siteName)}
+          />
+          <ReadOnlyField
+            label="Scale Site Location"
+            valueId="inspection-scale-site-location"
+            value={textValue(displayValues.siteLocation)}
+          />
+          <ReadOnlyField
+            label="Scale Site Owner"
+            valueId="inspection-scale-site-owner"
+            value={textValue(displayValues.siteOwnerName)}
+          />
+          <ReadOnlyField
+            label="Inspection Type"
+            valueId="inspection-type-description"
+            value={textValue(displayValues.inspectionTypeDescription)}
+          />
+          <ReadOnlyField
+            label="Site Type"
+            valueId="inspection-site-type-display"
+            value={textValue(displayValues.siteTypeDisplay)}
+          />
+          <ReadOnlyField
+            label="Follow-up to Inspection #"
+            valueId="previous-inspection-id"
+            value={textValue(displayValues.previousInspectionId)}
+          />
+          <ReadOnlyField
+            label="Site Operator (if different from owner)"
+            valueId="recipient"
+            value={textValue(displayValues.recipient)}
+          />
+          <ReadOnlyField
+            label="Site Operator present during Inspection"
+            valueId="site-operator-present"
+            value={textValue(displayValues.siteOperatorPresentDescription)}
+          />
+          <ReadOnlyField label="Inspector #" valueId="inspector" value={textValue(displayValues.inspector)} />
+          <ReadOnlyField
+            label="Inspection Date"
+            valueId="inspection-date"
+            value={textValue(displayValues.inspectionDate)}
+          />
+          <div className="record-card__field--wide record-card__comment">
+            <ReadOnlyField
+              label="General Comments"
+              valueId="inspection-comments"
+              value={textValue(displayValues.comments)}
+            />
+          </div>
+        </div>
+      </RecordCard>
+    );
+  }
+
+  // Create and edit: the inputs in the four-column criteria grid on a card.
   return (
-    <>
-      <h4 className="scs__form__section-title">Inspection Report Details</h4>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
+    <RecordCard
+      title="Inspection Report Details"
+      icon={DocumentTasks}
+      testId="inspection-report-details"
+      action={action}
+    >
+      <div className="criteria-grid">
+        <div>
           <TextInput
             id="inspection-scale-site-number"
             labelText="Scale Site #"
             value={textValue(displayValues.scaleSiteIdNmbr)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-scale-site-name"
             labelText="Scale Site Name"
             value={textValue(displayValues.siteName)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-scale-site-location"
             labelText="Scale Site Location"
             value={textValue(displayValues.siteLocation)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-scale-site-owner"
             labelText="Scale Site Owner"
             value={textValue(displayValues.siteOwnerName)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-type-description"
             labelText="Inspection Type"
             value={textValue(displayValues.inspectionTypeDescription)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-site-type-display"
             labelText="Site Type"
             value={textValue(displayValues.siteTypeDisplay)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           {isCreate ? (
             <TextInput
               id="previous-inspection-id"
@@ -170,9 +254,9 @@ const ScaleSiteInspectionDetails = ({
               readOnly
             />
           )}
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           {isCreate ? (
             <Select
               id="recipient"
@@ -200,9 +284,9 @@ const ScaleSiteInspectionDetails = ({
               readOnly
             />
           )}
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           {isView ? (
             <TextInput
               id="site-operator-present"
@@ -230,9 +314,9 @@ const ScaleSiteInspectionDetails = ({
               <SelectItem value="N" text="No" />
             </Select>
           )}
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspector"
             labelText={isCreate || isView
@@ -248,18 +332,18 @@ const ScaleSiteInspectionDetails = ({
             disabled={isView ? undefined : disabled}
             readOnly={isView}
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <TextInput
             id="inspection-id"
             labelText="Inspection #"
             value={textValue(displayValues.inspectionId)}
             readOnly
           />
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div>
           {isView ? (
             <TextInput
               id="inspection-date"
@@ -279,9 +363,9 @@ const ScaleSiteInspectionDetails = ({
               disabled={disabled}
             />
           )}
-        </Column>
+        </div>
 
-        <Column lg={8} md={8} sm={4}>
+        <div className="criteria-grid__wide">
           <TextArea
             id="inspection-comments"
             labelText="General Comments"
@@ -298,9 +382,9 @@ const ScaleSiteInspectionDetails = ({
             disabled={isView ? undefined : disabled}
             readOnly={isView}
           />
-        </Column>
-      </Grid>
-    </>
+        </div>
+      </div>
+    </RecordCard>
   );
 };
 

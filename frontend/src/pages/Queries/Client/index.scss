@@ -1,25 +1,54 @@
-@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/spacing' as *;
 
-.client-search-page {
+// Laid out as nr-cbr's Site Search (pages/SiteSearch/siteSearch.scss there).
+
+// Four criteria per row. Fixed columns rather than auto-fit, so the row count doesn't change with the
+// window; stepped down at the Carbon lg and md breakpoints. Top-aligned so the inputs line up even
+// when a label wraps.
+.client-search__criteria {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $spacing-05;
+  align-items: start;
+
+  @media (max-width: 1055px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 671px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Clear / Search on a row of their own, right-aligned.
+.client-search__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-block-start: $spacing-06;
+}
+
+// The modal picker keeps its compact spacing.
+.client-search-page--modal {
   .client-search-form {
-    margin-top: spacing.$spacing-05;
-    margin-bottom: spacing.$spacing-09;
+    margin-top: $spacing-05;
+    margin-bottom: $spacing-07;
   }
-
-  .client-search-form__section-title {
-    margin-top: spacing.$spacing-08;
-    margin-bottom: spacing.$spacing-08;
-  }
-
-  // Filter accordion styling is global — see src/styles/_query-accordion.scss (.scs-query-accordion).
 
   .client-search__notification {
-    margin-bottom: spacing.$spacing-05;
+    margin-bottom: $spacing-05;
   }
+}
 
-  .client-search-results {
-    .cds--pagination {
-      margin-bottom: spacing.$spacing-07;
-    }
-  }
+
+// The picker dialog's Client cell: a link-styled button that chooses that client.
+.client-search__choose {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--cds-link-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

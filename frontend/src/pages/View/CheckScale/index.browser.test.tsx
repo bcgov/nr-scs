@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,8 +34,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// The page's actions sit beside its title (PageTitle's children), so the stand-in keeps them.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 const checkScale = {
@@ -81,15 +88,19 @@ const renderPage = (roles: string[], backTo?: string) => {
 };
 
 /**
- * The action row, found through its Back button — the one control that is never gated.
+ * The title's action row, once the record has loaded (its details card is on screen). There is no
+ * Back button: as nr-cbr, the breadcrumb is the way back.
  *
  * Scoped to the row rather than queried off `screen`, and matched on text rather than by role, for
- * two reasons that both bite on the Delete button: the confirmation modal's "Confirm Delete" is in
- * the DOM even while the modal is closed, and Carbon prefixes a danger button's label with a
+ * two reasons that both bite on the Delete button: the confirmation dialog has a "Delete" of its
+ * own once open, and Carbon prefixes a danger button's label with a
  * visually-hidden "danger" span, so neither its accessible name nor its own `textContent` is
  * "Delete". Reading the row's text is what stays true regardless of how Carbon composes the button.
  */
-const actionRow = async () => (await screen.findByRole('button', { name: 'Back' })).parentElement!;
+const actionRow = async () => {
+  await screen.findByTestId('check-scale-summary');
+  return document.querySelector<HTMLElement>('.page-title-actions')!;
+};
 
 const rowHas = (row: HTMLElement, label: string) => (row.textContent ?? '').includes(label);
 
@@ -110,7 +121,9 @@ describe('CheckScaleViewPage — action row gating', () => {
     renderPage(['SCS_CHECK_SCALER']);
     const row = await actionRow();
 
-    expect(rowHas(row, 'Edit Record')).toBe(true);
+    // Edit is the details card's own, beside its title, no longer in this row.
+    expect(rowHas(row, 'Edit')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Edit Check Scale Details' })).toBeInTheDocument();
     expect(rowHas(row, 'Create Letter')).toBe(true);
     expect(rowHas(row, 'Add Check Scale')).toBe(true);
     expect(rowHas(row, 'Delete')).toBe(false);
@@ -121,21 +134,26 @@ describe('CheckScaleViewPage — action row gating', () => {
     const row = await actionRow();
 
     expect(rowHas(row, 'Delete')).toBe(true);
+    // nr-cbr: no Back button, and Delete is tertiary-danger and last.
+    expect(rowHas(row, 'Back')).toBe(false);
+    const del = row.lastElementChild as HTMLElement;
+    expect(del.textContent).toContain('Delete');
+    expect(del.classList.contains('cds--btn--danger--tertiary')).toBe(true);
   });
 
   /**
    * §I is `-` throughout for the Scale Site Owner: the site record's Check Scales *tab* is granted,
    * the check-scale record is not. Such a caller cannot route here at all, but the page must not rely
-   * on that — every control except Back disappears, and Back is never gated because a role that can
-   * open a page needs a way off it.
+   * on that — every control disappears; the breadcrumb is still the way off the page.
    */
-  it('leaves only Back for a role holding no check-scale verbs', async () => {
+  it('leaves the action row empty for a role holding no check-scale verbs', async () => {
     renderPage(['SCS_OWNER']);
     const row = await actionRow();
 
-    for (const hidden of ['Edit Record', 'Create Letter', 'Add Check Scale', 'Delete']) {
+    for (const hidden of ['Create Letter', 'Add Check Scale', 'Delete']) {
       expect(rowHas(row, hidden), `${hidden} should be hidden`).toBe(false);
     }
+    expect(screen.queryByRole('button', { name: 'Edit Check Scale Details' })).not.toBeInTheDocument();
   });
 });
 
@@ -164,7 +182,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE]);
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDeleteCheckScale).toHaveBeenCalledWith('42', 'token'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(-1));
@@ -174,7 +192,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE], '/scalers/view/167Y?tab=check-scales');
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDeleteCheckScale).toHaveBeenCalledWith('42', 'token'));
     await waitFor(() =>
@@ -197,7 +215,7 @@ describe('CheckScaleViewPage — delete', () => {
     renderPage([SYS_ADMIN_ROLE]);
     await openConfirmModal();
 
-    fireEvent.click(await screen.findByRole('button', { name: /confirm delete/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
     expect(await screen.findByText('Delete failed')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();

@@ -3,7 +3,8 @@
 #
 # Legacy: a two-PAGE flow (P075 DDN/DDV → P076 outcome fields → P078 view). New app: a two-STEP
 # single page at /check-scales/create — "Next" POSTs /api/check-scales/validate to resolve the DDN/DDV
-# pair against HBS, "Save Record" POSTs /api/check-scales/create, then navigates to /check-scales/view/{id}.
+# pair against HBS, "Save" POSTs /api/check-scales/create, then navigates to /check-scales/view/{id}.
+# Both buttons sit beside the page title with Cancel (no Back or Reset).
 # DDN/DDV values are pinned HBS log-tally docs seeded by 10-chk-check-scales.sql (F-CHECK-CREATE).
 
 @chk @UC-CHK-001

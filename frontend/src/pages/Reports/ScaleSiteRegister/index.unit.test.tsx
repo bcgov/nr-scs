@@ -74,7 +74,7 @@ describe('Scale Site Register report', () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'site-number'), { target: { value: 'SS-1' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
 
     await waitFor(() => expect(controlById(container, 'site-number')).toHaveValue(''));
   });

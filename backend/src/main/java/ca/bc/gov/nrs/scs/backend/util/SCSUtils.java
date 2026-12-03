@@ -9,7 +9,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 /**
@@ -197,19 +196,6 @@ public final class SCSUtils {
     }
   }
 
-  public static boolean matchesWildcard(String value, String pattern) {
-    StringBuilder regex = new StringBuilder("^");
-    for (char c : pattern.toCharArray()) {
-      if (c == '%') {
-        regex.append(".*");
-      } else {
-        regex.append(Pattern.quote(String.valueOf(c)));
-      }
-    }
-    regex.append("$");
-    return value.matches(regex.toString());
-  }
-
   public static int resolveSort(Integer value, Set<Integer> allowed, int defaultValue) {
     int resolved = value == null ? defaultValue : value;
     if (!allowed.contains(resolved)) {
@@ -229,14 +215,5 @@ public final class SCSUtils {
     }
   }
 
-  public static <T> List<T> filterByWildcardId(List<T> results, String wildcardPattern, Function<T, JsonNullable<Long>> getId) {
-    if (wildcardPattern == null) return results;
-    return results.stream()
-        .filter(r -> {
-          Long id = getNullable(getId.apply(r));
-          return id != null && matchesWildcard(String.valueOf(id), wildcardPattern);
-        })
-        .toList();
-  }
 }
 

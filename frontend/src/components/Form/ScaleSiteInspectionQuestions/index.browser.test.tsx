@@ -139,7 +139,7 @@ describe("ScaleSiteInspectionQuestions", () => {
         errors={[]}
       />,
     );
-    expect(screen.queryByText("No question responses")).not.toBeNull();
+    // An empty list is one grey sentence in the card (record-card__empty), not an empty-state panel.
     expect(
       screen.queryByText("No questions are required for this inspection."),
     ).not.toBeNull();

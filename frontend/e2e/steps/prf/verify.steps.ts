@@ -17,6 +17,12 @@ Then('I should be returned to the remarks list', async ({ performanceRemarksTabP
   await performanceRemarksTabPage.expectOnList();
 });
 
+// The detail card edit in place: Save changes / Cancel return the card to the remark's values (the row
+// Edit dialog closes back onto the list instead: "I should be returned to the remarks list").
+Then("I should be returned to the remark's detail view", async ({ performanceRemarksTabPage }) => {
+  await performanceRemarksTabPage.expectOnDetail();
+});
+
 // One phrase for both create and edit — the form panel is the same in-tab surface. A PRF-specific name
 // avoids colliding with chk's URL-bound "I should remain on the create form".
 Then('I should remain on the performance remark form', async ({ performanceRemarksTabPage }) => {

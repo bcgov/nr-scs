@@ -34,6 +34,8 @@ When('I open the appointment type for view', async ({ appointmentTypesPage, worl
   await appointmentTypesPage.openView(world.appointmentTypeCode);
 });
 
-When('I open the appointment type edit form', async ({ appointmentTypesPage }) => {
-  await appointmentTypesPage.openEdit();
+// The row's Edit opens the record straight into its form — no view in between.
+When('I open the appointment type edit form from its row', async ({ appointmentTypesPage, world }) => {
+  if (!world.appointmentTypeCode) throw new Error('[step] no appointment type code in world — seed one first');
+  await appointmentTypesPage.openEditFromRow(world.appointmentTypeCode);
 });

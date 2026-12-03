@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,6 +41,7 @@ const renderPage = (route = '/scaler-authorizations/5') =>
   renderWithProviders(<ViewScalerAuthorization />, { route, path: '/scaler-authorizations/:scalerAuthorizationId' });
 const ready = () => waitFor(() => expect(screen.getByRole('button', { name: /Delete$/i })).toBeInTheDocument());
 const del = () => userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+const confirmDel = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ }));
 
 describe('View Scaler Authorization — more', () => {
   it('refuses an id that is not a number', async () => {
@@ -52,37 +53,34 @@ describe('View Scaler Authorization — more', () => {
 
   it('will not delete an authorization that has a letter, and says why', async () => {
     apiMock.scalerAuthorizations.getScalerAuthorization.mockResolvedValue(authorization({ letterExists: true }));
-    // happy-dom ships no window.alert, so one is installed rather than spied on.
-    const alert = vi.fn();
-    (window as unknown as { alert: typeof alert }).alert = alert;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
 
     await ready();
     await del();
 
-    expect(alert).toHaveBeenCalledWith(expect.stringMatching(/cannot be deleted/));
-    expect(confirm).not.toHaveBeenCalled();
+    // Said on the page (it was a browser alert), and no confirm is offered.
+    expect(await screen.findByText(/Designation Letter associated to it and cannot be deleted/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(apiMock.scalerAuthorizations.deleteScalerAuthorization).not.toHaveBeenCalled();
   });
 
   it('returns to the scaler once deleted', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
 
     await ready();
     await del();
+    await confirmDel();
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/scalers/view/S1234?tab=authorizations'));
   });
 
   it('goes back in history when the deleted record named no scaler', async () => {
     apiMock.scalerAuthorizations.getScalerAuthorization.mockResolvedValue(authorization({ scalerLicenceNo: null }));
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     renderPage();
 
     await ready();
     await del();
+    await confirmDel();
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(-1));
   });
@@ -92,7 +90,7 @@ describe('View Scaler Authorization — more', () => {
     apiMock.scalers.getScalerTombstone.mockRejectedValue(new Error('down'));
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'));
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
     expect(apiMock.scalers.getScalerSummary).toHaveBeenCalled();
   });
 });

@@ -7,23 +7,27 @@ import { type Locator, type Page, expect } from '@playwright/test';
  * CG-4). They were left out because they are not reachable the way record-tab controls are:
  *
  *   Add    lives on the LIST page, gated by `MaintenanceListPage`'s `addPermission` prop.
- *   Edit   lives inside a ROW'S DETAIL MODAL, gated by `MaintenanceFormModal`'s `editPermission`.
- *   Delete lives in the same modal, gated by `deletePermission`.
+ *   Edit   lives inside a ROW'S DETAIL MODAL, gated by `MaintenanceFormModal`'s `editPermission` (and on
+ *          the row's Actions column too, beside Delete).
+ *   Delete lives on each LIST ROW (nr-cbr's row actions), gated by `useRowActionsHeader`'s
+ *          `deletePermission` — it is no longer offered inside the detail modal.
  *
- * Both gates are **opt-in props**, not a shared wrapper — a page that simply forgets to pass one
- * renders the control ungated to everybody. That is exactly the class of defect this sweep exists to
- * catch, and no other suite is positioned to see it.
+ * Add and the modal's Edit are **opt-in props**, not a shared wrapper — a page that simply forgets to
+ * pass one renders the control ungated to everybody. That is exactly the class of defect this sweep
+ * exists to catch, and no other suite is positioned to see it.
  *
  * TWO TRAPS, both of which produce a FALSE PASS rather than a failure:
  *
- * 1. **There are two `.form-actions` rows in the DOM.** The second belongs to the delete-confirmation
- *    modal and is mounted-but-hidden, carrying its own `cds--btn--danger` ("OK"). A locator that asks
- *    for a danger button finds it and reports Delete as offered to a role that is correctly never shown
- *    it. Both action controls are therefore matched on `.action-btn`, which only the real ones carry.
+ * 1. **There are other danger "Delete" buttons in the DOM.** One belongs to the delete-confirmation
+ *    dialog and is mounted-but-hidden. A locator that asks for a danger button finds it and reports
+ *    Delete as offered to a role that is correctly never shown it. Both action controls are therefore
+ *    matched on their own test ids (`maintenance-dialog-edit` on the detail dialog, and
+ *    `maintenance-row-delete` on the list's first row), which only the real ones carry.
  *
- * 2. **Absence is meaningless unless the modal actually opened.** A row click that silently failed also
- *    yields "no Edit button". Every absence assertion is anchored on the modal's own heading first, so
- *    "not offered" means "the detail view is open and the control is not in it".
+ * 2. **Absence is meaningless unless the screen actually rendered.** A row click that silently failed
+ *    also yields "no Edit button", so Edit's absence is anchored on the modal's own heading first; and a
+ *    list that never painted has no row Delete either, so `openList` waits for a row before Delete's
+ *    absence is judged.
  */
 export class MaintenancePage {
   readonly page: Page;
@@ -37,14 +41,20 @@ export class MaintenancePage {
     return this.page.locator('button.scs__list-add-btn');
   }
 
-  /** The detail modal's Edit control — secondary kind, and an `action-btn` unlike the confirm modal's. */
+  /** The detail modal's Edit control, by its test id. */
   get editControl(): Locator {
-    return this.page.locator('.form-actions button.action-btn.cds--btn--secondary');
+    return this.page.getByTestId('maintenance-dialog-edit');
   }
 
-  /** The detail modal's Delete control. `.action-btn` is what excludes the confirm modal's OK — trap 1. */
+  /**
+   * The Delete control on the list's first row. Its test id is what excludes the confirm dialog's Delete
+   * — trap 1 — and the list's own table wrapper keeps it off the Templates dialog's conditions table.
+   */
   get deleteControl(): Locator {
-    return this.page.locator('.form-actions button.action-btn.cds--btn--danger');
+    return this.page
+      .locator('.record-card__table-scroll table tbody tr')
+      .first()
+      .getByTestId('maintenance-row-delete');
   }
 
   /** The detail modal's heading. Appears as soon as the modal opens — see `openFirstRecord` for why

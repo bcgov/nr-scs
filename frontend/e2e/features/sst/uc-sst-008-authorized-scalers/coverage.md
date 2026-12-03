@@ -6,7 +6,7 @@ Sources reconciled: `authorized-scalers.feature` + `UC-SST-008-slices.md` (6 sli
 `UC-SST-008-technical.md`, against the write path — of which there is **none** on this tab: the new app's
 Authorized Scalers tab is READ-ONLY (`AuthorizedScalersTab` → GET /scale-sites/{id}/authorized-scalers)
 plus a CLIENT-SIDE status filter (`useStatusFilter`). Assign/remove of authorizations lives in the SCA
-domain (the "Add Authorization" button routes to /scaler-authorizations/create). Also covers
+domain (the "Add Authorization" button opens the Add Scaler Authorization dialog). Also covers
 UC-SST-005 S09 (filter authorized scalers).
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |

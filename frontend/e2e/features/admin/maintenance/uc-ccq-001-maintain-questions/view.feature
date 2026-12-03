@@ -12,4 +12,4 @@ Feature: Maintain Inspection Question — View
     And I am on the Questions list
     When I open the question for view
     Then the view should show the question's saved values
-    And the Edit Record and Delete actions should be visible
+    And the view should offer Edit Record, with Delete on the question's row

@@ -1,5 +1,7 @@
 # Defects — the welcome page (SEC-1 / UC-SYS-004)
 
+> **2026-12-01:** the summary grid (Version, Environment, Server, Roles, Organization) was removed from the page when it became the Dashboard, so D1 and V1 below no longer have a cell to show in. Kept for the record; `WelcomeService` still computes the values.
+
 Legends: [`../../../defects-guide.md`](../../../defects-guide.md),
 [`../../../coverage-guide.md`](../../../coverage-guide.md).
 

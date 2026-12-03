@@ -37,7 +37,7 @@ vi.mock('@/hooks/useLovOptions', () => ({
 vi.mock('@/services/APIs', () => ({
   default: {
     scaleSites: {
-      searchScaleSites: (...args: unknown[]) => mockSearchScaleSites(...args),
+      searchScaleSitesPage: (...args: unknown[]) => mockSearchScaleSites(...args),
     },
     scaleSiteInspections: {
       searchScaleSiteInspection: (...args: unknown[]) => mockSearchScaleSiteInspection(...args),
@@ -54,6 +54,14 @@ vi.mock('@/components/core/PageTitle', () => ({
 
 vi.mock('@/pages/Queries/Client', () => ({
   default: () => <div>Client Search</div>,
+}));
+
+// The owner type-ahead as a plain box reporting what is typed: the page's ClientLocCombo still reads a
+// typed client number (and location) out of it, as it does in the app.
+vi.mock('@/components/core/ClientCombo', () => ({
+  default: ({ id, onTermChange }: { id: string; onTermChange?: (term: string) => void }) => (
+    <input id={id} role="combobox" onChange={(e) => onTermChange?.(e.target.value)} />
+  ),
 }));
 
 describe('ScaleSitesSearchPage', () => {
@@ -78,17 +86,23 @@ describe('ScaleSitesSearchPage', () => {
     mockNavigate.mockReset();
     mockSearchScaleSites.mockReset();
     mockSearchScaleSiteInspection.mockReset();
-    mockSearchScaleSites.mockResolvedValue([
-      {
-        scaleSiteIdNmbr: 'SITE001',
-        siteName: 'MAIN YARD',
-        region: 'South Coast Natural Resource Region',
-        district: 'South Island District',
-        methodTypeCodeName: 'Weight Scale',
-        ownerClientNumber: '00123456',
-        ownerClientLocnCode: '00',
-      },
-    ]);
+    mockSearchScaleSites.mockResolvedValue({
+      content: [
+        {
+          scaleSiteIdNmbr: 'SITE001',
+          siteName: 'MAIN YARD',
+          region: 'South Coast Natural Resource Region',
+          district: 'South Island District',
+          methodTypeCodeName: 'Weight Scale',
+          ownerClientNumber: '00123456',
+          ownerClientLocnCode: '00',
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 0,
+      pageSize: 20,
+    });
     mockSearchScaleSiteInspection.mockResolvedValue({
       inspectionId: 12345,
       scaleSiteIdNmbr: 'SITE001',
@@ -105,7 +119,7 @@ describe('ScaleSitesSearchPage', () => {
     });
   });
 
-  const renderPage = (modalMode = false) => {
+  const renderPage = () => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -116,7 +130,7 @@ describe('ScaleSitesSearchPage', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <ScaleSitesSearchPage modalMode={modalMode} />
+          <ScaleSitesSearchPage />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -136,11 +150,9 @@ describe('ScaleSitesSearchPage', () => {
     fireEvent.change(screen.getByLabelText('Scale Site Name'), {
       target: { value: '%MAIN%' },
     });
+    // A client number typed with its location sets both (picking a suggestion would too).
     fireEvent.change(document.getElementById('ownerClientNumber') as HTMLInputElement, {
-      target: { value: '123456' },
-    });
-    fireEvent.change(document.getElementById('ownerClientLocnCode') as HTMLInputElement, {
-      target: { value: '00' },
+      target: { value: '123456-00' },
     });
     fireEvent.click(getMainSearchButton());
 
@@ -151,9 +163,8 @@ describe('ScaleSitesSearchPage', () => {
           siteName: '%MAIN%',
           ownerClientNumber: '123456',
           ownerClientLocnCode: '00',
-          primarySort: 1,
-          secondarySort: 0,
         },
+        { pageNumber: 0, pageSize: 20 },
         'token',
       );
     });
@@ -171,25 +182,66 @@ describe('ScaleSitesSearchPage', () => {
     renderPage();
 
     expect(screen.getByLabelText('Scale Site #')).toHaveAttribute('maxlength', '8');
-    expect(screen.getByPlaceholderText('Client')).toHaveAttribute('maxlength', '8');
-    expect(screen.getByPlaceholderText('Loc')).toHaveAttribute('maxlength', '2');
+    // The owner is one type-ahead now; only a client number of up to 8 digits (and a 2-digit
+    // location) typed into it counts (see the next test).
+    expect(document.getElementById('ownerClientNumber')).toHaveAttribute('role', 'combobox');
     expect(screen.getByLabelText('Scale Site Name')).toHaveAttribute('maxlength', '40');
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
+    // A field of the form (nr-cbr layout), not an accordion panel.
     expect(screen.getByLabelText('Inspection #')).toHaveAttribute('maxlength', '10');
   });
 
-  it('caps the modal lookup inputs at the same legacy lengths', () => {
-    renderPage(true);
-
-    expect(screen.getByLabelText('Scale Site #')).toHaveAttribute('maxlength', '8');
-    expect(screen.getByLabelText('Scale Site Name')).toHaveAttribute('maxlength', '40');
-  });
-
-  it('submits inspection search as a separate mode and navigates to the inspection view route', async () => {
+  it('sends no owner client for text that is not a client number of up to 8 digits', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
+    fireEvent.change(screen.getByLabelText('Scale Site #'), { target: { value: 'SITE001' } });
+    fireEvent.change(document.getElementById('ownerClientNumber') as HTMLInputElement, {
+      target: { value: '123456789' },
+    });
+    fireEvent.click(getMainSearchButton());
+
+    await waitFor(() => expect(mockSearchScaleSites).toHaveBeenCalled());
+    const [params] = mockSearchScaleSites.mock.calls[0];
+    expect(params.ownerClientNumber).toBeUndefined();
+    expect(params.ownerClientLocnCode).toBeUndefined();
+  });
+
+  it('has no primary / secondary sort selects', () => {
+    renderPage();
+
+    expect(screen.queryByLabelText('Primary Sort')).toBeNull();
+    expect(screen.queryByLabelText('Secondary Sort')).toBeNull();
+  });
+
+  it('re-queries the server sorted by the clicked headers, in order', async () => {
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText('Scale Site #'), { target: { value: 'SITE%' } });
+    fireEvent.click(getMainSearchButton());
+    await waitFor(() => expect(screen.getByText('MAIN YARD')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('scale-site-search-sort-DISTRICT'));
+    await waitFor(() =>
+      expect(mockSearchScaleSites).toHaveBeenLastCalledWith(
+        { scaleSiteIdNmbr: 'SITE%' },
+        { pageNumber: 0, pageSize: 20, sortBy: ['DISTRICT'], sortDirection: ['ASC'] },
+        'token',
+      ),
+    );
+    await waitFor(() => expect(screen.getByTestId('scale-site-search-sort-SITE_NAME')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('scale-site-search-sort-SITE_NAME'));
+    await waitFor(() =>
+      expect(mockSearchScaleSites).toHaveBeenLastCalledWith(
+        { scaleSiteIdNmbr: 'SITE%' },
+        { pageNumber: 0, pageSize: 20, sortBy: ['DISTRICT', 'SITE_NAME'], sortDirection: ['ASC', 'ASC'] },
+        'token',
+      ),
+    );
+  });
+
+  it('runs the inspection lookup when an inspection # is entered and navigates to the inspection view route', async () => {
+    renderPage();
+
     fireEvent.change(screen.getByLabelText('Inspection #'), {
       target: { value: '12345' },
     });
@@ -209,7 +261,6 @@ describe('ScaleSitesSearchPage', () => {
   it('validates inspection id before calling the lookup endpoint', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByText('OR enter inspection #'));
     fireEvent.change(screen.getByLabelText('Inspection #'), {
       target: { value: 'abc' },
     });

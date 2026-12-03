@@ -3,6 +3,8 @@ package ca.bc.gov.nrs.scs.backend.service;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -12,9 +14,11 @@ import static org.mockito.Mockito.when;
 import ca.bc.gov.nrs.scs.backend.dto.ExamUpgradeRow;
 import ca.bc.gov.nrs.scs.backend.model.ExamUpgradeCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ExamUpgradeUpdateRequest;
-import ca.bc.gov.nrs.scs.backend.model.ScalerTrainingTypeLov;
 import ca.bc.gov.nrs.scs.backend.repository.ExamUpgradeRepository;
+import ca.bc.gov.nrs.scs.backend.entity.code.ScalerTrainingTypeEntity;
+import ca.bc.gov.nrs.scs.backend.repository.CodeTableRepository;
 import ca.bc.gov.nrs.scs.backend.repository.LovRepository;
+import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,8 +62,13 @@ class ExamUpgradeCacheEvictionTest {
     }
 
     @Bean
-    LovService lovService(LovRepository repo) {
-      return new LovService(repo);
+    CodeTableRepository codeTableRepository() {
+      return mock(CodeTableRepository.class);
+    }
+
+    @Bean
+    LovService lovService(LovRepository repo, CodeTableRepository codeTables) {
+      return new LovService(repo, codeTables);
     }
 
     @Bean
@@ -71,7 +80,7 @@ class ExamUpgradeCacheEvictionTest {
   @Autowired
   private CacheManager cacheManager;
   @Autowired
-  private LovRepository lovRepository;
+  private CodeTableRepository codeTableRepository;
   @Autowired
   private ExamUpgradeRepository examUpgradeRepository;
   @Autowired
@@ -83,10 +92,11 @@ class ExamUpgradeCacheEvictionTest {
   void setUp() {
     // The Spring context (and its mock beans) is reused across test methods, so reset invocation
     // counts and re-stub for each test; also start each test with a cold cache.
-    reset(lovRepository, examUpgradeRepository);
+    reset(codeTableRepository, examUpgradeRepository);
     cacheManager.getCache("lov-scaler-training-type").clear();
-    when(lovRepository.getScalerTrainingTypeLov())
-        .thenReturn(List.of(new ScalerTrainingTypeLov().code("001").description("Type A")));
+    when(codeTableRepository.findCurrent(eq(ScalerTrainingTypeEntity.class), any()))
+        .thenReturn(List.of(new ScalerTrainingTypeEntity(
+            "001", "EXAM", "Y", "Type A", LocalDateTime.of(2025, 1, 1, 0, 0), null)));
   }
 
   private ExamUpgradeRow row() {
@@ -119,7 +129,7 @@ class ExamUpgradeCacheEvictionTest {
   private void warmCache() {
     lovService.getScalerTrainingTypeLov(); // miss -> repo hit
     lovService.getScalerTrainingTypeLov(); // hit  -> no repo hit
-    verify(lovRepository, times(1)).getScalerTrainingTypeLov();
+    verify(codeTableRepository, times(1)).findCurrent(eq(ScalerTrainingTypeEntity.class), any());
   }
 
   @Test
@@ -130,7 +140,7 @@ class ExamUpgradeCacheEvictionTest {
     examUpgradeService.createExamUpgrade(createRequest());
 
     lovService.getScalerTrainingTypeLov(); // must miss again -> second repo hit
-    verify(lovRepository, times(2)).getScalerTrainingTypeLov();
+    verify(codeTableRepository, times(2)).findCurrent(eq(ScalerTrainingTypeEntity.class), any());
   }
 
   @Test
@@ -141,7 +151,7 @@ class ExamUpgradeCacheEvictionTest {
     examUpgradeService.updateExamUpgrade("EXAM", "001", updateRequest());
 
     lovService.getScalerTrainingTypeLov();
-    verify(lovRepository, times(2)).getScalerTrainingTypeLov();
+    verify(codeTableRepository, times(2)).findCurrent(eq(ScalerTrainingTypeEntity.class), any());
   }
 
   @Test
@@ -152,6 +162,6 @@ class ExamUpgradeCacheEvictionTest {
     examUpgradeService.deleteExamUpgrade("EXAM", "001");
 
     lovService.getScalerTrainingTypeLov();
-    verify(lovRepository, times(2)).getScalerTrainingTypeLov();
+    verify(codeTableRepository, times(2)).findCurrent(eq(ScalerTrainingTypeEntity.class), any());
   }
 }

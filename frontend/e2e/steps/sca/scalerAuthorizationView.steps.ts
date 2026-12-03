@@ -47,7 +47,7 @@ Then('the scaler authorization Scale Sites section is not shown', async ({ scale
 
 Then('the scaler authorization {string} action button is shown', async ({ scalerAuthorizationViewPage }, label) => {
   const map: Record<string, import('@playwright/test').Locator> = {
-    'Edit Record': scalerAuthorizationViewPage.editRecordButton,
+    'Edit Scaler Authorization': scalerAuthorizationViewPage.editButton,
     Delete: scalerAuthorizationViewPage.deleteButton,
     'Create Letter': scalerAuthorizationViewPage.createLetterButton,
   };

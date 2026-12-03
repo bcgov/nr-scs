@@ -687,7 +687,7 @@ describe('Reports parameter screens', () => {
       clickSend();
       expect(await screen.findByText('A Scale Site could not be found for TEST.')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
       await waitFor(() =>
         expect(screen.queryByText('A Scale Site could not be found for TEST.')).not.toBeInTheDocument(),

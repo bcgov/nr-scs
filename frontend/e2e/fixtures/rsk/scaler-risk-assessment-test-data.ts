@@ -3,7 +3,8 @@ import { SEEDED } from '../common/seededValues';
 /**
  * UC-QRY-007 (Search Scaler Risk Assessments) — DB-grounded known values, discovered 2026-08-04 against
  * the real extract (container real-data-seeded-scs-db, :1525) via the app's own read path
- * `GET /api/scaler-risk-assessments/search` (SP-backed). The parameter search is READ-ONLY, so these are
+ * `GET /api/scaler-risk-assessments/search` (SP-backed then; JPA over the same view since 2026-12-03, one page
+ * per request — counts below are the page's `totalElements`). The parameter search is READ-ONLY, so these are
  * pinned by real id/value and shared freely across parallel tests — no mutation, no cleanup. Real data is
  * non-deterministic across re-extracts: RE-VERIFY each query on a DB re-extract.
  *
@@ -13,8 +14,9 @@ import { SEEDED } from '../common/seededValues';
  *   ?riskTypeCode=M            -> 1 row  (723)
  *   ?scalerLicenceNo=9710&riskTypeCode=M -> 1 row (723)  (the multi-criteria intersection anchor)
  *   ?riskQuestionnaireId=72%   -> 1 row  (723)   ?riskQuestionnaireId=72 -> []  (wildcard vs exact)
- *   ?riskTypeCode=H            -> 14 rows (the client-side paging anchor: 2 pages of 10 + 4)
- *   ?scalerLicenceNo=9710&primarySort=8&secondarySort=1 -> [1144,1224,1341,1226,723]  (sort anchor)
+ *   ?riskTypeCode=H            -> 14 rows
+ *   (no criteria)              -> 23 rows (the paging anchor: more than one 20-row page)
+ *   ?scalerLicenceNo=9710&sortBy=LEVEL&sortBy=ASSESSMENT_ID -> [1144,1224,1341,1226,723]  (sort anchor)
  *   ?orgUnitNo=1902            -> 9 rows (incl. 723)  (Reg/Dist widget anchor: RKB - Selkirk NRD)
  *   ?clientNumber=00047212     -> 5 rows (incl. 723)  (Scaler Client/Loc widget anchor; = the licence-9710 scaler)
  *   ?riskQuestionnaireId=99999999 -> []  (the zero-results anchor)
@@ -105,39 +107,33 @@ export const wildcardAssessmentId = {
 } as const;
 
 /**
- * A Level (risk type) value with MORE THAN ONE page of results -> the client-side pagination anchor. The
- * page fetches all matching rows and slices them at 10/page (index.tsx:246-259), so `High` (14 rows) is a
- * stable 2-page set: page 1 renders 10 rows, page 2 renders the remaining 4, while the "Result List: N
- * records" total reads the full 14 throughout. `High` is used (not blank browse-all, which grows with the
- * extract) because its count only shifts if High-level assessments change.
- * Query: GET ...?riskTypeCode=H -> 14 rows.
+ * PAGING anchor. The search is paged in the database, 20 rows a page (20 / 50 / 100 offered — the old
+ * client-side 10-row slice is gone), so no single criterion in this extract fills two pages: the largest,
+ * Level High, is 14. A blank search (browse-all, 23 rows on 2026-08-04) does, and the scenario asserts only
+ * that page 1 is a full page and page 2 holds the rest of the title's total — so the browse-all total may grow
+ * with the extract; preflight guards only that it stays above one page.
+ * Query: GET ... (no criteria) -> totalElements > 20.
  */
-export const pagedLevel = {
-  code: 'H',
-  label: 'High',
-  expectedCount: 14,
-  pageSize: 10,
-  firstPageRows: 10,
-  lastPageRows: 4,
+export const pagedBrowseAll = {
+  pageSize: 20,
+  minimumTotal: 21,
 } as const;
 
 /**
- * SORT ORDER (legacy server-side behaviour, not a UI nicety). Legacy S01 selects a Primary Sort and the
- * search runs `searchScalerAssessments(searchDto, primarySort, secondarySort)`; the new app passes both to
- * the API using the legacy sort codes (1/8/4/3/16/14/17 — scaler-risk-assessments-search.yaml:78-111).
- * Ground-truth 2026-08-04 on the 5-row licence-9710 set: sorting Primary=Level(8), Secondary=Assessment
- * ID(1) reorders to [1144,1224,1341,1226,723] — grouped by level (High rows by id asc, then Low, then
- * Medium). This differs from the default Assessment-ID(1) order [723,1144,1224,1226,1341] (723 sorts FIRST
- * by id but LAST by level), so it proves the app applies BOTH sort params, not just the default.
- * The UI Select labels map to codes: 'Level'->8, 'Assessment ID'->1 (see index.tsx SORT_OPTIONS).
- * Query: GET ...?scalerLicenceNo=9710&primarySort=8&secondarySort=1 -> [1144,1224,1341,1226,723].
+ * SORT ORDER. Legacy S01 chose a Primary / Secondary Sort (codes 8 = Level, 1 = Assessment ID); the new app
+ * sorts by the results' headers, sent as repeated `sortBy` columns. Level sorts by the level's description,
+ * as the legacy code 8 did, and every sort ends with Assessment ID. Ground-truth 2026-08-04 on the 5-row
+ * licence-9710 set: Level then Assessment ID reorders to [1144,1224,1341,1226,723] — grouped by level (High
+ * rows by id asc, then Low, then Medium). This differs from the default Assessment-ID order
+ * [723,1144,1224,1226,1341] (723 sorts FIRST by id but LAST by level), so it proves the sort reaches the
+ * server.
+ * Query: GET ...?scalerLicenceNo=9710&sortBy=LEVEL&sortBy=ASSESSMENT_ID -> [1144,1224,1341,1226,723].
  */
 export const sortByLevelThenId = {
   licenceValue: '9710',
-  primaryLabel: 'Level',
-  primaryCode: 8,
-  secondaryLabel: 'Assessment ID',
-  secondaryCode: 1,
+  headers: ['Level', 'Assessment ID'],
+  sortBy: ['LEVEL', 'ASSESSMENT_ID'],
+  defaultOrder: ['723', '1144', '1224', '1226', '1341'],
   expectedOrder: ['1144', '1224', '1341', '1226', '723'],
 } as const;
 
@@ -166,12 +162,12 @@ export const districtFilter = {
 } as const;
 
 /**
- * Scaler (Client / Loc) filter driven through the `ClientLocSearch` WIDGET's Client # box (`#clientNumber`),
+ * Scaler (Client / Loc) filter driven through the client type-ahead (`#clientNumber`),
  * proving the widget commits `clientNumber` to the search param. `doSearch` sends only `clientNumber`
  * (index.tsx:294) — the "/ Loc" box is a dead input (defects.md Bug #1), so this anchor deliberately drives
  * the Client # half alone. Client 00047212 is the same scaler as licence 9710, so it resolves the same
  * 5-row set (incl. the anchor 723). The Client # must be ZERO-PADDED to 8 digits — `?clientNumber=47212`
- * returns [] (ground-truth 2026-08-20). NB the picker-MODAL writeback path (open modal -> pick a client)
+ * returns [] (ground-truth 2026-08-20). NB the pick-a-suggestion path (type, then pick a client from the type-ahead)
  * remains deferred (defects.md Coverage gap #7); this anchor covers the type-in path.
  * Query: GET /api/scaler-risk-assessments/search?clientNumber=00047212 -> 5 rows (incl. 723).
  */

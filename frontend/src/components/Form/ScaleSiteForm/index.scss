@@ -1,0 +1,6 @@
+// ScaleSiteForm's card layout (the create page). The modal layout uses the shared `scs__form` styles.
+
+// A field across the whole criteria grid: the site's free-text location.
+.scale-site-form__full {
+  grid-column: 1 / -1;
+}

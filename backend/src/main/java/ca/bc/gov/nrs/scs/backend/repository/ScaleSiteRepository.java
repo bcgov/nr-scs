@@ -1,7 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.repository;
 
 import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUserIdOrSystem;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumber;
 
 import java.sql.SQLException;
 import java.sql.Types;
@@ -15,8 +14,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCoordinate;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteOwnerInfo;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchCriteria;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
@@ -24,7 +21,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
 @Repository
 public class ScaleSiteRepository extends AbstractRepository {
 
-  private static final String SCALE_SITE_SEARCH_PKG = "scs_scale_site_search_vw_pkg";
   private static final String SCALE_SITE_PKG = "scs_scale_site_pkg";
   private static final String SCALE_SITE_OWNER_SEARCH_PKG = "scs_scale_site_owner_vw_pkg";
   private static final String SCALE_SITE_TOMBSTONE_SEARCH_PKG = "SCS_SCALE_SITE_TOMBSTON_VW_PKG";
@@ -121,45 +117,6 @@ public class ScaleSiteRepository extends AbstractRepository {
         cs -> ParameterBinder.fromStart(cs)
             .string(scaleSiteIdNmbr)
             .string(scaleMethodTypeCode));
-  }
-
-  public List<ScaleSiteSearchEntry> searchScaleSites(ScaleSiteSearchCriteria criteria) {
-    final List<String> methodTypes = criteria.methodTypes() == null ? List.of() : criteria.methodTypes();
-    final boolean weightScale = methodTypes.contains("W");
-    final boolean pieceScale = methodTypes.contains("P");
-    final boolean specialForestProduct = methodTypes.contains("S");
-    final boolean cruiseBased = methodTypes.contains("C");
-
-    return queryCursorCall(buildSearchRecsCall(SCALE_SITE_SEARCH_PKG, 14),
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(criteria.scaleSiteIdNmbr())
-            .longValue(criteria.orgUnitNo())
-            .nullString()
-            .string(toLegacyFlag(weightScale))
-            .string(toLegacyFlag(pieceScale))
-            .string(toLegacyFlag(specialForestProduct))
-            .string(toLegacyFlag(cruiseBased))
-            .string(criteria.ownerClientNumber())
-            .string(criteria.siteName())
-            .string(criteria.ownerClientLocnCode())
-            .nullString()
-            .nullString()
-            .intValue(criteria.primarySort())
-            .intValue(criteria.secondarySort()),
-        rs -> {
-          List<ScaleSiteSearchEntry> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(new ScaleSiteSearchEntry(
-                rs.getString(1),
-                rs.getString(9),
-                rs.getString(12),
-                rs.getString(11),
-                rs.getString(3),
-                padClientNumber(rs.getString(8)),
-                rs.getString(10)));
-          }
-          return out;
-        });
   }
 
   public ScaleSiteCore getScaleSite(String scaleSiteIdNmbr) {
@@ -264,10 +221,4 @@ public class ScaleSiteRepository extends AbstractRepository {
           return out;
         });
   }
-
-
-  private String toLegacyFlag(boolean selected) {
-    return selected ? "Y" : null;
-  }
-
 }

@@ -89,7 +89,7 @@ describe('MsdTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no mark site designations found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any mark site designations/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the request fails', async () => {

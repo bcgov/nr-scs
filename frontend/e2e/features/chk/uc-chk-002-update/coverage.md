@@ -4,9 +4,10 @@
 
 Sources reconciled: `gherkin/UC-CHK-002-S01..S08.feature` + `UC-CHK-002-slices.md` (control/message
 matrix) + `UC-CHK-002-technical.md` (ERR-001..009), against the new app's write path:
-`pages/Edit/CheckScale/index.tsx` (`validate` = the same six-field check as create step 2, `onSave` →
-PUT, `onReset` reload, `onBack` nav), `pages/View/CheckScale/index.tsx` (legacy-disable + Edit Record
-nav), `services/checkScales.service.ts` (`updateCheckScale` PUT `/{id}`, `getCheckScale` GET
+`pages/View/CheckScale/CheckScaleEditForm.tsx` (the edit in place on the view, nr-cbr's pattern:
+`validate` = the same six-field check as create step 2, `onSave` → PUT, Cancel drops the edit),
+`pages/View/CheckScale/index.tsx` (legacy-disable + "Edit Check Scale Details"; `/check-scales/edit/{id}`
+renders it with the edit open), `services/checkScales.service.ts` (`updateCheckScale` PUT `/{id}`, `getCheckScale` GET
 `/search`). Messages ground-truthed against the live PUT/GET on 2026-07-08.
 
 **Test data (real, 2026-07-15):** the loaded data has **no** persistent editable HBCS record (the old
@@ -19,9 +20,9 @@ own record keeps them independent + parallel-safe. S04 reuses a real loaded lega
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | Happy path — edit six fields + save, read-back | S01 | `onSave` PUT `/{id}` → view (Edit index.tsx:131-163) | update `@S01 @p0` | covered | — |
-| Reset reverts unsaved edits to saved values | S02 | `onReset` reloads `buildFormValues(loadedData)` (index.tsx:122) | update-navigation `@S02 @p1` | covered (re-ground) | verified-not-defect |
-| Back cancels edit, nothing persisted | S03 | `onBack` nav to view (index.tsx:114); zero PUTs | update-navigation `@S03 @p1` | covered | — |
-| Edit Record disabled for legacy (STA-001) | S04 / technical:217 | `disabled={ckscType==='LGCS'}` (View index.tsx:277) | update-navigation `@S04 @p1` | covered | — |
+| Reset reverts unsaved edits to saved values | S02 | Cancel then Edit again re-seeds `buildFormValues(checkScale)` (CheckScaleEditForm) | update-navigation `@S02 @p1` | covered (re-ground) | verified-not-defect |
+| Back cancels edit, nothing persisted | S03 | Cancel returns to the view (`endEditing`); zero PUTs | update-navigation `@S03 @p1` | covered | — |
+| Edit disabled for legacy (STA-001) | S04 / technical:217 | "Edit Check Scale Details" `disabled={isLegacyCheckScale}` (View index.tsx) | update-navigation `@S04 @p1` | covered | — |
 | Legacy record → what the **server** does with the same write (STA-001's server half) | S04 / technical:217 | no `cksc_type` guard — `PUT` on an LGCS record returns 200, and **legacy did the same** (the rule lived only in `viewCheckScale.jsp`'s `disabled` attribute) | update-navigation `@S04 @p1` (asserts the accepted write + the record stays LGCS) | covered (re-ground) | Divergence #2 RETRACTED — legacy parity; hardening question open in defects.md |
 | Required blank — Check Scale Type (ERR-001) | S05 / technical:261 | `validate()` (Edit index.tsx:100) | update-validation `@S05 @p1` outline | covered | — |
 | Required blank — Followed Good Practices (ERR-002) | S05 / technical:262 | `validate()` (index.tsx:101-103) | update-validation `@S05 @p1` outline | covered | — |

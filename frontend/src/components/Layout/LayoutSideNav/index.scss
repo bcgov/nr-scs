@@ -3,55 +3,296 @@
 @use '@carbon/react/scss/type' as *;
 @use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/theme' as *;
-@use '@bcgov-nr/nr-theme/design-tokens/colors.scss' as colors;
 @use '@carbon/type';
 
-.cds--side-nav__link-text {
+// Below lg the nav is a slide-away drawer over the content — a 48px rail is too much of a phone's
+// width to give up permanently, and there is room for the full panel when it is open. It stays open
+// through navigation; only the header hamburger/X toggle sets isSideNavExpanded false.
+.side-nav-drawer.#{vars.$bcgov-prefix}--side-nav {
+  inline-size: vars.$layout-side-nav-width;
+  transform: translateX(-100%);
+  transition: transform 400ms cubic-bezier(0.4, 0.14, 0.3, 1);
+  will-change: transform;
+}
 
-  svg {
-    margin-inline-end: 0.75rem;
-    fill: var(--#{vars.$bcgov-prefix}-link-primary);
+.side-nav-drawer--open.#{vars.$bcgov-prefix}--side-nav {
+  transform: translateX(0);
+}
+
+// Carbon marks the SideNav overlay `--overlay-active` whenever the nav is `expanded`, and we keep the
+// SideNav permanently expanded so the drawer stays mounted for its slide animation. That leaves the
+// full-screen dimming overlay active even while the drawer is CLOSED — it covers the page at
+// z-index 6000 and swallows every tap, so the page looks frozen and nothing is editable. Neutralise
+// it unless the drawer (its following sibling) is actually open.
+.#{vars.$bcgov-prefix}--side-nav__overlay-active:not(:has(~ .side-nav-drawer--open)) {
+  block-size: 0;
+  inline-size: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// From lg the nav is always on screen instead: a 3rem icon-only rail when closed, the 16rem panel
+// when open, with the width animating between them. Sliding it off-screen hid the icons too, costing
+// the user their bearings as well as the labels — and on a wide viewport there is room to keep them.
+@include breakpoint(lg) {
+  .side-nav-drawer.#{vars.$bcgov-prefix}--side-nav {
+    min-inline-size: vars.$layout-side-nav-width;
+    max-inline-size: vars.$layout-side-nav-width;
+    transform: none;
+    transition:
+      inline-size 400ms cubic-bezier(0.4, 0.14, 0.3, 1),
+      min-inline-size 400ms cubic-bezier(0.4, 0.14, 0.3, 1),
+      max-inline-size 400ms cubic-bezier(0.4, 0.14, 0.3, 1);
+    will-change: auto;
   }
 
+  // Closed = the rail. `overflow: visible` only here, so a hover tooltip can escape the 48px strip;
+  // the expanded nav keeps Carbon's own overflow (relaxing it unconditionally leaks the nav
+  // internals as stray white lines).
+  .side-nav-drawer.#{vars.$bcgov-prefix}--side-nav:not(.side-nav-drawer--open) {
+    inline-size: vars.$layout-side-nav-rail;
+    min-inline-size: vars.$layout-side-nav-rail;
+    max-inline-size: vars.$layout-side-nav-rail;
+    overflow: visible;
+  }
+
+  // The nav no longer sits over the content here (the content margin tracks its width), so the
+  // dimming overlay has nothing left to do.
+  .#{vars.$bcgov-prefix}--side-nav__overlay,
+  .#{vars.$bcgov-prefix}--side-nav__overlay-active {
+    display: none;
+  }
+
+  // In the rail the link is the positioning anchor for its tooltip and centres its lone icon. Carbon
+  // indents the link by 2rem to make room for the label; force it flush so the icon lands
+  // dead-centre of the 48px strip. `!important` beats Carbon's more specific longhand padding rule.
+  .side-nav-drawer:not(.side-nav-drawer--open) .#{vars.$bcgov-prefix}--side-nav__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0 !important;
+  }
+
+  // Zero the icon→label gap so the icon isn't pushed off-centre by a label nobody can see.
+  .side-nav-drawer:not(.side-nav-drawer--open) .#{vars.$bcgov-prefix}--side-nav__icon {
+    margin-inline: 0 !important;
+  }
+
+  // Carbon clips the list and its items, which would cut off a tooltip sticking out past the rail.
+  // `!important` is required: `.cds--side-nav:hover .cds--side-nav__items` sets `overflow-y: auto`,
+  // ties on specificity but wins on source order, and fires exactly when the tooltip appears — and
+  // `overflow-y: auto` forces `overflow-x` to `auto` too.
+  .side-nav-drawer:not(.side-nav-drawer--open) .#{vars.$bcgov-prefix}--side-nav__items,
+  .side-nav-drawer:not(.side-nav-drawer--open) .#{vars.$bcgov-prefix}--side-nav__item {
+    overflow: visible !important;
+  }
+
+  // The tooltip is the link's own label, repurposed: taken out of flow and floated to the right of
+  // the icon as a dark pill, hidden until hover. Reusing the real label rather than a data-attribute
+  // guarantees it is present and says exactly what the expanded nav says.
+  //
+  // Styled off Carbon's own tooltip rather than invented colours: `$background-inverse` /
+  // `$text-inverse` are the pair the design system uses for a tooltip in both themes, so this stays
+  // legible if the app is ever themed dark — a hard-coded near-black pill would not.
+  .side-nav-drawer:not(.side-nav-drawer--open) .#{vars.$bcgov-prefix}--side-nav__link-text {
+    position: absolute;
+    // 4px clear of the rail — exactly the width of the caret below, so the caret bridges the gap
+    // and the tooltip reads as attached to the icon rather than floating near it.
+    inset-inline-start: calc(100% + 4px);
+    inset-block-start: 50%;
+    z-index: 9500;
+    padding: $spacing-02 $spacing-03;
+    border-radius: 2px;
+    background: $background-inverse;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
+    // `!important` beats Carbon's `__link:hover .__link-text` colour, which would paint the text dark
+    // against the dark pill at the exact moment it becomes visible.
+    color: $text-inverse !important;
+    @include type.type-style('label-01');
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 0.15s ease;
+    white-space: nowrap;
+
+    // The caret. A zero-sized box whose right border is the only painted edge, which renders as a
+    // triangle pointing back at the icon. On the label element itself rather than a wrapper because
+    // there is no wrapper — the tooltip IS the label.
+    &::before {
+      position: absolute;
+      border-block: 4px solid transparent;
+      border-inline-end: 4px solid $background-inverse;
+      content: '';
+      inset-block-start: 50%;
+      inset-inline-end: 100%;
+      transform: translateY(-50%);
+    }
+
+    // Carbon gives a section title `text-overflow()` — `overflow-x: hidden` plus an ellipsis — so
+    // it truncates inside the expanded panel. Out here the element IS the tooltip and sizes to its
+    // own text, so the clipping has to be lifted or the label is cut to the width of the rail.
+    overflow: visible;
+    inline-size: auto;
+    max-inline-size: none;
+    text-overflow: clip;
+  }
+
+  .side-nav-drawer:not(.side-nav-drawer--open)
+    .#{vars.$bcgov-prefix}--side-nav__link:hover
+    .#{vars.$bcgov-prefix}--side-nav__link-text {
+    opacity: 1;
+  }
+
+  // ── Sections in the rail ───────────────────────────────────────────────────
+  // A section is a `SideNavMenu` — <button class="__submenu"> wrapping a nested <ul class="__menu">
+  // — only while the nav is open. In the rail LayoutSideNav renders it through `SideNavLink` as a
+  // <button> that expands the nav, so every rule above applies to it unchanged: the icon centring,
+  // the tooltip built from `__link-text`, and Carbon's own `__link--current` on the active one.
+  //
+  // What those rules do not cover is that it is a <button> and not an <a>, which arrives with user
+  // agent chrome of its own — a border, a grey face and a centred 13px system font.
+  button.#{vars.$bcgov-prefix}--side-nav__link {
+    inline-size: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+  }
 }
 
-// Tighten the icon-to-title gap (Carbon default is 1.5rem)
-.cds--side-nav .cds--side-nav__icon:not(.cds--side-nav__submenu-chevron) {
-  margin-inline-end: 0.75rem;
+// ── Row metrics ────────────────────────────────────────────────────────────
+// The 3rem row height is set app-wide in `styles/_overrides.scss`, which is where the profile
+// panel's links pick it up too. One case needs finishing here.
+//
+// A CHILD link. `styles/_overrides.scss` sizes the <li> around it, but Carbon sizes the <a> itself
+// through `.cds--side-nav__menu a.cds--side-nav__link`, which is the more specific selector and
+// keeps it at 2rem. The link would then be a 32px box inside a 48px row — invisible until a row is
+// selected or hovered, at which point the fill covers two thirds of its row and stops.
+.side-nav-drawer {
+  .#{vars.$bcgov-prefix}--side-nav__menu a.#{vars.$bcgov-prefix}--side-nav__link {
+    block-size: vars.$layout-side-nav-row-height;
+    min-block-size: vars.$layout-side-nav-row-height;
+  }
 }
 
-// Indentation: the parent group's title text starts at 2.75rem
-// (1rem row padding + 1rem icon + 0.75rem gap); each child level steps
-// in a further 0.5rem from there.
-// Group children (e.g. Queries > Clients, Scalers, ...)
-.cds--side-nav .cds--side-nav__item--icon .cds--side-nav__menu a.cds--side-nav__link {
-  padding-inline-start: 3.25rem;
+// A child's label wraps rather than truncating: legacy's report names ("Inspections Conducted –
+// Summary") are longer than the panel, and cut to "Inspections Conducted …" two of them read the
+// same. The row keeps its 3rem as a minimum and grows to fit a second line. Children only, and
+// only in the open panel — the rail's labels are its tooltips, which must stay on one line.
+.side-nav-drawer--open .#{vars.$bcgov-prefix}--side-nav__menu {
+  .#{vars.$bcgov-prefix}--side-nav__menu-item,
+  a.#{vars.$bcgov-prefix}--side-nav__link {
+    block-size: auto;
+    min-block-size: vars.$layout-side-nav-row-height;
+  }
+
+  a.#{vars.$bcgov-prefix}--side-nav__link {
+    padding-block: $spacing-03;
+  }
+
+  a.#{vars.$bcgov-prefix}--side-nav__link > .#{vars.$bcgov-prefix}--side-nav__link-text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
 }
 
-// Nested SideNavMenu rows (e.g. Administration > Maintenance) align with
-// their sibling items. Carbon uses .cds--side-nav__submenu as the group row.
-.cds--side-nav .nested-group > .cds--side-nav__submenu {
-  padding-inline-start: 3.25rem;
+// Carbon draws top-level entries in `heading-compact-01`, which is 600 — the same weight it uses to
+// mark the *current* page. That leaves the selected row distinguishable only by its grey fill. The
+// design separates the two: everything is regular, and weight means "you are here".
+//
+// Scoped away from the current link rather than reset afterwards, because
+// `a.cds--side-nav__link--current` is the less specific of the two selectors and would lose.
+.side-nav-drawer {
+  a.#{vars.$bcgov-prefix}--side-nav__link:not(.#{vars.$bcgov-prefix}--side-nav__link--current):not(
+      [aria-current='page']
+    ),
+  .#{vars.$bcgov-prefix}--side-nav__submenu {
+    font-weight: 400;
+  }
+
+  // An OPEN section is not itself the current page — one of the children on show is, and that child
+  // is already bold. Carbon bolds the section title whenever the section is active, which put two
+  // bold rows on screen at once and made the section look like the selection.
+  //
+  // Only while open: closed and active, in the rail or with the section collapsed, the title is the
+  // only thing left that can say "you are here", and there it keeps Carbon's weight.
+  .#{vars.$bcgov-prefix}--side-nav__submenu[aria-expanded='true']
+    .#{vars.$bcgov-prefix}--side-nav__submenu-title {
+    font-weight: 400;
+  }
 }
 
-// Children of a nested group step in once more
-.cds--side-nav .nested-group .cds--side-nav__menu a.cds--side-nav__link {
-  padding-inline-start: 3.75rem;
+// Support block pinned to the bottom of the nav. The drawer and its item list are flex columns so
+// `margin-block-start: auto` on the divider pushes it (and the heading and link under it) down,
+// regardless of how many role-dependent entries render above.
+.side-nav-drawer.#{vars.$bcgov-prefix}--side-nav {
+  display: flex;
+  flex-direction: column;
 }
 
-// Long labels wrap onto extra lines instead of clipping.
-// Rows keep the 48px minimum but may grow; scoped under .cds--side-nav to
-// out-rank Carbon's nowrap/ellipsis rule and the global 3rem height pin.
-.cds--side-nav .cds--side-nav__menu .cds--side-nav__menu-item a.cds--side-nav__link,
-.cds--side-nav button.cds--side-nav__submenu,
-.cds--side-nav a.cds--side-nav__link {
-  height: auto;
-  min-height: 3rem;
+// The list fills the drawer and no more: a zero basis and no minimum, so a list longer than the
+// drawer (Reports open, on a short screen) scrolls inside it rather than running off the bottom,
+// clipped by the drawer's `overflow: hidden`. An `auto` basis sized it to its content instead, and
+// nothing below the fold could be reached.
+.side-nav-drawer .#{vars.$bcgov-prefix}--side-nav__items {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  min-block-size: 0;
+
+  // Its entries never shrink. Flex items do by default, and Carbon's `__item` clips, so an open
+  // section taller than the space left was squeezed to fit and cut off its own last children —
+  // and the list, never outgrowing the drawer, had nothing to scroll.
+  > * {
+    flex-shrink: 0;
+  }
 }
 
-.cds--side-nav a.cds--side-nav__link > .cds--side-nav__link-text,
-.cds--side-nav .cds--side-nav__submenu-title {
-  white-space: normal;
-  line-height: 1.25;
-  padding-block: 0.5rem;
+// The rule above the support block. Carbon already gives `__divider` its 1px line and 0.5rem/1rem
+// margins; all this adds is the pinning, and a `flex-basis` — without it the 1px line is a flex item
+// in an `auto`-sized column and the browser is free to round it away.
+.side-nav-support-divider.#{vars.$bcgov-prefix}--side-nav__divider {
+  flex: 0 0 auto;
+  margin-block-start: auto;
+}
+
+// Aligned to the icon column (1rem), not the label column, so the heading and the divider above it
+// share one left edge.
+.side-nav-support-heading {
+  padding-block: $spacing-03 $spacing-02;
+  padding-inline: $spacing-05 $spacing-05;
+  color: var(--#{vars.$bcgov-prefix}-text-secondary);
+  @include type.type-style('label-01');
+}
+
+// No room for a section label in the rail — the link's hover tooltip already names it. The divider
+// above it stays: at 1rem margins either side it is a 1rem rule in a 3rem strip, which still reads
+// as a separator, and it is what pins the block to the bottom now.
+@include breakpoint(lg) {
+  .side-nav-drawer:not(.side-nav-drawer--open) .side-nav-support-heading {
+    block-size: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
+}
+
+// ── SCS: nested groups ─────────────────────────────────────────────────────
+// Administration › Maintenance is a group inside a group (nr-cbr has no nesting). Its row lines up
+// with its sibling links (Carbon indents a child of an icon section by 4.5rem), and its own children
+// step in a further 1rem.
+.side-nav-drawer--open {
+  .#{vars.$bcgov-prefix}--side-nav__menu .nested-group > .#{vars.$bcgov-prefix}--side-nav__submenu {
+    padding-inline-start: 4.5rem;
+  }
+
+  .#{vars.$bcgov-prefix}--side-nav__menu
+    .nested-group
+    .#{vars.$bcgov-prefix}--side-nav__menu
+    a.#{vars.$bcgov-prefix}--side-nav__link {
+    padding-inline-start: 5.5rem;
+  }
 }

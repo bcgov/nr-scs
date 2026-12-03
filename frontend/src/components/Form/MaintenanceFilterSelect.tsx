@@ -1,4 +1,4 @@
-import { Column, Grid, Select, SelectItem } from '@carbon/react';
+import { Select, SelectItem } from '@carbon/react';
 
 type Option = { value: string; text: string };
 
@@ -18,8 +18,9 @@ type Props = {
 
 /**
  * The single-select filter above a maintenance list. Every maintenance screen renders the same
- * grid/row wrapper around one Select whose first entry is "All", so the markup lives here and the
- * callers supply only their options.
+ * Select whose first entry is "All", so the markup lives here and the callers supply only their
+ * options. It sits in the list card's `record-card__toolbar` (MaintenanceListPage), which gives it a
+ * filter's width.
  */
 const MaintenanceFilterSelect = ({
   id,
@@ -29,25 +30,17 @@ const MaintenanceFilterSelect = ({
   allValue = 'ALL',
   labelText = 'Filter',
 }: Props) => (
-  <div className="scs__filter-grid">
-    <Grid>
-      <Column lg={8} md={8} sm={4}>
-        <div className="scs__filter-row">
-          <Select
-            id={id}
-            labelText={labelText}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            <SelectItem value={allValue} text="All" />
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value} text={option.text} />
-            ))}
-          </Select>
-        </div>
-      </Column>
-    </Grid>
-  </div>
+  <Select
+    id={id}
+    labelText={labelText}
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+  >
+    <SelectItem value={allValue} text="All" />
+    {options.map((option) => (
+      <SelectItem key={option.value} value={option.value} text={option.text} />
+    ))}
+  </Select>
 );
 
 export default MaintenanceFilterSelect;

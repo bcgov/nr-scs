@@ -415,6 +415,8 @@ backend/generated/*
 # SCS local-only configuration (credentials). application.yml is committed; these override it.
 backend/src/main/resources/application.properties
 backend/src/main/resources/application-local.yml
+# Local copy of the Oracle TCPS trust store (deployed zones get it from the init container)
+**/jssecacerts
 
 # SCS frontend: build output (public/config.js is committed; the container rewrites it at start)
 frontend/build/
@@ -424,6 +426,9 @@ frontend/e2e/.features-gen/
 frontend/e2e/test-results/
 frontend/e2e/playwright-report/
 nr-scs-original/
+
+# Vitest browser-mode screenshots (failure captures and attachments), written on every browser test run
+frontend/.vitest/
 
 # Local-only team notes (private findings, internal infrastructure) — never committed
 *.local.md

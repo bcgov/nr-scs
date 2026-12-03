@@ -43,8 +43,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -227,7 +233,7 @@ describe('ScaleSiteInspectionCreatePage', () => {
       target: { value: '77' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(mockCreateScaleSiteInspection).toHaveBeenCalledWith(
@@ -263,7 +269,7 @@ describe('ScaleSiteInspectionCreatePage', () => {
 
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: 'not-a-guid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     // Rendered both inline (TextInput invalidText) and in the validation banner, so match all.
     expect((await screen.findAllByText('Inspector must be a valid user GUID.')).length).toBeGreaterThan(0);

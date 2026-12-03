@@ -11,8 +11,7 @@ Feature: Maintain Authorization Clauses — Update
   Scenario: Administrator edits a clause and the change is persisted
     Given a disposable authorization clause exists
     And I am on the Authorization Clauses list
-    When I open the authorization clause for view
-    And I open the authorization clause edit form
+    When I open the authorization clause edit form from its row
     And I set the authorization clause "Clause" field to "Updated clause text reflecting new policy."
     And I save the authorization clause
     Then the authorization clause should be shown in the view
@@ -22,8 +21,7 @@ Feature: Maintain Authorization Clauses — Update
   Scenario: Edit save is blocked when the Clause is cleared
     Given a disposable authorization clause exists
     And I am on the Authorization Clauses list
-    When I open the authorization clause for view
-    And I open the authorization clause edit form
+    When I open the authorization clause edit form from its row
     And I clear the authorization clause "Clause" field
     And I save the authorization clause
     Then I should see the error "Clause is required."

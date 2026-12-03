@@ -1,6 +1,6 @@
 # Re-grounded from UC-SCA-004 S01 (confirm delete → cascade remove → back to the list) + S02 (cancel = no-op).
 # Delete is triggered from the read-only view (pages/View/ScalerAuthorization handleDelete): a letterless
-# record pops window.confirm (CNF-001 "Are you sure you want to delete this record?"), then DELETE
+# record opens the confirm dialog, was window.confirm (CNF-001 "Are you sure you want to delete this record?"), then DELETE
 # /api/scaler-authorizations/{id} → navigates to /scalers/view/{licence}?tab=authorizations. Each scenario
 # API-SEEDS its own record (licence 8437) and registers it for DELETE teardown (idempotent — the happy path
 # deletes it, teardown then 404s cleanly). S01 proves the record is gone (GET → 404); S02 proves no DELETE

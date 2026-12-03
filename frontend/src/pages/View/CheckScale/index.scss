@@ -1,20 +1,9 @@
 .view-check-scale {
-  &__subtitle {
-    margin-bottom: 1rem;
-  }
-
-  &__check-scale-id {
-    margin-bottom: 0.5rem;
-  }
-
   &__label {
-    font-weight: bold;
+    font-weight: 600;
   }
 
-  &__summary-table {
-    &.cds--data-table td,
-    &.cds--data-table th {
-      vertical-align: middle;
-    }
+  &__error-back {
+    margin-block-start: 1rem;
   }
 }

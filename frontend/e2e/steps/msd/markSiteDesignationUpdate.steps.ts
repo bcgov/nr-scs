@@ -9,13 +9,14 @@ import {
 } from '../../fixtures/msd/msd-test-data';
 
 /**
- * MSD-domain steps for the Mark Site Designation EDIT screen (UC-MSD-002). DOM lives in the page object;
+ * MSD-domain steps for the Mark Site Designation EDITOR (UC-MSD-002), edited in place on the record's
+ * view page ("Edit MSD Authorization" → Cancel / Save changes). DOM lives in the page object;
  * these read as reusable domain language. Negatives PROVE no write (update-spy === 0) or read back the
  * persisted record via the API (bounded poll — the Save is UI-triggered/async). Update scenarios seed a
  * fresh record through the API (self-cleaning) rather than mutating a shared row.
  *
- * Save/Reset phrasing here is edit-specific ("save my changes" / "reset the form") to stay distinct from
- * the create steps' "I click Save Record" — playwright-bdd binds one definition per phrase.
+ * Save/Cancel phrasing here is edit-specific ("save my changes" / "cancel and reopen the editor") to stay
+ * distinct from the create steps' "I click Save" — playwright-bdd binds one definition per phrase.
  */
 
 // --- Seed / navigate ------------------------------------------------------------------------------
@@ -52,8 +53,10 @@ When('I open it for editing', async ({ markSiteDesignationEditPage, world }) => 
   }
 });
 
+// There is no record to show an Edit button on, so this goes through the old edit address, which opens
+// the record with its editor already open.
 When('I open a non-existent mark site designation for editing', async ({ markSiteDesignationEditPage }) => {
-  await markSiteDesignationEditPage.goto(absentAuthorizationId);
+  await markSiteDesignationEditPage.gotoEditRoute(absentAuthorizationId);
 });
 
 // --- Edit actions ---------------------------------------------------------------------------------
@@ -128,11 +131,12 @@ When('I add the species on the edit form', async ({ markSiteDesignationEditPage 
 });
 
 When('I save my changes', async ({ markSiteDesignationEditPage }) => {
-  await markSiteDesignationEditPage.clickSaveRecord();
+  await markSiteDesignationEditPage.clickSaveChanges();
 });
 
-When('I reset the mark site designation form', async ({ markSiteDesignationEditPage }) => {
-  await markSiteDesignationEditPage.clickReset();
+// The editor has no Reset: Cancel drops what was typed, and opening Edit again re-seeds from the record.
+When('I cancel and reopen the mark site designation editor', async ({ markSiteDesignationEditPage }) => {
+  await markSiteDesignationEditPage.cancelAndReopen();
 });
 
 // --- Assertions -----------------------------------------------------------------------------------
@@ -166,13 +170,13 @@ Then('that scale site is listed exactly once', async ({ page, world }) => {
 });
 
 Then('the geographic location field is restored to its saved value', async ({ markSiteDesignationEditPage }) => {
-  // The seeded record has no geographic location, so the saved state is empty — Reset must discard the edit.
+  // The seeded record has no geographic location, so the saved state is empty — Cancel must discard the edit.
   expect(await markSiteDesignationEditPage.geographicLocationValue()).toBe('');
 });
 
 Then('I should see a load error', async ({ markSiteDesignationEditPage }) => {
   await expect(markSiteDesignationEditPage.loadErrorBanner).toBeVisible();
-  await expect(markSiteDesignationEditPage.heading).toBeHidden();
+  await expect(markSiteDesignationEditPage.form).toBeHidden();
 });
 
 Then('only the expiry date is editable', async ({ markSiteDesignationEditPage }) => {
@@ -238,6 +242,6 @@ Then('a scale-site-required error should block the save', async ({ page, markSit
   await expect(
     page.getByText('At least one Scale Site is required when District Wide is No.', { exact: false }).first(),
   ).toBeVisible();
-  await expect(markSiteDesignationEditPage.heading).toBeVisible(); // stayed on the edit form
+  await expect(markSiteDesignationEditPage.form).toBeVisible(); // the editor stayed open
   expect(updateMsdCalls()).toBe(0); // no PUT should have fired
 });

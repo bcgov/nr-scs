@@ -26,38 +26,51 @@ Tomcat by the Polaris pipeline.
 See [AGENTS.md](./AGENTS.md) for the technical overview: routing, security model, OpenAPI workflow
 and conventions.
 
-## Local development
+## Run locally
 
-Prerequisites: Java 21+, Maven 3.9+, Node.js 22+, and access to an Oracle database (the seeded
-Oracle container described in [frontend/e2e/README.md](./frontend/e2e/README.md) works).
+### Prerequisites
+
+- Java 21+ and Maven 3.9+
+- Node.js 22+ and npm (CI and the production image use Node 24)
+- Access to the Oracle DEV instance (VPN) and the SCS CSS (Keycloak) integration's dev client id,
+  with `http://localhost:3000/authCallback` registered as a redirect URI
 
 ### Backend
 
 ```bash
 cd backend
-cp .env.example .env          # fill in DATABASE_URL / DATABASE_USER / DATABASE_PASSWORD
-set -a; . ./.env; set +a
-mvn clean install             # generates the OpenAPI code, builds, runs the tests
-mvn spring-boot:run           # http://localhost:8080
+# Fill in the Oracle, Keycloak, Jasper and CHES values first: create
+# src/main/resources/application-local.yml (gitignored) with the keys listed in .env.example
+SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
 ```
 
-`.env.example` runs mock auth (`SECURITY_JWT_ENABLED=false`, `APP_ENVIRONMENT=LOCAL`). The backend
-refuses to start in mock mode under any other environment value.
+Listens on **http://localhost:8080**. `/api/**` answers `401` until you sign in; `/actuator/health`
+and `/actuator/prometheus` are open.
+
+```bash
+mvn clean install   # regenerates the OpenAPI code, builds, runs the tests
+mvn test            # unit tests
+```
 
 ### Frontend
 
 ```bash
 cd frontend
-npm install
-npm start                     # http://localhost:3000, proxies /api to :8080
+cp .env.example .env.local   # set VITE_KEYCLOAK_CLIENT_ID (same value as the backend's KEYCLOAK_CLIENT_ID)
+npm ci
+npm start
 ```
 
-Set `VITE_MOCK_USER=true` in `frontend/.env.local` to use the mock user (see `.env.example`).
+Serves **http://localhost:3000** and proxies `/api` to the backend. Sign-in goes through BC Gov SSO
+(IDIR), exactly as in the deployed zones.
+
+The end-to-end suite is the exception: it runs against a seeded Oracle container with a mock user
+instead of SSO. See [frontend/e2e/README.md](./frontend/e2e/README.md).
 
 ### Containers
 
 `docker compose up --build` builds and runs both images, the same ones OpenShift runs. Oracle stays
-external; configure it in `backend/.env`.
+external; configure the backend in `backend/.env` (copy `backend/.env.example`).
 
 ## Testing
 

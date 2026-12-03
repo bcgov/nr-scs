@@ -92,7 +92,7 @@ describe('Maintenance CRUD — create dialog', () => {
     const { container } = renderWithProviders(<Screen />);
 
     const modal = await openModal(container, add);
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(create).not.toHaveBeenCalled());
   });
@@ -132,7 +132,7 @@ describe('Exams / Upgrades — full create round-trip', () => {
 
     const modal = await openModal(container, /^Add Exam \/ Upgrade$/i);
     fill(modal);
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.examUpgrades.createExamUpgrade).toHaveBeenCalled());
   });
@@ -144,7 +144,7 @@ describe('Exams / Upgrades — full create round-trip', () => {
     await waitFor(() => expect(apiMock.examUpgrades.listExamUpgrades).toHaveBeenCalledTimes(1));
     const modal = await openModal(container, /^Add Exam \/ Upgrade$/i);
     fill(modal);
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() =>
       expect(apiMock.examUpgrades.listExamUpgrades.mock.calls.length).toBeGreaterThan(1),
@@ -157,7 +157,7 @@ describe('Exams / Upgrades — full create round-trip', () => {
 
     const modal = await openModal(container, /^Add Exam \/ Upgrade$/i);
     fill(modal);
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.examUpgrades.createExamUpgrade).toHaveBeenCalled());
     expect(container.ownerDocument.querySelector('.cds--modal.is-visible')).not.toBeNull();
@@ -181,7 +181,7 @@ describe('Conditions — full create round-trip', () => {
     set('condition-effective-date', '2026-01-01');
     set('condition-sort-order', '1');
     set('condition-text', 'Hauling permitted in daylight only.');
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.conditions.createCondition).toHaveBeenCalled());
   });
@@ -269,7 +269,7 @@ describe('Maintenance CRUD — create round-trips across the remaining dialogs',
     const modal = await openModal(container, add);
     await waitForOptions(modal);
     fields.forEach(([id, value]) => set(modal, id, value));
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(create).toHaveBeenCalled());
   });
@@ -281,7 +281,7 @@ describe('Maintenance CRUD — create round-trips across the remaining dialogs',
     const modal = await openModal(container, add);
     await waitForOptions(modal);
     fields.forEach(([id, value]) => set(modal, id, value));
-    await userEvent.click(within(modal).getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(within(modal).getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(container.ownerDocument.querySelector('.cds--modal.is-visible')).not.toBeNull();

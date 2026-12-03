@@ -19,9 +19,9 @@ Feature: Record Scaler Training — Validation
     And no exam / upgrade create request is sent
 
   @S04 @p2
-  Scenario: Leaving the create form via Back saves nothing
+  Scenario: Leaving the create form via Cancel saves nothing
     Given I open the Exams / Upgrades tab for the sample scaler
-    When I open the add exam / upgrade form and click Back
+    When I open the add exam / upgrade form and click Cancel
     Then the add exam / upgrade form is closed
     And no exam / upgrade create request is sent
 

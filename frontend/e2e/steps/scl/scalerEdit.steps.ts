@@ -103,7 +103,34 @@ When('I set an expiry date earlier than the effective date', async ({ scalerView
   await scalerViewPage.setExpiryDate(expiryBeforeEffectiveDates.expiryDate);
 });
 
+When("I delete the scaler from the record's title bar", async ({ scalerViewPage }) => {
+  await scalerViewPage.deleteFromTitle();
+});
+
 // --- Then ----------------------------------------------------------------------------------------
+
+Then('the scaler edit form offers no Delete', async ({ scalerViewPage }) => {
+  await scalerViewPage.expectEditModalOpen();
+  await expect(scalerViewPage.editModal.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+  // Delete is the record's own action, beside its title.
+  await expect(scalerViewPage.titleDeleteButton).toBeVisible();
+});
+
+Then('I should be taken to the scaler create form', async ({ page }) => {
+  await expect(page).toHaveURL(/\/scalers\/create$/);
+});
+
+// API read-back: the deleted scaler no longer resolves (GET answers 404). Teardown's DELETE then 404s,
+// which it treats as already-clean.
+Then('the scaler no longer exists', async ({ page, world }) => {
+  const no = world.scalerLicenceNo;
+  await expect
+    .poll(async () => (await page.request.get(`/api/scalers/${no}`)).status(), {
+      timeout: 10_000,
+      message: 'deleted scaler still resolves on read-back',
+    })
+    .toBe(404);
+});
 
 Then('the scaler edit is saved', async ({ scalerViewPage }) => {
   await scalerViewPage.expectEditModalClosed();

@@ -102,13 +102,14 @@ if it is genuinely domain-agnostic.
    `…/test-data/scs-data-extract/` for rebuilds.)*
 2. **Backend** (`nr-scs/backend`) on `:8080` with local mock auth:
    `SECURITY_JWT_ENABLED=false`, `APP_ENVIRONMENT=LOCAL`,
-   `DATABASE_URL=jdbc:oracle:thin:@//localhost:1525/DBDOCK_01` (see `backend/.env.example`; run with
+   `DATABASE_URL=jdbc:oracle:thin:@//localhost:1525/DBDOCK_01` (the E2E-only lines in `backend/.env.example`; run with
    `mvn spring-boot:run`).
    **After loading data into an already-running backend, evict the LOV cache**
    (`POST /api/api/internal/cache/evict`) or restart it — otherwise a startup-warmed cache serves stale
    code LOVs and create calls 500. (Also: start the DB *before* the backend — the backend's Spring
    context fails to initialize if the Oracle listener isn't up yet, and then every `/api` route 404s.)
-3. **Frontend** (`nr-scs/frontend`) on `:3000` with `VITE_MOCK_USER=true` (`npm start`).
+3. **Frontend** (`nr-scs/frontend`) on `:3000` with `VITE_MOCK_USER=true` in `frontend/.env.local` (`npm start`).
+   Normal local runs use real SSO; mock auth is for this suite only.
    Mock auth auto-logs-in an `SCS_SYS_ADMIN` user — no Keycloak/login flow needed.
 
 ## Seeded database image — how it's built and refreshed

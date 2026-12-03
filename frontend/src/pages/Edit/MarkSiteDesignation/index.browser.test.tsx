@@ -109,10 +109,6 @@ vi.mock('@/components/Form/ScaleSitesSection', () => ({
   ),
 }));
 
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
-}));
-
 const makeDetail = (overrides: Partial<MarkSiteDesignationDetail> = {}): MarkSiteDesignationDetail => ({
   haulingMarkAuthorizationId: 42,
   timberMark: 'TM-001',

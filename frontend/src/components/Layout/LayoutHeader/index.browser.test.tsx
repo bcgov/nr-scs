@@ -32,7 +32,7 @@ vi.mock('@/context/layout/useLayout', () => ({
   useLayout: () => ({
     isSideNavExpanded: false,
     toggleSideNav: mockToggleSideNav,
-    isLargeViewport: false,
+    closeSideNav: vi.fn(),
   }),
 }));
 
@@ -49,15 +49,16 @@ describe('LayoutHeader', () => {
     mockToggleSideNav.mockClear();
   });
 
-  it('renders header with the current SCS title', () => {
+  it('renders header with the SCS name and full name', () => {
     renderHeader();
 
     const header = screen.getByTestId('bc-header__header');
     expect(header).toBeInTheDocument();
-    const title = screen.getByText(/Scale Administration and Control System \(SCS\)/i);
-    expect(title).toBeInTheDocument();
+    // As in nr-cbr: the short name as Carbon's prefix, then the full name.
+    expect(screen.getByText('SCS')).toBeInTheDocument();
+    expect(screen.getByText('Scale Administration and Control System')).toBeInTheDocument();
+    // The theme toggle and profile button live in the global bar.
     expect(screen.getByTestId('layout-header-global-bar')).toBeInTheDocument();
-    expect(screen.getByTestId('theme-toggle')).toBeInTheDocument();
   });
 
   it('calls toggleSideNav when the menu button is clicked', () => {

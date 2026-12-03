@@ -13,7 +13,7 @@ import {
  * display, so nothing mutates and the records are safe to share in parallel.
  *
  * Reuses (do NOT redefine here): `Given I am viewing the legacy check scale` +
- * `Then the Edit Record button should be disabled` (steps/chk/detail-update.steps.ts),
+ * `Then the Edit Check Scale Details button should be disabled` (steps/chk/detail-update.steps.ts),
  * `Then I should see the error {string}` (steps/common/assertions.steps.ts).
  */
 
@@ -51,8 +51,8 @@ Given('I am viewing a non-existent check scale', async ({ checkScaleViewPage }) 
 
 // ---- view actions ----
 
-When('I click Back on the view', async ({ checkScaleViewPage }) => {
-  await checkScaleViewPage.backButton.click();
+When('I follow the breadcrumb back from the view', async ({ checkScaleViewPage }) => {
+  await checkScaleViewPage.previousCrumb.click();
 });
 
 // ---- assertions ----
@@ -105,12 +105,14 @@ Then("the Species Product Grade Summary lists the check scale's species rows", a
   await expect(checkScaleViewPage.speciesRows().first()).toBeVisible();
 });
 
-Then('the Back and Edit Record buttons are present', async ({ checkScaleViewPage }) => {
-  await expect(checkScaleViewPage.backButton).toBeVisible();
+Then('the Edit Check Scale Details button is present, with no Back button', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeVisible();
+  // nr-cbr: no Back button; the breadcrumb is the way back.
+  await expect(checkScaleViewPage.backButton).toHaveCount(0);
+  await expect(checkScaleViewPage.previousCrumb).toBeVisible();
 });
 
-Then('the Edit Record button should be enabled', async ({ checkScaleViewPage }) => {
+Then('the Edit Check Scale Details button should be enabled', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeEnabled();
 });
 
@@ -123,9 +125,9 @@ Then('the Delete button should be enabled', async ({ checkScaleViewPage }) => {
 });
 
 Then('all check scale action buttons are present', async ({ checkScaleViewPage }) => {
-  // Re-grounding: the new app has NO per-element permission gating (legacy STA-002/005/006), so every
-  // action button always renders — asserted here as the new behavior (see coverage.md Coverage gap #1).
-  await expect(checkScaleViewPage.backButton).toBeVisible();
+  // The mock user holds every permission, so every action renders: the page actions beside the title and
+  // the details card's Edit. There is no Back button (the breadcrumb is the way back, as nr-cbr).
+  await expect(checkScaleViewPage.backButton).toHaveCount(0);
   await expect(checkScaleViewPage.editButton).toBeVisible();
   await expect(checkScaleViewPage.createLetterButton).toBeVisible();
   await expect(checkScaleViewPage.addCheckScaleButton).toBeVisible();

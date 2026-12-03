@@ -19,9 +19,9 @@ Description is unchanged**.
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | Update a remark's Description end-to-end (persisted) | S01 / BR-PRF-002-01 | Edit → PUT `/…/{id}`; GET read-back asserts new Description | update `@S01 @p0` | covered | — |
-| Reach the edit form via the read-only detail view (Edit Record) | S04 | Issue # button → detail panel → "Edit Record" → edit form | update `@S04 @p1` | covered | — |
-| Back from the edit form discards changes | S03 | Back → list; nothing PUT | update `@S03 @p2` (read-back unchanged) | covered | — |
-| Reset restores original values before saving | S02 | `PerformanceRemarksAction` reset → save persists originals | update `@S02 @p2` (read-back unchanged) | covered | — |
+| Reach the edit form via the read-only detail view (Edit Performance Remark) | S04 | Issue # button → detail card → "Edit Performance Remark" → the card edited in place | update `@S04 @p1` | covered | — |
+| Back from the edit form discards changes | S03 | re-ground: Cancel → the detail card; nothing PUT | update `@S03 @p2` (read-back unchanged) | covered | — |
+| Reset restores original values before saving | S02 | re-ground: Cancel then Edit Performance Remark re-seeds from the remark → save persists originals | update `@S02 @p2` (read-back unchanged) | covered | — |
 | Description required on edit (ERR-005) | S05 | shared `validate` rule 6 → "Description is required." | validation `@S05 @p1` (outline) | covered | — |
 | Date of Incident not future on edit (ERR-001) | S06 | shared `validate` rule 3 → "Date of Incident cannot be in the future." | validation `@S06 @p1` (outline) | covered | — |
 | Exactly one of Action/Outcome on edit (ERR-002) | S07/S08 | single Issue-Type Select; missing code → "Action is required." / "Outcome is required." | validation `@S08 @p1` (outline: both arms) | covered (re-ground) | UC-PRF-001 verified-not-defect #2 |
@@ -33,7 +33,7 @@ Description is unchanged**.
 **Symmetry check:** create↔update is the primary mirror for this domain — the validator, field ids and
 message strings are shared, so the update validation outline mirrors the create one (UC-PRF-001) arm-for-arm
 (description, date-future, action-required, outcome-required, suspension-order, check-scale server-reject).
-The two entry paths to edit — summary-row "Edit" and detail-view "Edit Record" — are both covered (S01, S04).
+The two entry paths to edit — the summary row's "Edit" (an "Edit Performance Remark" dialog over the list) and the detail card's "Edit Performance Remark" (edit in place) — are both covered (S01, S04).
 The negative proof differs by direction: create uses the POST spy (count 0); update uses an id-scoped
 read-back that the persisted Description is unchanged.
 

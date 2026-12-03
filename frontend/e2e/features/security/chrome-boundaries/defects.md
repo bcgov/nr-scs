@@ -12,11 +12,11 @@ Authored 2026-08-31 from source, probed against the running local stack. 11 scen
 ### D1 — the Not Authorized page's way out loops for the user it was written for — `CLOSED 2026-08-31`
 
 **What happens:** a user with no recognised role lands on `/unauthorized` and clicks **Go to home page**.
-`/welcome` is a `ProtectedRoute` requiring `WELCOME_READ`, which they do not hold, so the guard redirects
+`/dashboard` is a `ProtectedRoute` requiring `WELCOME_READ`, which they do not hold, so the guard redirects
 them straight back to `/unauthorized`. The click appears to do nothing, and nothing explains why.
 
 **Why it is a divergence rather than correct fail-closed behaviour:** the redirect itself is right — that
-user must not reach `/welcome`. What diverges is the page against its own documented intent.
+user must not reach `/dashboard`. What diverges is the page against its own documented intent.
 `pages/RoleError/index.tsx` states it plainly:
 
 > The Back button matters more here than on an ordinary error page: this page is a dead end reached by
@@ -40,7 +40,7 @@ recorded here for context rather than as its own entry.
 3. Click **Go to home page**.
 4. Observe the URL is still `/unauthorized`, with no message.
 
-Contrast: the identical click as `SCS_INDUSTRY_SCALER` + client `00048273` reaches `/welcome`.
+Contrast: the identical click as `SCS_INDUSTRY_SCALER` + client `00048273` reaches `/dashboard`.
 
 **Why the test was written fix-agnostic:** the defect was clear but the remedy was a product decision —
 not offering a control that cannot work, routing somewhere reachable, or explaining the refusal would

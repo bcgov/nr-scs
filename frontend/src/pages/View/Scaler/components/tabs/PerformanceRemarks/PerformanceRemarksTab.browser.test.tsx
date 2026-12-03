@@ -185,7 +185,7 @@ describe('PerformanceRemarksTab', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the edit form seeded from the row via Edit Record on the detail view', async () => {
+  it('edits the detail card in place via Edit Performance Remark, seeded from the row; Cancel returns to it', async () => {
     mockGetScalerPerformanceRemarks.mockResolvedValue([
       {
         scalerPerformanceRemarkId: 1001,
@@ -205,14 +205,27 @@ describe('PerformanceRemarksTab', () => {
 
     expect(await screen.findByText('Scaler Performance Remark')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /Edit Record/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Performance Remark' }));
 
-    expect(
-      await screen.findByText('Scaler Performance Remark - Update'),
-    ).toBeInTheDocument();
+    // The same card turns into the form: no separate page, the header button gone while editing.
+    expect(await screen.findByTestId('scaler-performance-remark-edit-form')).toBeInTheDocument();
+    expect(screen.getByText('Scaler Performance Remark')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Performance Remark' })).not.toBeInTheDocument();
     expect(
       document.querySelector<HTMLInputElement>('#performance-remark-issue-number')!.value,
     ).toBe('1001');
+
+    fireEvent.change(
+      document.querySelector<HTMLTextAreaElement>('#performance-remark-description')!,
+      { target: { value: 'Typed then cancelled' } },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // Back to the card's values, what was typed dropped; nothing saved.
+    expect(screen.queryByTestId('scaler-performance-remark-edit-form')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Late submission')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Performance Remark' })).toBeInTheDocument();
+    expect(mockUpdateScalerPerformanceRemark).not.toHaveBeenCalled();
   });
 
   it('shows the outcome description as the Issue Type on the detail view for an outcome-only remark', async () => {
@@ -263,7 +276,7 @@ describe('PerformanceRemarksTab', () => {
     expect(checkScaleField).not.toBeNull();
     expect(checkScaleField!.tagName).toBe('INPUT');
     expect(checkScaleField!.value).toBe('—');
-    // With no check scale the panel renders no links at all (Back / Edit Record are buttons).
+    // With no check scale the panel renders no links at all (Back / Edit Performance Remark are buttons).
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -349,7 +362,7 @@ describe('PerformanceRemarksTab', () => {
       await screen.findByText('Are you sure you want to delete this record?'),
     ).toBeInTheDocument();
 
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm Delete/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete/ }));
 
     await waitFor(() =>
       expect(mockDeleteScalerPerformanceRemark).toHaveBeenCalledWith('1234', 1001, 'token'),
@@ -408,7 +421,7 @@ describe('PerformanceRemarksTab', () => {
 
     const table = within(await screen.findByRole('table'));
     await userEvent.click(table.getByRole('button', { name: /Delete/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /Confirm Delete/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Delete/ }));
 
     expect(
       await screen.findByText('Could not delete the performance remark.'),
@@ -418,7 +431,7 @@ describe('PerformanceRemarksTab', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the edit page seeded from the row, submits the update, and returns to the list', async () => {
+  it("a row's Edit opens the remark in a dialog, seeded from the row; Save closes it over the list", async () => {
     mockGetScalerPerformanceRemarks.mockResolvedValue([
       {
         scalerPerformanceRemarkId: 1001,
@@ -444,9 +457,8 @@ describe('PerformanceRemarksTab', () => {
     const table = within(await screen.findByRole('table'));
     await userEvent.click(table.getByRole('button', { name: /Edit/ }));
 
-    expect(
-      await screen.findByText('Scaler Performance Remark - Update'),
-    ).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Performance Remark' });
+    expect(within(dialog).getByTestId('scaler-performance-remark-edit-form')).toBeInTheDocument();
 
     // The form is seeded from the clicked row: read-only Issue # and the existing editable values.
     expect(
@@ -467,7 +479,7 @@ describe('PerformanceRemarksTab', () => {
       { target: { value: 'Late submission (updated)' } },
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
       expect(mockUpdateScalerPerformanceRemark).toHaveBeenCalledWith(
@@ -482,13 +494,12 @@ describe('PerformanceRemarksTab', () => {
       ),
     );
 
-    // On success the page returns to the list view.
-    expect(
-      await screen.findByRole('button', { name: /Add Performance Remark/ }),
-    ).toBeInTheDocument();
+    // On success the dialog closes over the list, which never went away.
+    await waitFor(() => expect(screen.queryByTestId('scaler-performance-remark-edit-form')).not.toBeInTheDocument());
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  it('opens the create page, submits a valid remark, and returns to the list', async () => {
+  it('opens the Add dialog, submits a valid remark, and closes it over the list', async () => {
     mockGetScalerPerformanceRemarks.mockResolvedValue([]);
     mockCreateScalerPerformanceRemark.mockResolvedValue({
       scalerPerformanceRemarkId: 2001,
@@ -501,9 +512,7 @@ describe('PerformanceRemarksTab', () => {
       await screen.findByRole('button', { name: /Add Performance Remark/ }),
     );
 
-    expect(
-      await screen.findByText('Scaler Performance Remark - Create'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add Performance Remark' })).toBeInTheDocument();
 
     // Date of Incident flows through the shared DateInput (change + blur), matching legacy calendar.
     const dateInput = document.querySelector<HTMLInputElement>(
@@ -523,7 +532,7 @@ describe('PerformanceRemarksTab', () => {
       { target: { value: 'Late submission of scale data' } },
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
       expect(mockCreateScalerPerformanceRemark).toHaveBeenCalledWith(
@@ -537,7 +546,7 @@ describe('PerformanceRemarksTab', () => {
       ),
     );
 
-    // On success the page returns to the list view (Add button visible again).
+    // On success the dialog closes over the list (Add button visible again).
     expect(
       await screen.findByRole('button', { name: /Add Performance Remark/ }),
     ).toBeInTheDocument();
@@ -555,9 +564,7 @@ describe('PerformanceRemarksTab', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /Add Performance Remark/ }),
     );
-    expect(
-      await screen.findByText('Scaler Performance Remark - Create'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add Performance Remark' })).toBeInTheDocument();
 
     // Action input shows by default; selecting Outcome swaps it for the Outcome input.
     expect(document.querySelector('#performance-remark-action-code')).not.toBeNull();
@@ -583,7 +590,7 @@ describe('PerformanceRemarksTab', () => {
       { target: { value: 'Resolved after review' } },
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() =>
       expect(mockCreateScalerPerformanceRemark).toHaveBeenCalledWith(
@@ -616,9 +623,7 @@ describe('PerformanceRemarksTab', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /Add Performance Remark/ }),
     );
-    expect(
-      await screen.findByText('Scaler Performance Remark - Create'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add Performance Remark' })).toBeInTheDocument();
 
     const dateInput = document.querySelector<HTMLInputElement>(
       '#performance-remark-logged-timestamp',
@@ -639,7 +644,7 @@ describe('PerformanceRemarksTab', () => {
       { target: { value: '1121' } },
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     // The field-specific error renders as the input's invalidText, not the generic form banner.
     const checkScaleInput = document.querySelector<HTMLInputElement>(
@@ -664,11 +669,9 @@ describe('PerformanceRemarksTab', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /Add Performance Remark/ }),
     );
-    expect(
-      await screen.findByText('Scaler Performance Remark - Create'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Add Performance Remark' })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     // Each requirement is reported beneath its own input — the general banner is not used.
     expect(await screen.findByText('Date of Incident is required.')).toBeInTheDocument();
@@ -911,7 +914,7 @@ describe('PerformanceRemarksTab', () => {
      * The detail view is reached by clicking an Issue #, so gating the list's Edit button alone would
      * still leave the edit form one click away.
      */
-    it('offers no Edit Record on the remark detail reached via the Issue # link', async () => {
+    it('offers no Edit Performance Remark on the remark detail reached via the Issue # link', async () => {
       asIndustryScaler();
       mockGetScalerPerformanceRemarks.mockResolvedValue([remarkRow]);
 
@@ -924,12 +927,12 @@ describe('PerformanceRemarksTab', () => {
       );
 
       expect(await screen.findByText('Scaler Performance Remark')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Edit Record' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Edit Performance Remark' })).not.toBeInTheDocument();
       // Back is still available, so the user is not stranded on the detail view.
       expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     });
 
-    it('still offers an administrator Edit Record on the remark detail', async () => {
+    it('still offers an administrator Edit Performance Remark on the remark detail', async () => {
       mockGetScalerPerformanceRemarks.mockResolvedValue([remarkRow]);
 
       renderTab();
@@ -940,7 +943,7 @@ describe('PerformanceRemarksTab', () => {
         }),
       );
 
-      expect(await screen.findByRole('button', { name: 'Edit Record' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Edit Performance Remark' })).toBeInTheDocument();
     });
   });
 });

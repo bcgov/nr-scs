@@ -3,7 +3,7 @@ import { Given, Then, When, expect } from '../fixtures';
 /**
  * Read-only-LEGACY server behaviour — shared by UC-CHK-002 (update) and UC-CHK-004 (delete).
  *
- * The UI treats a LEGACY (`cksc_type = 'LGCS'`) check scale as read-only: Edit Record and Delete both
+ * The UI treats a LEGACY (`cksc_type = 'LGCS'`) check scale as read-only: Edit Check Scale Details and Delete both
  * render disabled (UC-CHK-002 S04 / UC-CHK-003 S04 / UC-CHK-004 S07 assert exactly that). These steps ask
  * what the SERVER does with the same write — and the answer, verified against the legacy source, is that
  * it accepts it, **exactly as legacy did**:

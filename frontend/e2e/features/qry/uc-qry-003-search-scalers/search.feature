@@ -26,16 +26,15 @@ Feature: Search Scalers — Multi-Result Happy Path
     And the scaler row for licence "914D" shows last name "ABERNATHA", first name "ADAH" and region-district "Thompson Rivers Natural Resource District"
     And the Create Scaler button is available
 
-  # S01 + S06 both call out an editable "Scaler (Client / Loc)" search field (ClientLocSearch,
-  # pages/Queries/Scalers/index.tsx:363). The client half is a free-text editable input (id clientNumber);
-  # the loc half is read-only (populated via the client picker). This asserts the field is actually rendered
-  # editable — the ledger previously claimed it "covered (symmetry)" with no scenario touching it.
-  @S01 @S06 @p2
-  Scenario: The Scaler (Client / Loc) search field is present and editable
+  # S01 + S06 both call out an editable scaler client search field. Since 2026-12-02 it is nr-cbr's
+  # type-ahead (ClientCombo, #scalerClient: a client number, name or city, suggestions as you type),
+  # labelled "Scaler (Client)" — a scaler is always client location 00, so the old read-only "/ Loc" half
+  # is gone. This asserts the field is actually rendered editable.
+  Scenario: The Scaler (Client) search field is present and editable
     Given I am on the Scaler Search page
-    Then the "Scaler (Client / Loc)" field allows entering a client number
+    Then the "Scaler (Client)" field allows entering a client number
 
-  # New-app control (no legacy equivalent in these slices): Reset clears the form + results.
+  # New-app control (no legacy equivalent in these slices): Clear (was Reset) clears the form + results.
   @S01 @p2
   Scenario: Reset clears the results after a scaler search
     Given I am on the Scaler Search page

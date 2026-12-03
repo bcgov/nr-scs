@@ -6,6 +6,9 @@ import ca.bc.gov.nrs.scs.backend.security.annotations.RequiresPermission;
 import ca.bc.gov.nrs.scs.backend.api.ScalerApi;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
 import ca.bc.gov.nrs.scs.backend.model.ScalerResult;
+import ca.bc.gov.nrs.scs.backend.model.ScalerSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.ScalerSortColumn;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.model.ScalerCreate;
 import ca.bc.gov.nrs.scs.backend.model.ScalerDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScalerLicenceCancelledDateRequest;
@@ -16,6 +19,8 @@ import ca.bc.gov.nrs.scs.backend.ratelimit.RateLimited;
 import ca.bc.gov.nrs.scs.backend.service.ScalerService;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerApiMapper;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
+import ca.bc.gov.nrs.scs.backend.service.ScalerSearchService;
+import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,8 +32,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScalerController implements ScalerApi {
 
   private final ScalerService scalerService;
+  private final ScalerSearchService scalerSearchService;
 
-  public ScalerController(ScalerService scalerService) {
+  public ScalerController(ScalerService scalerService, ScalerSearchService scalerSearchService) {
+    this.scalerSearchService = scalerSearchService;
     this.scalerService = scalerService;
   }
 
@@ -93,29 +100,40 @@ public class ScalerController implements ScalerApi {
   @RateLimited(RateLimitCategory.SEARCH)
   @Override
   @RequiresPermission(Permissions.SCALER_QUERY)
-  public ResponseEntity<List<ScalerResult>> searchScalers(
-      @RequestParam(value = "scalerLicenceNo", required = false) String scalerLicenceNo,
-      @RequestParam(value = "clientNumber", required = false) String clientNumber,
-      @RequestParam(value = "orgUnitNo", required = false) Long orgUnitNo,
-      @RequestParam(value = "clientName", required = false) String clientName,
-      @RequestParam(value = "legalFirstName", required = false) String legalFirstName,
-      @RequestParam(value = "scalarTrainingType", required = false) String scalarTrainingType,
-      @RequestParam(value = "scalerLicenceTypeCode", required = false) String scalerLicenceTypeCode,
-      @RequestParam(value = "scalerAppointmentType", required = false) String scalerAppointmentType,
-      @RequestParam(value = "primarySort", required = false, defaultValue = "1") Integer primarySort,
-      @RequestParam(value = "secondarySort", required = false, defaultValue = "0") Integer secondarySort) {
-
+  public ResponseEntity<ScalerSearchPage> searchScalers(
+      String scalerLicenceNo,
+      String clientNumber,
+      Long orgUnitNo,
+      String clientName,
+      String legalFirstName,
+      String scalarTrainingType,
+      String scalerLicenceTypeCode,
+      String scalerAppointmentType,
+      Integer pageNumber,
+      Integer pageSize,
+      List<ScalerSortColumn> sortBy,
+      List<SortDirection> sortDirection) {
     return ResponseEntity.ok(
-        scalerService.searchScalers(
-            scalerLicenceNo,
-            clientNumber,
-            orgUnitNo,
-            clientName,
-            legalFirstName,
-            scalarTrainingType,
-            scalerLicenceTypeCode,
-            scalerAppointmentType,
-            primarySort,
-            secondarySort));
+        scalerSearchService.search(
+            new ScalerSearchSpecifications.Criteria(
+                scalerLicenceNo,
+                clientNumber,
+                orgUnitNo,
+                clientName,
+                legalFirstName,
+                scalarTrainingType,
+                scalerLicenceTypeCode,
+                scalerAppointmentType),
+            pageNumber == null ? 0 : pageNumber,
+            pageSize == null ? 20 : pageSize,
+            sortBy,
+            sortDirection));
+  }
+
+  @RateLimited(RateLimitCategory.SEARCH)
+  @Override
+  @RequiresPermission(Permissions.SCALER_QUERY)
+  public ResponseEntity<List<ScalerResult>> suggestScalers(String term) {
+    return ResponseEntity.ok(scalerSearchService.suggest(term));
   }
 }

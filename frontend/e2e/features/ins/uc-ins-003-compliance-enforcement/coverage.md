@@ -55,7 +55,7 @@ So the edit-of-header/questions is a real capability with **no legacy UC to re-g
 (Coverage gap #2).
 
 > **Update (2026-09-09): that suite is now authored** — [`../inspection-edit/`](../inspection-edit/)
-> (13 scenarios: happy-path update + API read-back, the Edit Record entry hop, Back/Reset abandon paths,
+> (13 scenarios: happy-path update + API read-back, the Edit Inspection Report Details entry hop, Cancel / Cancel-then-Edit abandon paths,
 > six client-validation rules, and the three unavailable-record branches). It is app-only, so it carries
 > no `-slices.md` chain; its inventory is reconciled against the app's own write path in
 > [`../inspection-edit/coverage.md`](../inspection-edit/coverage.md). This closes the authoring action

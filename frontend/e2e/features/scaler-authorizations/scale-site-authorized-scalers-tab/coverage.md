@@ -16,7 +16,7 @@ authorized scalers are all currently Expired) — pinned in `fixtures/sca/sca-te
 | Source item | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|
 | Tab lists authorized scalers; Authorization #→view, Licence #→scaler | `AuthorizedScalersTab` table + two `RouterLink`s | authorized-scalers-tab.feature `@S01 @p1` (first row: auth href + scaler href) | covered | — |
-| "Add Authorization" → create form with NO licence prefill | `navigate('/scaler-authorizations/create')` | authorized-scalers-tab.feature `@S02 @p1 @UC-SCA-001` (URL has no `scalerLicenceNo`; licence field empty) | covered | — |
+| "Add Authorization" → create form in a dialog with NO licence prefill | opens `AddScalerAuthorizationDialog` (no `scalerLicenceNo`) | authorized-scalers-tab.feature `@S02 @p1 @UC-SCA-001` (dialog open on the site's URL; licence field empty) | covered | — |
 | Status filter narrows the list | `useStatusFilter` (default All) + `StatusFilterSelect` | authorized-scalers-tab.feature `@S03 @p2` (Active → empty-for-status) | covered | — |
 | Whole-list empty (no authorized scalers) | `EmptySection` when list empty | — (same EmptySection exercised via the filter path @S03) | not-applicable | defects.md #1 |
 | Loading / error tab states | `isPending` skeleton / `isError` EmptySection | — | deferred | defects.md #2 |

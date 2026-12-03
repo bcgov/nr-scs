@@ -9,7 +9,7 @@ server-side; `POST /api/scale-site-authorizations`; read-back `GET /api/scale-si
 
 **Re-grounding:** the legacy Gherkin targets a two-PAGE Struts flow (`.createScaleSiteAuthorization` P060/P061);
 the new React screen is a single route `/scale-site-authorizations/create` with a two-STEP reveal (basics →
-"Add Conditions" → "Save Record"). Messages are the new app's copy. Data pinned in
+"Add Conditions" → "Save"). Messages are the new app's copy. Data pinned in
 `fixtures/sca/sca-test-data.ts` (site 520, condition 462, absent site 9999), ground-truthed 2026-08-19
 (probe create → 201, delete → 204).
 
@@ -17,9 +17,9 @@ the new React screen is a single route `/scale-site-authorizations/create` with 
 |---|---|---|---|---|---|
 | Happy — create authorization (S01) | slices.md S01 | `POST /api/scale-site-authorizations`; read-back `GET .../{id}` | create.feature `@S01 @p0` | covered | — |
 | Happy — create with a condition (S01/S10 add) | slices.md S01/S06 | condition add → payload `conditions[]` | create.feature `@S01 @p1` | covered | — |
-| Reset clears the form (S02) | slices.md S02 | create page `Reset` | validation.feature `@S02` | covered | — |
+| Reset clears the form (S02) | slices.md S02 | — (page has no Reset) | — | not-applicable | Reset removed from the create page (title actions are Cancel + the step's primary); the `@S02` Reset scenario was rewritten as the `@S04` Cancel scenario |
 | Back to page 1 from conditions (S03) | slices.md S03 | new app: in-place two-step reveal, not a page-1/page-2 nav | — | not-applicable | new-app single-route flow; no retained-page-values step |
-| Back to list without saving (S04) | slices.md S04 | `Back` = `navigate(-1)` | — | deferred | CG#1 (nav-only, low value) |
+| Back to list without saving (S04) | slices.md S04 | `Cancel` = `backTo` else `navigate(-1)` | validation.feature `@S04` | covered | — |
 | Required — Scale Site # (ERR-001) | slices.md S05 | `validateBasics` required | validation.feature `@S05` | covered | — |
 | Required — Effective Date (ERR-003) | slices.md S05 | `validateBasics` required | validation.feature `@S05` | covered | — |
 | Required — Expiry Date (ERR-005) | slices.md S05 | `validateBasics` required | validation.feature `@S05` | covered | — |

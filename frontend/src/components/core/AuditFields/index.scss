@@ -1,0 +1,12 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// Inline: no box of its own — the four fields are cells of the host card's field grid, continuing
+// the record's values (after Expiry Date on the Scaler's Summary).
+.audit-fields--inline {
+  display: contents;
+}
+
+// Standalone (a dialog's values are not in a card grid): its own grid, spaced from what is above.
+.audit-fields--standalone {
+  margin-block-start: $spacing-06;
+}

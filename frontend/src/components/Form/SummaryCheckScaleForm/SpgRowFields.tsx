@@ -1,4 +1,4 @@
-import { Column, Grid, Select, SelectItem, TextInput } from '@carbon/react';
+import { Select, SelectItem, TextInput } from '@carbon/react';
 import { type ChangeEvent, type FC, type ReactNode, useMemo } from 'react';
 
 import type { SpeciesProductGradeXref, StaticLov } from '@/services/lov.service';
@@ -69,8 +69,8 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
   );
 
   return (
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
+    <div className="criteria-grid">
+      <div>
         <Select
           id="species"
           value={values.speciesCode}
@@ -84,9 +84,9 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
             <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
           ))}
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="product"
           value={values.productCode}
@@ -101,9 +101,9 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
             <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
           ))}
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <Select
           id="grade"
           value={values.gradeCode}
@@ -118,77 +118,83 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
             <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
           ))}
         </Select>
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div className="summary-check-scale-form__row-start">
         <TextInput
           id="original-pieces"
           value={values.originalPieces}
           onChange={(e: FieldChangeEvent) => onChange('originalPieces', e.target.value)}
           labelText={requiredLabel('Original Pieces', REQUIRED_CLASS)}
-          maxLength={4}          invalid={showError('originalPieces')}
+          maxLength={4}
+          invalid={showError('originalPieces')}
           invalidText={errors.originalPieces}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput
           id="check-pieces"
           value={values.checkPieces}
           onChange={(e: FieldChangeEvent) => onChange('checkPieces', e.target.value)}
           labelText={requiredLabel('Check Scale Pieces', REQUIRED_CLASS)}
-          maxLength={4}          invalid={showError('checkPieces')}
+          maxLength={4}
+          invalid={showError('checkPieces')}
           invalidText={errors.checkPieces}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="original-net-volume"
           value={values.originalNetVolume}
           onChange={(e: FieldChangeEvent) => onChange('originalNetVolume', e.target.value)}
           labelText={requiredLabel('Original Net Volume', REQUIRED_CLASS)}
-          maxLength={8}          invalid={showError('originalNetVolume')}
+          maxLength={8}
+          invalid={showError('originalNetVolume')}
           invalidText={errors.originalNetVolume}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput
           id="check-net-volume"
           value={values.checkNetVolume}
           onChange={(e: FieldChangeEvent) => onChange('checkNetVolume', e.target.value)}
           labelText={requiredLabel('Check Scale Net Volume', REQUIRED_CLASS)}
-          maxLength={8}          invalid={showError('checkNetVolume')}
+          maxLength={8}
+          invalid={showError('checkNetVolume')}
           invalidText={errors.checkNetVolume}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="original-net-value"
           value={values.originalNetValue}
           onChange={(e: FieldChangeEvent) => onChange('originalNetValue', e.target.value)}
           labelText={requiredLabel('Original Net Value', REQUIRED_CLASS)}
-          maxLength={9}          invalid={showError('originalNetValue')}
+          maxLength={9}
+          invalid={showError('originalNetValue')}
           invalidText={errors.originalNetValue}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput
           id="check-net-value"
           value={values.checkNetValue}
           onChange={(e: FieldChangeEvent) => onChange('checkNetValue', e.target.value)}
           labelText={requiredLabel('Check Scale Net Value', REQUIRED_CLASS)}
-          maxLength={9}          invalid={showError('checkNetValue')}
+          maxLength={9}
+          invalid={showError('checkNetValue')}
           invalidText={errors.checkNetValue}
         />
-      </Column>
+      </div>
 
       {action ? (
-        <Column lg={8} md={8} sm={4}>
+        <div>
           <div className="summary-check-scale-form__inline-action">{action}</div>
-        </Column>
+        </div>
       ) : null}
-    </Grid>
+    </div>
   );
 };
 

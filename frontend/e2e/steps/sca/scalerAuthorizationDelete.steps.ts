@@ -3,7 +3,7 @@ import { scalerLicenceNo } from '../../fixtures/sca/sca-test-data';
 
 /**
  * UC-SCA-004 — Delete Scaler Authorization. Delete is triggered from the read-only view (handleDelete):
- * letterless → window.confirm "Are you sure you want to delete this record?" → DELETE
+ * letterless → the confirm dialog (was window.confirm) "Are you sure you want to delete this record?" → DELETE
  * /api/scaler-authorizations/{id} → navigate /scalers/view/{licence}?tab=authorizations. The seed Given
  * ("a scaler authorization exists") + "I open the scaler authorization view" are reused from the view
  * steps; the generic "the delete confirmation asked {string}" assertion is reused (world.deleteConfirmMessage).

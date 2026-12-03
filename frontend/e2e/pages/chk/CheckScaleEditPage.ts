@@ -8,41 +8,55 @@ import {
 } from './checkScaleDetailShared';
 
 /**
- * Page Object for the DETAIL Check Scale — Edit screen (route: /check-scales/edit/{id}).
+ * Page Object for the DETAIL Check Scale edit (UC-CHK-002) — nr-cbr's edit in place on the view.
  *
- * The edit form (nr-scs/frontend/src/pages/Edit/CheckScale) loads the record via
- * GET /api/check-scales/search, renders CheckScaleForm in `edit` mode (the same six editable outcome
- * fields as the create step-2 preview), and on Save PUTs /api/check-scales/{id} then navigates to the
- * view screen. Reset reloads the saved values; Back navigates to the view without saving. Selectors +
- * the error locator are shared with the create page via checkScaleDetailShared.ts (reuse over dup).
+ * The check scale is edited where it is shown: on /check-scales/view/{id}, "Edit Check Scale Details" in
+ * the details card's header turns the details and comparison cards into one form
+ * (`data-testid="check-scale-edit-form"`, CheckScaleForm in `edit` mode — the same six editable outcome
+ * fields as the create step-2 preview), with Cancel / Save changes under the comparison table. Save
+ * PUTs /api/check-scales/{id} and returns to the record's values; Cancel drops what was typed. The old
+ * /check-scales/edit/{id} route still opens the view with the edit already open (leaving the edit then
+ * returns the address to /check-scales/view/{id}), which is how `goto` lands in the editor. Legacy Reset
+ * is Cancel followed by Edit again (`reset`). Selectors + the error locator are shared with the create
+ * page via checkScaleDetailShared.ts (reuse over dup).
  */
 export class CheckScaleEditPage {
   readonly page: Page;
+  /** The in-card form; every field and form button is scoped to it. */
+  readonly form: Locator;
   readonly saveButton: Locator;
-  readonly resetButton: Locator;
-  readonly backButton: Locator;
+  readonly cancelButton: Locator;
+  /** The details card's own Edit, shown again once the edit ends. */
+  readonly editButton: Locator;
   /** The form-level "Please fix the errors below." / "Save failed" notification. */
   readonly errorBanner: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.saveButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
-    this.backButton = page.getByRole('button', { name: 'Back' });
+    this.form = page.getByTestId('check-scale-edit-form');
+    this.saveButton = this.form.getByRole('button', { name: 'Save changes' });
+    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
+    this.editButton = page
+      .getByTestId('check-scale-details')
+      .getByRole('button', { name: 'Edit Check Scale Details' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
   }
 
   private async navigate(id: string): Promise<void> {
-    // Mock auth is in-memory: log in on /welcome, then CLIENT-SIDE navigate (a full goto reloads the
+    // Mock auth is in-memory: log in on /dashboard, then CLIENT-SIDE navigate (a full goto reloads the
     // app and drops the session).
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, `/check-scales/edit/${id}`);
   }
 
-  /** Open the edit form for an existing record; waits until the record has loaded (Save present). */
+  /**
+   * Open an existing record with its edit in place open (through the edit route); waits until the record
+   * has loaded and the form shows (Save changes present).
+   */
   async goto(id: string): Promise<void> {
     await this.navigate(id);
-    await expect(this.page.getByRole('heading', { name: 'Check Scale - Edit' })).toBeVisible();
+    await expect(this.page.getByRole('heading', { level: 1, name: `Check Scale ${id}` })).toBeVisible();
+    await expect(this.form).toBeVisible({ timeout: 30_000 });
     await expect(this.saveButton).toBeVisible();
   }
 
@@ -54,15 +68,15 @@ export class CheckScaleEditPage {
   field(label: string): Locator {
     const id = CHECK_SCALE_OUTCOME_FIELD_IDS[label];
     if (!id) throw new Error(`Unknown Check Scale edit field: "${label}".`);
-    return this.page.locator(id);
+    return this.form.locator(id);
   }
 
   /** Set an outcome field (select or text) by label; '' clears a select. */
   async setField(label: string, value: string): Promise<void> {
     const id = CHECK_SCALE_OUTCOME_FIELD_IDS[label];
     if (!id) throw new Error(`Unknown Check Scale edit field: "${label}".`);
-    if (CHECK_SCALE_SELECT_FIELDS.has(label)) await this.page.selectOption(id, value);
-    else await this.page.locator(id).fill(value);
+    if (CHECK_SCALE_SELECT_FIELDS.has(label)) await this.form.locator(id).selectOption(value);
+    else await this.form.locator(id).fill(value);
   }
 
   /** Current value of an outcome field (works for both <select> and text/textarea). */
@@ -74,12 +88,22 @@ export class CheckScaleEditPage {
     await this.saveButton.click();
   }
 
-  async reset(): Promise<void> {
-    await this.resetButton.click();
+  /** Drop what was typed and return to the record's values. */
+  async cancel(): Promise<void> {
+    await this.cancelButton.click();
+    await expect(this.form).toBeHidden();
   }
 
-  async back(): Promise<void> {
-    await this.backButton.click();
+  /** Open the edit in place from the record's values ("Edit Check Scale Details"). */
+  async openEdit(): Promise<void> {
+    await this.editButton.click();
+    await expect(this.form).toBeVisible();
+  }
+
+  /** Legacy Reset: Cancel, then Edit again — the form re-seeds from the saved record. */
+  async reset(): Promise<void> {
+    await this.cancel();
+    await this.openEdit();
   }
 
   fieldError(label: string): Locator {

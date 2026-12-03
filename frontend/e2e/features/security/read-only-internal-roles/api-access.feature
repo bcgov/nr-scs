@@ -13,7 +13,7 @@
 # file, and an administrator contrast cannot detect that, because both callers hold the permission.
 #
 #   * ALLOW rows are paired with the ROLELESS SENTINEL (`X-Mock-Roles: none`), refused 403 everywhere
-#     including `/welcome`. That difference is what proves the permission was read rather than never
+#     including `/dashboard`. That difference is what proves the permission was read rather than never
 #     consulted. Deliberately not a role that happens to hold nothing: all eleven roles are enabled now,
 #     and the two suites that tried one were invalidated inside a day (defects.md V1 and V6).
 #   * DENY rows are paired with an administrator, proving the endpoint exists and works.

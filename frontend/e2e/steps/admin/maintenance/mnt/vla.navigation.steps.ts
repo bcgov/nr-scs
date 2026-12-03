@@ -17,11 +17,8 @@ When('I open the licence attribute create form', async ({ vlaPage }) => {
   await vlaPage.openCreate();
 });
 
-When('I open the dependent licence attribute for view', async ({ vlaPage }) => {
-  await vlaPage.openView(VLA_EXISTING.gradingSystemName, VLA_EXISTING.appointmentType);
+// The dependent-records check runs on the row's Delete click (requestDeleteRow).
+When('I request to delete the dependent licence attribute from its row', async ({ vlaPage }) => {
+  await vlaPage.requestRowDelete(VLA_EXISTING.gradingSystemName, VLA_EXISTING.appointmentType);
 });
 
-// The dependent-records check runs on the Delete click (requestDelete), not on view-open.
-When('I request to delete the licence attribute', async ({ vlaPage }) => {
-  await vlaPage.requestDelete();
-});

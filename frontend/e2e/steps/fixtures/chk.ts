@@ -3,6 +3,7 @@ import { test as base } from 'playwright-bdd';
 import { buildSummaryCheckScaleCreateBody, detailCheckScaleEditSeedBody } from '../../fixtures/chk/chk-test-data';
 import { SummaryCheckScaleCreatePage } from '../../pages/chk/SummaryCheckScaleCreatePage';
 import { SummaryCheckScaleUpdatePage } from '../../pages/chk/SummaryCheckScaleUpdatePage';
+import { ScalerSummaryCheckScalesTabPage } from '../../pages/chk/ScalerSummaryCheckScalesTabPage';
 import { CheckScaleCreatePage } from '../../pages/chk/CheckScaleCreatePage';
 import { CheckScaleEditPage } from '../../pages/chk/CheckScaleEditPage';
 import { CheckScaleViewPage } from '../../pages/chk/CheckScaleViewPage';
@@ -15,6 +16,8 @@ type DetailMutationCounts = { validate: number; create: number; update: number }
 export type ChkFixtures = {
   createPage: SummaryCheckScaleCreatePage;
   updatePage: SummaryCheckScaleUpdatePage;
+  /** The Scaler record's Summary Check Scales tab — where the record's row Edit / Delete live. */
+  summaryCheckScalesTab: ScalerSummaryCheckScalesTabPage;
   createdCheckScaleIds: string[];
   seedCheckScale: (rows?: 1 | 2) => Promise<string>;
   scsMutationCounts: MutationCounts;
@@ -43,6 +46,10 @@ export const chkTest = base.extend<ChkFixtures>({
 
   updatePage: async ({ page }, use) => {
     await use(new SummaryCheckScaleUpdatePage(page));
+  },
+
+  summaryCheckScalesTab: async ({ page }, use) => {
+    await use(new ScalerSummaryCheckScalesTabPage(page));
   },
 
   createdCheckScaleIds: async ({ request }, use) => {

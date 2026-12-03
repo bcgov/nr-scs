@@ -12,7 +12,7 @@ describe('routePaths', () => {
     expect(APP_ROUTES).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'RootRedirect', path: '/' }),
-        expect.objectContaining({ id: 'Landing', path: '/welcome' }),
+        expect.objectContaining({ id: 'Landing', path: '/dashboard' }),
       ]),
     );
   });

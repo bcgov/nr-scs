@@ -24,6 +24,10 @@ const condition = (
 const searchConditions = vi.fn();
 const getTemplateConditions = vi.fn();
 
+/** The by-number lookups made by Add (the type-ahead's one-off load of the whole class is not one). */
+const lookupsById = () =>
+  searchConditions.mock.calls.filter(([params]) => params?.scaleAuthConditionId !== undefined);
+
 const setup = (overrides: Record<string, unknown> = {}) => {
   const setConditions = vi.fn();
   const props = {
@@ -109,7 +113,7 @@ describe('AuthorizationConditionsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Add$/i }));
 
     expect(await screen.findByText('Condition # must be a valid number.')).toBeInTheDocument();
-    expect(searchConditions).not.toHaveBeenCalled();
+    expect(lookupsById()).toHaveLength(0);
   });
 
   it('adds a condition that the search resolves', async () => {
@@ -151,7 +155,7 @@ describe('AuthorizationConditionsSection', () => {
     resolveLookup([condition(12)]);
 
     await waitFor(() => expect(setConditions).toHaveBeenCalledTimes(1));
-    expect(searchConditions).toHaveBeenCalledTimes(1);
+    expect(lookupsById()).toHaveLength(1);
     const updater = setConditions.mock.calls[0][0];
     // Even if a second add did get through, the updater must not append a condition already queued.
     expect(updater([condition(12)]).map((c: ScaleAuthCondition) => c.scaleAuthConditionId)).toEqual([12]);
@@ -291,29 +295,32 @@ describe('AuthorizationConditionsSection — removing and searching', () => {
     expect(setConditions).not.toHaveBeenCalled();
   });
 
-  it('searches the conditions for its class when the search is opened', async () => {
+  it("loads the class's conditions once, on the first keystroke, for the type-ahead", async () => {
     searchConditions.mockResolvedValue([condition(20, 'Findable')]);
-    setup();
+    const { container } = setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    expect(searchConditions).not.toHaveBeenCalled();
+    await userEvent.type(controlById(container, 'condition-id'), 'fin');
 
-    await waitFor(() =>
-      expect(searchConditions).toHaveBeenCalledWith(
-        expect.objectContaining({ scaleConditionClassCode: 'SA' }),
-        expect.anything(),
-      ),
-    );
+    await waitFor(() => expect(searchConditions).toHaveBeenCalledTimes(1));
+    expect(searchConditions).toHaveBeenCalledWith({ scaleConditionClassCode: 'SA' }, expect.anything());
+    expect(await screen.findByText('20 · Findable')).toBeInTheDocument();
   });
 
-  it('survives a failed condition search when opening the modal', async () => {
+  it('survives a failed load of the type-ahead list, with nothing to pick and no error', async () => {
     searchConditions.mockRejectedValue(new Error('Search down.'));
     const { container } = setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    await userEvent.type(controlById(container, 'condition-id'), 'fin');
 
     await waitFor(() => expect(searchConditions).toHaveBeenCalled());
-    // The dialog stays open with nothing to pick rather than crashing.
-    expect(container.ownerDocument.querySelector('.cds--modal.is-visible')).not.toBeNull();
-    expect(container.ownerDocument.querySelectorAll('.cds--modal.is-visible tbody tr td').length).toBeLessThanOrEqual(1);
+    expect(document.querySelectorAll('.condition-combo [role="option"]')).toHaveLength(0);
+    expect(screen.queryByText(/Search down/)).toBeNull();
+  });
+
+  it('has no Search button: the field itself suggests conditions', () => {
+    setup();
+
+    expect(screen.queryByRole('button', { name: /^Search$/i })).toBeNull();
   });
 });

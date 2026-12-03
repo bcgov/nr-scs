@@ -109,7 +109,7 @@ Feature: Cross-cutting — the refusal and not-found destinations
 
   # defects.md D1 — was RED, FIXED 2026-08-31.
   #
-  # The page used to offer "Go to home page" to a user with no recognised role, and `/welcome` requires
+  # The page used to offer "Go to home page" to a user with no recognised role, and `/dashboard` requires
   # WELCOME_READ — so the guard bounced them straight back here, silently. The page's javadoc said
   # these controls existed precisely for "an unrecognised role, or one whose permissions are not
   # enabled yet", which is the user they did not serve.

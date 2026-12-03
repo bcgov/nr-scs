@@ -72,7 +72,7 @@ describe('Appointment Types — appointment LOV freshness', () => {
     await openCreate();
 
     fillCreateForm(container);
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.appointmentTypes.createAppointmentType).toHaveBeenCalledTimes(1));
     await expectBothLovsPurged();
@@ -84,7 +84,7 @@ describe('Appointment Types — appointment LOV freshness', () => {
     await openCreate();
 
     fillCreateForm(container);
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.appointmentTypes.createAppointmentType).toHaveBeenCalledTimes(1));
     expect(purgeLovCache).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('Appointment Types — appointment LOV freshness', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'CS' }));
     fireEvent.click(await screen.findByRole('button', { name: /Edit Appointment/i }));
     await screen.findByText('Maintain Appointment Types - Edit');
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.appointmentTypes.updateAppointmentType).toHaveBeenCalledTimes(1));
     await expectBothLovsPurged();
@@ -106,10 +106,9 @@ describe('Appointment Types — appointment LOV freshness', () => {
   it('purges both cached appointment LOVs after a successful delete', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'CS' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Delete/i }));
+    fireEvent.click(await screen.findByTestId('maintenance-row-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/i }));
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(apiMock.appointmentTypes.deleteAppointmentType).toHaveBeenCalledWith('CS', expect.anything()));
     await expectBothLovsPurged();

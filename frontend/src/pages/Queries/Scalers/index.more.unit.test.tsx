@@ -54,7 +54,10 @@ describe('Queries — Scalers — a client-restricted user', () => {
   it('is pinned to their own client and offered no client search', async () => {
     const { container } = renderPage({ roles: ['SCS_INDUSTRY_SCALER'], clientNumbers: ['00012345'] });
 
-    await waitFor(() => expect(controlById(container, 'clientNumber')).toHaveValue('00012345'));
+    // A read-only box with their client, in place of the type-ahead.
+    await waitFor(() => expect(controlById(container, 'scalerClient')).toHaveValue('00012345'));
+    expect(controlById(container, 'scalerClient')).toHaveAttribute('readonly');
+    expect(container.querySelector('[role="combobox"]#scalerClient')).toBeNull();
   });
 });
 
@@ -72,14 +75,12 @@ describe('Queries — Scalers — after a search', () => {
     await waitFor(() => expect(screen.queryByText('Search failed')).not.toBeInTheDocument());
   });
 
-  it('offers to create a scaler once a search has run', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([]);
+  it('offers Create Scaler beside the page title, before any search', async () => {
     const { container } = renderPage();
 
-    fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1' } });
-    submit(container);
-
-    fireEvent.click(await screen.findByRole('button', { name: /Create Scaler/i }));
+    const create = await screen.findByRole('button', { name: /Create Scaler/i });
+    expect(container.querySelector('.title-container .page-title-actions')).toContainElement(create);
+    fireEvent.click(create);
     expect(navigate).toHaveBeenCalledWith('/scalers/create');
   });
 });

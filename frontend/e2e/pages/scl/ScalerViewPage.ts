@@ -16,6 +16,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Exam section #exam-upgrade, #completed-by. Client/Loc + Licence # are read-only display rows in edit
  * mode. All form selectors are scoped to the modal — the View page behind it and the delete-confirm modal
  * also live in the DOM.
+ *
+ * Delete is NOT part of the edit: it is the record's title-bar action (nr-cbr's danger--tertiary
+ * "Delete", last in `.page-title-actions`), confirmed in the "Delete Scaler Record" dialog.
  */
 export class ScalerViewPage {
   readonly page: Page;
@@ -23,15 +26,22 @@ export class ScalerViewPage {
   readonly editModal: Locator;
   readonly saveRecordButton: Locator;
   readonly resetButton: Locator;
+  /** The record's title-bar Delete (Carbon prefixes a danger button's name with "danger"). */
+  readonly titleDeleteButton: Locator;
+  readonly deleteDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
-    // The edit modal — a Carbon Modal with heading "Scaler Record - Edit". Scope every edit-form
-    // interaction to it (the confirm-delete modal is a second dialog; the view tabs are behind it).
-    this.editModal = page.locator('.cds--modal').filter({ hasText: 'Scaler Record - Edit' });
-    this.saveRecordButton = this.editModal.getByRole('button', { name: 'Save Record' });
-    this.resetButton = this.editModal.getByRole('button', { name: 'Reset' });
+    // nr-cbr's edit in place: the Summary card's "Edit Summary" turns its values into the form, in the
+    // card (no modal); Cancel / Save changes turn it back. `editModal` is that in-card form — the name
+    // is kept so the steps read as before. The confirm-delete dialog is still a modal of its own.
+    this.editRecordButton = page.getByRole('button', { name: 'Edit Summary' });
+    this.editModal = page.getByTestId('scaler-edit-form');
+    this.saveRecordButton = this.editModal.getByRole('button', { name: 'Save changes' });
+    // nr-cbr has no Reset: Cancel drops what was typed. "Reset" (S08) is Cancel, then Edit again.
+    this.resetButton = this.editModal.getByRole('button', { name: 'Cancel', exact: true });
+    this.titleDeleteButton = page.locator('.page-title-actions').getByRole('button', { name: /Delete$/ });
+    this.deleteDialog = page.getByTestId('scaler-delete-dialog');
   }
 
   /** Log in (mock IDIR) then client-side navigate to the scaler view so the in-memory session survives. */
@@ -99,7 +109,17 @@ export class ScalerViewPage {
     await this.saveRecordButton.click();
   }
   async clickReset(): Promise<void> {
+    // Cancel discards the unsaved edit; reopening the card's form seeds it from the persisted record.
     await this.resetButton.click();
+    await this.openEditModal();
+  }
+
+  /** Title-bar Delete, then confirm the dialog's danger "Delete" (scoped to the dialog). */
+  async deleteFromTitle(): Promise<void> {
+    await this.titleDeleteButton.click();
+    await expect(this.deleteDialog).toBeVisible();
+    await expect(this.deleteDialog.getByText('Are you sure you want to delete this record?')).toBeVisible();
+    await this.deleteDialog.getByRole('button', { name: /Delete$/ }).click();
   }
 
   /** The edit modal closes on a successful save (ScalerEditModal.onSuccess → onClose). */
@@ -110,12 +130,12 @@ export class ScalerViewPage {
     await expect(this.editModal).toBeVisible();
   }
 
-  // --- Address tab (read-only, S09) ---
+  // --- Address (read-only, S09): its Contact Info and Address cards are on the Summary tab now ---
   async openAddressTab(): Promise<void> {
-    await this.page.getByRole('tab', { name: 'Address' }).click();
+    await this.page.getByRole('tab', { name: 'Summary', exact: true }).click();
   }
   /**
-   * The Address tab's panel (the whole `role="tabpanel"`, identified by its "Contact Info" heading) — NOT
+   * The Summary panel holding the address (the whole `role="tabpanel"`, identified by its "Contact Info" heading) — NOT
    * just the display table. Scoping the read-only assertion to the panel means it fails if the tab ever
    * gains an editable control, instead of tautologically passing against a table built only from text.
    */
@@ -136,9 +156,8 @@ export class ScalerViewPage {
   }
 
   /**
-   * Commit a value into a modal Carbon DatePicker: click, type, blur (onBlur reads the typed value and
-   * closes the flatpickr calendar). NB: NO Escape — a Carbon Modal closes on Escape, which would tear down
-   * the whole edit form (the create-page helper can use Escape because it is not inside a modal).
+   * Commit a value into the edit form's Carbon DatePicker: click, type, blur (onBlur reads the typed value
+   * and closes the flatpickr calendar). No Escape needed: blur closes the calendar.
    */
   private async setModalDate(id: string, value: string): Promise<void> {
     const input = this.editModal.locator(id);

@@ -85,6 +85,9 @@ When('I apply the condition template {string}', async ({ markSiteDesignationCrea
   await markSiteDesignationCreatePage.applyTemplate(code);
 });
 
-When('I add condition {string} from the condition search', async ({ markSiteDesignationCreatePage }, id) => {
-  await markSiteDesignationCreatePage.addConditionFromSearch(id);
-});
+When(
+  'I pick condition {string} from the condition suggestions for {string}',
+  async ({ markSiteDesignationCreatePage }, id, term) => {
+    await markSiteDesignationCreatePage.addConditionFromSuggestions(id, term);
+  },
+);

@@ -1,7 +1,7 @@
 # Re-grounded from UC-SST-008 (Maintain Scale Site Assigned Scalers) — the Authorized Scalers tab on
 # /scale-sites/view/{id}. In the new app it is READ-ONLY plus a CLIENT-SIDE status filter
 # (All/Active/Cancelled/Expired); the assign/remove of authorizations lives in the SCA domain (the
-# "Add Authorization" button just routes to /scaler-authorizations/create). Also covers UC-SST-005 S09
+# "Add Authorization" button opens the Add Scaler Authorization dialog). Also covers UC-SST-005 S09
 # (filter authorized scalers). Driven against a REAL site read-only (site 520, 8 "Expired" scalers) — no
 # seed/cleanup, parallel-safe. The whole extract's scalers are "Expired", so filtering to the present
 # status keeps rows and filtering to an absent status empties the list — which is what proves the filter.

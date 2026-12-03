@@ -184,7 +184,7 @@ describe.each(CASES)('$name — shared report submission', (reportCase) => {
     const { container } = await openReport(reportCase);
     chooseEmailedExcel(container);
 
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
 
     await waitFor(() => expect(controlById<HTMLSelectElement>(container, 'file-format')).toHaveValue('PDF'));
     expect(controlById(container, 'email-recipient')).toHaveValue('');

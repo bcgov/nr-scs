@@ -1,4 +1,6 @@
+import { ChartLine, Scales } from '@carbon/icons-react';
 import {
+  InlineNotification,
   Select,
   SelectItem,
   SkeletonText,
@@ -10,13 +12,12 @@ import {
 } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { type FC, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
-import Button from '@/components/core/Button';
 import CheckScaleSummaryTable from '@/components/core/CheckScaleSummaryTable';
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCheckScaleTypeLov } from '@/hooks/useCheckScaleTypeLov';
@@ -26,6 +27,7 @@ import type {
   CheckScaleStats,
   ScalerCheckScaleFilterValue,
 } from '@/services/checkScales.service';
+import AddCheckScaleButton from '@/pages/Create/CheckScale/CheckScaleCreateDialog';
 
 interface Props {
   isActive: boolean;
@@ -70,7 +72,7 @@ const StatsTable: FC<{ stats?: CheckScaleStats | null }> = ({ stats }) => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
 
   return (
-    <Table size="sm" className="scs__tab-view__table" aria-label="Check scale statistics">
+    <Table size="md" useZebraStyles aria-label="Check scale statistics">
       <TableHead>
         <TableRow>
           <SortableTableHeader
@@ -121,7 +123,6 @@ const StatsTable: FC<{ stats?: CheckScaleStats | null }> = ({ stats }) => {
 
 const CheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [filter, setFilter] = useState<ScalerCheckScaleFilterValue>('All');
 
@@ -138,95 +139,83 @@ const CheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
 
   const { descriptions: typeDescriptions } = useCheckScaleTypeLov(isActive);
 
-  const renderAddCheckScaleAction = () => (
-    <div className="scs__view-tab-actions scs__view-tab-actions--top">
-      <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
-        <Button kind="primary" type="button" size="sm" onClick={() => navigate('/check-scales/create')}>
-          Add Check Scale
-        </Button>
-      </PermissionGate>
-    </div>
-  );
-
-  const renderFilter = () => (
-    <div style={{ maxWidth: '16rem', marginBottom: '1rem' }}>
-      <Select
-        id="scaler-check-scales-filter"
-        labelText="Filter"
-        size="sm"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value as ScalerCheckScaleFilterValue)}
-      >
-        {FILTER_OPTIONS.map((option) => (
-          <SelectItem key={option} value={option} text={option} />
-        ))}
-      </Select>
-    </div>
+  // In the card's header, as nr-cbr's "Add …" buttons; opens the create flow in a dialog.
+  const addCheckScale = (
+    <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
+      <AddCheckScaleButton size="sm" />
+    </PermissionGate>
   );
 
   if (normalizedScalerLicenceNo.length === 0) {
     return (
       <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No check scales found"
-          description="No scaler licence number is available for this record."
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
-  if (tabQuery.isPending) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddCheckScaleAction()}
-        <SkeletonText paragraph lineCount={6} />
-      </div>
-    );
-  }
-
-  if (tabQuery.isError) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddCheckScaleAction()}
-        <EmptySection
-          icon="WarningFilled"
-          title="Could not load check scales"
-          description={
-            tabQuery.error?.message ?? 'The check scales for this scaler could not be retrieved.'
-          }
-          whiteLayer
-        />
+        <RecordCard title="Check Scales" icon={Scales}>
+          <p className="record-card__empty">No scaler licence number is available for this record.</p>
+        </RecordCard>
       </div>
     );
   }
 
   const checkScales = tabQuery.data?.checkScales ?? [];
+  const loaded = !tabQuery.isPending && !tabQuery.isError;
 
   return (
-    <div className="scs__tab-view__panel">
-      {renderAddCheckScaleAction()}
-      <h4>Check Scale Statistics</h4>
-      <StatsTable stats={tabQuery.data?.stats} />
-
-      <h4 style={{ marginTop: '1.5rem' }}>Check Scale Summary</h4>
-      {renderFilter()}
-
-      {checkScales.length === 0 ? (
-        <EmptySection
-          icon="Information"
-          title="No check scales found"
-          description="This scaler does not have any check scales for the selected filter."
-          whiteLayer
+    <div className="scs__tab-view__panel record-card-stack">
+      {tabQuery.isError ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title="Could not load check scales"
+          subtitle={tabQuery.error?.message ?? 'The check scales for this scaler could not be retrieved.'}
         />
-      ) : (
-        <CheckScaleSummaryTable
-          rows={checkScales}
-          checkScaleTypeDescriptions={typeDescriptions}
-          backTo={`${location.pathname}${location.search}`}
-        />
-      )}
+      ) : null}
+
+      <RecordCard title="Check Scale Statistics" icon={ChartLine} testId="scaler-section-check-scale-stats">
+        {tabQuery.isPending ? <SkeletonText paragraph lineCount={3} /> : null}
+        {loaded ? (
+          <div className="record-card__table-scroll">
+            <StatsTable stats={tabQuery.data?.stats} />
+          </div>
+        ) : null}
+      </RecordCard>
+
+      <RecordCard
+        title="Check Scale Summary"
+        icon={Scales}
+        testId="scaler-section-check-scales"
+        action={addCheckScale}
+      >
+        <div className="record-card__toolbar">
+          <Select
+            id="scaler-check-scales-filter"
+            labelText="Filter"
+            size="sm"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as ScalerCheckScaleFilterValue)}
+          >
+            {FILTER_OPTIONS.map((option) => (
+              <SelectItem key={option} value={option} text={option} />
+            ))}
+          </Select>
+        </div>
+
+        {tabQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
+
+        {loaded && checkScales.length === 0 ? (
+          <p className="record-card__empty">This scaler has no check scales for the selected filter.</p>
+        ) : null}
+
+        {loaded && checkScales.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <CheckScaleSummaryTable
+              rows={checkScales}
+              checkScaleTypeDescriptions={typeDescriptions}
+              backTo={`${location.pathname}${location.search}`}
+            />
+          </div>
+        ) : null}
+      </RecordCard>
     </div>
   );
 };

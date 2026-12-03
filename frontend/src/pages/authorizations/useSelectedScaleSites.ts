@@ -11,7 +11,7 @@ export interface SelectedScaleSite {
 
 /**
  * The scale-site list on the scaler authorization screens: the typed-in add (which looks the
- * number up before accepting it), the pick from the search modal, and the remove. Both the create
+ * number up before accepting it), the pick from the Scale Site # type-ahead, and the remove. Both the create
  * and edit pages carried an identical copy of this.
  *
  * The list state is owned here, but its setters are returned as well: the edit page seeds the list
@@ -21,7 +21,6 @@ export const useSelectedScaleSites = (userToken: () => Promise<string | undefine
   const [scaleSites, setScaleSites] = useState<SelectedScaleSite[]>([]);
   const [scaleSiteInput, setScaleSiteInput] = useState('');
   const [scaleSitesError, setScaleSitesError] = useState<string | null>(null);
-  const [scaleSiteModalOpen, setScaleSiteModalOpen] = useState(false);
 
   /** Adds the site typed into the input, after confirming it exists. */
   const onAddScaleSite = useCallback(async () => {
@@ -51,7 +50,7 @@ export const useSelectedScaleSites = (userToken: () => Promise<string | undefine
     }
   }, [scaleSiteInput, userToken]);
 
-  /** Adds a site chosen from the search modal, which has already been resolved. */
+  /** Adds a site picked from the type-ahead's suggestions, which has already been resolved. */
   const handleScaleSiteSelect = useCallback(
     (site: { scaleSiteIdNmbr?: string | null; siteName?: string | null }) => {
       if (!site?.scaleSiteIdNmbr) {
@@ -63,7 +62,6 @@ export const useSelectedScaleSites = (userToken: () => Promise<string | undefine
         }
         return [...prev, { scaleSiteIdNmbr: site.scaleSiteIdNmbr ?? '', siteName: site.siteName }];
       });
-      setScaleSiteModalOpen(false);
     },
     [],
   );
@@ -79,8 +77,6 @@ export const useSelectedScaleSites = (userToken: () => Promise<string | undefine
     setScaleSiteInput,
     scaleSitesError,
     setScaleSitesError,
-    scaleSiteModalOpen,
-    setScaleSiteModalOpen,
     onAddScaleSite,
     handleScaleSiteSelect,
     onRemoveScaleSite,

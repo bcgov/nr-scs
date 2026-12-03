@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,33 +94,37 @@ describe('View Check Scale', () => {
     expect(screen.getByText('Species Product Grade Summary')).toBeInTheDocument();
   });
 
-  it('offers the record actions', async () => {
+  it('offers the record actions, Edit in the details card', async () => {
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
-    );
+    const edit = await screen.findByRole('button', { name: 'Edit Check Scale Details' });
+    expect(within(screen.getByTestId('check-scale-details')).getByRole('button', { name: 'Edit Check Scale Details' })).toBe(edit);
+    expect(screen.queryByRole('button', { name: /Edit Record/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
+    // nr-cbr: no Back button (the breadcrumb leads back), and Delete is tertiary-danger and last.
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    const del = screen.getByRole('button', { name: /Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
   });
 
-  it('navigates to the edit screen', async () => {
+  it('edits in place rather than navigating to an edit screen', async () => {
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
-    );
-    await userEvent.click(screen.getByRole('button', { name: /Edit Record/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale Details' }));
 
-    expect(navigate).toHaveBeenCalled();
+    expect(screen.getByTestId('check-scale-edit-form')).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('asks for confirmation before deleting, and deletes nothing until then', async () => {
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit Record/i })).toBeInTheDocument(),
-    );
+    await screen.findByRole('button', { name: 'Edit Check Scale Details' });
+    // The confirm dialog is mounted only once Delete is pressed.
+    expect(screen.queryByText('Are you sure you want to delete this record?')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
     expect(screen.getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
     expect(apiMock.checkScale.deleteCheckScale).not.toHaveBeenCalled();
   });

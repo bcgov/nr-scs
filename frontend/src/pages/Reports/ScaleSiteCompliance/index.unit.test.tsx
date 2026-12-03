@@ -75,7 +75,7 @@ describe('Scale Site Compliance report — options', () => {
     fireEvent.change(container.querySelector('#email-recipient')!, {
       target: { value: 'someone@gov.bc.ca' },
     });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
 
     await waitFor(() =>
       expect(container.querySelector('#email-recipient')).toHaveValue(''),

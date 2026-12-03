@@ -62,7 +62,7 @@ Given('I am signed in as a check scaler', async ({ roleSession }) => {
 // =============================================================================== GUI — navigation
 
 When('I open the side navigation as a check scaler', async ({ roleSession }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
   await roleSession.waitForRouteDecision();
 });
 
@@ -396,16 +396,18 @@ Then('the designation letter should pass authorization', async ({ world }) => {
  */
 When('I search designations across every district as a check scaler', async ({ apiAs, world }) => {
   const probe = await apiAs([CHECK_SCALER_ROLE], []);
-  const rows = await probe.json<{ orgUnitName?: string }[]>(
-    '/api/mark-site-designations/search?timberMark=%25',
+  // One page of the paged search (the most it allows), ordered by timber mark.
+  const { content: rows } = await probe.json<{ content: { orgUnitName?: string }[] }>(
+    '/api/mark-site-designations/search?timberMark=%25&pageSize=200',
   );
   world.chkOrgUnitNames = [...new Set(rows.map((r) => String(r.orgUnitName)))];
 });
 
 When('an administrator runs the same search', async ({ apiAs, world }) => {
   const probe = await apiAs([SYS_ADMIN_ROLE], []);
-  const rows = await probe.json<{ orgUnitName?: string }[]>(
-    '/api/mark-site-designations/search?timberMark=%25',
+  // One page of the paged search (the most it allows), ordered by timber mark.
+  const { content: rows } = await probe.json<{ content: { orgUnitName?: string }[] }>(
+    '/api/mark-site-designations/search?timberMark=%25&pageSize=200',
   );
   world.chkAdminOrgUnitNames = [...new Set(rows.map((r) => String(r.orgUnitName)))];
 });

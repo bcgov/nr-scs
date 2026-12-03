@@ -11,7 +11,7 @@ Feature: Record Scaler Performance Remark — create
   Scenario: S01 Create a performance remark with an Action (happy path)
     When I open the Add Performance Remark form
     And I enter a valid performance remark
-    And I click Save Record
+    And I save the performance remark
     Then I should be returned to the remarks list
     And the new remark should be listed
     And the saved remark should match what I entered
@@ -20,7 +20,7 @@ Feature: Record Scaler Performance Remark — create
   Scenario: S02 Create a performance remark with an Outcome instead of an Action
     When I open the Add Performance Remark form
     And I enter a valid performance remark with an Outcome
-    And I click Save Record
+    And I save the performance remark
     Then I should be returned to the remarks list
     And the new remark should be listed
     And the saved remark should match what I entered
@@ -31,7 +31,7 @@ Feature: Record Scaler Performance Remark — create
     When I open the Add Performance Remark form
     And I enter a valid performance remark
     And I link an existing check scale
-    And I click Save Record
+    And I save the performance remark
     Then I should be returned to the remarks list
     And the new remark should be listed
     And the saved remark should reference the linked check scale

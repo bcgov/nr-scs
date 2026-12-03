@@ -7,7 +7,7 @@ vi.mock('./APIs', () => ({
   },
 }));
 
-import { SCALE_SITE_PRIORITY_CODE, ScaleSitesService, serializeScaleSiteSearchParams } from './scaleSites.service';
+import { SCALE_SITE_PRIORITY_CODE, ScaleSitesService } from './scaleSites.service';
 
 vi.mock('axios', () => ({
   default: {
@@ -26,61 +26,60 @@ describe('ScaleSitesService', () => {
     axiosPost.mockReset();
   });
 
-  it('serializes repeated methodTypes without bracket notation', () => {
-    const query = serializeScaleSiteSearchParams({
-      scaleSiteIdNmbr: 'SITE001',
-      methodTypes: ['W', 'S'],
-      primarySort: 1,
-      secondarySort: 0,
-    });
+  it('calls the paged scale-sites search with criteria, paging and repeated sort params', async () => {
+    const page = { content: [{ scaleSiteIdNmbr: 'SITE001' }], totalElements: 1, totalPages: 1, pageNumber: 2, pageSize: 50 };
+    axiosGet.mockResolvedValue({ data: page } as never);
 
-    expect(query).toBe('scaleSiteIdNmbr=SITE001&methodTypes=W&methodTypes=S&primarySort=1&secondarySort=0');
-  });
-
-  it('calls the scale-sites search endpoint with JSON headers and serializer', async () => {
-    axiosGet.mockResolvedValue({ data: [{ scaleSiteIdNmbr: 'SITE001' }] } as never);
-
-    const result = await service.searchScaleSites(
-      {
-        scaleSiteIdNmbr: 'SITE001',
-        ownerClientNumber: '00123456',
-        methodTypes: ['W'],
-        primarySort: 1,
-        secondarySort: 0,
-      },
+    const result = await service.searchScaleSitesPage(
+      { scaleSiteIdNmbr: 'SITE001', siteName: '', ownerClientNumber: '00123456', methodTypes: ['W', 'S'] },
+      { pageNumber: 2, pageSize: 50, sortBy: ['REGION', 'SITE_NAME'], sortDirection: ['DESC', 'ASC'] },
       'token',
     );
 
-    expect(result).toEqual([{ scaleSiteIdNmbr: 'SITE001' }]);
+    expect(result).toEqual(page);
     expect(axiosGet).toHaveBeenCalledTimes(1);
-    expect(axiosGet).toHaveBeenCalledWith(
-      expect.stringMatching(/\/scale-sites\/search$/),
+    const [url, config] = axiosGet.mock.calls[0] as [string, Record<string, unknown>];
+    expect(url).toMatch(/\/scale-sites\/search$/);
+    expect(config).toEqual(
       expect.objectContaining({
-        params: expect.objectContaining({
+        params: {
           scaleSiteIdNmbr: 'SITE001',
           ownerClientNumber: '00123456',
-          methodTypes: ['W'],
-          primarySort: 1,
-          secondarySort: 0,
-        }),
+          methodTypes: ['W', 'S'],
+          pageNumber: 2,
+          pageSize: 50,
+          sortBy: ['REGION', 'SITE_NAME'],
+          sortDirection: ['DESC', 'ASC'],
+        },
+        // Repeated keys (sortBy=A&sortBy=B), not axios' bracket notation.
+        paramsSerializer: { indexes: null },
         headers: expect.objectContaining({
           Accept: 'application/json',
           Authorization: 'Bearer token',
         }),
       }),
     );
+  });
 
-    const config = axiosGet.mock.calls[0]?.[1] as {
-      paramsSerializer?: {
-        serialize?: (params: Record<string, unknown>) => string;
-      };
-    } | undefined;
-    const serialized = config?.paramsSerializer?.serialize?.({
-      methodTypes: ['W', 'P'],
-      primarySort: 1,
-      secondarySort: 0,
-    });
-    expect(serialized).toBe('methodTypes=W&methodTypes=P&primarySort=1&secondarySort=0');
+  it('drops an empty methodTypes list from the criteria', async () => {
+    axiosGet.mockResolvedValue({ data: { content: [], totalElements: 0, totalPages: 0, pageNumber: 0, pageSize: 20 } } as never);
+
+    await service.searchScaleSitesPage({ methodTypes: [] }, { pageNumber: 0, pageSize: 20 }, 'token');
+
+    const config = axiosGet.mock.calls[0]?.[1] as { params: Record<string, unknown> };
+    expect(config.params).toEqual({ pageNumber: 0, pageSize: 20 });
+  });
+
+  it('looks sites up through the first 200-row page and returns its rows', async () => {
+    axiosGet.mockResolvedValue({
+      data: { content: [{ scaleSiteIdNmbr: 'SITE001' }], totalElements: 1, totalPages: 1, pageNumber: 0, pageSize: 200 },
+    } as never);
+
+    const result = await service.searchScaleSites({ scaleSiteIdNmbr: 'SITE001' }, 'token');
+
+    expect(result).toEqual([{ scaleSiteIdNmbr: 'SITE001' }]);
+    const config = axiosGet.mock.calls[0]?.[1] as { params: Record<string, unknown> };
+    expect(config.params).toEqual({ scaleSiteIdNmbr: 'SITE001', pageNumber: 0, pageSize: 200 });
   });
 
   it('calls the scale-site tombstone endpoint with the scale site id in the path', async () => {

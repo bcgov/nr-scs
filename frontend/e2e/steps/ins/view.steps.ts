@@ -56,16 +56,16 @@ Then('the inspection view lists the answered questions read-only', async ({ insp
 });
 
 Then(
-  'the inspection view offers Back, Edit Record and Delete actions',
+  'the inspection view offers Edit Inspection Report Details and Delete actions, with no Back button',
   async ({ inspectionViewPage }) => {
     await inspectionViewPage.expectActionsVisible();
   },
 );
 
-// --- S01: Back navigation ----------------------------------------------------------------------
+// --- S01: leaving by the breadcrumb (nr-cbr: no Back button) ---------------------------------------
 
-When('I go back from the inspection view', async ({ inspectionViewPage }) => {
-  await inspectionViewPage.clickBack();
+When('I follow the breadcrumb back from the inspection view', async ({ inspectionViewPage }) => {
+  await inspectionViewPage.clickBreadcrumbBack();
 });
 
 Then('the scale site inspections tab is shown', async ({ inspectionViewPage, world }) => {

@@ -22,7 +22,6 @@ const template = (overrides: Record<string, unknown> = {}) =>
 const setModalMode = vi.fn();
 const handleFieldChange = vi.fn();
 const handleSave = vi.fn();
-const setDeleteModalOpen = vi.fn();
 
 const setup = (overrides: Record<string, unknown> = {}) =>
   renderWithProviders(
@@ -37,7 +36,6 @@ const setup = (overrides: Record<string, unknown> = {}) =>
       handleFieldChange={handleFieldChange}
       handleSave={handleSave}
       savePending={false}
-      setDeleteModalOpen={setDeleteModalOpen}
       {...overrides}
     />,
   );
@@ -47,7 +45,6 @@ beforeEach(() => {
   setModalMode.mockClear();
   handleFieldChange.mockClear();
   handleSave.mockClear();
-  setDeleteModalOpen.mockClear();
 });
 
 describe('TemplatesModal — create mode', () => {
@@ -99,6 +96,24 @@ describe('TemplatesModal — create mode', () => {
   });
 });
 
+describe('TemplatesModal — view mode', () => {
+  it('offers Edit Template but no Delete: deleting is a row action on the list', () => {
+    setup({ modalMode: 'view', selectedTemplate: template(), detail: { ...template(), conditions: [] } });
+
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it('switches to edit mode from Edit Template', () => {
+    setup({ modalMode: 'view', selectedTemplate: template(), detail: { ...template(), conditions: [] } });
+
+    fireEvent.click(screen.getByTestId('maintenance-dialog-edit'));
+
+    expect(setModalMode).toHaveBeenCalledWith('edit');
+  });
+});
+
 describe('TemplatesModal — edit mode', () => {
   const editProps = {
     modalMode: 'edit' as const,
@@ -123,10 +138,11 @@ describe('TemplatesModal — edit mode', () => {
     expect(container.querySelector('#tmpl-name')).toHaveValue('Standard haul');
   });
 
-  it('offers deletion, but does not delete on its own', () => {
-    setup(editProps);
+  it('skeletons the form while a row Edit is still loading the template', () => {
+    const { container } = setup({ ...editProps, detail: undefined, detailQueryLoading: true });
 
-    expect(setDeleteModalOpen).not.toHaveBeenCalled();
+    expect(container.querySelector('#tmpl-name')).toBeNull();
+    expect(container.querySelector('.cds--skeleton__text')).not.toBeNull();
   });
 
   it('loads the conditions available for the template class', async () => {

@@ -1,7 +1,7 @@
 /**
  * Anchors for the cross-cutting audit-affordance suite (Epic SEC story SEC-5 / UC-SYS-005).
  *
- * **The axis here is a COMPONENT, not a role and not a screen.** `WhoDidIt` is mounted on eleven host
+ * **The axis here is a COMPONENT, not a role and not a screen.** `AuditFields` (once the `WhoDidIt` popup) is mounted on eleven host
  * screens; the rows below are the record views that host it, plus the one record whose audit values are
  * pinned as the format contract. Every UC ledger that met this component deferred it to "a single
  * dedicated audit-affordance pass" — this is that pass, so the anchors are chosen to make the two
@@ -33,7 +33,7 @@ export const externalClientNumber = '00001009';
  *
  * Scaler `001B` (FINONA) — the industry-scaler suite's own anchor, reused so a re-extract invalidates
  * one licence rather than two. Verified `GET /api/scalers/001B` →
- * `entryTimestamp 1992-09-02T18:36:37Z`, `entryUserid CHELLWIG`, `revisionCount 0`.
+ * `entryTimestamp 1992-09-02T18:36:37Z`, `entryUserid CHELLWIG`, `revisionCount 0` (no longer shown).
  *
  * Two properties make it the right pick:
  *
@@ -41,8 +41,7 @@ export const externalClientNumber = '00001009';
  *    stamp is written once. So the pinned expectation below cannot be invalidated by another suite's
  *    write probe against this licence (the industry-scaler suite has several, all expected to be
  *    refused — but a pin that survives them being wrong is a better pin).
- *  - **`revisionCount` is 0**, which is the one value that distinguishes the app's actual behaviour from
- *    the story's acceptance criterion. See `expectedRevisionCount` below.
+ *  - **`revisionCount`** is no longer displayed (removed 2026-12-03), so nothing here pins it.
  */
 export const formatContractScalerLicenceNo = '001B';
 
@@ -63,20 +62,6 @@ export const formatContractScalerLicenceNo = '001B';
 export const expectedEntryTimestamp = '1992-09-02 11:36:37';
 export const expectedEntryUserid = 'CHELLWIG';
 
-/**
- * `0`, rendered as the string `"0"`.
- *
- * UC-SYS-005-S02's `[LEGACY-BEHAVIOR-FLAG]` is about the opposite case — a NULL revision count, which
- * legacy displayed as `0` and which the flag asks dev to consider showing distinctly. The shipped
- * component does show it distinctly (blank), which is the flag resolved in the direction it invited but
- * away from the AC as written; `defects.md` D1 records it.
- *
- * This anchor guards the other half, and it is the half a naive fix would break: a real zero must still
- * render `0`. The component's `audit?.revisionCount != null` test is what keeps `0` and `null` apart,
- * and a regression to a truthiness check (`revisionCount ? … : ''`) would blank this one out while every
- * "absent field is blank" assertion stayed green.
- */
-export const expectedRevisionCount = '0';
 
 /** A host record view: where the affordance is mounted, and how to open that screen. */
 export type AuditHost = {

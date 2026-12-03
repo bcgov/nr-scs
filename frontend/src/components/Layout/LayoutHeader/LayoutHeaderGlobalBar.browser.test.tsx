@@ -13,6 +13,10 @@ vi.mock('@/context/layout/useLayout', () => ({
   }),
 }));
 
+vi.mock('@/components/Layout/ThemeToggle', () => ({
+  default: () => <div data-testid="theme-toggle" />,
+}));
+
 vi.mock('@/context/auth/useAuth', () => ({
   useAuth: () => ({
     isLoggedIn: mockIsLoggedIn,
@@ -33,6 +37,7 @@ describe('LayoutHeaderGlobalBar', () => {
     renderGlobalBar();
 
     expect(screen.getByLabelText('User settings')).toBeInTheDocument();
+    expect(screen.getByTestId('theme-toggle')).toBeInTheDocument();
   });
 
   it('calls toggleHeaderPanel when user settings is clicked', () => {

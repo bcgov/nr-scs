@@ -112,16 +112,18 @@ describe("RiskRatingTab", () => {
     expect(table.getByText("3")).toBeInTheDocument();
   });
 
-  it("heads the section with the same <h4> the other record tabs use", async () => {
-    // The standardized record-tab section heading (Check Scales, Scale Site Summary): an h4 carrying
-    // the shared tab-view class, NOT the larger/bolder h3 this tab used to render.
+  it("puts the assessments in a titled card, Add in its header, as the other record tabs", async () => {
+    // nr-cbr's record layout: each section a card titled with an icon, its action at the right.
     mockGetScalerRiskRatings.mockResolvedValue([]);
 
     renderTab();
 
     const heading = await screen.findByRole("heading", { name: "Risk Assessments" });
-    expect(heading.tagName).toBe("H4");
-    expect(heading).toHaveClass("scs__tab-view__section-title");
+    expect(heading).toHaveClass("record-card__title");
+    const card = screen.getByTestId("record-section-risk-assessments");
+    expect(
+      card.querySelector(".record-card__header")?.textContent,
+    ).toContain("Add Risk Assessment");
   });
 
   it("navigates to the routed create page when Add Risk Assessment is clicked", async () => {

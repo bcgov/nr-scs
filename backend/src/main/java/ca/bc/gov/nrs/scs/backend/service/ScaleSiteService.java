@@ -1,8 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.getNullable;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.resolveSort;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumberCriterion;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.upperOrNull;
 
@@ -11,7 +9,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.BritishColumbiaCoordinateValid
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCoordinate;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSitePriorityCode;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchCriteria;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
@@ -20,12 +17,10 @@ import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictLov;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummary;
-import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
-import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScaleSiteApiMapper;
 import java.util.HashSet;
 import java.util.List;
@@ -40,9 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScaleSiteService {
 
   private static final Logger logger = LoggerFactory.getLogger(ScaleSiteService.class);
-  private static final Set<Integer> PRIMARY_SORTS = Set.of(1, 11, 10, 3, 8, 7);
-  private static final Set<Integer> SECONDARY_SORTS = Set.of(0, 1, 11, 10, 3, 8, 7);
-  private static final Set<String> METHOD_TYPES = Set.of("W", "P", "S", "C");
   private static final Pattern TIMBER_BRAND_PATTERN = Pattern.compile("[A-Z]{3}.*");
   private static final int TIMBER_BRAND_MIN_LENGTH = 6;
   private static final int TIMBER_BRAND_MAX_LENGTH = 7;
@@ -240,31 +232,6 @@ public class ScaleSiteService {
     }
   }
 
-  public List<ScaleSiteSearchResult> searchScaleSites(ScaleSiteSearchCriteria criteria) {
-    int resolvedPrimarySort = resolveSort(criteria.primarySort(), PRIMARY_SORTS, 1);
-    int resolvedSecondarySort = resolveSort(criteria.secondarySort(), SECONDARY_SORTS, 0);
-    Set<String> normalizedMethodTypes = normalizeMethodTypes(criteria.methodTypes());
-
-    // Client-restricted external users see only their own forest client — one client per login,
-    // legacy ScaleSiteSearchAction "override if user messed with the form" — so the request's owner
-    // client is ignored. Internal users search the owner client they asked for.
-    String effectiveOwnerClientNumber = SecurityContextUtils.isClientRestricted()
-        ? SecurityContextUtils.currentUserClientNumber()
-        : padClientNumberCriterion(criteria.ownerClientNumber());
-
-    ScaleSiteSearchCriteria normalized = new ScaleSiteSearchCriteria(
-        upperOrNull(criteria.scaleSiteIdNmbr()),
-        criteria.orgUnitNo(),
-        upperOrNull(criteria.siteName()),
-        effectiveOwnerClientNumber,
-        upperOrNull(criteria.ownerClientLocnCode()),
-        List.copyOf(normalizedMethodTypes),
-        resolvedPrimarySort,
-        resolvedSecondarySort);
-
-    return ScaleSiteApiMapper.toSearchResultResponses(scaleSiteRepository.searchScaleSites(normalized));
-  }
-
   public ScaleSiteTombstone getScaleSiteTombstone(String scaleSiteIdNmbr) {
     String normalizedScaleSiteIdNmbr =
         SCSUtils.requireText(upperOrNull(scaleSiteIdNmbr), "Scale site number is required.");
@@ -337,26 +304,6 @@ public class ScaleSiteService {
         });
   }
 
-  private Set<String> normalizeMethodTypes(List<String> methodTypes) {
-    Set<String> normalized = new HashSet<>();
-    if (methodTypes == null) {
-      return normalized;
-    }
-
-    for (String methodType : methodTypes) {
-      if (methodType == null || methodType.isBlank()) {
-        continue;
-      }
-
-      String value = upperOrNull(methodType);
-      if (!METHOD_TYPES.contains(value)) {
-        throw new BadRequestException("Invalid methodTypes value: " + methodType);
-      }
-      normalized.add(value);
-    }
-
-    return normalized;
-  }
 
 }
 

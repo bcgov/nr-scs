@@ -14,7 +14,7 @@ Feature: Update Scaler Performance Remark — validation
   @p1 @S05 @S06 @S08 @S09
   Scenario Outline: Editing to an invalid value is blocked client-side — <case>
     When I <mutation>
-    And I click Save Record
+    And I save the performance remark
     Then I should see the error "<message>"
     And I should remain on the performance remark form
     And no performance-remark update request should be sent
@@ -34,7 +34,7 @@ Feature: Update Scaler Performance Remark — validation
   @p1 @S10
   Scenario: Linking a non-existent check scale is rejected server-side, leaving the remark unchanged
     When I link a non-existent check scale
-    And I click Save Record
+    And I save the performance remark
     Then I should see the error "A check scale could not be found for 1146996."
     And I should remain on the performance remark form
     And the update request should be rejected leaving the remark unchanged

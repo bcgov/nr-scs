@@ -21,7 +21,6 @@ import org.springframework.stereotype.Repository;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.HaulingMarkAuthorizationDetail;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationConditionRef;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationCreateCommand;
-import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSearchResult;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSpeciesContentInput;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationTimberMarkHolder;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationUpdateCommand;
@@ -33,7 +32,6 @@ import ca.bc.gov.nrs.scs.backend.model.report.ReportDefinition;
 @Repository
 public class MarkSiteDesignationRepository extends AbstractRepository {
 
-  private static final String HAUL_MARK_AUTH_SRCH_VW_PKG = "scs_haul_mark_auth_srch_vw_pkg";
   private static final String MARK_SITE_TIMBER_PKG = "scs_mark_site_timber_vw_pkg";
   private static final String HAULING_MARK_AUTH_PKG = "scs_hauling_mark_authorztn_pkg";
   private static final String HAULING_MARK_SITE_PKG = "scs_hauling_mark_site_pkg";
@@ -103,38 +101,6 @@ public class MarkSiteDesignationRepository extends AbstractRepository {
             .string(userId)                                  // in_entry_userid
             .string(userId),                                 // in_update_userid
         rs -> rs != null && rs.next() ? getLongNullable(rs, 1) : null);
-  }
-
-  /**
-   * General timber-mark search backing the Queries > Mark Site Designations page. Returns every
-   * matching mark site designation regardless of expiry (unlike the expiring-records workbench grid
-   * in {@link ca.bc.gov.nrs.scs.backend.repository.WorkbenchRepository#searchMarkSiteDesignations}).
-   * Based on {@code scs_haul_mark_auth_srch_vw_pkg.search_recs}; sorted by timber mark (primary sort 2).
-   */
-  public List<MarkSiteDesignationSearchResult> searchByTimberMark(String timberMark) {
-    return queryCursorCall(buildSearchRecsCall(HAUL_MARK_AUTH_SRCH_VW_PKG, 7),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()               // p_hauling_mark_authoriztn_d
-            .string(timberMark)          // p_timber_mark
-            .nullDate()                  // p_effective_date
-            .nullDate()                  // p_expiry_date
-            .nullString()                // p_org_unit_name
-            .intValue(2)                 // p_primary_sort: timber_mark
-            .intValue(0),                // p_secondary_sort
-        rs -> {
-          List<MarkSiteDesignationSearchResult> out = new ArrayList<>();
-          if (rs != null) {
-            while (rs.next()) {
-              out.add(new MarkSiteDesignationSearchResult(
-                  getLongNullable(rs, 1),
-                  rs.getString(2),
-                  getLocalDateNullable(rs, 3),
-                  getLocalDateNullable(rs, 4),
-                  rs.getString(5)));
-            }
-          }
-          return out;
-        });
   }
 
   public boolean setExpiryNotificationInd(Long authorizationId, String expiryNotificationInd) {

@@ -23,7 +23,7 @@ Feature: View Detail Check Scale — view from the check-scale lists
     And the listed check scale's header fields are displayed read-only
     And the Check Scale Summary table shows the Original, Check, Difference, and Variance % rows
     And the Species Product Grade Summary lists the check scale's species rows
-    And the Back and Edit Record buttons are present
+    And the Edit Check Scale Details button is present, with no Back button
 
   @S02 @p1
   Scenario: View a detail check scale from the scale site Check Scales list

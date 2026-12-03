@@ -64,7 +64,7 @@ describe('Mark Site Designation report', () => {
     fireEvent.change(controlById(container, 'email-recipient'), {
       target: { value: 'someone@gov.bc.ca' },
     });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
 
     await waitFor(() => expect(controlById(container, 'email-recipient')).toHaveValue(''));
   });

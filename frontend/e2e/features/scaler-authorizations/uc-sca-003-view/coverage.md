@@ -5,7 +5,7 @@
 Sources reconciled: `gherkin/UC-SCA-003-S01..S08.feature` + `UC-SCA-003-slices.md`, against the read path
 (`pages/View/ScalerAuthorization/index.tsx`; GET `/api/scaler-authorizations/{id}`; route
 `/scaler-authorizations/view/{id}`). Read-only screen: Authorized Scaler tombstone + authorization fields +
-Job Functions / Special Forest Products / Scale Sites tables + read-only conditions + Edit Record / Delete /
+Job Functions / Special Forest Products / Scale Sites tables + read-only conditions + Edit Scaler Authorization / Delete /
 Create-Letter actions. Scenarios API-SEED a fresh record (licence 8437) and clean it up via DELETE on
 teardown — read-only open, parallel-safe. Data pinned in `fixtures/sca/sca-test-data.ts`.
 

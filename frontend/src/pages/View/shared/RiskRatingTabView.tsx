@@ -1,15 +1,17 @@
+import type { CarbonIconType } from "@carbon/icons-react";
 import { InlineNotification, SkeletonText } from "@carbon/react";
 import { useQuery } from "@tanstack/react-query";
 import { type FC } from "react";
-import { useNavigate } from "react-router-dom";
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from "@/components/core/Button";
+import RecordCard from "@/components/core/RecordCard";
 import RiskRatingTable from "@/components/core/RiskRatingTable";
 import { useAuth } from "@/context/auth/useAuth";
 
 import type { RiskRatingSummary } from "@/services/riskAssessment.types";
 import { type PERMISSION_TYPE } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -37,6 +39,11 @@ interface Props {
    * shared routed create page). When omitted, the action stays a disabled "coming later" placeholder.
    */
   createPath?: string;
+  /**
+   * Drawn as a card on a record's grey pane (nr-cbr's layout), titled with this icon, the Add button
+   * in its header. Without it, the older flat panel.
+   */
+  cardIcon?: CarbonIconType;
 }
 
 /**
@@ -56,9 +63,11 @@ const RiskRatingTabView: FC<Props> = ({
   emptyMessage,
   notificationClassName,
   createPath,
+  cardIcon,
 }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
   const normalizedEntityId = entityId.trim();
 
   const ratingsQuery = useQuery({
@@ -76,6 +85,60 @@ const RiskRatingTabView: FC<Props> = ({
 
   const canCreate = Boolean(createPath);
 
+  const addButton = (
+    <PermissionGate permission={createPermission}>
+      <Button
+        kind={cardIcon ? 'tertiary' : 'primary'}
+        size="sm"
+        type="button"
+        disabled={!canCreate}
+        title={canCreate ? undefined : 'Coming in a later release'}
+        onClick={canCreate && createPath ? () => navigate(createPath) : undefined}
+      >
+        Add Risk Assessment
+      </Button>
+    </PermissionGate>
+  );
+
+  if (cardIcon) {
+    return (
+      <div className="scs__tab-view__panel">
+        <RecordCard
+          title="Risk Assessments"
+          icon={cardIcon}
+          testId="record-section-risk-assessments"
+          action={addButton}
+        >
+          {loadError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Risk assessments unavailable."
+              subtitle={loadError}
+              className={notificationClassName}
+            />
+          ) : null}
+
+          {loading ? <SkeletonText paragraph lineCount={6} /> : null}
+
+          {!loading && !loadError && ratings.length === 0 ? (
+            <p className="record-card__empty">{emptyMessage}</p>
+          ) : null}
+
+          {!loading && !loadError && ratings.length > 0 ? (
+            <div className="record-card__table-scroll">
+              <RiskRatingTable
+                rows={ratings}
+                assessmentViewPath={assessmentViewPath}
+                viewPermission={viewPermission}
+              />
+            </div>
+          ) : null}
+        </RecordCard>
+      </div>
+    );
+  }
+
   return (
     <div className="scs__tab-view__panel">
       {loadError ? (
@@ -88,20 +151,7 @@ const RiskRatingTabView: FC<Props> = ({
         />
       ) : null}
 
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={createPermission}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            disabled={!canCreate}
-            title={canCreate ? undefined : 'Coming in a later release'}
-            onClick={canCreate && createPath ? () => navigate(createPath) : undefined}
-          >
-            Add Risk Assessment
-          </Button>
-        </PermissionGate>
-      </div>
+      <div className="scs__view-tab-actions scs__view-tab-actions--top">{addButton}</div>
 
       {/* Section heading below the tab action, matching the other record tabs (Check Scales,
           Scale Site Summary). */}

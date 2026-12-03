@@ -12,8 +12,7 @@ Feature: Maintain Conditions — Update
   Scenario: Administrator edits a condition and the change is persisted
     Given a disposable condition exists
     And I am on the Conditions list
-    When I open the condition for view
-    And I open the condition edit form
+    When I open the condition edit form from its row
     And I set the condition "Title" field to "E2E SSC002 updated title"
     And I set the condition "Condition Text" field to "E2E SSC002 updated text"
     And I save the condition
@@ -24,8 +23,7 @@ Feature: Maintain Conditions — Update
   Scenario: Update is blocked when the Title is cleared
     Given a disposable condition exists
     And I am on the Conditions list
-    When I open the condition for view
-    And I open the condition edit form
+    When I open the condition edit form from its row
     And I clear the condition "Title" field
     And I save the condition
     Then I should see the error "Title is required."

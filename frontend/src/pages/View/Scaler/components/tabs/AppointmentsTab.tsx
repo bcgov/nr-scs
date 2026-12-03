@@ -1,7 +1,7 @@
-import { Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
+import { Calendar, Edit as EditIcon, TrashCan } from '@carbon/icons-react';
 import {
+  Button as CarbonButton,
   InlineNotification,
-  Modal,
   SkeletonText,
   Table,
   TableBody,
@@ -16,6 +16,8 @@ import { type FC, useMemo, useState } from 'react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -117,7 +119,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (appointmentTypeLovQuery.data ?? [])
         .filter((item) => item.code)
-        .map((item) => [String(item.code), String(item.description ?? item.code)])
+        .map((item) => [String(item.code), String(item.description ?? item.code)]),
     );
   }, [appointmentTypeLovQuery.data]);
 
@@ -125,7 +127,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (gradingSystemLovQuery.data ?? [])
         .filter((item: StaticLov) => item.code)
-        .map((item: StaticLov) => [String(item.code), String(item.description ?? item.code)])
+        .map((item: StaticLov) => [String(item.code), String(item.description ?? item.code)]),
     );
   }, [gradingSystemLovQuery.data]);
 
@@ -133,7 +135,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return new Map(
       (districtLovQuery.data ?? [])
         .filter((item) => item.code)
-        .map((item) => [String(item.code).trim().toUpperCase(), String(item.description ?? item.code)])
+        .map((item) => [String(item.code).trim().toUpperCase(), String(item.description ?? item.code)]),
     );
   }, [districtLovQuery.data]);
 
@@ -208,6 +210,10 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     gradingSystemLovQuery.isLoading ||
     districtLovQuery.isLoading;
   const isEditorSubmitting = createMutation.isPending || updateMutation.isPending;
+  let saveLabel = editorMode === 'create' ? 'Add' : 'Save';
+  if (isEditorSubmitting) {
+    saveLabel = 'Saving…';
+  }
 
   const loading = appointmentsQuery.isLoading && !appointmentsQuery.data;
   const loadError =
@@ -231,16 +237,6 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     });
 
     setFormErrors((previous) => ({ ...previous, [field]: undefined }));
-    setEditorError(null);
-  };
-
-  const resetEditorForm = () => {
-    setFormValues(
-      editorMode === 'edit'
-        ? toAppointmentFormValues(editingAppointment, appointmentOptions)
-        : createEmptyAppointmentFormValues()
-    );
-    setFormErrors({});
     setEditorError(null);
   };
 
@@ -308,229 +304,235 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     return districtDescriptions.get(key) ?? String(appointment.orgUnitNo);
   };
 
+  // In the card's header, as nr-cbr's "Add …" buttons.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_CREATE}>
+      <Button
+        kind="tertiary"
+        size="sm"
+        type="button"
+        onClick={openCreateEditor}
+        disabled={Boolean(loadError) || isLovLoading}
+      >
+        Add Appointment
+      </Button>
+    </PermissionGate>
+  );
+
   return (
     <div className="scs__tab-view__panel">
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_CREATE}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            onClick={openCreateEditor}
-            disabled={Boolean(loadError) || isLovLoading}
-          >
-            Add Appointment
-          </Button>
-        </PermissionGate>
-      </div>
-
-      {loadError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Appointments unavailable."
-          subtitle={loadError}
-          className="view-scaler__notification"
-        />
-      ) : null}
-
-      {bannerError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Appointments action failed."
-          subtitle={bannerError}
-          className="view-scaler__notification"
-        />
-      ) : null}
-
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-      {!loading && appointments.length === 0 ? (
-        <p>No appointments found for this scaler.</p>
-      ) : null}
-
-      {!loading && appointments.length > 0 ? (
-        <Table size="sm" useZebraStyles>
-          <TableHead>
-            <TableRow>
-              <SortableTableHeader
-                label="Appointment Type"
-                sortKeyName="scalerAppointmentType"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Grading System"
-                sortKeyName="scaleGradingSystemCode"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Reg / Dist"
-                sortKeyName="orgUnitNo"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Province Wide?"
-                sortKeyName="provinceWideInd"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Effective Date"
-                sortKeyName="issuedDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Expiry Date"
-                sortKeyName="expiryDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Cancellation Date"
-                sortKeyName="cancellationDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Cancellation Reason"
-                sortKeyName="cancellationReasonTxt"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <TableHeader>Actions</TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortedRows.map((appointment: ScalerAppointmentDetail) => {
-              const appointmentId = appointment.scalerLicenceAttributeId ?? `${appointment.scalerLicenceNo}-${appointment.issuedDate}`;
-              return (
-                <TableRow key={String(appointmentId)}>
-                  <TableCell>{appointmentTypeLabel(appointment)}</TableCell>
-                  <TableCell>{gradingSystemLabel(appointment)}</TableCell>
-                  <TableCell>{districtLabel(appointment)}</TableCell>
-                  <TableCell>{ynToDisplay(appointment.provinceWideInd)}</TableCell>
-                  <TableCell>{asText(appointment.issuedDate)}</TableCell>
-                  <TableCell>{asText(appointment.expiryDate)}</TableCell>
-                  <TableCell>{asText(appointment.cancellationDate)}</TableCell>
-                  <TableCell>{asText(appointment.cancellationReasonTxt)}</TableCell>
-                  <TableCell>
-                    <div className="scs__table-actions">
-                      <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_UPDATE}>
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          type="button"
-                          noIcon
-                          onClick={() => openEditEditor(appointment)}
-                          disabled={isLovLoading}
-                        >
-                          Edit
-                        </Button>
-                      </PermissionGate>
-                      <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_DELETE}>
-                        <Button
-                          kind="danger--ghost"
-                          size="sm"
-                          type="button"
-                          noIcon
-                          onClick={() => setDeleteCandidate(appointment)}
-                        >
-                          Delete
-                        </Button>
-                      </PermissionGate>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      ) : null}
-
-      <Modal
-        open={editorOpen}
-        onRequestClose={closeEditor}
-        modalHeading={editorMode === 'create' ? 'Scaler Appointment - Create' : 'Scaler Appointment - Edit'}
-        passiveModal
-        size="lg"
-      >
-        {editorError ? (
+      <RecordCard title="Appointments" icon={Calendar} testId="scaler-section-appointments" action={addAction}>
+        {loadError ? (
           <InlineNotification
             kind="error"
             lowContrast
-            title="Please fix the appointment form."
-            subtitle={editorError}
+            title="Appointments unavailable."
+            subtitle={loadError}
             className="view-scaler__notification"
           />
         ) : null}
 
-        <ScalerAppointmentForm
-          appointmentOptions={appointmentOptions}
-          errors={formErrors}
-          isSubmitting={isEditorSubmitting}
-          mode={editorMode}
-          values={formValues}
-          onChange={handleFieldChange}
-        />
+        {bannerError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title="Appointments action failed."
+            subtitle={bannerError}
+            className="view-scaler__notification"
+          />
+        ) : null}
 
-        <div className="scs__form__divider scs__form__divider--actions" />
+        {loading ? <SkeletonText paragraph lineCount={6} /> : null}
 
-        <div className="form-actions">
-          <Button kind="secondary" type="button" className="action-btn" onClick={closeEditor} disabled={isEditorSubmitting}>
-            Back
-          </Button>
-          <Button
-            kind="secondary"
-            type="button"
-            className="action-btn"
-            onClick={resetEditorForm}
-            renderIcon={ResetIcon}
-            disabled={isEditorSubmitting}
-          >
-            Reset
-          </Button>
-          <Button
-            kind="primary"
-            type="button"
-            className="action-btn"
-            onClick={handleSave}
-            renderIcon={SaveIcon}
-            disabled={isEditorSubmitting || isLovLoading}
-          >
-            Save Record
-          </Button>
-        </div>
-      </Modal>
+        {!loading && appointments.length === 0 ? (
+          <p className="record-card__empty">No appointments found for this scaler.</p>
+        ) : null}
 
-      <Modal
-        open={Boolean(deleteCandidate)}
-        onRequestClose={() => setDeleteCandidate(null)}
-        onSecondarySubmit={() => setDeleteCandidate(null)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+        {!loading && appointments.length > 0 ? (
+          <div className="record-card__table-scroll">
+            <Table size="md" useZebraStyles aria-label="Appointments">
+              <TableHead>
+                <TableRow>
+                  <SortableTableHeader
+                    label="Appointment Type"
+                    sortKeyName="scalerAppointmentType"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Grading System"
+                    sortKeyName="scaleGradingSystemCode"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Reg / Dist"
+                    sortKeyName="orgUnitNo"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Province Wide?"
+                    sortKeyName="provinceWideInd"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Effective Date"
+                    sortKeyName="issuedDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Expiry Date"
+                    sortKeyName="expiryDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Cancellation Date"
+                    sortKeyName="cancellationDate"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <SortableTableHeader
+                    label="Cancellation Reason"
+                    sortKeyName="cancellationReasonTxt"
+                    activeSortKey={sortKey}
+                    sortDirection={sortDirection}
+                    onSort={onSortChange}
+                  />
+                  <TableHeader>Actions</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {sortedRows.map((appointment: ScalerAppointmentDetail) => {
+                  const appointmentId =
+                    appointment.scalerLicenceAttributeId ?? `${appointment.scalerLicenceNo}-${appointment.issuedDate}`;
+                  return (
+                    <TableRow key={String(appointmentId)}>
+                      <TableCell>{appointmentTypeLabel(appointment)}</TableCell>
+                      <TableCell>{gradingSystemLabel(appointment)}</TableCell>
+                      <TableCell>{districtLabel(appointment)}</TableCell>
+                      <TableCell>{ynToDisplay(appointment.provinceWideInd)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.issuedDate)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.expiryDate)}</TableCell>
+                      <TableCell className="record-card__nowrap">{asText(appointment.cancellationDate)}</TableCell>
+                      <TableCell>{asText(appointment.cancellationReasonTxt)}</TableCell>
+                      <TableCell className="record-card__nowrap">
+                        <div className="record-card__row-actions">
+                          <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_UPDATE}>
+                            <Button
+                              kind="ghost"
+                              size="sm"
+                              type="button"
+                              renderIcon={EditIcon}
+                              onClick={() => openEditEditor(appointment)}
+                              disabled={isLovLoading}
+                            >
+                              Edit
+                            </Button>
+                          </PermissionGate>
+                          <PermissionGate permission={PERMISSIONS.SCALER_APPOINTMENT_DELETE}>
+                            <Button
+                              kind="danger--ghost"
+                              size="sm"
+                              type="button"
+                              renderIcon={TrashCan}
+                              onClick={() => setDeleteCandidate(appointment)}
+                            >
+                              Delete
+                            </Button>
+                          </PermissionGate>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </RecordCard>
+
+      {editorOpen ? (
+        <Dialog
+          open
+          onRequestClose={closeEditor}
+          heading={editorMode === 'create' ? 'Add Appointment' : 'Edit Appointment'}
+          variant="form"
+          data-testid="scaler-appointment-dialog"
+        >
+          {editorError ? (
+            <InlineNotification
+              kind="error"
+              lowContrast
+              title="Please fix the appointment form."
+              subtitle={editorError}
+              className="view-scaler__notification"
+            />
+          ) : null}
+
+          <ScalerAppointmentForm
+            appointmentOptions={appointmentOptions}
+            errors={formErrors}
+            isSubmitting={isEditorSubmitting}
+            mode={editorMode}
+            values={formValues}
+            onChange={handleFieldChange}
+          />
+
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={closeEditor} disabled={isEditorSubmitting}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="primary"
+              size="md"
+              type="button"
+              onClick={handleSave}
+              disabled={isEditorSubmitting || isLovLoading}
+            >
+              {saveLabel}
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
+
+      {deleteCandidate ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteCandidate(null)}
+          heading="Delete Appointment"
+          variant="confirm"
+          data-testid="scaler-appointment-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteCandidate(null)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </div>
   );
 };
 
-
 export default AppointmentsTab;
-
-

@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMock'));
+vi.mock('@/context/theme/useTheme', () => ({
+  useTheme: () => ({ theme: 'white', setTheme: () => undefined }),
+}));
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
@@ -11,7 +14,7 @@ import Landing from './Landing';
 import ViewScaler from './View/Scaler';
 import ViewScaleSite from './View/ScaleSite';
 import SoftwareTab from './View/ScaleSite/components/tabs/SoftwareTab';
-import ScaleSiteEditModal from './View/ScaleSite/components/ScaleSiteEditModal';
+import ScaleSiteEditForm from './View/ScaleSite/components/ScaleSiteEditForm';
 import ViewScaleSiteInspection from './View/ScaleSiteInspection';
 
 beforeEach(() => {
@@ -22,7 +25,7 @@ describe('Landing', () => {
   it('renders', async () => {
     const { container } = renderWithProviders(<Landing />);
 
-    await waitFor(() => expect(container.querySelector('.landing-grid-container')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('.welcome-page')).not.toBeNull());
   });
 
   it('asks for the welcome summary', async () => {
@@ -66,7 +69,8 @@ describe('View Scaler shell', () => {
   it('shows the record heading', async () => {
     renderPage();
 
-    await waitFor(() => expect(screen.getAllByText('Scaler Record').length).toBeGreaterThan(0));
+    // Titled as nr-cbr's Structure page: the record's number.
+    await waitFor(() => expect(screen.getAllByText('Scaler S1234').length).toBeGreaterThan(0));
   });
 
   it('survives a failed summary load', async () => {
@@ -104,7 +108,8 @@ describe('View Scale Site shell', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getAllByText('Scale Site Record').length).toBeGreaterThan(0),
+      // Titled as nr-cbr's Structure page: the record's number.
+      expect(screen.getAllByText('Scale Site SS-1').length).toBeGreaterThan(0),
     );
   });
 
@@ -149,7 +154,7 @@ describe('SoftwareTab', () => {
   });
 });
 
-describe('ScaleSiteEditModal', () => {
+describe('ScaleSiteEditForm', () => {
   const summary = { scaleSiteIdNmbr: 'SS-1', siteName: 'North Yard' } as never;
   const onClose = vi.fn();
 
@@ -158,27 +163,16 @@ describe('ScaleSiteEditModal', () => {
     apiMock.lov.getScaleMethodTypeLov.mockResolvedValue([{ code: 'A', description: 'Option A' }]);
   });
 
-  it('renders when open', async () => {
-    const { container } = renderWithProviders(
-      <ScaleSiteEditModal open onClose={onClose} summary={summary} />,
-    );
+  it('renders the in-place form', async () => {
+    const { container } = renderWithProviders(<ScaleSiteEditForm onDone={onClose} summary={summary} />);
 
     await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
   });
 
   it('updates nothing merely by opening', async () => {
-    renderWithProviders(<ScaleSiteEditModal open onClose={onClose} summary={summary} />);
+    renderWithProviders(<ScaleSiteEditForm onDone={onClose} summary={summary} />);
 
     await waitFor(() => expect(document.body.textContent ?? '').not.toBe(''));
-    expect(apiMock.scaleSites.updateScaleSite).not.toHaveBeenCalled();
-  });
-
-  it('updates nothing while closed', async () => {
-    renderWithProviders(
-      <ScaleSiteEditModal open={false} onClose={onClose} summary={summary} />,
-    );
-
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(apiMock.scaleSites.updateScaleSite).not.toHaveBeenCalled();
   });
 });

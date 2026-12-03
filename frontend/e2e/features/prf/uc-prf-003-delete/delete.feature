@@ -1,5 +1,5 @@
 # Re-grounded from UC-PRF-003 (Delete Scaler Performance Remark). Delete is a Carbon confirm Modal
-# ("Are you sure you want to delete this record?" / Confirm Delete / Cancel), not a browser confirm(). Each
+# ("Are you sure you want to delete this record?" / Cancel / Delete), not a browser confirm(). Each
 # scenario seeds its own remark (a key it owns) so it is parallel-safe. Legacy S03 (session tombstone), S04
 # (URL-tamper auth) and S05 (permission-hidden controls) are not-applicable in the new app — see coverage.md.
 @prf @UC-PRF-003

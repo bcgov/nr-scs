@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearAllPersistentState } from '@/hooks/usePersistentState';
@@ -39,13 +40,19 @@ vi.mock('@/services/APIs', () => ({
   },
   default: {
     markSiteDesignation: {
-      searchMarkSiteDesignationsByTimberMark: (...args: unknown[]) => mockSearchByTimberMark(...args),
+      searchMarkSiteDesignationsPage: (...args: unknown[]) => mockSearchByTimberMark(...args),
     },
   },
 }));
 
+// Renders the page actions (children) too: Create MSD sits beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 describe('MarkSiteDesignationSearchPage', () => {
@@ -85,15 +92,21 @@ describe('MarkSiteDesignationSearchPage', () => {
     clearAllPersistentState();
     mockSearchByTimberMark.mockReset();
     mockNavigate.mockReset();
-    mockSearchByTimberMark.mockResolvedValue([
-      {
-        haulingMarkAuthorizationId: 12345,
-        timberMark: 'TM123',
-        effectiveDate: '2025-01-01',
-        expiryDate: '2025-12-31',
-        orgUnitName: 'Cariboo Region',
-      },
-    ]);
+    mockSearchByTimberMark.mockResolvedValue({
+      content: [
+        {
+          haulingMarkAuthorizationId: 12345,
+          timberMark: 'TM123',
+          effectiveDate: '2025-01-01',
+          expiryDate: '2025-12-31',
+          orgUnitName: 'Cariboo Region',
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 0,
+      pageSize: 20,
+    });
     mockUseAuth.mockReturnValue(createAuthContextValue());
   });
 
@@ -123,7 +136,7 @@ describe('MarkSiteDesignationSearchPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
     await waitFor(() => {
-      expect(mockSearchByTimberMark).toHaveBeenCalledWith('TM123', 'token');
+      expect(mockSearchByTimberMark).toHaveBeenCalledWith('TM123', { pageNumber: 0, pageSize: 20 }, 'token');
     });
 
     await waitFor(() => {
@@ -153,7 +166,7 @@ describe('MarkSiteDesignationSearchPage', () => {
     );
 
     await waitFor(() => {
-      expect(mockSearchByTimberMark).toHaveBeenCalledWith('TM123', 'token');
+      expect(mockSearchByTimberMark).toHaveBeenCalledWith('TM123', { pageNumber: 0, pageSize: 20 }, 'token');
     });
 
     expect((screen.getByLabelText(/Timber Mark/i) as HTMLInputElement).value).toBe('TM123');
@@ -205,5 +218,38 @@ describe('MarkSiteDesignationSearchPage', () => {
       expect(screen.getByText(/contain the _ character/i)).toBeTruthy();
     });
     expect(mockSearchByTimberMark).not.toHaveBeenCalled();
+  });
+
+  it('has no primary / secondary sort selects', () => {
+    renderPage();
+
+    expect(screen.queryByLabelText('Primary Sort')).toBeNull();
+    expect(screen.queryByLabelText('Secondary Sort')).toBeNull();
+  });
+
+  it('re-queries the server sorted by the clicked headers, in order', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/Timber Mark/i), { target: { value: 'TM123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    await waitFor(() => expect(screen.getByTestId('mark-site-designation-search-sort-EXPIRY_DATE')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('mark-site-designation-search-sort-EXPIRY_DATE'));
+    await waitFor(() =>
+      expect(mockSearchByTimberMark).toHaveBeenLastCalledWith(
+        'TM123',
+        { pageNumber: 0, pageSize: 20, sortBy: ['EXPIRY_DATE'], sortDirection: ['ASC'] },
+        'token',
+      ),
+    );
+
+    await waitFor(() => expect(screen.getByTestId('mark-site-designation-search-sort-TIMBER_MARK')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('mark-site-designation-search-sort-TIMBER_MARK'));
+    await waitFor(() =>
+      expect(mockSearchByTimberMark).toHaveBeenLastCalledWith(
+        'TM123',
+        { pageNumber: 0, pageSize: 20, sortBy: ['EXPIRY_DATE', 'TIMBER_MARK'], sortDirection: ['ASC', 'ASC'] },
+        'token',
+      ),
+    );
   });
 });

@@ -10,12 +10,17 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * Effective/Expiry dates, Reg/Dist, District Wide?), and an advanced section (Job Functions, Special Forest
  * Products, Scale Sites [only when District Wide=No], shared AuthorizationConditionsSection classCode 'SCA')
  * revealed by "Add Conditions" once the basics validate. The ONLY write (POST /api/scaler-authorizations)
- * fires from "Save Record"; "Add Conditions" runs client-side validateBasics and never POSTs.
+ * fires from "Save"; "Add Conditions" runs client-side validateBasics and never POSTs. Both sit in the page
+ * title beside Cancel, one at a time (the step's primary); there is no Back or Reset.
  *
  * Field ids (index.tsx): #authorized-scaler-licence, #effective-date, #expiry-date (DateInput), #district
  * (DistrictSelect), #district-wide, #job-functions (FilterableMultiSelect), #sfp-products. Scale Sites use
  * the shared ScaleSitesSection (#scale-site-number). On success the app navigates to
  * /scaler-authorizations/view/{id}.
+ *
+ * #authorized-scaler-licence and #scale-site-number are type-ahead combo boxes (ScalerCombo /
+ * ScaleSiteCombo; no Search buttons or search dialogs). `fill()` types into the combo's input, which sets
+ * the value as typed — a number typed in full needs no pick — and the Scale Sites "Add" still adds it.
  */
 
 export type ScalerAuthBasics = {
@@ -51,7 +56,7 @@ export class ScalerAuthorizationCreatePage {
     this.heading = page.getByRole('heading', { name: 'Scaler Authorization - Create' });
     this.licence = page.locator('#authorized-scaler-licence');
     this.addConditionsButton = page.getByRole('button', { name: 'Add Conditions' });
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
+    this.saveRecordButton = page.getByRole('button', { name: 'Save', exact: true });
     this.jobFunctions = page.locator('#job-functions');
     this.scaleSiteInput = page.locator('#scale-site-number');
     this.scaleSiteAddButton = page

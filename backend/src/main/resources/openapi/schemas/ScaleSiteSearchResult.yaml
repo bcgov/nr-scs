@@ -1,6 +1,6 @@
 type: object
 description: |
-  Record returned from `scs_scale_site_search_vw_pkg.search_recs`.
+  One scale site in the search (a row of `SCS_SCALE_SITE_SEARCH_VW`).
 properties:
   scaleSiteIdNmbr:
     type: string
