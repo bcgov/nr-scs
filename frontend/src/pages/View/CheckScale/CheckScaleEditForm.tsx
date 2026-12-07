@@ -2,18 +2,18 @@ import { InlineNotification } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, type ReactNode, useState } from 'react';
 
-import Button from '@/components/core/Button';
+import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import CheckScaleForm, {
   type CheckScaleFormEditableField,
   type CheckScaleFormErrors,
   type CheckScaleFormValues,
 } from '@/components/Form/CheckScaleForm';
-import { buildFormValues } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
+import { buildFormValues, checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { CheckScaleApiModel, CheckScaleUpdateRequest } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { validateNetValue } from '@/utils/netValue';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -25,15 +25,17 @@ interface Props {
   checkScaleNumber?: ReactNode;
   /** The details card's header actions while editing. */
   cardAction?: ReactNode;
-  /** Back to the record's values: after a save, or on Cancel (what was typed is dropped). */
+  /** The page's title-bar Cancel / Save changes: Save changes runs this form's save. */
+  pageEdit: PageEditBinding;
+  /** Back to the record's values after a save. */
   onDone: () => void;
 }
 
 /**
  * The check scale's edit in place (legacy updateCheckScale.jsp, P077), as nr-cbr edits a card: "Edit
  * Check Scale Details" turns the details and comparison cards into their inputs, one form since one PUT
- * saves them both, with Cancel / Save changes under the comparison table. The state, validation and
- * payload are the former Edit Check Scale page's.
+ * saves them both. Its Cancel / Save changes are the page's, in the title bar (`pageEdit`). The state,
+ * validation and payload are the former Edit Check Scale page's.
  */
 const CheckScaleEditForm: FC<Props> = ({
   checkScaleId,
@@ -41,6 +43,7 @@ const CheckScaleEditForm: FC<Props> = ({
   checkScaleTypeOptions,
   checkScaleNumber,
   cardAction,
+  pageEdit,
   onDone,
 }) => {
   const { userToken } = useAuth();
@@ -48,7 +51,6 @@ const CheckScaleEditForm: FC<Props> = ({
 
   const [values, setValues] = useState<CheckScaleFormValues>(() => buildFormValues(checkScale, 2));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [serverError, setServerError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
@@ -58,8 +60,9 @@ const CheckScaleEditForm: FC<Props> = ({
 
   const validate = (): { ok: boolean; next: Record<string, string> } => {
     const next: Record<string, string> = {};
-    if (!values.checkScaleType) {
-      next.checkScaleType = 'Check Scale Type is required.';
+    const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
+    if (typeError) {
+      next.checkScaleType = typeError;
     }
     if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
       next.followedGoodPractices = 'Followed Good Practices is required.';
@@ -79,7 +82,6 @@ const CheckScaleEditForm: FC<Props> = ({
   };
 
   const onSave = () => {
-    setSubmitAttempted(true);
     const result = validate();
     setFieldErrors(result.next);
     if (!result.ok || !checkScaleId) {
@@ -110,11 +112,20 @@ const CheckScaleEditForm: FC<Props> = ({
         setIsSaving(false);
         onDone();
       } catch (err) {
-        setServerError(extractApiError(err, 'Save failed'));
+        // A type no longer in effect (the server's ReferenceDataValidator) shows under its select.
+        const typeFieldError = extractFieldErrors(err).find((fe) => fe.field === 'checkScaleTypeCode');
+        if (typeFieldError) {
+          setFieldErrors((prev) => ({ ...prev, checkScaleType: typeFieldError.message }));
+          scrollToError();
+        } else {
+          setServerError(extractApiError(err, 'Save failed'));
+        }
         setIsSaving(false);
       }
     })();
   };
+
+  usePageEditForm(pageEdit, onSave, isSaving);
 
   const formErrors: CheckScaleFormErrors = {
     checkScaleType: fieldErrors.checkScaleType,
@@ -127,15 +138,7 @@ const CheckScaleEditForm: FC<Props> = ({
 
   return (
     <>
-      {submitAttempted && Object.keys(fieldErrors).length > 0 && (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Please fix the errors below."
-          subtitle="All required fields must be filled."
-        />
-      )}
-
+      {/* A failed save only: client-side validation shows under the fields. */}
       {serverError && (
         <InlineNotification kind="error" lowContrast title="Save failed" subtitle={serverError} />
       )}
@@ -148,16 +151,6 @@ const CheckScaleEditForm: FC<Props> = ({
         onChange={handleFormChange}
         checkScaleNumber={checkScaleNumber}
         cardAction={cardAction}
-        editActions={
-          <>
-            <Button kind="tertiary" size="sm" type="button" noIcon onClick={onDone} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button kind="primary" size="sm" type="button" noIcon onClick={onSave} disabled={isSaving}>
-              {isSaving ? 'Saving…' : 'Save changes'}
-            </Button>
-          </>
-        }
       />
     </>
   );

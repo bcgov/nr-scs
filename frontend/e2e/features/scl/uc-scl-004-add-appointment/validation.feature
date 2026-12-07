@@ -50,7 +50,7 @@ Feature: Add Scaler Appointment — Validation
   Scenario: Add is blocked when a non-province-wide appointment has no district
     Given I open the Appointments tab for the sample scaler
     When I try to add a non-province-wide appointment without a district
-    Then I should see the appointment error "District is required when the appointment is not province-wide."
+    Then I should see the appointment error "Reg / Dist is required."
     And no appointment request is sent
     And the add-appointment form is still open
 

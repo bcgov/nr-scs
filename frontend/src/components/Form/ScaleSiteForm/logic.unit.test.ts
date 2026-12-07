@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { OUTSIDE_BRITISH_COLUMBIA_MESSAGE } from '@/utils/britishColumbiaBounds';
 
 import { type ScaleSiteFormValues } from './index';
-import { buildCreateRequest, buildUpdateRequest, createEmptyScaleSiteFormValues, mapServerErrorToFormErrors, toScaleSiteFormValues, validateScaleSiteForm } from './logic';
+import { buildCreateRequest, buildUpdateRequest, createEmptyScaleSiteFormValues, mapServerErrorToFormErrors, resolveScaleSiteServerErrors, toScaleSiteFormValues, validateScaleSiteForm } from './logic';
 
 const dms = (degrees = '', minutes = '', seconds = '') => ({ degrees, minutes, seconds });
 
@@ -245,5 +245,68 @@ describe('validateScaleSiteForm BC boundary check', () => {
 
     expect(errors.latitude).toBe('Latitude and longitude must both be provided or both be omitted.');
     expect(errors.longitude).toBe('Latitude and longitude must both be provided or both be omitted.');
+  });
+});
+
+describe('validateScaleSiteForm — reference data', () => {
+  const currentDistricts = [{ value: '43', text: 'DCK - Chilliwack' }];
+  const currentSiteTypes = [
+    { value: 'WT', text: 'Weight' },
+    { value: 'PC', text: 'Piece' },
+  ];
+  const options = { currentDistricts, currentSiteTypes };
+
+  it('refuses a retired Reg / Dist and retired site types, each under its own select', () => {
+    const { errors } = validateScaleSiteForm(
+      values({ regDist: '1834', primarySiteType: 'XX', tertiarySiteType: 'YY' }),
+      options,
+    );
+    expect(errors.regDist).toBe('Reg / Dist is no longer available. Choose a current district.');
+    expect(errors.primarySiteType).toBe('Primary site type is no longer available. Choose a current site type.');
+    expect(errors.secondarySiteType).toBeUndefined();
+    expect(errors.tertiarySiteType).toBe('Tertiary site type is no longer available. Choose a current site type.');
+  });
+
+  it('requires the primary site type only', () => {
+    const { errors } = validateScaleSiteForm(values({ primarySiteType: '' }), options);
+    expect(errors.primarySiteType).toBe('Primary site type is required.');
+    expect(errors.secondarySiteType).toBeUndefined();
+  });
+
+  it('passes current values, and skips the currency checks while the lists load', () => {
+    expect(validateScaleSiteForm(values({ secondarySiteType: 'PC' }), options).ok).toBe(true);
+    expect(validateScaleSiteForm(values({ regDist: '1834', primarySiteType: 'XX' })).ok).toBe(true);
+  });
+});
+
+describe('resolveScaleSiteServerErrors', () => {
+  it('maps the server field errors onto Reg / Dist and the site type slots', () => {
+    const resolved = resolveScaleSiteServerErrors(
+      {
+        response: {
+          data: {
+            message: 'Validation failed',
+            fieldErrors: [
+              { field: 'orgUnitNo', message: 'Reg / Dist is no longer available. Choose a current district.' },
+              { field: 'scalingMethods[S]', message: 'Secondary site type is no longer available.' },
+            ],
+          },
+        },
+      },
+      'Could not update scale site.',
+    );
+    expect(resolved.fieldErrors).toEqual({
+      regDist: 'Reg / Dist is no longer available. Choose a current district.',
+      secondarySiteType: 'Secondary site type is no longer available.',
+    });
+    expect(resolved.formError).toBeNull();
+  });
+
+  it('falls back to the message mapping without field errors', () => {
+    const resolved = resolveScaleSiteServerErrors(
+      { response: { data: { message: 'The coordinates specified are not within the boundaries of BC.' } } },
+      'x',
+    );
+    expect(Object.keys(resolved.fieldErrors)).toEqual(['latitude', 'longitude']);
   });
 });

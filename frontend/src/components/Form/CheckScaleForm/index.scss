@@ -2,11 +2,6 @@
 
 // The detail check scale's cards (View, Edit and Create step 2), and Create step 1's fields.
 
-// Check Scale # and Return Type, then the fields: the two groups spaced apart.
-.check-scale-form__header {
-  margin-block-end: $spacing-07;
-}
-
 // Starts a new row of the grid: Create step 1's Return Type stands alone on its row.
 .check-scale-form__row-start {
   grid-column-start: 1;

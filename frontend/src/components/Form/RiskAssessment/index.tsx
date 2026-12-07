@@ -1,11 +1,13 @@
 import { Edit, Identification, Save as SaveIcon } from '@carbon/icons-react';
-import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
+import { Button as CarbonButton, Column, Form, Grid, InlineNotification } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
+import PageEditActions from '@/components/core/PageEditActions';
 import PageTitle from '@/components/core/PageTitle';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import AuditFields from '@/components/core/AuditFields';
 import PermissionGate from '@/components/PermissionGate';
@@ -117,6 +119,9 @@ type Snapshot = {
  * Every question in the active template must be answered before a new assessment can be created
  * (matches the backend "full save" rule); returns true when no question is left unanswered.
  */
+/** The save rule's message when a question has no answer: shown over the questions, not as a banner. */
+const UNANSWERED_MESSAGE = 'All questions must be answered in order to save the assessment.';
+
 function allQuestionsAnswered(
   sections: RiskAssessmentSection[],
   selections: Selections,
@@ -142,9 +147,9 @@ function toResponses(sections: RiskAssessmentSection[], selections: Selections) 
 /**
  * The data-driven risk assessment form shared by the scaler and scale-site features across all three
  * surfaces — view (read-only), edit (update an existing assessment), and create (add a new one). View
- * and edit are one page, edited in place as nr-cbr edits a card: "Edit Risk Assessment" in the first
- * card's header turns the questionnaire's answers and comments into inputs, with Cancel / Save changes
- * under the last card; the `/edit/:id` route opens the page with the editor open. The
+ * and edit are one page, edited in place as nr-cbr edits a card: "Edit Risk Assessment" in the title bar
+ * turns the questionnaire's answers and comments into inputs — the whole page — and while it is open the
+ * title bar shows only Cancel / Save changes; the `/edit/:id` route opens the page with the editor open. The
  * questionnaire, product-rule totals, comments field, and Risk Levels table come from
  * {@link RiskAssessmentQuestionnaire}; only the header fields, labels, routes, and API calls differ,
  * and those come from {@link RiskAssessmentFormConfig}. View/edit read the assessment id from the
@@ -184,7 +189,9 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // A failed load or save (the banner), apart from the every-question rule (shown over the questions).
   const [formError, setFormError] = useState<string | null>(null);
+  const [unansweredError, setUnansweredError] = useState<string | null>(null);
 
   const resolvedId = useMemo(() => Number(riskQuestionnaireId ?? 0), [riskQuestionnaireId]);
   const sections = useMemo(() => detail?.sections ?? [], [detail]);
@@ -245,6 +252,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const onSelect = (questionId: number, value: string) => {
     setSelections((prev) => ({ ...prev, [questionId]: value === '' ? null : Number(value) }));
     setFormError(null);
+    setUnansweredError(null);
   };
 
   const resetToSnapshot = () => {
@@ -254,6 +262,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     setSelections(snapshot.selections);
     setComments(snapshot.comments);
     setFormError(null);
+    setUnansweredError(null);
   };
 
   /**
@@ -290,6 +299,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
     try {
       setFormError(null);
+      setUnansweredError(null);
 
       // Always send the box value (an empty string explicitly clears the comment). Omitting the
       // field is reserved as the API's "leave unchanged" signal, which the UI never intends.
@@ -303,8 +313,8 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
           return;
         }
         if (!allQuestionsAnswered(sections, selections)) {
-          setFormError('All questions must be answered in order to save the assessment.');
-          scrollToError('risk-assessment-form-error');
+          setUnansweredError(UNANSWERED_MESSAGE);
+          scrollToError();
           return;
         }
         setIsSubmitting(true);
@@ -325,8 +335,8 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
       // keeps the user on the form with a clear message instead of letting the under-complete save
       // reach the API (where the vanished record then surfaced a misleading "record not found" 404).
       if (!allQuestionsAnswered(sections, selections)) {
-        setFormError('All questions must be answered in order to save the assessment.');
-        scrollToError('risk-assessment-form-error');
+        setUnansweredError(UNANSWERED_MESSAGE);
+        scrollToError();
         return;
       }
       setIsSubmitting(true);
@@ -373,8 +383,8 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
   };
 
-  // The editable controls (answer dropdowns, comments) are disabled outside edit/create mode and
-  // while loading/saving. The always-read-only fields use Carbon's readOnly (underline) style.
+  // The view shows the answers and comments as text; while editing or creating, their controls are
+  // disabled while loading/saving. The header, ID and totals are ReadOnlyFields in every mode.
   const editingDisabled = !isEditing || isSubmitting || isLoading;
 
   return (
@@ -394,8 +404,9 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               ]
         }
       >
-        {/* Create has its two page actions; an existing assessment is edited in place (below), and
-            has no Back button — the breadcrumb is the way back, as nr-cbr. */}
+        {/* Create has its two page actions. An existing assessment is edited in place, and the edit covers
+            the whole page, so its Edit — and, while editing, Cancel / Save changes — sit here. No Back
+            button — the breadcrumb is the way back, as nr-cbr. */}
         {isCreate ? (
           <div className="page-title-actions">
             <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
@@ -410,7 +421,31 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               {isSubmitting ? 'Saving…' : 'Save'}
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <div className="page-title-actions">
+            {editingInPlace ? (
+              <PageEditActions
+                onCancel={cancelEditInPlace}
+                onSave={onSave}
+                saving={isSubmitting}
+                canSave={!isLoading && Boolean(detail)}
+              />
+            ) : (
+              <PermissionGate permission={config.updatePermission}>
+                <CarbonButton
+                  kind="tertiary"
+                  size="md"
+                  type="button"
+                  renderIcon={Edit}
+                  onClick={() => setEditingInPlace(true)}
+                  disabled={isLoading || !detail}
+                >
+                  Edit Risk Assessment
+                </CarbonButton>
+              </PermissionGate>
+            )}
+          </div>
+        )}
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
         <Form
@@ -431,39 +466,16 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               />
             ) : null}
 
-            {/* Read-only inputs, not text: create and edit share them, and they are read by id. */}
+            {/* The record the assessment is for: fixed in every mode, so label-over-value text, each value
+                under the id its read-only input carried (the E2E suite reads them by id). */}
             <RecordCard
               title={config.recordSectionTitle}
               icon={Identification}
               testId="risk-assessment-record"
-              action={
-                // nr-cbr's edit in place; gone while editing — Cancel / Save changes end it.
-                !isCreate && !editingInPlace ? (
-                  <PermissionGate permission={config.updatePermission}>
-                    <Button
-                      kind="tertiary"
-                      size="sm"
-                      type="button"
-                      renderIcon={Edit}
-                      onClick={() => setEditingInPlace(true)}
-                      disabled={isLoading || !detail}
-                    >
-                      Edit Risk Assessment
-                    </Button>
-                  </PermissionGate>
-                ) : undefined
-              }
             >
-              <div className="criteria-grid">
+              <div className="record-card__fields">
                 {headerFields.map((field) => (
-                  <TextInput
-                    key={field.id}
-                    id={field.id}
-                    labelText={field.label}
-                    value={field.value}
-                    onChange={() => undefined}
-                    readOnly
-                  />
+                  <ReadOnlyField key={field.id} label={field.label} valueId={field.id} value={field.value} />
                 ))}
                 {!isCreate && !editingInPlace ? <AuditFields audit={detail} loading={isLoading} /> : null}
               </div>
@@ -474,28 +486,13 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               riskRatings={riskRatings}
               selections={selections}
               comments={comments}
+              readOnly={readOnly}
               disabled={editingDisabled}
               onSelect={onSelect}
               onCommentsChange={setComments}
               assessmentId={resolvedId > 0 ? String(resolvedId) : ''}
+              unansweredError={unansweredError}
             />
-
-            {editingInPlace ? (
-              <div className="record-edit__actions">
-                <Button kind="tertiary" size="sm" noIcon onClick={cancelEditInPlace} disabled={isSubmitting}>
-                  Cancel
-                </Button>
-                <Button
-                  kind="primary"
-                  size="sm"
-                  noIcon
-                  onClick={onSave}
-                  disabled={isSubmitting || isLoading || !detail}
-                >
-                  {isSubmitting ? 'Saving…' : 'Save changes'}
-                </Button>
-              </div>
-            ) : null}
           </div>
         </Form>
       </Column>

@@ -19,6 +19,8 @@ import API from '@/services/APIs';
 import type { SystemSetting, SystemSettingUpdateRequest } from '@/services/systemSettings.service';
 
 import { extractApiError } from '@/utils/extractApiError';
+import { requiredLabel } from '@/utils/requiredLabel';
+import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
 
@@ -98,6 +100,7 @@ const SystemAdminPage: FC = () => {
     if (error) {
       setValidationError(error);
       setSuccess(null);
+      scrollToError();
       return;
     }
     setValidationError(null);
@@ -142,18 +145,21 @@ const SystemAdminPage: FC = () => {
               <InlineNotification kind="success" title={success} lowContrast />
             ) : null}
 
-            {validationError ? (
-              <InlineNotification kind="error" title={validationError} lowContrast />
-            ) : null}
-
+            {/* API failures only: a validation error shows under the Current News field. */}
             {errorMessage ? (
-              <InlineNotification kind="error" title="Unable to load system settings" subtitle={errorMessage} lowContrast />
+              <InlineNotification
+                kind="error"
+                title={settingQuery.isError ? 'Unable to load system settings' : 'Unable to save system settings'}
+                subtitle={errorMessage}
+                lowContrast
+              />
             ) : null}
 
             <Form onSubmit={(e) => e.preventDefault()} className={`report-form system-settings-form${isLoading ? ' is-loading' : ''}`}>
               <TextArea
                 id="current-news"
-                labelText="Current News"
+                // Required on save (validateNews and SystemSettingService), so it carries the asterisk.
+                labelText={requiredLabel(NEWS_LABEL)}
                 value={currentNews}
                 onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
                   setCurrentNews(e.target.value);
@@ -162,6 +168,8 @@ const SystemAdminPage: FC = () => {
                 }}
                 rows={10}
                 disabled={isLoading}
+                invalid={Boolean(validationError)}
+                invalidText={validationError ?? undefined}
               />
 
               <div className="form-actions">

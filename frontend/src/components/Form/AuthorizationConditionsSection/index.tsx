@@ -1,9 +1,10 @@
 import { Rule } from '@carbon/icons-react';
-import { Column, Grid, InlineNotification, Select, SelectItem } from '@carbon/react';
+import { Column, Grid, InlineNotification } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import ConditionCombo from '@/components/core/ConditionCombo';
+import FormSelect from '@/components/core/FormSelect';
 import PermissionLink from '@/components/core/PermissionLink';
 import RecordCard from '@/components/core/RecordCard';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
@@ -491,23 +492,25 @@ const AuthorizationConditionsSection: FC<Props> = ({
     </div>
   );
 
+  const templateOptions = (templates ?? []).map((t) => ({
+    value: String(t.code ?? ''),
+    text: String(t.description ?? t.code ?? ''),
+  }));
+
   const templateControls = (
     <div className="authorization-conditions__template-controls">
-      <Select
+      {/* A picker for Apply, not a saved value: it never holds a stale code, so no retired handling. */}
+      <FormSelect
         id="template-select"
         value={selectedTemplate}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-          setSelectedTemplate(e.target.value);
+        options={templateOptions}
+        onChange={(value) => {
+          setSelectedTemplate(value);
           setConditionsError(null);
         }}
         labelText="Template"
         disabled={disabled || applyingTemplate}
-      >
-        <SelectItem value="" text="" />
-        {(templates ?? []).map((t) => (
-          <SelectItem key={String(t.code)} value={String(t.code ?? '')} text={String(t.description ?? t.code ?? '')} />
-        ))}
-      </Select>
+      />
       <Button
         kind="secondary"
         className="scs__input-search-button"
@@ -532,7 +535,14 @@ const AuthorizationConditionsSection: FC<Props> = ({
             <div className="criteria-grid__wide">{templateControls}</div>
           </div>
         ) : null}
-        <div className="record-card__table-scroll">{tableNode}</div>
+        {/* An empty list reads as a sentence once loaded, not as an empty table (nr-cbr's cards). */}
+        {!isTableLoading && (conditions || []).length === 0 ? (
+          <p className="record-card__empty" data-testid="authorization-conditions-empty">
+            No conditions recorded.
+          </p>
+        ) : (
+          <div className="record-card__table-scroll">{tableNode}</div>
+        )}
       </RecordCard>
     );
   }

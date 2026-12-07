@@ -27,6 +27,7 @@ import ca.bc.gov.nrs.scs.backend.dto.ValidLicenceAttributeRow;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeCreateRequest;
+import ca.bc.gov.nrs.scs.backend.model.AppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeDetail;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeUpdateRequest;
 import ca.bc.gov.nrs.scs.backend.repository.ValidLicenceAttributeRepository;
@@ -40,6 +41,9 @@ class ValidLicenceAttributeServiceTest {
 
   @Mock
   private LovService lovService;
+
+  @Mock
+  private ReferenceDataValidator referenceData;
 
   @InjectMocks
   private ValidLicenceAttributeService service;
@@ -119,6 +123,8 @@ class ValidLicenceAttributeServiceTest {
     when(repository.hasDependentAppointments("BC", "O")).thenReturn(false);
     when(lovService.getGradingCodeAppointmentTypeLovMap()).thenReturn(Map.of());
     when(lovService.getAppointmentTypeActingMap()).thenReturn(Map.of());
+    when(lovService.getAppointmentTypeLov(null, null))
+        .thenReturn(List.of(new AppointmentTypeLov().code("O").description("Other")));
 
     ValidLicenceAttributeDetail result = service.createValidLicenceAttribute(request);
 

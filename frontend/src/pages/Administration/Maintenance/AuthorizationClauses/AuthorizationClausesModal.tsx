@@ -1,11 +1,15 @@
-import { Column, Form, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Column, Grid, TextArea } from '@carbon/react';
 import type React from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { FormErrors } from '@/hooks/useMaintenanceCrud';
 import type { ScaleMethodAuthClauseDetail } from '@/services/authorizationClauses.service';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+
+import { lovOptions } from '../lovOptions';
 
 export type AuthorizationClauseFormState = {
   scaleMethodTypeCode: string;
@@ -22,50 +26,33 @@ type ViewProps = {
   methodTypes: ScaleMethodTypeLov[];
 };
 
-/** Read-only field layout shown in the view modal (reads the fetched detail record). */
+/** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const AuthorizationClausesViewFields = ({ selected, methodTypes }: ViewProps) => {
   if (!selected) {
     return null;
   }
   return (
-    <Form className="scs__form">
-      <Grid className="authz-clauses__grid scs__grid--tight">
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput
-            id="view-clause-id"
-            labelText="Clause #"
-            value={String(selected.scaleMethodAuthClauseId ?? '')}
-            className="scs__disabled-plain-input"
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-clause-type"
-            labelText="Scale Method"
-            value={methodTypeLabel(methodTypes, selected.scaleMethodTypeCode)}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-clause-effective" labelText="Effective Date" value={selected.effectiveDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-clause-expiry" labelText="Expiry Date" value={selected.expiryDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={16} md={8} sm={4}>
-          <TextArea id="view-clause-text" labelText="Clause" value={selected.scalerAuthorizationClause ?? ''} readOnly rows={4} />
-        </Column>
-      </Grid>
-    </Form>
+    <div className="scs-dialog__fields">
+      <ReadOnlyField label="Clause #" valueId="view-clause-id" value={String(selected.scaleMethodAuthClauseId ?? '')} />
+      <ReadOnlyField
+        label="Scale Method"
+        valueId="view-clause-type"
+        value={methodTypeLabel(methodTypes, selected.scaleMethodTypeCode)}
+      />
+      <ReadOnlyField label="Effective Date" valueId="view-clause-effective" value={selected.effectiveDate ?? ''} />
+      <ReadOnlyField label="Expiry Date" valueId="view-clause-expiry" value={selected.expiryDate ?? ''} />
+      <div className="scs-dialog__wide record-card__comment">
+        <ReadOnlyField label="Clause" valueId="view-clause-text" value={selected.scalerAuthorizationClause ?? ''} />
+      </div>
+    </div>
   );
 };
 
 type FormFieldsProps = {
   selected: ScaleMethodAuthClauseDetail | null;
   methodTypes: ScaleMethodTypeLov[];
+  /** False while the method types load: a Scale Method not yet among them is not called retired. */
+  methodTypesReady?: boolean;
   formState: AuthorizationClauseFormState;
   formErrors: FormErrors;
   onFieldChange: (patch: Partial<AuthorizationClauseFormState>) => void;
@@ -77,6 +64,7 @@ type FormFieldsProps = {
 export const AuthorizationClausesFormFields = ({
   selected,
   methodTypes,
+  methodTypesReady = true,
   formState,
   formErrors,
   onFieldChange,
@@ -86,25 +74,25 @@ export const AuthorizationClausesFormFields = ({
   <>
     <h4>Details</h4>
     <Grid className="authz-clauses__grid scs__grid--tight">
-      <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
-        <TextInput id="clause-id" labelText="Clause #" value={selected?.scaleMethodAuthClauseId ?? ''} disabled />
-      </Column>
+      {/* The number is assigned on save: shown once the record exists, never entered. */}
+      {isEdit ? (
+        <Column lg={8} md={8} sm={4}>
+          <ReadOnlyField label="Clause #" valueId="clause-id" value={String(selected?.scaleMethodAuthClauseId ?? '')} />
+        </Column>
+      ) : null}
 
       <Column lg={8} md={8} sm={4}>
-        <Select
+        <FormSelect
           id="clause-type"
           labelText={requiredLabel('Scale Method', 'scs__required')}
           value={formState.scaleMethodTypeCode}
-          onChange={(event) => onFieldChange({ scaleMethodTypeCode: event.target.value })}
+          onChange={(value) => onFieldChange({ scaleMethodTypeCode: value })}
+          options={lovOptions(methodTypes)}
+          optionsReady={methodTypesReady}
           invalid={Boolean(formErrors.scaleMethodTypeCode)}
           invalidText={formErrors.scaleMethodTypeCode}
           disabled={isSubmitting}
-        >
-          <SelectItem value="" text="" />
-          {methodTypes.map((item) => (
-            <SelectItem key={item.code ?? item.description} value={item.code ?? ''} text={item.description ?? ''} />
-          ))}
-        </Select>
+        />
       </Column>
 
       <Column lg={8} md={8} sm={4}>

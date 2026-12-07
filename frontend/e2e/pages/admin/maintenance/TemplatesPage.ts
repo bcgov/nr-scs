@@ -207,17 +207,37 @@ export class TemplatesPage {
   /** Read the server-assigned Template # from the view (forwarded to on create success). */
   async readCreatedTemplateId(): Promise<string> {
     const field = this.page.locator('#view-template-id');
-    await expect(field).not.toHaveValue('', { timeout: 10_000 });
-    return (await field.inputValue()).trim();
+    // A ReadOnlyField: its text, once it holds a number rather than the empty field's "—".
+    await expect(field).not.toHaveText(/^\s*—?\s*$/, { timeout: 10_000 });
+    return ((await field.textContent()) ?? '').trim();
   }
 
-  /** Assert a read-only view field's value. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
+  }
+
+  /** Assert an input's value in the create / edit form (e.g. `#tmpl-name`). */
+  async expectFormValue(id: string, value: string): Promise<void> {
     await expect(this.page.locator(id)).toHaveValue(value);
   }
 
   async expectErrorBanner(): Promise<void> {
     await expect(this.errorBanner.first()).toBeVisible({ timeout: 10_000 });
+  }
+
+  /**
+   * A save the API refused on the Template Name (the `@Size(max=100)` 400's `fieldErrors`): the message sits
+   * under the name input, and — since it was placed under its field — no error banner is raised.
+   */
+  async expectNameFieldError(): Promise<void> {
+    const nameField = this.modal.locator('#tmpl-name');
+    await expect(nameField).toHaveClass(/cds--text-input--invalid/, { timeout: 10_000 });
+    await expect(this.modal.locator('.cds--form-requirement').first()).toBeVisible();
+    await expect(this.errorBanner).toHaveCount(0);
   }
 
   async expectModalClosed(): Promise<void> {

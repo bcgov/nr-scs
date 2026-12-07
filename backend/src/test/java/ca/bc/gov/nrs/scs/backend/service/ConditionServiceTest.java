@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ConditionServiceTest {
 
   @Mock private ConditionRepository repository;
+  @Mock private ReferenceDataValidator referenceData;
   @InjectMocks private ConditionService service;
 
   @Test

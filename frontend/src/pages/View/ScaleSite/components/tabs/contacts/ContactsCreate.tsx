@@ -8,7 +8,6 @@ import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ClientContactSearchResult } from '@/services/scaleSiteContacts.types';
-import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import { contactLabel } from './contactSuggestions';
@@ -16,6 +15,7 @@ import ScaleSiteContactForm from './ScaleSiteContactForm';
 import {
   buildCreateRequest,
   createEmptyContactFormValues,
+  mapContactSaveError,
   validateContactForm,
   type ContactFormErrors,
   type ContactFormValues,
@@ -50,7 +50,15 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
       await queryClient.invalidateQueries({ queryKey: ['scale-site-contacts', scaleSiteIdNmbr] });
       onClose();
     },
-    onError: (error: unknown) => setBannerMessage(extractApiError(error, 'Could not create contact.')),
+    onError: (error: unknown) => {
+      // API field errors go under their inputs; only what has no input here goes in the banner.
+      const { errors, banner } = mapContactSaveError(error, 'Could not create contact.');
+      if (Object.keys(errors).length > 0) {
+        setFormErrors((prev) => ({ ...prev, ...errors }));
+        scrollToError();
+      }
+      setBannerMessage(banner);
+    },
   });
 
   const isSubmitting = createMutation.isPending;

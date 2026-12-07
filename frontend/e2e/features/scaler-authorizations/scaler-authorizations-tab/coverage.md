@@ -6,13 +6,13 @@ Not a standalone legacy UC — this is the **navigation surface** that lists a s
 Scaler view and routes into the CRUD UCs. Reconciled against `AuthorizationsTab.tsx`
 (`pages/View/Scaler/components/tabs/`), reached at `/scalers/view/{lic}?tab=authorizations`, backed by lazy
 GET `/api/scalers/{lic}/authorizations`. Row link target = **UC-SCA-003** (view); "Add Authorization" target
-= **UC-SCA-001** (create, in a dialog with the licence prefilled). Read-only against scaler **001A** (one
+= **UC-SCA-001** (the "Add Scaler Authorization" page, `?scalerLicenceNo=` prefilled, breadcrumb back to the tab). Read-only against scaler **001A** (one
 long-expired authorization **147850**) — pinned in `fixtures/sca/sca-test-data.ts`. No seed/cleanup.
 
 | Source item | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|
 | Tab lists the scaler's authorizations; Authorization # links to its view | `AuthorizationsTab` table + `RouterLink to=/scaler-authorizations/view/{id}` | authorizations-tab.feature `@S01 @p1` (row 147850 → view href) | covered | — |
-| "Add Authorization" → create form in a dialog prefilled with the licence | opens `AddScalerAuthorizationDialog` with `scalerLicenceNo` | authorizations-tab.feature `@S02 @p1 @UC-SCA-001` (dialog open on the scaler's URL + `#authorized-scaler-licence`=001A) | covered | — |
+| "Add Authorization" → create page prefilled with the licence | `useTrailNavigate('/scaler-authorizations/create?scalerLicenceNo={lic}')` | authorizations-tab.feature `@S02 @p1 @UC-SCA-001` (create URL with the param + `#authorized-scaler-licence`=001A + last crumb → `/scalers/view/001A?tab=authorizations`) | covered | — |
 | Status filter (All/Active/Cancelled/Expired) narrows the list | `useStatusFilter` (default All) + `StatusFilterSelect` | authorizations-tab.feature `@S03 @p2` (Active → 147850 gone + empty-for-status) | covered | — |
 | "View Letter" per-row action (when `letterExists`) | `useAuthorizationLetterDownload` (row action) | — | deferred | defects.md #1 (no letterExists=true record) |
 | Empty-because-no-authorizations (whole list empty, not filtered) | `EmptySection` when `authorizations.length===0` | — (covered via the status-filter empty path @S03) | not-applicable | defects.md #2 (no zero-auth scaler that also *exists*; the same EmptySection is exercised via @S03) |

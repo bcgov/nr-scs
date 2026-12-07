@@ -36,3 +36,8 @@ equivalent (org-unit scoping deferred). See Coverage gap #3.
 
 **Status values:** `covered` · `not-applicable` (legacy validation not ported) · `deferred` · `blocked`.
 No divergence red.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Scaler Authorization — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/sca/ScalerAuthorizationEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

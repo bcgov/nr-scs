@@ -1,5 +1,6 @@
 import type { ScalerCreateRequest, ScalerDetail } from '@/services/scalers.service';
 import { dateOnlyFieldError, isValidDateOnly } from '@/utils/dateOnly';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 export const FIXED_CLIENT_LOC = '00';
 
@@ -108,7 +109,59 @@ export interface ValidateScalerFormOptions {
    * optional (a filled one adds a new row; appointment wins server-side if both are filled).
    */
   enforceApptExamXor?: boolean;
+  /**
+   * The current districts (`useCurrentDistricts`), once loaded. A Reg / Dist not among them — a record
+   * held against a retired org unit — fails "… is no longer available. Choose a current district."
+   * Omit (undefined) while the list is loading or failed: only "required" is checked then, and the
+   * server's ReferenceDataValidator still refuses a retired org unit.
+   */
+  currentDistricts?: readonly SelectOption[];
 }
+
+const APPOINTMENT_REQUIRED_KEYS = ['appointment', 'provinceWide', 'appointmentEffectiveDate'] as const;
+const EXAM_REQUIRED_KEYS = ['examUpgrade', 'completedBy'] as const;
+
+/**
+ * Whether the appointment / exam section must be filled: always on create; on edit only when the
+ * scaler has no prior appointment or exam (legacy ScalerBo.validateOptionalFields, gated by
+ * appointmentOrExamExists) — and only for a Scaling licence. When false the section is optional.
+ */
+export const isApptExamSectionRequired = (
+  values: ScalerFormValues,
+  mode: ScalerFormMode,
+  options: Pick<ValidateScalerFormOptions, 'enforceApptExamXor'> = {},
+): boolean => {
+  const enforceXor = mode === 'edit' ? options.enforceApptExamXor !== false : true;
+  return enforceXor && values.licenceScaling;
+};
+
+/**
+ * The fields required in the form's current state — the rule `validateScalerForm` applies — so the
+ * form shows an asterisk only where a blank would fail. A section's fields are required once it has
+ * data, or while the section is required and the other one is empty.
+ */
+export const computeRequiredKeys = (
+  values: ScalerFormValues,
+  mode: ScalerFormMode,
+  options: Pick<ValidateScalerFormOptions, 'enforceApptExamXor'> = {},
+): Set<string> => {
+  const edit = mode === 'edit';
+  const keys = new Set<string>(
+    edit ? ['district', 'effectiveDate', 'oathTaken', 'licenceTypes'] : ['client', 'district', 'effectiveDate', 'oathTaken'],
+  );
+  if (edit && values.licenceWaste) {
+    keys.add('expiryDate');
+  }
+  const sectionRequired = isApptExamSectionRequired(values, mode, options);
+  const { hasAppointment, hasExam } = sectionPresence(values);
+  if (hasAppointment || (sectionRequired && !hasExam)) {
+    APPOINTMENT_REQUIRED_KEYS.forEach((key) => keys.add(key));
+  }
+  if (hasExam || (sectionRequired && !hasAppointment)) {
+    EXAM_REQUIRED_KEYS.forEach((key) => keys.add(key));
+  }
+  return keys;
+};
 
 /**
  * Mode-aware validation. Create mode preserves the shipped SCL-3 messages verbatim; edit mode
@@ -145,11 +198,13 @@ export const validateScalerForm = (
     required('client', values.client.trim().length > 0, 'Client is required.');
     required('loc', values.loc.trim() === FIXED_CLIENT_LOC, 'Location must be 00.');
   }
-  required(
-    'district',
-    values.regDist.trim().length > 0,
-    edit ? 'Reg / Dist is required.' : 'District is required.',
-  );
+  const districtError = selectFieldError(values.regDist, options.currentDistricts, {
+    label: edit ? 'Reg / Dist' : 'District',
+    noun: 'district',
+  });
+  if (districtError) {
+    nextErrors.district = districtError;
+  }
   required('effectiveDate', values.effectiveDate.trim().length > 0, 'Effective Date is required.');
   dateField('effectiveDate', values.effectiveDate, 'Effective Date');
   required(

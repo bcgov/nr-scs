@@ -180,7 +180,10 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   };
 
   const handleSave = () => {
-    const nextErrors = validatePerformanceRemarkForm(formValues);
+    const nextErrors = validatePerformanceRemarkForm(formValues, {
+      actionOptions: actionLovQuery.isSuccess ? actionOptions : undefined,
+      outcomeOptions: outcomeLovQuery.isSuccess ? outcomeOptions : undefined,
+    });
     setFormErrors(nextErrors);
     setFormError(null);
 
@@ -224,6 +227,10 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
       <PerformanceRemarksForm
         actionOptions={actionOptions}
         outcomeOptions={outcomeOptions}
+        actionRetiredText={remark?.scalerPerformanceActnDescription}
+        outcomeRetiredText={remark?.scalerPerformanceOutcmDescription}
+        actionOptionsReady={actionLovQuery.isSuccess}
+        outcomeOptionsReady={outcomeLovQuery.isSuccess}
         errors={formErrors}
         isSubmitting={isSubmitting}
         issueNumber={remarkId != null ? String(remarkId) : ''}

@@ -39,11 +39,12 @@ class ScalerAuthorizationServiceTest {
   @Mock private ScalerAuthorizationRepository repository;
   @Mock private ScalerRepository scalerRepository;
   @Mock private ClientScopeGuard clientScopeGuard;
+  @Mock private ReferenceDataValidator referenceData;
   private ScalerAuthorizationService service;
 
   @BeforeEach
   void setUp() {
-    service = new ScalerAuthorizationService(repository, scalerRepository, clientScopeGuard);
+    service = new ScalerAuthorizationService(repository, scalerRepository, clientScopeGuard, referenceData);
   }
 
   // ─── listScalerAuthorizations ────────────────────────────────────────────────

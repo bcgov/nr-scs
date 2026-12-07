@@ -100,6 +100,8 @@ describe("useMaintenanceCrud onSave", () => {
     expect(create).not.toHaveBeenCalled();
     expect(result.current.modalMode).toBe("create");
     expect(result.current.formErrors.name).toBe("Name is required.");
+    // Client-side validation: the error is the field's own; no dialog banner.
+    expect(result.current.formMessage).toBeNull();
   });
 });
 

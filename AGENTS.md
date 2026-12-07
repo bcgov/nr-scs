@@ -75,10 +75,12 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
   - Example: the Scaler record's Summary (`SummaryTab` and `ScalerEditForm`, `ScalerForm layout="inline"`).
   - Old `/…/edit/:id` routes open the view with the editor open.
   - Row edits in lists and delete confirmations stay dialogs.
+  - A page whose Edit covers the whole page puts Edit in the title bar; in edit mode the title bar shows only Cancel / Save changes.
 - Delete never sits inside an edit form or a record's view/edit dialog.
   - A record opened from a table row (a tab's list, a maintenance list) is deleted from that row: an Actions column, last, with Edit (ghost, sm, Edit icon) and Delete (danger--ghost, sm, TrashCan), each behind its permission, and no column for a role holding neither (`PerformanceRemarksTab`, `components/Maintenance/MaintenanceRowActions`).
   - A record page (Scaler, authorizations, Check Scale, MSD, inspections) has Delete in its title bar: `danger--tertiary`, md, TrashCan, last in `page-title-actions`. Record pages have no Back button; the breadcrumb is the way back, and other title actions are tertiary with an icon.
 - A record's audit trail (UC-SYS-005) is `components/core/AuditFields`, in place of legacy's "Who Did It" popup. It shows Created On, Created By, Updated On and Updated By as cells of the record card's own field grid, placed last, with no divider and no Revision Count. Use `layout="standalone"` where the values are not in a card grid (the dialogs). Times are in Pacific time. It shows to IDIR users only, and is hidden while the card is being edited.
+- A link that opens another record in a new tab is `components/core/ExternalLink` (nr-cbr's): a trailing launch icon, `target="_blank"`, `rel="noopener noreferrer"` and a visually-hidden "(opens in a new tab)". `PermissionLink` / `ScalerLicenceLink` take `newTab`; the check scale tables' licence # columns use it. A new tab carries no breadcrumb trail.
 - Breadcrumbs follow the way the user came (`context/breadcrumbTrail`).
   - Every `PageTitle` shows the trail its page was reached with, or its own default crumbs, and publishes "that trail + this page", including the current `?tab=`.
   - `PermissionLink` (and so `ScaleSiteLink` / `ScalerLicenceLink`) carries the trail in the link's state automatically. Buttons that leave a record for another page use `useTrailNavigate()`.
@@ -91,8 +93,16 @@ The rest of this file is the technical overview carried over from `bcgov-c/nr-sc
   - Fields go in `scs-dialog__fields`, and a comment in `scs-dialog__wide`.
   - `DialogActions` holds the buttons, bottom-right: Cancel (tertiary), then Add / Save (primary), or Delete (danger) in a confirm with "Are you sure you want to delete this record?".
   - Don't use `window.confirm`.
-  - Adding from a record (Add Authorization, Add Check Scale) opens the create form in a dialog on that record; the Create-menu routes keep the page.
+  - Adding a check scale from a record (Add Check Scale) opens the create form in a dialog on that record; the Create-menu route keeps the page.
+  - Adding an authorization from a record is not a dialog: "Add Authorization" goes to the "Add Scaler Authorization" / "Add Scale Site Authorization" page, prefilled (`?scalerLicenceNo=` / `?scaleSiteIdNmbr=`), through `useTrailNavigate`, so its breadcrumb and Cancel lead back to the record and tab, and the new record keeps that trail.
+- The Scaler Authorization, Scale Site Authorization and Mark Site Designation create pages ("Add …") are one step: every section shows at once (no "Add Conditions" step), their lists and mandatory conditions load with the page, Scale Sites shows only while District Wide is No, and Save validates the whole form in one pass (errors inline, the banner only for API failures). `pages/authorizations/useCreatePageExit` holds their Cancel and post-save navigation.
 - Statuses show as chips: `components/core/StatusTag`, with colours from `utils/statusTag.ts`, keyed on the status as nr-cbr's `siteStatus`/`inspectionStatus` are. Valid/Active is green; Expired/Cancelled is red; Suspended is magenta; anything unknown is grey.
+- Coded dropdowns use `components/core/FormSelect` (Carbon `Select`; `options: {value, text}[]`, `onChange(value)`), or `DistrictSelect` for Reg / Dist. The Scaler form (`components/Form/ScalerForm`) is the worked example.
+  - Placeholder: the blank option reads "Select…" in forms. Search filters pass their own `placeholder` ("Any district", "All").
+  - Retired values: a value no longer among `options` (an expired code, an obsolete org unit) shows as a disabled, selected "{retiredText ?? value} (no longer available)" option with a warning, not as a blank. Pass the record's name as `retiredText` (`DistrictSelect` drops an "OBSOLETE - " prefix). Pass `optionsReady={false}` while the list loads.
+  - Validate on save with `selectFieldError(value, currentOptions, { label, noun? })` from `utils/selectOptions`, which uses `isCurrentOption`: "{Label} is required." / "{Label} is no longer available. Choose a current {noun}.". For Reg / Dist, `useCurrentDistricts()` gives the option list from DistrictSelect's cached query; pass `ready ? options : undefined`.
+  - Asterisks follow the rule: `requiredLabelIf(required, text)` (`utils/requiredLabel`), with `required` taken from the same function the form validates with (see `computeRequiredKeys` in `ScalerForm/logic.ts`). Label a section that is optional right now "(optional)".
+  - Backend: every save that takes an org unit or a code-table code calls `service/ReferenceDataValidator`. Use `requireCurrentDistrict` / `requireCurrentCode(CodeTable, …)` to throw, or `check…` plus `throwIfAny` to collect errors. They throw `FieldValidationException`, a 400 `VALIDATION_ERROR` whose `fieldErrors[]` the form maps onto its inputs. Example: `ScalerService.validateReferenceData`.
 - Runtime routing/base-path behavior is driven by `frontend/src/utils/appBasePath.ts`; the app is served from `/` in every zone, with API calls to `/api` (Vite's `BASE_URL` is the fallback).
 
 ### Frontend workflow

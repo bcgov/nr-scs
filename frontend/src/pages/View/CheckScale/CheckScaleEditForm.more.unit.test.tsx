@@ -36,8 +36,8 @@ const renderPage = () =>
   renderWithProviders(<ViewCheckScale />, { route: '/check-scales/view/5', path: '/check-scales/view/:checkScaleId' });
 /** Loaded, with the edit in place opened. */
 const loaded = async (container: HTMLElement) => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale Details' }));
-  await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale' }));
+  await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
 };
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 

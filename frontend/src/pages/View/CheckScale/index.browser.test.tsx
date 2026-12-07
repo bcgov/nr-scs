@@ -114,18 +114,19 @@ describe('CheckScaleViewPage — action row gating', () => {
 
   /**
    * §I gives the Check Scaler `CR` on create and `RU` on the record, and the `D` only to `ADM`'s
-   * `RUD`. So this role edits, issues the advisory letter and records another check scale — and the
-   * Delete stays hidden. That last assertion is what pins the CHECK_SCALE_DELETE decision.
+   * `RUD`. So this role edits and issues the advisory letter — and the Delete stays hidden. That last
+   * assertion is what pins the CHECK_SCALE_DELETE decision. Recording another check scale is the
+   * Scaler's Check Scales tab's and the Create menu's, so no role gets Add Check Scale here.
    */
-  it('gives a Check Scaler Edit, Create Letter and Add — but not Delete', async () => {
+  it('gives a Check Scaler Edit and Create Letter — but not Delete, and no Add Check Scale', async () => {
     renderPage(['SCS_CHECK_SCALER']);
     const row = await actionRow();
 
-    // Edit is the details card's own, beside its title, no longer in this row.
-    expect(rowHas(row, 'Edit')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Edit Check Scale Details' })).toBeInTheDocument();
+    // Edit covers the whole page, so it is this row's first action.
+    const edit = screen.getByRole('button', { name: 'Edit Check Scale' });
+    expect(row.firstElementChild).toBe(edit);
     expect(rowHas(row, 'Create Letter')).toBe(true);
-    expect(rowHas(row, 'Add Check Scale')).toBe(true);
+    expect(rowHas(row, 'Add Check Scale')).toBe(false);
     expect(rowHas(row, 'Delete')).toBe(false);
   });
 
@@ -139,6 +140,19 @@ describe('CheckScaleViewPage — action row gating', () => {
     const del = row.lastElementChild as HTMLElement;
     expect(del.textContent).toContain('Delete');
     expect(del.classList.contains('cds--btn--danger--tertiary')).toBe(true);
+    expect(rowHas(row, 'Add Check Scale')).toBe(false);
+  });
+
+  it('offers even an administrator no Edit or Delete on a legacy (LGCS) record, and says why', async () => {
+    mockGetCheckScale.mockResolvedValue({ ...checkScale, ckscType: 'LGCS' });
+    renderPage([SYS_ADMIN_ROLE]);
+    const row = await actionRow();
+
+    expect(rowHas(row, 'Edit')).toBe(false);
+    expect(rowHas(row, 'Delete')).toBe(false);
+    expect(rowHas(row, 'Create Letter')).toBe(true);
+    expect(screen.getByTestId('check-scale-legacy-tag')).toHaveTextContent('Legacy record');
+    expect(screen.getByTestId('check-scale-legacy-notice')).toBeInTheDocument();
   });
 
   /**
@@ -150,10 +164,10 @@ describe('CheckScaleViewPage — action row gating', () => {
     renderPage(['SCS_OWNER']);
     const row = await actionRow();
 
-    for (const hidden of ['Create Letter', 'Add Check Scale', 'Delete']) {
+    for (const hidden of ['Edit', 'Create Letter', 'Add Check Scale', 'Delete']) {
       expect(rowHas(row, hidden), `${hidden} should be hidden`).toBe(false);
     }
-    expect(screen.queryByRole('button', { name: 'Edit Check Scale Details' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Check Scale' })).not.toBeInTheDocument();
   });
 });
 

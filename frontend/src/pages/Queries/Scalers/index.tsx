@@ -382,7 +382,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
         hideLabel={false}
         labelText="Reg / Dist"
-        emptyText="Any district"
+        placeholder="Any district"
         disabled={query.isFetching}
       />
       <div className="scaler-search__client-loc">

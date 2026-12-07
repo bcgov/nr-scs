@@ -14,7 +14,7 @@ Feature: Record Scaler Training — Validation
   Scenario: Blocked when no exam / upgrade type is selected
     Given I open the Exams / Upgrades tab for the sample scaler
     When I try to add an exam / upgrade without selecting a type
-    Then I should see the exam / upgrade error "Exam / Upgrade is required."
+    Then I should see the exam / upgrade field error "Exam / Upgrade is required."
     And the add exam / upgrade form is still open
     And no exam / upgrade create request is sent
 

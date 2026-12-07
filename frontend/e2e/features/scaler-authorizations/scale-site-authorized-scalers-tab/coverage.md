@@ -6,7 +6,7 @@ Not a standalone legacy UC — the **navigation surface** that lists every scale
 Reconciled against `AuthorizedScalersTab.tsx` (`pages/View/ScaleSite/components/tabs/`), reached at
 `/scale-sites/view/{site}?tab=authorized-scalers`, backed by lazy GET `/api/scale-sites/{id}/authorized-scalers`.
 Row links target **UC-SCA-003** (Authorization #→view) and the Scaler view (Licence #→`/scalers/view/{lic}`);
-"Add Authorization" targets **UC-SCA-001** (create, **no** prefill). Read-only against site **520** (whose
+"Add Authorization" targets **UC-SCA-001** (the "Add Scaler Authorization" page, **no** prefill, breadcrumb back). Read-only against site **520** (whose
 authorized scalers are all currently Expired) — pinned in `fixtures/sca/sca-test-data.ts`. No seed/cleanup.
 
 > Data note: a freshly-seeded scaler authorization (even District-Wide=No + site 520) does **not** appear in
@@ -16,7 +16,7 @@ authorized scalers are all currently Expired) — pinned in `fixtures/sca/sca-te
 | Source item | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|
 | Tab lists authorized scalers; Authorization #→view, Licence #→scaler | `AuthorizedScalersTab` table + two `RouterLink`s | authorized-scalers-tab.feature `@S01 @p1` (first row: auth href + scaler href) | covered | — |
-| "Add Authorization" → create form in a dialog with NO licence prefill | opens `AddScalerAuthorizationDialog` (no `scalerLicenceNo`) | authorized-scalers-tab.feature `@S02 @p1 @UC-SCA-001` (dialog open on the site's URL; licence field empty) | covered | — |
+| "Add Authorization" → create page with NO licence prefill | `useTrailNavigate('/scaler-authorizations/create')` | authorized-scalers-tab.feature `@S02 @p1 @UC-SCA-001` (create URL without params; licence field empty; last crumb → `/scale-sites/view/520?tab=authorized-scalers`) | covered | — |
 | Status filter narrows the list | `useStatusFilter` (default All) + `StatusFilterSelect` | authorized-scalers-tab.feature `@S03 @p2` (Active → empty-for-status) | covered | — |
 | Whole-list empty (no authorized scalers) | `EmptySection` when list empty | — (same EmptySection exercised via the filter path @S03) | not-applicable | defects.md #1 |
 | Loading / error tab states | `isPending` skeleton / `isError` EmptySection | — | deferred | defects.md #2 |

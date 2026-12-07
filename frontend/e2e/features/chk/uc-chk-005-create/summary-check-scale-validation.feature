@@ -1,6 +1,8 @@
 # UC-CHK-005 S02 (required fields) + S03 (numeric format). The new app validates the SPG row
 # CLIENT-SIDE (summaryCheckScaleViewModel.validateSpgRow), so every scenario here also asserts that
 # NO create request was sent — proving the block is client-side, not a silent server round-trip.
+# A client-side failure shows each message under its field and NO banner: the banner is kept for API
+# failures (summary-check-scale-server-error.feature).
 @chk @UC-CHK-005
 Feature: Create Summary Check Scale — SPG validation
 
@@ -11,7 +13,7 @@ Feature: Create Summary Check Scale — SPG validation
     And I enter a valid SPG row
     And I clear the species
     And I save the record
-    Then the error banner should be visible
+    Then no error banner should be shown
     And I should see the error "Species is required."
     And I should remain on the create form
     And no create request should be sent
@@ -23,7 +25,7 @@ Feature: Create Summary Check Scale — SPG validation
     And I enter a valid SPG row
     And I clear all SPG numeric fields
     And I save the record
-    Then the error banner should be visible
+    Then no error banner should be shown
     And I should see the error "Original Pieces is required."
     And I should see the error "Original Net Volume is required."
     And I should see the error "Original Net Value is required."

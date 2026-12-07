@@ -265,8 +265,8 @@ describe('TemplatesModal — sorting the conditions of a viewed template', () =>
   it('shows the type and district descriptions read-only', () => {
     const { container } = view();
 
-    expect((container.querySelector('#view-template-type') as HTMLInputElement).value).toBe('Scaler authorization');
-    expect((container.querySelector('#view-template-org') as HTMLInputElement).value).toBe('DCK');
+    expect(container.querySelector('#view-template-type')?.textContent).toBe('Scaler authorization');
+    expect(container.querySelector('#view-template-org')?.textContent).toBe('DCK');
   });
 
   it('falls back to the raw type code and a blank district when the lookups do not know them', () => {
@@ -276,7 +276,7 @@ describe('TemplatesModal — sorting the conditions of a viewed template', () =>
       detail: template({ scaleConditionClassCode: 'ZZ', orgUnitNo: 99, conditions: undefined }),
     });
 
-    expect((container.querySelector('#view-template-type') as HTMLInputElement).value).toBe('ZZ');
-    expect((container.querySelector('#view-template-org') as HTMLInputElement).value).toBe('');
+    expect(container.querySelector('#view-template-type')?.textContent).toBe('ZZ');
+    expect(container.querySelector('#view-template-org')?.textContent).toBe('—');
   });
 });

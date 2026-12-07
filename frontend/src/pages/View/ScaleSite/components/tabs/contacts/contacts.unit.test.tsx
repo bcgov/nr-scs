@@ -71,6 +71,9 @@ describe('ContactsCreate', () => {
     await waitFor(() =>
       expect(apiMock.scaleSiteContacts.createScaleSiteContact).not.toHaveBeenCalled(),
     );
+    // Errors under their fields only: a client-side validation failure raises no banner.
+    expect(document.querySelector('[class*="--invalid"]')).not.toBeNull();
+    expect(screen.queryByText('Could not save contact.')).not.toBeInTheDocument();
   });
 
   it('closes without saving from Cancel, beside Save changes', async () => {
@@ -101,6 +104,16 @@ describe('ContactsEdit', () => {
       );
       expect(values.join(' ')).toContain('Site manager');
     });
+  });
+
+  it('shows the fixed Client Contact ID as a read-only value, not an input', () => {
+    const { container } = setup();
+
+    const value = container.querySelector('#contact-client-contact-id');
+    expect(value?.tagName).toBe('SPAN');
+    expect(value?.classList.contains('read-only-field__value')).toBe(true);
+    expect(value?.textContent).toBe('1234');
+    expect(container.querySelector('input#contact-client-contact-id')).toBeNull();
   });
 
   it('updates nothing merely by rendering', () => {
@@ -289,6 +302,28 @@ describe('ContactsEdit — saving', () => {
     await userEvent.click(screen.getByRole('button', { name: /save/i }));
 
     await waitFor(() => expect(apiMock.scaleSiteContacts.updateScaleSiteContact).toHaveBeenCalled());
+    expect(onDone).not.toHaveBeenCalled();
+    expect(await screen.findByText('Could not save contact.')).toBeInTheDocument();
+    expect(screen.getByText('Update refused.')).toBeInTheDocument();
+  });
+
+  it('places an API field error under its input, without a banner', async () => {
+    apiMock.scaleSiteContacts.updateScaleSiteContact.mockRejectedValue({
+      response: {
+        data: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed.',
+          fieldErrors: [{ field: 'contactRoleDescription', message: 'Role is too long.' }],
+        },
+      },
+    });
+    const { container } = setupEdit();
+
+    await loadedForm(container);
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(await screen.findByText('Role is too long.')).toBeInTheDocument();
+    expect(screen.queryByText('Could not save contact.')).not.toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
   });
 });

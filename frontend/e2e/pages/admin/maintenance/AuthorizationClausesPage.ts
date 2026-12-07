@@ -162,13 +162,17 @@ export class AuthorizationClausesPage {
   /** Read the server-assigned Clause # from the view (forwarded to on create success). */
   async readCreatedClauseId(): Promise<string> {
     const field = this.page.locator('#view-clause-id');
-    await expect(field).not.toHaveValue('', { timeout: 10_000 });
-    return (await field.inputValue()).trim();
+    // A ReadOnlyField: its text, once it holds a number rather than the empty field's "—".
+    await expect(field).not.toHaveText(/^\s*—?\s*$/, { timeout: 10_000 });
+    return ((await field.textContent()) ?? '').trim();
   }
 
-  /** Assert a read-only view field's value. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
-    await expect(this.page.locator(id)).toHaveValue(value);
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   async expectModalClosed(): Promise<void> {

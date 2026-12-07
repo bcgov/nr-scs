@@ -4,12 +4,14 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 
 /**
  * Page object for editing a Scaler Authorization. Editing is in place (nr-cbr's pattern): on the view
- * (/scaler-authorizations/view/{id}), the "Scaler Authorization" card's "Edit Scaler Authorization" turns
- * every card of the record into its inputs together (one PUT saves the whole record), with one Cancel /
- * Save changes under the last card. The old /scaler-authorizations/edit/{id} route still opens the view
- * with that edit showing. Every locator is scoped to the in-card form (`scaler-authorization-edit-form`).
+ * (/scaler-authorizations/view/{id}), "Edit Scaler Authorization" in the page's title bar turns every card
+ * of the record into its inputs together (one PUT saves the whole record); while it is open the title bar
+ * shows only Cancel / Save changes. The old /scaler-authorizations/edit/{id} route still opens the view
+ * with that edit showing. The fields are scoped to the in-place form (`scaler-authorization-edit-form`),
+ * the buttons to the title bar (`.page-title-actions`).
  *
- * When the record has a letter (`letterExists`) every field except the cancellation pair is disabled and
+ * When the record has a letter (`letterExists`) every field except the cancellation pair reads as a value
+ * (a ReadOnlyField with the field's id — read it with `toHaveText`, not `toHaveValue`) and
  * validation only enforces that pair (the letter-lock branch — deferred here, no letterExists=true record
  * obtainable). Save changes → PUT /api/scaler-authorizations/{id} → back to the values, fetched afresh.
  * There is no Reset: Cancel drops what was typed and reopening Edit re-seeds the form from the record.
@@ -26,12 +28,13 @@ export class ScalerAuthorizationEditPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.editButton = page.getByRole('button', { name: 'Edit Scaler Authorization' });
+    const titleActions = page.locator('.page-title-actions');
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Scaler Authorization' });
     this.form = page.getByTestId('scaler-authorization-edit-form');
     this.licence = this.form.locator('#authorized-scaler-licence');
     this.expiryDate = this.form.locator('#expiry-date');
-    this.saveButton = this.form.getByRole('button', { name: 'Save changes' });
-    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
+    this.saveButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
     this.scaleSitesHeading = this.form.getByRole('heading', { name: 'Scale Sites' });
   }
 

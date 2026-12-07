@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 export type MaintenanceModalMode = 'create' | 'edit' | 'view' | null;
@@ -59,6 +59,12 @@ export type MaintenanceCrudConfig<TListItem, TDetail, TForm, TCreate, TUpdate> =
    * it until the next save. Off by default.
    */
   revalidateOnChange?: boolean;
+  /**
+   * Maps a server `fieldErrors[].field` (the request's field name) onto the form key whose input shows
+   * it. A field not listed maps to the form key of the same name when the form has one (most forms name
+   * their keys after the request); anything else goes to the dialog's error banner.
+   */
+  serverFieldMap?: Record<string, string>;
 };
 
 export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
@@ -141,7 +147,36 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     initialParams,
     onMutationSuccess,
     revalidateOnChange = false,
+    serverFieldMap,
   } = config;
+
+  /**
+   * A save's 400 `VALIDATION_ERROR` carries `fieldErrors` (ReferenceDataValidator, FieldValidationException):
+   * show each under its input, and only what has no input of its own in the banner.
+   */
+  const applyServerErrors = (err: unknown) => {
+    const formKeys = new Set(Object.keys(emptyForm as object));
+    const fieldErrors: FormErrors = {};
+    const banner: string[] = [];
+    extractFieldErrors(err).forEach(({ field, message }) => {
+      const key = serverFieldMap?.[field] ?? (formKeys.has(field) ? field : undefined);
+      if (key) {
+        fieldErrors[key] = message;
+      } else if (message) {
+        banner.push(message);
+      }
+    });
+    if (Object.keys(fieldErrors).length === 0 && banner.length === 0) {
+      setFormMessage(extractApiError(err, messages?.save ?? 'Could not save record.'));
+      return;
+    }
+    // Errors placed under their inputs get no banner; only those with no input of their own do.
+    setFormErrors((prev) => ({ ...prev, ...fieldErrors }));
+    setFormMessage(banner.length > 0 ? banner.join(' ') : null);
+    if (Object.keys(fieldErrors).length > 0) {
+      scrollToError();
+    }
+  };
 
   // Run the post-mutation hook without letting a downstream cache-invalidation error surface as a
   // save/delete failure — the record was already persisted and the list reloaded.
@@ -416,7 +451,7 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
       await runMutationSuccess();
       await reload();
     } catch (err) {
-      setFormMessage(extractApiError(err, messages?.save ?? 'Could not save record.'));
+      applyServerErrors(err);
     } finally {
       setIsSubmitting(false);
     }

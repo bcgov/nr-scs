@@ -61,7 +61,7 @@ const renderPage = (route = '/administration/mark-site-designation/55/edit') =>
   });
 
 const loaded = async (container: HTMLElement) =>
-  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(controlById(container, id), { target: { value } });
 const save = async () => userEvent.click(screen.getByRole('button', { name: /Save changes/i }));

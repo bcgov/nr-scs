@@ -1,7 +1,5 @@
 import { Analytics, Calculator, Chat, ListChecked, WarningAlt } from '@carbon/icons-react';
 import {
-  Select,
-  SelectItem,
   Table,
   TableBody,
   TableCell,
@@ -9,12 +7,14 @@ import {
   TableHeader,
   TableRow,
   TextArea,
-  TextInput,
 } from '@carbon/react';
 import DOMPurify from 'dompurify';
 import { useMemo, type ChangeEvent, type FC } from 'react';
 
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
+import SectionError from '@/components/core/SectionError';
 
 import type {
   RiskAssessmentRiskRating,
@@ -51,12 +51,22 @@ interface Props {
   riskRatings: RiskAssessmentRiskRating[];
   selections: Selections;
   comments: string;
-  /** Editable controls are disabled outside edit/create mode and while loading/saving. */
+  /**
+   * The read-only view: each answer and the comments read as text, not disabled controls. The
+   * Risk Assessment ID and the totals are text in every mode (nothing the user enters).
+   */
+  readOnly?: boolean;
+  /** Editable controls (edit / create) are disabled while loading or saving. */
   disabled: boolean;
   onSelect: (questionId: number, value: string) => void;
   onCommentsChange: (value: string) => void;
   /** Value for the read-only "Risk Assessment ID" field; omit/empty on create (no id yet). */
   assessmentId?: string;
+  /**
+   * The "every question answered" rule's message, after a save found unanswered questions: shown over
+   * the questions, and each unanswered question's Response is marked. Client-side, so no banner.
+   */
+  unansweredError?: string | null;
 }
 
 /**
@@ -70,10 +80,12 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
   riskRatings,
   selections,
   comments,
+  readOnly = false,
   disabled,
   onSelect,
   onCommentsChange,
   assessmentId,
+  unansweredError,
 }) => {
   const grandTotal = useMemo(
     () => computeGrandTotal(sections, selections),
@@ -85,16 +97,16 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
   return (
     <>
       <RecordCard title="Risk Assessment" icon={Analytics} testId="risk-assessment-id">
-        <div className="criteria-grid">
-          <TextInput
-            id="risk-questionnaire-id"
-            labelText="Risk Assessment ID"
+        <div className="record-card__fields">
+          <ReadOnlyField
+            label="Risk Assessment ID"
+            valueId="risk-questionnaire-id"
             value={assessmentId ?? ''}
-            onChange={() => undefined}
-            readOnly
           />
         </div>
       </RecordCard>
+
+      {unansweredError ? <SectionError message={unansweredError} testId="risk-assessment-unanswered-error" /> : null}
 
       {sections.map((section) => (
         <RecordCard
@@ -124,6 +136,8 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
                   }
                   const selected = selections[questionId];
                   const weight = selectedWeight(section, questionId, selections);
+                  const answers = (question.answers ?? []).filter((answer) => answer.answerId != null);
+                  const selectedAnswer = answers.find((answer) => answer.answerId === selected);
                   return (
                     <TableRow key={questionId}>
                       <TableCell>
@@ -132,25 +146,28 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
                         />
                       </TableCell>
                       <TableCell>
-                        <Select
-                          id={`question-${questionId}`}
-                          labelText={toPlainText(question.questionText)}
-                          hideLabel
-                          disabled={disabled}
-                          value={selected != null ? String(selected) : ''}
-                          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                            onSelect(questionId, e.target.value)
-                          }
-                        >
-                          <SelectItem value="" text="" />
-                          {(question.answers ?? []).map((answer) => (
-                            <SelectItem
-                              key={answer.answerId ?? ''}
-                              value={answer.answerId != null ? String(answer.answerId) : ''}
-                              text={toPlainText(answer.answerText)}
-                            />
-                          ))}
-                        </Select>
+                        {readOnly ? (
+                          // The view: the chosen answer as text (an em dash when none), under the id its
+                          // select carries while editing.
+                          <span id={`question-${questionId}`} className="risk-assessment__answer">
+                            {selectedAnswer ? toPlainText(selectedAnswer.answerText) || '—' : '—'}
+                          </span>
+                        ) : (
+                          <FormSelect
+                            id={`question-${questionId}`}
+                            labelText={toPlainText(question.questionText)}
+                            hideLabel
+                            disabled={disabled}
+                            value={selected != null ? String(selected) : ''}
+                            options={answers.map((answer) => ({
+                              value: String(answer.answerId),
+                              text: toPlainText(answer.answerText),
+                            }))}
+                            onChange={(value) => onSelect(questionId, value)}
+                            invalid={Boolean(unansweredError) && selected == null}
+                            invalidText="An answer is required."
+                          />
+                        )}
                       </TableCell>
                       <TableCell className="risk-assessment__weight-cell">
                         {weight != null ? weight : ''}
@@ -173,34 +190,38 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
       ))}
 
       <RecordCard title="Risk Assessment Total" icon={Calculator} testId="risk-assessment-total">
-        <div className="criteria-grid">
-          <TextInput
-            id="risk-rating"
-            labelText="Total"
+        <div className="record-card__fields">
+          <ReadOnlyField
+            label="Total"
+            valueId="risk-rating"
             value={grandTotal != null ? String(grandTotal) : ''}
-            onChange={() => undefined}
-            readOnly
           />
-          <TextInput
-            id="max-risk-rating"
-            labelText="Maximum Total"
+          <ReadOnlyField
+            label="Maximum Total"
+            valueId="max-risk-rating"
             value={maxTotal != null ? String(maxTotal) : ''}
-            onChange={() => undefined}
-            readOnly
           />
         </div>
       </RecordCard>
 
       <RecordCard title="Comments" icon={Chat} testId="risk-assessment-comments">
-        <TextArea
-          id="comments"
-          labelText="Comments"
-          hideLabel
-          disabled={disabled}
-          maxLength={MAX_COMMENTS_LENGTH}
-          value={comments}
-          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onCommentsChange(e.target.value)}
-        />
+        {readOnly ? (
+          <div className="record-card__fields">
+            <div className="record-card__field--wide record-card__comment">
+              <ReadOnlyField label="Comments" valueId="comments" value={comments} />
+            </div>
+          </div>
+        ) : (
+          <TextArea
+            id="comments"
+            labelText="Comments"
+            hideLabel
+            disabled={disabled}
+            maxLength={MAX_COMMENTS_LENGTH}
+            value={comments}
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onCommentsChange(e.target.value)}
+          />
+        )}
       </RecordCard>
 
       <RecordCard title="Risk Levels" icon={WarningAlt} testId="risk-assessment-risk-levels">

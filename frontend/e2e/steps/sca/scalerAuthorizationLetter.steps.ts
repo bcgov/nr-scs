@@ -37,9 +37,12 @@ Then('the scaler letter shows the email error {string}', async ({ scalerAuthoriz
   await expect(scalerAuthorizationLetterPage.emailError).toHaveText(message);
 });
 
-Then('the scaler letter shows the error {string}', async ({ scalerAuthorizationLetterPage }, message: string) => {
-  await expect(scalerAuthorizationLetterPage.formError(message)).toBeVisible();
-});
+Then(
+  'the scaler letter signature block shows the error {string}',
+  async ({ scalerAuthorizationLetterPage }, message: string) => {
+    await scalerAuthorizationLetterPage.expectSignatureBlockError(message);
+  },
+);
 
 Then('no scaler letter request should be sent', async ({ scalerAuthLetterCalls }) => {
   // Give any (erroneous) in-flight POST a beat to register before asserting the negative.

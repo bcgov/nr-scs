@@ -296,14 +296,17 @@ describe('QuestionsAdminPage', () => {
       ),
     ).toBeInTheDocument();
 
-    // Locked: multiselects collapse to read-only text inputs, plus comment /
-    // effective date / question text are all disabled.
-    expect(document.getElementById('inspection-type-readonly')).toBeDisabled();
-    expect(document.getElementById('scaling-methods-readonly')).toBeDisabled();
-    expect(document.getElementById('valid-responses-readonly')).toBeDisabled();
-    expect(document.getElementById('question-text-readonly')).toBeDisabled();
-    expect(document.getElementById('comment-required')).toBeDisabled();
-    expect(document.getElementById('effective-date')).toBeDisabled();
+    // Locked: the fields that can no longer change show as ReadOnlyFields (label over value), not inputs.
+    for (const id of [
+      'inspection-type-readonly',
+      'scaling-methods-readonly',
+      'valid-responses-readonly',
+      'question-text-readonly',
+      'comment-required',
+      'effective-date',
+    ]) {
+      expect(document.getElementById(id)).toHaveClass('read-only-field__value');
+    }
     // The editable multiselect variants must not be rendered while locked.
     expect(document.getElementById('inspection-type')).toBeNull();
 

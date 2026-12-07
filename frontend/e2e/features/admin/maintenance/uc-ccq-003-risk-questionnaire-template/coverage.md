@@ -29,7 +29,8 @@ condition-binding, which is built.
 - Required-field validation (legacy S08 ERR-001/002/003) re-grounds to **Save is disabled while a required
   field is blank** — the new app gates client-side (`isFormValid`) and never renders per-field messages.
 - Legacy S09 length limit 200 → the new app caps at **100** (`@Size`), rejecting cleanly with a 400. The
-  scenario asserts the app's real boundary; the 100-vs-200 gap is Divergence #1.
+  scenario asserts the app's real boundary; the 100-vs-200 gap is Divergence #1. The 400's `fieldErrors`
+  land under the Template Name input with no error banner (banners are kept for API errors with no field).
 - Type & Reg/Dist are `<Select>`s → legacy ERR-005/ERR-006 (bad Type / bad Org Unit) are unreachable
   (Spec gap #1).
 
@@ -46,7 +47,7 @@ page) at Reg/Dist **1826** (Cariboo-Chilcotin); the bind scenario uses MSD condi
 | S02 — select a template → read-only detail | S02; slices.md §S02 | list name link → view modal (`#view-template-*`) | `view.feature` @S02 @p1 | covered |
 | S02 — edit a template's Name → save | S02; slices.md §S02 | `PUT /api/scale-auth-templates/{id}` → forward to view | `update.feature` @S02 @p0 | covered |
 | S02 — edit a template's Reg / Dist | S02 (the field matrix's remaining editable arm) | `#tmpl-reg-dist` stays a live `<Select>` in edit mode | `update.feature` "changes a template's Reg / Dist" @S02 @p2 | covered |
-| S02 — edit a template's Type | S02 | **immutable after creation** — `#tmpl-type` renders as a disabled TextInput when `modalMode === 'edit'` (`TemplatesModal.tsx:399-405`) | — | not-applicable |
+| S02 — edit a template's Type | S02 | **immutable after creation** — `#tmpl-type` renders as a ReadOnlyField (text, not an input) when `modalMode === 'edit'` (`TemplatesModal.tsx`) | — | not-applicable |
 | S03 — delete a template | S03; slices.md §S03 | row Delete → ConfirmDeleteModal → `DELETE /{id}` | `delete.feature` "deletes a template" @S03 @p0 | covered |
 | S03 — ...and its condition bindings cascade | S03 "+ condition bindings"; slices.md §S03 | `DELETE /{id}` must clear `SCALE_TEMPLATE_CONDITION` | `delete.feature` "also removes its condition bindings" @S03 @p1 (DB read of the join table) | covered |
 | S04 — filter the list by Type | S04; slices.md §S04 | `#filter-type` → refetch by `scaleConditionClassCode` | `filter.feature` @S04 @p1 | covered |

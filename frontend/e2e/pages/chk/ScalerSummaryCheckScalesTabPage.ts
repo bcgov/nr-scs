@@ -38,6 +38,7 @@ export class ScalerSummaryCheckScalesTabPage {
       .filter({ has: this.page.getByRole('link', { name: checkScaleId, exact: true }) });
   }
 
+  /** Asserted absent: the row no longer offers Edit. */
   rowEditButton(checkScaleId: string): Locator {
     return this.row(checkScaleId).getByRole('button', { name: /Edit/ });
   }
@@ -47,8 +48,9 @@ export class ScalerSummaryCheckScalesTabPage {
     return this.row(checkScaleId).getByRole('button', { name: /Delete/ });
   }
 
-  async editRow(checkScaleId: string): Promise<void> {
-    await this.rowEditButton(checkScaleId).click();
+  /** The row has no Edit (the record's title bar has it); the Check Scale # opens the record to read. */
+  async openRecord(checkScaleId: string): Promise<void> {
+    await this.row(checkScaleId).getByRole('link', { name: checkScaleId, exact: true }).click();
   }
 
   /** Click the row's Delete, then confirm the "Delete Summary Check Scale" dialog. */

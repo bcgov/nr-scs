@@ -116,6 +116,36 @@ describe('validatePerformanceRemarkForm', () => {
   });
 });
 
+describe('validatePerformanceRemarkForm — current codes', () => {
+  const actionOptions = [{ value: 'W', text: 'Warning' }];
+  const outcomeOptions = [{ value: 'R', text: 'Resolved' }];
+
+  it('refuses an Action no longer offered once the list is loaded, and accepts a current one', () => {
+    expect(
+      validatePerformanceRemarkForm(validValues({ scalerPerformanceActnCode: 'OLD' }), { actionOptions })
+        .scalerPerformanceActnCode,
+    ).toBe('Action is no longer available. Choose a current action.');
+    expect(validatePerformanceRemarkForm(validValues(), { actionOptions }).scalerPerformanceActnCode).toBeUndefined();
+    // Still loading: only "required" is checked.
+    expect(
+      validatePerformanceRemarkForm(validValues({ scalerPerformanceActnCode: 'OLD' })).scalerPerformanceActnCode,
+    ).toBeUndefined();
+  });
+
+  it('checks the Outcome against its own list when the issue is an Outcome', () => {
+    const outcome = validValues({ issueType: 'OUTCOME', scalerPerformanceActnCode: '', scalerPerformanceOutcmCode: 'X' });
+    expect(validatePerformanceRemarkForm(outcome, { outcomeOptions }).scalerPerformanceOutcmCode).toBe(
+      'Outcome is no longer available. Choose a current outcome.',
+    );
+  });
+
+  it('maps the server code errors under their selects', () => {
+    expect(
+      mapServerFieldErrors([{ field: 'scalerPerformanceActnCode', message: 'Action is no longer available.' }]).errors,
+    ).toEqual({ scalerPerformanceActnCode: 'Action is no longer available.' });
+  });
+});
+
 describe('mapServerFieldErrors', () => {
   it('maps field-scoped backend errors onto their form field key', () => {
     const { errors, banner } = mapServerFieldErrors([

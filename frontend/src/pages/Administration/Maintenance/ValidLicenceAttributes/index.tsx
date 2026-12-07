@@ -28,6 +28,8 @@ import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import MaintenanceFilterSelect from '@/components/Form/MaintenanceFilterSelect';
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { type SelectOption, selectFieldError } from '@/utils/selectOptions';
+import { appointmentTypeOptions } from '../lovOptions';
 import {
   type ValidLicenceAttributeFormState,
   ValidLicenceAttributesFormFields,
@@ -50,14 +52,34 @@ const nullableExpiry = (value: string) => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
-const validate = (form: ValidLicenceAttributeFormState, mode: 'create' | 'edit'): FormErrors => {
+/** The create dropdowns' lists once loaded; undefined while loading (the server still checks). */
+type CurrentAttributeCodes = {
+  gradingSystems?: readonly SelectOption[];
+  appointmentTypes?: readonly SelectOption[];
+};
+
+/**
+ * Both key codes are chosen on create only (the edit shows them read-only): each must be given, and
+ * must still be one the dropdown offers.
+ */
+const validate = (
+  form: ValidLicenceAttributeFormState,
+  mode: 'create' | 'edit',
+  current: CurrentAttributeCodes = {},
+): FormErrors => {
   const errors: FormErrors = {};
   if (mode === 'create') {
-    if (!form.scaleGradingSystemCode.trim()) {
-      errors.scaleGradingSystemCode = 'Grading System Code is required.';
+    const gradingError = selectFieldError(form.scaleGradingSystemCode, current.gradingSystems, {
+      label: 'Grading System Code',
+    });
+    if (gradingError) {
+      errors.scaleGradingSystemCode = gradingError;
     }
-    if (!form.scalerAppointmentType.trim()) {
-      errors.scalerAppointmentType = 'Appointment Type is required.';
+    const appointmentError = selectFieldError(form.scalerAppointmentType, current.appointmentTypes, {
+      label: 'Appointment Type',
+    });
+    if (appointmentError) {
+      errors.scalerAppointmentType = appointmentError;
     }
   }
   if (!form.effectiveDate.trim()) {
@@ -164,11 +186,22 @@ const ValidLicenceAttributesAdminPage: FC = () => {
     () => buildCrudConfig(() => purgeLovCache(queryClient, GRADING_CODE_APPOINTMENT_TYPE_LOV)),
     [queryClient],
   );
-  const crud = useMaintenanceCrud(crudConfig);
-
   const [gradingCodeLov, setGradingCodeLov] = useState<GradingCodeAppointmentTypeLov[]>([]);
   const [appointmentTypeLov, setAppointmentTypeLov] = useState<AppointmentTypeLov[]>([]);
   const [gradingSystemLov, setGradingSystemLov] = useState<StaticLov[]>([]);
+  // An empty list is a failed or still-running load: skip the currency check rather than refuse all.
+  const currentCodes: CurrentAttributeCodes = {
+    gradingSystems: gradingSystemLov.length > 0
+      ? gradingSystemLov
+        .filter((item) => item.code && item.description)
+        .map((item) => ({ value: item.code!, text: item.description! }))
+      : undefined,
+    appointmentTypes: appointmentTypeLov.length > 0 ? appointmentTypeOptions(appointmentTypeLov) : undefined,
+  };
+  const crud = useMaintenanceCrud({
+    ...crudConfig,
+    validate: (form, mode) => validate(form, mode, currentCodes),
+  });
   const [filterValue, setFilterValue] = useState('ALL');
 
   useEffect(() => {

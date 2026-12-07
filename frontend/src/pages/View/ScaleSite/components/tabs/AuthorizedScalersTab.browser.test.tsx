@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/config/tests/setup-env';
+import { publishTrail } from '@/context/breadcrumbTrail';
 import type { AuthContextType } from '@/context/auth/AuthContext';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as authModule from '@/context/auth/useAuth';
@@ -30,8 +31,6 @@ vi.mock('@/services/APIs', () => ({
     scaleSiteAuthorizedScalers: {
       getScaleSiteAuthorizedScalers: (...args: unknown[]) => mockGetScaleSiteAuthorizedScalers(...args),
     },
-    // The Add Scaler Authorization dialog's Reg / Dist list.
-    lov: { getRegionDistrictLov: () => Promise.resolve([]) },
   },
 }));
 
@@ -136,20 +135,17 @@ describe('AuthorizedScalersTab', () => {
     expect(await screen.findByText(/could not load authorized scalers/i)).toBeInTheDocument();
   });
 
-  it('opens the Add Scaler Authorization dialog, with no scaler pre-filled, from Add Authorization', async () => {
+  it('opens the Add Scaler Authorization page, with nothing pre-filled, carrying the trail', async () => {
     mockGetScaleSiteAuthorizedScalers.mockResolvedValue([]);
+    const trail = [{ name: 'Queries' }, { name: 'Scale Site A12345', path: '/scale-sites/view/A12345?tab=scalers' }];
+    publishTrail(trail);
 
     renderTab();
 
-    const addButton = await screen.findByRole('button', { name: /add authorization/i });
-    fireEvent.click(addButton);
+    fireEvent.click(await screen.findByRole('button', { name: /add authorization/i }));
 
-    const dialog = await screen.findByTestId('add-scaler-authorization-dialog');
-    expect(within(dialog).getByText('Add Scaler Authorization')).toBeInTheDocument();
-    expect(dialog.querySelector<HTMLInputElement>('#authorized-scaler-licence')?.value).toBe('');
-    expect(mockNavigate).not.toHaveBeenCalled();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('add-scaler-authorization-dialog')).not.toBeInTheDocument());
+    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create', { state: { trail } });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    publishTrail([]);
   });
 });

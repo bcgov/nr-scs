@@ -1,5 +1,5 @@
 # Re-grounded from UC-MSD-002 onto the React editor, opened in place on the record's view page with
-# "Edit MSD Authorization" (the old route /mark-site-designations/edit/:id opens it too; write path
+# "Edit Mark Site Designation" (the old route /mark-site-designations/edit/:id opens it too; write path
 # PUT /api/mark-site-designations/{id}). Each scenario SEEDS its own fresh record via the API
 # (ES20R4, made creatable by scs-real-test-data-patches/msd/msd-create-mark.sql) then edits it, so
 # tests are independent and self-cleaning (removed at the DB on teardown — no DELETE endpoint). Success

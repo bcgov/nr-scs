@@ -8,8 +8,10 @@ Sources reconciled: `create.feature` + `validation.feature` + `UC-SCA-005-slices
 server-side; `POST /api/scale-site-authorizations`; read-back `GET /api/scale-site-authorizations/{id}`).
 
 **Re-grounding:** the legacy Gherkin targets a two-PAGE Struts flow (`.createScaleSiteAuthorization` P060/P061);
-the new React screen is a single route `/scale-site-authorizations/create` with a two-STEP reveal (basics →
-"Add Conditions" → "Save"). Messages are the new app's copy. Data pinned in
+the new React screen is a single route `/scale-site-authorizations/create` ("Add Scale Site Authorization"),
+ONE step: the basics and the Conditions section render together and "Save" validates everything in one pass
+(errors inline, no banner). The Scale Site record's Site Authorizations tab opens it with the site prefilled
+(`?scaleSiteIdNmbr=`) and the breadcrumb leading back — no dialog. Messages are the new app's copy. Data pinned in
 `fixtures/sca/sca-test-data.ts` (site 520, condition 462, absent site 9999), ground-truthed 2026-08-19
 (probe create → 201, delete → 204).
 
@@ -17,8 +19,9 @@ the new React screen is a single route `/scale-site-authorizations/create` with 
 |---|---|---|---|---|---|
 | Happy — create authorization (S01) | slices.md S01 | `POST /api/scale-site-authorizations`; read-back `GET .../{id}` | create.feature `@S01 @p0` | covered | — |
 | Happy — create with a condition (S01/S10 add) | slices.md S01/S06 | condition add → payload `conditions[]` | create.feature `@S01 @p1` | covered | — |
-| Reset clears the form (S02) | slices.md S02 | — (page has no Reset) | — | not-applicable | Reset removed from the create page (title actions are Cancel + the step's primary); the `@S02` Reset scenario was rewritten as the `@S04` Cancel scenario |
-| Back to page 1 from conditions (S03) | slices.md S03 | new app: in-place two-step reveal, not a page-1/page-2 nav | — | not-applicable | new-app single-route flow; no retained-page-values step |
+| Reset clears the form (S02) | slices.md S02 | — (page has no Reset) | — | not-applicable | Reset removed from the create page (title actions are Cancel + Save); the `@S02` Reset scenario was rewritten as the `@S04` Cancel scenario |
+| Back to page 1 from conditions (S03) | slices.md S03 | new app: one step, every section on one page | — | not-applicable | new-app single-step flow; no page-1/page-2 nav, no retained-page-values step |
+| Add Authorization from the Scale Site record opens the create page prefilled | (new app) `ScaleSiteAuthorizationsTab` → `navigate('/scale-site-authorizations/create?scaleSiteIdNmbr=…')` with the trail | create.feature `@S01 @p1` (prefill + Conditions section rendered + breadcrumb back to `?tab=authorizations`; no POST) | covered | — |
 | Back to list without saving (S04) | slices.md S04 | `Cancel` = `backTo` else `navigate(-1)` | validation.feature `@S04` | covered | — |
 | Required — Scale Site # (ERR-001) | slices.md S05 | `validateBasics` required | validation.feature `@S05` | covered | — |
 | Required — Effective Date (ERR-003) | slices.md S05 | `validateBasics` required | validation.feature `@S05` | covered | — |
@@ -37,7 +40,7 @@ the new React screen is a single route `/scale-site-authorizations/create` with 
 | Final save server validation — window exceeds max length (SALM) | server rule (system setting SALM, years) | `validateMaxAuthorizationLength` → HTTP 400 "…cannot exceed N years." | validation.feature `@S07` (window-exceeding scenario) | covered | rule was previously absent from every gap list; client does NOT enforce it, so the POST fires and the server rejects; scenario uses a ~100-year window + substring assert to stay value-independent; confirmed green 2026-08-21 (server 400s on create with the "cannot exceed" message) |
 | Unauthorized — Add Authorization hidden / URL blocked (S08) | slices.md S08 | server `@RequiresPermission`; no per-element UI gate | — | blocked | CG#6 (mock auth) |
 
-**Symmetry check:** the two client validators are both covered — "Add Conditions" (basics: required ×4,
+**Symmetry check:** the two client validators are both covered — Save's validateBasics (required ×4,
 date-order, volume numeric/non-negative) and the conditions-section add (non-numeric, not-found). The
 create happy path is covered both minimal and with a condition. The server arm (S07) proves the create is
 **rejected server-side with a 400** — the error is shown and the user stays on the form. Non-persistence is

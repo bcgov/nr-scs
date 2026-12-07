@@ -3,14 +3,15 @@ import { type Locator, type Page, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 
 /**
- * Page object for the Scaler Authorization Letter Options screen (UC-RPT-007). Route
+ * Page object for the Scaler Authorization letter options screen (UC-RPT-007). Route
  * /scaler-authorizations/{letterId}/letter (pages/Letters/ScalerAuthorizationLetter → shared
- * LetterOptionsPage/ReportPage — the same form the MSD letter uses). Reached from the view's "Create Letter".
+ * LetterOptionsPage — the same form the MSD letter uses). Reached from the view's "Create Letter". Titled
+ * "Scaler Authorization {id} Letter", with Cancel and "Send / View Letter" in the title bar.
  *
- * SCOPE: drives the CLIENT-SIDE email/preview validation that ReportPage.handleSend runs BEFORE the generate
+ * SCOPE: drives the CLIENT-SIDE email/preview validation that LetterOptionsPage.handleSend runs BEFORE the generate
  * request. Letter *creation* (POST /{id}/letter → Jasper) is env-blocked (same as MSD — see defects.md), so
  * no generation is asserted; opening the sample record's options + submitting an invalid form mutates
- * nothing. Controls (shared ReportOutputOptions): #email-recipient, #preview-no radio, "Send / View Report",
+ * nothing. Controls (shared ReportOutputOptions): #email-recipient, #preview-no radio, "Send / View Letter",
  * and the .report-output-email-error message slot.
  */
 export class ScalerAuthorizationLetterPage {
@@ -24,11 +25,12 @@ export class ScalerAuthorizationLetterPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Scaler Authorization Letter Options' });
+    this.heading = page.getByRole('heading', { level: 1, name: /^Scaler Authorization \d+ Letter$/ });
     this.emailInput = page.locator('#email-recipient');
     this.previewNoRadioLabel = page.locator('label[for="preview-no"]');
-    this.sendButton = page.getByRole('button', { name: 'Send / View Report' });
-    // ReportPage's inline email/preview validation slot (role="alert").
+    // The page's actions sit in its title bar (`.page-title-actions`).
+    this.sendButton = page.locator('.page-title-actions').getByRole('button', { name: 'Send / View Letter' });
+    // ReportOutputOptions' inline email/preview validation slot (role="alert").
     this.emailError = page.locator('.report-output-email-error');
     // The letter's signature-block picker (Carbon Select → native <select>, empty option value=''). With
     // real data the default (unfiltered) signatory search returns blocks, so this auto-selects the first;
@@ -36,9 +38,19 @@ export class ScalerAuthorizationLetterPage {
     this.signatureBlockSelect = page.locator('#signature-blocks-select');
   }
 
-  /** The generic submit-error notification (ReportPage `error` prop → "Unable to submit report" + subtitle). */
+  /** Any shown error text (a field's message, or the submit-failure notification's subtitle). */
   formError(text: string): Locator {
     return this.page.getByText(text, { exact: false });
+  }
+
+  /**
+   * A client-side failure on the signature-block picker: the message under the select (marked invalid), and
+   * no "Unable to submit report" banner — that banner is kept for a failed send.
+   */
+  async expectSignatureBlockError(message: string): Promise<void> {
+    await expect(this.signatureBlockSelect).toHaveAttribute('aria-invalid', 'true');
+    await expect(this.page.locator('.cds--form-requirement').filter({ hasText: message })).toBeVisible();
+    await expect(this.page.locator('.cds--inline-notification--error')).toHaveCount(0);
   }
 
   async clearSignatureBlock(): Promise<void> {

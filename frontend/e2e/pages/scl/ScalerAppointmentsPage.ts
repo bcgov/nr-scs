@@ -133,6 +133,17 @@ export class ScalerAppointmentsPage {
     return this.page.getByText('No appointments found for this scaler.');
   }
 
+  /**
+   * A client-side validation failure: the message under its field (Carbon's `.cds--form-requirement`), and
+   * no error banner in the dialog — the banner is kept for a failed save from the API.
+   */
+  async expectFieldError(message: string): Promise<void> {
+    await expect(
+      this.modal.locator('.cds--form-requirement').filter({ hasText: message }).first(),
+    ).toBeVisible();
+    await expect(this.modal.locator('.cds--inline-notification--error')).toHaveCount(0);
+  }
+
   async expectModalClosed(): Promise<void> {
     await expect(this.modal).toBeHidden();
   }

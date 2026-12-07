@@ -83,7 +83,8 @@ Then('the appointment reads back with the new expiry date', async ({ page, world
 });
 
 Then('I should see the appointment update error {string}', async ({ scalerAppointmentsPage }, message) => {
-  await expect(scalerAppointmentsPage.modal.getByText(message, { exact: true }).first()).toBeVisible();
+  // Client-side validation: under the field, with no banner.
+  await scalerAppointmentsPage.expectFieldError(message);
 });
 
 Then('no appointment update request is sent', async ({ updateAppointmentCalls }) => {

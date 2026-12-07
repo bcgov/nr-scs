@@ -46,7 +46,7 @@ export const checkScaleTypeLabel =
     return descriptions.get(normalized) ?? normalized;
   };
 
-/** A licence-number column rendered as a link to the scaler record. */
+/** A licence-number column rendered as a link to the scaler record, opened in a new tab (launch icon). */
 export const licenceColumn = <T extends CheckScaleVarianceRow>(
   key: keyof T & string,
   header: string,
@@ -56,7 +56,7 @@ export const licenceColumn = <T extends CheckScaleVarianceRow>(
   header,
   selected: true,
   sortable: true,
-  renderAs: (_value, row) => <ScalerLicenceLink licenceNo={pick(row)} />,
+  renderAs: (_value, row) => <ScalerLicenceLink licenceNo={pick(row)} newTab />,
 });
 
 /**

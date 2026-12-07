@@ -12,7 +12,8 @@ const ScaleSiteAuthorizationLetterPage: FC = () => {
 
   return (
     <LetterOptionsPage
-      title="Scale Site Authorization Letter Options"
+      recordLabel={`Scale Site Authorization ${letterId}`}
+      recordPath={`/scale-site-authorizations/view/${letterId}`}
       reportBaseName={`Scale-Site-Authorization-Letter-${letterId}`}
       letterId={letterId}
       signatureLabel="Show Scale Site Authorization Signature"

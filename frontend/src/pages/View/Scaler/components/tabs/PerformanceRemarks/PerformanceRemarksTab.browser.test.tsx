@@ -165,12 +165,30 @@ describe('PerformanceRemarksTab', () => {
     const table = within(await screen.findByRole('table'));
     await userEvent.click(table.getByRole('button', { name: '1001' }));
 
-    // The detail panel replaces the list — a read-only version of the create/edit form.
+    // The detail panel replaces the list: the remark's values as ReadOnlyFields, not read-only inputs.
     expect(await screen.findByText('Scaler Performance Remark')).toBeInTheDocument();
+    const value = (id: string) => document.querySelector(`#${id}`);
+    for (const id of [
+      'performance-remark-issue-number',
+      'performance-remark-logged-timestamp',
+      'performance-remark-issue-type',
+      'performance-remark-description',
+      'performance-remark-outcome-description',
+      'performance-remark-suspend-start-date',
+      'performance-remark-suspend-end-date',
+      'performance-remark-check-scale-id',
+    ]) {
+      expect(value(id)?.classList.contains('read-only-field__value')).toBe(true);
+    }
+    expect(document.querySelector('.scs__tab-view__panel input, .scs__tab-view__panel textarea')).toBeNull();
+    expect(value('performance-remark-issue-number')?.textContent).toBe('1001');
+    expect(value('performance-remark-logged-timestamp')?.textContent).toBe('2025-01-10');
     // Issue Type shows the resolved description here, matching the summary table (not the raw code).
-    expect(screen.getByDisplayValue('Warning')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Late submission')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Resolved after review')).toBeInTheDocument();
+    expect(value('performance-remark-issue-type')?.textContent).toBe('Warning');
+    expect(value('performance-remark-description')?.textContent).toBe('Late submission');
+    expect(value('performance-remark-outcome-description')?.textContent).toBe('Resolved after review');
+    expect(value('performance-remark-suspend-start-date')?.textContent).toBe('2025-02-01');
+    expect(value('performance-remark-suspend-end-date')?.textContent).toBe('2025-03-01');
     // The Associated Check Scale # keeps its link to the check-scale view.
     expect(screen.getByRole('link', { name: '55001' })).toHaveAttribute(
       'href',
@@ -211,9 +229,9 @@ describe('PerformanceRemarksTab', () => {
     expect(await screen.findByTestId('scaler-performance-remark-edit-form')).toBeInTheDocument();
     expect(screen.getByText('Scaler Performance Remark')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Performance Remark' })).not.toBeInTheDocument();
-    expect(
-      document.querySelector<HTMLInputElement>('#performance-remark-issue-number')!.value,
-    ).toBe('1001');
+    // The Issue # can't change: a ReadOnlyField in the edit, not a disabled input.
+    expect(document.querySelector('#performance-remark-issue-number')?.tagName).toBe('SPAN');
+    expect(document.querySelector('#performance-remark-issue-number')?.textContent).toBe('1001');
 
     fireEvent.change(
       document.querySelector<HTMLTextAreaElement>('#performance-remark-description')!,
@@ -223,7 +241,7 @@ describe('PerformanceRemarksTab', () => {
 
     // Back to the card's values, what was typed dropped; nothing saved.
     expect(screen.queryByTestId('scaler-performance-remark-edit-form')).not.toBeInTheDocument();
-    expect(screen.getByDisplayValue('Late submission')).toBeInTheDocument();
+    expect(document.querySelector('#performance-remark-description')?.textContent).toBe('Late submission');
     expect(screen.getByRole('button', { name: 'Edit Performance Remark' })).toBeInTheDocument();
     expect(mockUpdateScalerPerformanceRemark).not.toHaveBeenCalled();
   });
@@ -249,7 +267,7 @@ describe('PerformanceRemarksTab', () => {
     expect(await screen.findByText('Scaler Performance Remark')).toBeInTheDocument();
     // An outcome remark surfaces its resolved outcome description in the single "Issue Type" field
     // (not the action code), consistent with how the summary table renders the same value.
-    expect(screen.getByDisplayValue('Resolved')).toBeInTheDocument();
+    expect(document.querySelector('#performance-remark-issue-type')?.textContent).toBe('Resolved');
   });
 
   it('shows an em dash and no link when the detail remark has no associated check scale', async () => {
@@ -270,12 +288,15 @@ describe('PerformanceRemarksTab', () => {
     await userEvent.click(table.getByRole('button', { name: '1003' }));
 
     expect(await screen.findByText('Scaler Performance Remark')).toBeInTheDocument();
-    // No check scale → the field falls back to the read-only text input (em dash), no link rendered.
-    const checkScaleField =
-      document.querySelector<HTMLInputElement>('#performance-remark-check-scale-id');
+    // No check scale → the ReadOnlyField shows an em dash, no link rendered.
+    const checkScaleField = document.querySelector('#performance-remark-check-scale-id');
     expect(checkScaleField).not.toBeNull();
-    expect(checkScaleField!.tagName).toBe('INPUT');
-    expect(checkScaleField!.value).toBe('—');
+    expect(checkScaleField!.tagName).toBe('SPAN');
+    expect(checkScaleField!.textContent).toBe('—');
+    // So does every other empty value (no outcome, no suspension dates).
+    expect(document.querySelector('#performance-remark-outcome-description')?.textContent).toBe('—');
+    expect(document.querySelector('#performance-remark-suspend-start-date')?.textContent).toBe('—');
+    expect(document.querySelector('#performance-remark-suspend-end-date')?.textContent).toBe('—');
     // With no check scale the panel renders no links at all (Back / Edit Performance Remark are buttons).
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
@@ -461,9 +482,7 @@ describe('PerformanceRemarksTab', () => {
     expect(within(dialog).getByTestId('scaler-performance-remark-edit-form')).toBeInTheDocument();
 
     // The form is seeded from the clicked row: read-only Issue # and the existing editable values.
-    expect(
-      document.querySelector<HTMLInputElement>('#performance-remark-issue-number')!.value,
-    ).toBe('1001');
+    expect(document.querySelector('#performance-remark-issue-number')?.textContent).toBe('1001');
     expect(
       document.querySelector<HTMLInputElement>('#performance-remark-logged-timestamp')!.value,
     ).toBe('2025-01-10');
@@ -817,12 +836,22 @@ describe('PerformanceRemarksTab', () => {
       renderTab(true, '1234', { licenceCancelledDate: '2024-01-01' });
 
       await screen.findByText('Licence Cancelled Date');
-      expect(cancelDateInput()?.value).toBe('2024-01-01');
-      // Read-only, not disabled: the date is information this role may read, select and copy, and a
-      // disabled control would also drop out of the tab order.
-      expect(cancelDateInput()).toHaveAttribute('readonly');
-      expect(cancelDateInput()).not.toBeDisabled();
+      // A ReadOnlyField, not an input: the date is information this role may read and copy.
+      const value = document.querySelector('#scaler-licence-cancelled-date');
+      expect(value?.tagName).toBe('SPAN');
+      expect(value?.classList.contains('read-only-field__value')).toBe(true);
+      expect(value?.textContent).toBe('2024-01-01');
       expect(screen.queryByRole('button', { name: 'Save Record' })).not.toBeInTheDocument();
+    });
+
+    it('shows an Industry Scaler an em dash when the licence has no cancelled date', async () => {
+      asIndustryScaler();
+      mockGetScalerPerformanceRemarks.mockResolvedValue([]);
+
+      renderTab(true, '1234', { licenceCancelledDate: null });
+
+      await screen.findByText('Licence Cancelled Date');
+      expect(document.querySelector('#scaler-licence-cancelled-date')?.textContent).toBe('—');
     });
 
     it('leaves the licence cancelled date editable for a caller who holds the permission', async () => {
@@ -831,6 +860,7 @@ describe('PerformanceRemarksTab', () => {
       renderTab(true, '1234', { licenceCancelledDate: '2024-01-01' });
 
       await screen.findByText('Licence Cancelled Date');
+      expect(cancelDateInput()?.tagName).toBe('INPUT');
       expect(cancelDateInput()).not.toHaveAttribute('readonly');
       expect(await screen.findByRole('button', { name: 'Save Record' })).toBeInTheDocument();
     });
@@ -897,6 +927,7 @@ describe('PerformanceRemarksTab', () => {
 
       // The half §4 grants: editable date, with its own Save Record.
       await screen.findByText('Licence Cancelled Date');
+      expect(cancelDateInput()?.tagName).toBe('INPUT');
       expect(cancelDateInput()).not.toHaveAttribute('readonly');
       expect(await screen.findByRole('button', { name: 'Save Record' })).toBeInTheDocument();
 

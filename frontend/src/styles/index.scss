@@ -125,9 +125,9 @@
   margin-bottom: 16px;
 }
 
-/* Shared SCS form layout helpers (opt-in per page) */
+/* Shared SCS form layout helpers (opt-in per page). Full width, as nr-cbr's pages: a cap here left the
+   grey record pane and its cards short of the right edge on a wide screen. */
 .scs__form {
-  max-width: 82rem;
   width: 100%;
   margin-top: 2rem;
   display: flex;
@@ -189,7 +189,6 @@
 }
 
 .scs__view {
-  max-width: 82rem;
   width: 100%;
 }
 

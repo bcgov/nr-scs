@@ -2,31 +2,41 @@ import { Button as CarbonButton, Column, Form, Grid, InlineNotification, Skeleto
 import {
   Add as AddIcon,
   Document as LetterIcon,
+  Edit as EditIcon,
   Scales,
   Tree,
 } from '@carbon/icons-react';
 import { type FC, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import AuditFields from '@/components/core/AuditFields';
 import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
+import PageEditActions from '@/components/core/PageEditActions';
 import PageTitle from '@/components/core/PageTitle';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
 import SummaryCheckScaleForm, {
   type SummaryCheckScaleHeaderField,
 } from '@/components/Form/SummaryCheckScaleForm';
 import SpgRowFields from '@/components/Form/SummaryCheckScaleForm/SpgRowFields';
-import { buildSpeciesRows, buildSpeciesTotals } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
+import {
+  buildSpeciesRows,
+  buildSpeciesTotals,
+  toCheckScaleTypeOptions,
+} from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import {
   EMPTY_SPG_ROW,
   RETURN_TYPE_API,
   buildHeaderValues,
   buildSpgRowRequest,
   isSpecialForestProduct,
+  buildSpeciesXrefIndex,
   mapServerFieldErrors,
   nextSpgRowAfterChange,
   toYesNoInd,
@@ -36,7 +46,7 @@ import {
   type SummaryCheckScaleHeaderValues,
   type SummaryCheckScaleSpgRowValues,
 } from '@/components/Form/SummaryCheckScaleForm/summaryCheckScaleViewModel';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
@@ -51,9 +61,16 @@ import type {
 // record's Summary Check Scales tab's row action (SummaryCheckScalesTab), not part of this edit.
 type ConfirmState = { type: 'row'; id: string } | null;
 
+/**
+ * Route state the page reads. `backTo` / `scalerName` come from the scaler's Summary Check Scales tab;
+ * `editing` opens the page with the edit already showing (the tab's row Edit), where the Check Scale #
+ * link opens the record to read.
+ */
+type UpdateRouteState = { backTo?: string; scalerName?: string; editing?: boolean };
+
 const SummaryCheckScaleUpdatePage: FC = () => {
   const { checkScaleId } = useParams<{ checkScaleId: string }>();
-  const navigate = useNavigate();
+  const trailNavigate = useTrailNavigate();
   const location = useLocation();
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
@@ -62,8 +79,13 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const clearSummaryTabList = () =>
     queryClient.removeQueries({ queryKey: ['scaler-summary-check-scales'] });
 
-  // The summary check scale tab passes { backTo, scalerName } in the route state; Cancel returns there.
-  const backState = (location.state ?? {}) as { backTo?: string; scalerName?: string };
+  // The summary check scale tab passes { backTo, scalerName } in the route state: the breadcrumb's way back.
+  const backState = (location.state ?? {}) as UpdateRouteState;
+
+  // nr-cbr's whole-page edit (as the Scaler Authorization record): the record reads first, and
+  // "Edit Summary Check Scale" in the title bar turns both cards into the form, with Cancel / Save
+  // changes in the title bar in place of the record actions.
+  const [editing, setEditing] = useState(Boolean(backState.editing));
 
   const { checkScaleTypeOptions, speciesLov, productLov, gradeLov, spgXref } =
     useSummaryCheckScaleLovs();
@@ -71,7 +93,8 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const [header, setHeader] = useState<SummaryCheckScaleHeaderValues | null>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [headerErrors, setHeaderErrors] = useState<Record<string, string>>({});
-  const [headerFormError, setHeaderFormError] = useState<string | null>(null);
+  // The Load Arrival # / Weigh Slip # rule (client-side): shown under that pair, never as a banner.
+  const [loadWeighError, setLoadWeighError] = useState<string | null>(null);
 
   const [spgRow, setSpgRow] = useState<SummaryCheckScaleSpgRowValues>(EMPTY_SPG_ROW);
   const [addAttempted, setAddAttempted] = useState(false);
@@ -85,7 +108,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const [scrollTick, setScrollTick] = useState(0);
 
 
-  const { data: loaded, isLoading, isError, refetch } = useQuery<CheckScaleApiModel, Error>({
+  const { data: loaded, isLoading, isError } = useQuery<CheckScaleApiModel, Error>({
     queryKey: ['summaryCheckScale', checkScaleId],
     queryFn: async () => {
       const token = await userToken();
@@ -177,9 +200,10 @@ const SummaryCheckScaleUpdatePage: FC = () => {
       return;
     }
     setSubmitAttempted(true);
-    const result = validateHeader(header);
+    const result = validateHeader(header, { checkScaleTypeOptions });
     setHeaderErrors(result.errors);
-    setHeaderFormError(result.formError);
+    setLoadWeighError(result.formError);
+    setServerError('');
     if (!result.ok) {
       setScrollTick((t) => t + 1);
       return;
@@ -214,16 +238,19 @@ const SummaryCheckScaleUpdatePage: FC = () => {
       clearSummaryTabList();
       setSubmitAttempted(false);
       setHeaderErrors({});
-      setHeaderFormError(null);
+      setLoadWeighError(null);
+      // Back to the record, showing what was stored.
+      setEditing(false);
     } catch (err) {
       const data = (err as { response?: { data?: { message?: string; fieldErrors?: unknown } } })?.response?.data;
       const serverFieldErrors = (data?.fieldErrors as Parameters<typeof mapServerFieldErrors>[0]) ?? null;
       if (serverFieldErrors && serverFieldErrors.length > 0) {
         // Inline the server-side referential errors (e.g. scaler/timber mark/scale site not found).
         const { errors, banner } = mapServerFieldErrors(serverFieldErrors);
+        // Placed errors need no banner; only what could not be placed shows there.
         setHeaderErrors((prev) => ({ ...prev, ...errors }));
         setSubmitAttempted(true);
-        setHeaderFormError(banner);
+        setServerError(banner ?? '');
         setScrollTick((t) => t + 1);
       } else {
         setServerError(extractApiError(err, 'Unable to save the summary check scale.'));
@@ -242,7 +269,12 @@ const SummaryCheckScaleUpdatePage: FC = () => {
       return;
     }
     setAddAttempted(true);
-    const result = validateSpgRow(header.returnType, spgRow);
+    const result = validateSpgRow(header.returnType, spgRow, {
+      speciesLov,
+      productLov,
+      gradeLov,
+      xrefIndex: buildSpeciesXrefIndex(spgXref),
+    });
     setAddErrors(result.errors);
     if (!result.ok) {
       setScrollTick((t) => t + 1);
@@ -262,7 +294,18 @@ const SummaryCheckScaleUpdatePage: FC = () => {
       setAddAttempted(false);
       setAddErrors({});
     } catch (err) {
-      setServerError(extractApiError(err, 'Unable to add the species product grade row.'));
+      // A species / product / grade no longer in effect (the server's ReferenceDataValidator) shows
+      // under its select; anything else is the page's error.
+      const { errors, banner } = mapServerFieldErrors(extractFieldErrors(err));
+      const placed = Object.keys(errors).length > 0;
+      if (placed) {
+        setAddErrors((prev) => ({ ...prev, ...errors }));
+        setAddAttempted(true);
+        setScrollTick((t) => t + 1);
+      }
+      setServerError(
+        banner ?? (placed ? '' : extractApiError(err, 'Unable to add the species product grade row.')),
+      );
     } finally {
       setIsMutating(false);
     }
@@ -293,44 +336,47 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   };
 
   const onCreateLetter = () => {
-    navigate(`/check-scales/${checkScaleId}/advisory-letter`);
+    // With the trail, so the letter page's breadcrumb leads back here.
+    trailNavigate(`/check-scales/${checkScaleId}/advisory-letter`);
   };
 
-  // nr-cbr's Cancel (it replaces legacy's Back and Reset): drop what was typed and leave — to the scaler
-  // context the form was reached from, else back through history. Opened directly (no history in the
-  // app to go back to), it re-seeds the form from the saved record instead.
-  const onCancel = () => {
-    if (backState.backTo) {
-      navigate(backState.backTo);
-      return;
-    }
-    const historyIdx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-    if (historyIdx > 0) {
-      navigate(-1);
-      return;
-    }
-    void onReset();
-  };
-
-  const onReset = async () => {
-    // Reload the current persisted values via a fresh fetch (not a client-side clear).
+  /** Drops what was typed and any errors, and re-seeds the form from the stored record. */
+  const resetForm = () => {
     setSubmitAttempted(false);
     setHeaderErrors({});
-    setHeaderFormError(null);
+    setLoadWeighError(null);
     setAddAttempted(false);
     setAddErrors({});
     setSpgRow(EMPTY_SPG_ROW);
     setServerError('');
-    const result = await refetch();
-    if (result.data) {
-      setHeader(buildHeaderValues(result.data));
+    if (loaded) {
+      setHeader(buildHeaderValues(loaded));
     }
   };
+
+  const startEdit = () => {
+    resetForm();
+    setEditing(true);
+  };
+
+  // nr-cbr's Cancel: drop what was typed and go back to reading the record. Rows added or deleted while
+  // editing were saved as they were made, so the record shown is the stored one.
+  const cancelEdit = () => {
+    resetForm();
+    setEditing(false);
+  };
+
+  const title = checkScaleId ? `Summary Check Scale ${checkScaleId}` : 'Summary Check Scale';
+  // Its parent is the scaler whose tab it was reached from (the trail, when there is one, wins).
+  const breadCrumbs = [
+    ...(backState.backTo ? [{ name: 'Scaler', path: backState.backTo }] : []),
+    { name: 'Summary Check Scale' },
+  ];
 
   if (isLoading || !header) {
     return (
       <Grid fullWidth className="default-grid update-summary-check-scale">
-        <PageTitle title="Summary Check Scale - Update" />
+        <PageTitle title={title} breadCrumbs={breadCrumbs} />
         <Column sm={4} md={8} lg={16}>
           <SkeletonText paragraph lineCount={10} />
         </Column>
@@ -341,7 +387,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   if (isError || !loaded) {
     return (
       <Grid fullWidth className="default-grid update-summary-check-scale">
-        <PageTitle title="Summary Check Scale - Update" />
+        <PageTitle title={title} breadCrumbs={breadCrumbs} />
         <Column sm={4} md={8} lg={16}>
           <InlineNotification
             kind="error"
@@ -355,108 +401,178 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     );
   }
 
+  const persisted = buildHeaderValues(loaded);
+  const checkScaleTypeText =
+    toCheckScaleTypeOptions(checkScaleTypeOptions).find((o) => o.value === persisted.checkScaleType)?.text ??
+    persisted.checkScaleType;
+  const speciesTotals = speciesRows.length > 0 ? buildSpeciesTotals(loaded.speciesSummary) : undefined;
+
+  const titleActions = editing ? (
+    <PageEditActions onCancel={cancelEdit} onSave={() => void onSaveHeader()} saving={isMutating} />
+  ) : (
+    <>
+      {/* Edit covers the whole page, so it sits in the title bar; Delete is the list row's action. */}
+      <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_UPDATE}>
+        <CarbonButton kind="tertiary" size="md" type="button" renderIcon={EditIcon} onClick={startEdit}>
+          Edit Summary Check Scale
+        </CarbonButton>
+      </PermissionGate>
+      <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
+        <CarbonButton kind="tertiary" size="md" type="button" renderIcon={LetterIcon} onClick={onCreateLetter}>
+          Create Letter
+        </CarbonButton>
+      </PermissionGate>
+    </>
+  );
+
+  const view = (
+    <div className="record-page__pane summary-check-scale-update-view" data-testid="summary-check-scale-view">
+      <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
+        <div className="record-card__fields">
+          <ReadOnlyField label="Check Scale #" valueId="check-scale-id" value={String(loaded.checkScaleId ?? '')} />
+          <ReadOnlyField label="Return Type" valueId="return-type" value={persisted.returnType} />
+          <ReadOnlyField label="Check Scale Type" valueId="check-scale-type" value={checkScaleTypeText} />
+          <ReadOnlyField label="Check Scaler Licence #" valueId="check-scaler-licence" value={persisted.checkScalerLicence} />
+          <ReadOnlyField
+            label="Original Scaler Licence #"
+            valueId="original-scaler-licence"
+            value={persisted.originalScalerLicence}
+          />
+          <ReadOnlyField label="Load Arrival #" valueId="load-arrival-number" value={persisted.loadArrivalNumber} />
+          <ReadOnlyField label="Weigh Slip #" valueId="weigh-slip-number" value={persisted.weighSlipNumber} />
+          <ReadOnlyField label="Timber Mark" valueId="timber-mark" value={persisted.timberMark} />
+          <ReadOnlyField label="Scale Site #" valueId="scale-site-number" value={persisted.scaleSiteNumber} />
+          <ReadOnlyField
+            label="Followed Good Practices?"
+            valueId="followed-good-practices"
+            value={persisted.followedGoodPractices}
+          />
+          <ReadOnlyField
+            label="Original within Standard?"
+            valueId="original-within-standard"
+            value={persisted.originalWithinStandard}
+          />
+          <ReadOnlyField
+            label="Check Replaces Original?"
+            valueId="check-replaces-original"
+            value={persisted.checkReplacesOriginal}
+          />
+          {isSpecialForestProduct(persisted.returnType) ? (
+            <ReadOnlyField label="Partial Load?" valueId="partial-load" value={persisted.partialLoad} />
+          ) : null}
+          <ReadOnlyField
+            label="Original Date of Scale"
+            valueId="original-date-of-scale"
+            value={persisted.originalDateOfScale}
+          />
+          <ReadOnlyField
+            label="Original Scale Return #"
+            valueId="original-scale-return"
+            value={persisted.originalScaleReturn}
+          />
+          <ReadOnlyField label="Check Date of Scale" valueId="check-date-of-scale" value={persisted.checkDateOfScale} />
+          <ReadOnlyField label="Check Scale Return #" valueId="check-scale-return" value={persisted.checkScaleReturn} />
+          <AuditFields audit={loaded} />
+          <div className="record-card__field--wide record-card__comment">
+            <ReadOnlyField
+              label="Check Scaler Comment"
+              valueId="check-scaler-comment"
+              value={persisted.checkScalerComment}
+            />
+          </div>
+        </div>
+      </RecordCard>
+
+      <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
+        {speciesRows.length > 0 ? (
+          <div className="record-card__table-scroll summary-check-scale-form__table">
+            <SpeciesProductGradeSummary rows={speciesRows} size="md" showNetValue totals={speciesTotals} />
+          </div>
+        ) : (
+          <p className="record-card__empty">This summary check scale has no species product grade rows.</p>
+        )}
+      </RecordCard>
+    </div>
+  );
+
+  const form = (
+    <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-update-form record-edit record-page__pane">
+      {/* API failures only (save, add or delete): client-side validation shows under the fields. */}
+      {serverError ? (
+        <InlineNotification kind="error" lowContrast title="Action failed" subtitle={serverError} />
+      ) : null}
+
+      {returnTypeChanged ? (
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title="You must save the changed return type before you will be able to add species product grade."
+        />
+      ) : null}
+
+      <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
+        <SummaryCheckScaleForm
+          values={header}
+          onChange={onHeaderChange}
+          errors={headerErrors}
+          showErrors={submitAttempted}
+          checkScaleTypeOptions={checkScaleTypeOptions}
+          returnTypeLocked={returnTypeLocked}
+          onReturnTypeChange={onReturnTypeChange}
+          loadWeighError={loadWeighError}
+        />
+      </RecordCard>
+
+      <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
+        <h3 className="record-card__subtitle summary-check-scale-form__add-title">Add Species Product Grade</h3>
+        <SpgRowFields
+          values={spgRow}
+          onChange={onSpgChange}
+          errors={addErrors}
+          showErrors={addAttempted}
+          returnType={header.returnType}
+          speciesLov={speciesLov}
+          productLov={productLov}
+          gradeLov={gradeLov}
+          xref={spgXref}
+          action={
+            <Button
+              kind="tertiary"
+              onClick={onAddSpgRow}
+              className="action-btn"
+              renderIcon={AddIcon}
+              disabled={isMutating || returnTypeChanged}
+            >
+              Add
+            </Button>
+          }
+        />
+
+        <div className="record-card__table-scroll summary-check-scale-form__table">
+          <SpeciesProductGradeSummary
+            rows={speciesRows}
+            size="md"
+            onDelete={(id) => setConfirm({ type: 'row', id })}
+            canDelete={canDeleteRow}
+            showNetValue
+            totals={speciesTotals}
+          />
+        </div>
+      </RecordCard>
+    </Form>
+  );
+
   return (
-    // Laid out as nr-cbr's Add Site: the title, then the form's sections as cards on a grey pane, the
-    // form's buttons under the last card.
+    // nr-cbr's record page without tabs: the title with the record's actions beside it (Cancel / Save
+    // changes while editing), then each section a card on a grey pane.
     <Grid fullWidth className="default-grid update-summary-check-scale">
-      <PageTitle title="Summary Check Scale - Update" subtitle={`Check Scale #${loaded.checkScaleId}`} />
+      <PageTitle title={title} breadCrumbs={breadCrumbs}>
+        <div className="page-title-actions">{titleActions}</div>
+      </PageTitle>
 
       <Column sm={4} md={8} lg={16}>
-        <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-update-form record-page__pane">
-          {submitAttempted && (headerFormError || Object.keys(headerErrors).length > 0) ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Please fix the errors below."
-              subtitle={headerFormError ?? 'Some required fields are missing.'}
-            />
-          ) : null}
-
-          {serverError ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Action failed"
-              subtitle={serverError}
-            />
-          ) : null}
-
-          {returnTypeChanged ? (
-            <InlineNotification
-              kind="warning"
-              lowContrast
-              hideCloseButton
-              title="You must save the changed return type before you will be able to add species product grade."
-            />
-          ) : null}
-
-          <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
-            <SummaryCheckScaleForm
-              values={header}
-              onChange={onHeaderChange}
-              errors={headerErrors}
-              showErrors={submitAttempted}
-              checkScaleTypeOptions={checkScaleTypeOptions}
-              returnTypeLocked={returnTypeLocked}
-              onReturnTypeChange={onReturnTypeChange}
-            />
-          </RecordCard>
-
-          <RecordCard title="Species Product Grade Summary" icon={Tree} testId="summary-check-scale-spg">
-            <h3 className="record-card__subtitle summary-check-scale-form__add-title">Add Species Product Grade</h3>
-            <SpgRowFields
-              values={spgRow}
-              onChange={onSpgChange}
-              errors={addErrors}
-              showErrors={addAttempted}
-              returnType={header.returnType}
-              speciesLov={speciesLov}
-              productLov={productLov}
-              gradeLov={gradeLov}
-              xref={spgXref}
-              action={
-                <Button
-                  kind="tertiary"
-                  onClick={onAddSpgRow}
-                  className="action-btn"
-                  renderIcon={AddIcon}
-                  disabled={isMutating || returnTypeChanged}
-                >
-                  Add
-                </Button>
-              }
-            />
-
-            <div className="record-card__table-scroll summary-check-scale-form__table">
-              <SpeciesProductGradeSummary
-                rows={speciesRows}
-                size="md"
-                onDelete={(id) => setConfirm({ type: 'row', id })}
-                canDelete={canDeleteRow}
-                showNetValue
-                totals={speciesRows.length > 0 ? buildSpeciesTotals(loaded.speciesSummary) : undefined}
-              />
-            </div>
-
-            {/*
-              nr-cbr's form buttons, small and right-aligned under the last card: Create Letter, Cancel and
-              Save changes. Cancel covers legacy's Back and Reset. Delete is the list row's action.
-            */}
-            <div className="record-edit__actions summary-check-scale-update__actions">
-              <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
-                <Button kind="tertiary" size="sm" type="button" onClick={onCreateLetter} renderIcon={LetterIcon} disabled={isMutating}>
-                  Create Letter
-                </Button>
-              </PermissionGate>
-              <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isMutating}>
-                Cancel
-              </Button>
-              <Button kind="primary" size="sm" type="button" noIcon onClick={onSaveHeader} disabled={isMutating}>
-                {isMutating ? 'Saving…' : 'Save changes'}
-              </Button>
-            </div>
-          </RecordCard>
-        </Form>
+        {editing ? form : view}
 
         {confirm ? (
           <Dialog

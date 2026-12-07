@@ -1,20 +1,27 @@
 import { ListChecked } from "@carbon/icons-react";
-import { Select, SelectItem, TextArea } from "@carbon/react";
+import { TextArea } from "@carbon/react";
 import type { ChangeEvent, ReactNode } from "react";
 
 import DateInput from "@/components/core/DateInput";
+import FormSelect from "@/components/core/FormSelect";
 import RecordCard from "@/components/core/RecordCard";
 import type {
-  ScaleSiteInspectionEditQuestionResponse,
+  ScaleSiteInspectionAnswerOption,
   ScaleSiteInspectionQuestionResponse,
 } from "@/services/scaleSiteInspections.service";
 import {
   FOLLOW_UP_ACTION_MAX_LENGTH,
   QUESTION_COMMENTS_MAX_LENGTH,
 } from "@/components/Form/ScaleSiteInspectionDetails/limits";
-import { requiredLabel } from "@/utils/requiredLabel";
+import { requiredLabel, requiredLabelIf } from "@/utils/requiredLabel";
 
+import { toAnswerSelectOptions } from "./answers";
 import "./index.scss";
+
+const YES_NO_OPTIONS = [
+  { value: "Y", text: "Yes" },
+  { value: "N", text: "No" },
+];
 
 type QuestionFieldKey =
   | "inspectionAnswerCode"
@@ -37,9 +44,24 @@ type BaseProps = {
   emptyStateDescription: string;
 };
 
+/** One question as the create / edit forms hold it (blank strings for unset values). */
+type EditableQuestion = {
+  inspectionQuestionId: number;
+  questionText?: string | null;
+  answerOptions: ScaleSiteInspectionAnswerOption[];
+  inspectionAnswerCode: string;
+  /** The stored answer's name, shown as "(no longer available)" when the question no longer offers it. */
+  inspectionAnswerDescription?: string | null;
+  commentsText: string;
+  followUpRequiredInd: "" | "Y" | "N";
+  followUpActionText: string;
+  followUpDueDate: string;
+  followUpCompletedInd: "" | "Y" | "N";
+};
+
 type EditProps = BaseProps & {
   mode?: "edit";
-  questions: ScaleSiteInspectionEditQuestionResponse[];
+  questions: EditableQuestion[];
   errors?: ScaleSiteInspectionQuestionErrors[];
   disabled?: boolean;
   requiredIndicatorClassName: string;
@@ -227,7 +249,7 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                       </td>
                       <td>
                         <div className="scale-site-inspection-questions__question-input-wrap">
-                          <Select
+                          <FormSelect
                             id={`question-answer-${question.inspectionQuestionId}`}
                             labelText={requiredLabel(
                               "Answer",
@@ -235,28 +257,17 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                             )}
                             hideLabel
                             value={question.inspectionAnswerCode}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                              onFieldChange(
-                                index,
-                                "inspectionAnswerCode",
-                                event.target.value,
-                              )
+                            options={toAnswerSelectOptions(question.answerOptions)}
+                            retiredText={question.inspectionAnswerDescription}
+                            onChange={(value) =>
+                              onFieldChange(index, "inspectionAnswerCode", value)
                             }
                             invalid={Boolean(
                               questionErrors.inspectionAnswerCode,
                             )}
                             invalidText={questionErrors.inspectionAnswerCode}
                             disabled={disabled}
-                          >
-                            <SelectItem value="" text="Select" />
-                            {question.answerOptions.map((option) => (
-                              <SelectItem
-                                key={`${question.inspectionQuestionId}-${option.code}`}
-                                value={option.code}
-                                text={option.description}
-                              />
-                            ))}
-                          </Select>
+                          />
                         </div>
                       </td>
                       <td colSpan={3}>
@@ -297,7 +308,8 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                     <tr>
                       <td>
                         <div className="scale-site-inspection-questions__question-input-wrap">
-                          <Select
+                          {/* A "Select…" blank, so an unset flag reads as unset rather than as "Yes". */}
+                          <FormSelect
                             id={`question-follow-up-required-${question.inspectionQuestionId}`}
                             labelText={requiredLabel(
                               "Follow-Up Required",
@@ -305,29 +317,24 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                             )}
                             hideLabel
                             value={question.followUpRequiredInd}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                              onFieldChange(
-                                index,
-                                "followUpRequiredInd",
-                                event.target.value,
-                              )
+                            options={YES_NO_OPTIONS}
+                            onChange={(value) =>
+                              onFieldChange(index, "followUpRequiredInd", value)
                             }
                             invalid={Boolean(
                               questionErrors.followUpRequiredInd,
                             )}
                             invalidText={questionErrors.followUpRequiredInd}
                             disabled={disabled}
-                          >
-                            <SelectItem value="Y" text="Yes" />
-                            <SelectItem value="N" text="No" />
-                          </Select>
+                          />
                         </div>
                       </td>
                       <td>
                         <div className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--full">
                           <TextArea
                             id={`question-follow-up-action-${question.inspectionQuestionId}`}
-                            labelText={requiredLabel(
+                            labelText={requiredLabelIf(
+                              followUpEnabled,
                               "Action Required",
                               requiredIndicatorClassName,
                             )}
@@ -359,7 +366,8 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                             onChange={(value) =>
                               onFieldChange(index, "followUpDueDate", value)
                             }
-                            labelText={requiredLabel(
+                            labelText={requiredLabelIf(
+                              followUpEnabled,
                               "Due Date",
                               requiredIndicatorClassName,
                             )}
@@ -372,31 +380,25 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                       </td>
                       <td>
                         <div className="scale-site-inspection-questions__question-input-wrap">
-                          <Select
+                          <FormSelect
                             id={`question-follow-up-completed-${question.inspectionQuestionId}`}
-                            labelText={requiredLabel(
+                            labelText={requiredLabelIf(
+                              followUpEnabled,
                               "Complete?",
                               requiredIndicatorClassName,
                             )}
                             hideLabel
                             value={question.followUpCompletedInd}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                              onFieldChange(
-                                index,
-                                "followUpCompletedInd",
-                                event.target.value,
-                              )
+                            options={YES_NO_OPTIONS}
+                            onChange={(value) =>
+                              onFieldChange(index, "followUpCompletedInd", value)
                             }
                             invalid={Boolean(
                               questionErrors.followUpCompletedInd,
                             )}
                             invalidText={questionErrors.followUpCompletedInd}
                             disabled={disabled || !followUpEnabled}
-                          >
-                            <SelectItem value="" text="Select" />
-                            <SelectItem value="Y" text="Yes" />
-                            <SelectItem value="N" text="No" />
-                          </Select>
+                          />
                         </div>
                       </td>
                     </tr>

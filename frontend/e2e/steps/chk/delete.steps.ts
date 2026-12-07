@@ -12,7 +12,7 @@ import { detailCheckScaleViewNonLegacyId } from '../../fixtures/chk/chk-test-dat
  *
  * Reuses (do NOT redefine here): `Given I am viewing the non-legacy check scale` +
  * `Given I am viewing the legacy check scale` (view/detail-update steps), `Then the Delete button should
- * be disabled` (view.steps.ts). Read-only-LEGACY server-guard steps live in legacy-guard.steps.ts,
+ * be hidden` (view.steps.ts). Read-only-LEGACY server-guard steps live in legacy-guard.steps.ts,
  * shared with UC-CHK-002.
  */
 

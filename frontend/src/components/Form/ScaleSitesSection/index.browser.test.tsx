@@ -111,6 +111,29 @@ describe('ScaleSitesSection', () => {
     expect(onRemoveScaleSite).toHaveBeenCalledWith('520');
   });
 
+  it('read-only (a letter locks it): lists the sites with no picker, Add or Remove', () => {
+    withQueryClient(
+      <ScaleSitesSection
+        {...baseProps}
+        asCard
+        readOnly
+        scaleSites={[{ scaleSiteIdNmbr: '520', siteName: 'TEMBEC - CANAL FLATS' }]}
+      />,
+    );
+
+    expect(screen.getByText('TEMBEC - CANAL FLATS')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+  });
+
+  it('read-only and empty: a sentence, not an empty table', () => {
+    withQueryClient(<ScaleSitesSection {...baseProps} asCard readOnly />);
+
+    expect(screen.getByText('No scale sites recorded.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('reports a site # typed in full, for Add', () => {
     const onScaleSiteInputChange = vi.fn();
     withQueryClient(<ScaleSitesSection {...baseProps} onScaleSiteInputChange={onScaleSiteInputChange} />);

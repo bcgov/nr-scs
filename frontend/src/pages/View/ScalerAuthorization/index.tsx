@@ -1,17 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Certificate, Document, Edit, Location, Product, Tools, TrashCan, UserProfile } from '@carbon/icons-react';
+import { Certificate, Document, Edit, Location, Tools, TrashCan, UserProfile } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import StatusTag from '@/components/core/StatusTag';
-import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import AuditFields from '@/components/core/AuditFields';
+import PageEditActions from '@/components/core/PageEditActions';
+import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
@@ -58,8 +59,10 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
   const [deleteBlocked, setDeleteBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   // nr-cbr's edit in place: "Edit Scaler Authorization" turns every card into its inputs (one PUT saves
-  // the whole record), Cancel / Save changes turn them back.
+  // the whole record). It edits the whole page, so Edit — and, while editing, Cancel / Save changes in
+  // place of the record actions — sit in the title bar.
   const [editing, setEditing] = useState(initialEditing);
+  const pageEdit = usePageEdit();
   const resolvedNumericId = useMemo(() => Number(scalerAuthorizationId ?? 0), [scalerAuthorizationId]);
   // Shared with the Scaler/Scale Site authorization tabs: navigates to the letter page when no
   // letter exists yet, otherwise downloads the stored PDF. It reads blob error bodies correctly,
@@ -340,39 +343,62 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
         {record && !loading ? (
           <div className="page-title-actions">
-            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
-                No Back button — the breadcrumb is the way back. */}
-            {/* One button, two capabilities: it downloads the stored letter when there is one
-                and opens the composer when there is not, so it is gated on whichever verb the
-                click would actually use. The C&E Technician holds only the view half. */}
-            <PermissionGate
-              permission={
-                record?.letterExists
-                  ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
-                  : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
-              }
-            >
-              <CarbonButton
-                kind="tertiary"
-                size="md"
-                renderIcon={Document}
-                onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
-                disabled={isGeneratingReport}
-              >
-                {record?.letterExists ? 'View Letter' : 'Create Letter'}
-              </CarbonButton>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
-              <CarbonButton
-                kind="danger--tertiary"
-                size="md"
-                renderIcon={TrashCan}
-                onClick={requestDelete}
-                disabled={isGeneratingReport}
-              >
-                Delete
-              </CarbonButton>
-            </PermissionGate>
+            {editing ? (
+              <PageEditActions
+                onCancel={cancelEdit}
+                onSave={pageEdit.save}
+                saving={pageEdit.saving}
+                canSave={pageEdit.canSave}
+              />
+            ) : (
+              <>
+                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+                    then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+                {/* Gated as the old "Edit Record" page action was. */}
+                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    renderIcon={Edit}
+                    onClick={() => setEditing(true)}
+                    disabled={isGeneratingReport}
+                  >
+                    Edit Scaler Authorization
+                  </CarbonButton>
+                </PermissionGate>
+                {/* One button, two capabilities: it downloads the stored letter when there is one
+                    and opens the composer when there is not, so it is gated on whichever verb the
+                    click would actually use. The C&E Technician holds only the view half. */}
+                <PermissionGate
+                  permission={
+                    record?.letterExists
+                      ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
+                      : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
+                  }
+                >
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    renderIcon={Document}
+                    onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
+                    disabled={isGeneratingReport}
+                  >
+                    {record?.letterExists ? 'View Letter' : 'Create Letter'}
+                  </CarbonButton>
+                </PermissionGate>
+                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
+                  <CarbonButton
+                    kind="danger--tertiary"
+                    size="md"
+                    renderIcon={TrashCan}
+                    onClick={requestDelete}
+                    disabled={isGeneratingReport}
+                  >
+                    Delete
+                  </CarbonButton>
+                </PermissionGate>
+              </>
+            )}
           </div>
         ) : null}
       </PageTitle>
@@ -425,7 +451,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
             jobFunctionLovs={jobFunctionLovs}
             sfpLovs={sfpLovs}
             scaler={{ name: scalerName, region: scalerRegion, district: scalerDistrict }}
-            onCancel={cancelEdit}
+            pageEdit={pageEdit.binding}
             onSaved={onSaved}
           />
         ) : null}
@@ -453,21 +479,6 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
               title="Scaler Authorization"
               icon={Certificate}
               testId="scaler-authorization-details"
-              action={
-                // Gated as the old "Edit Record" page action was.
-                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
-                  <Button
-                    kind="tertiary"
-                    type="button"
-                    size="sm"
-                    renderIcon={Edit}
-                    onClick={() => setEditing(true)}
-                    disabled={isGeneratingReport}
-                  >
-                    Edit Scaler Authorization
-                  </Button>
-                </PermissionGate>
-              }
             >
               <div className="record-card__fields">
                 <ReadOnlyField
@@ -512,67 +523,52 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
               </div>
             </RecordCard>
 
-            <RecordCard title="Job Functions" icon={Tools} testId="scaler-authorization-job-functions">
-              {jobFunctionRows.length > 0 ? (
-                <div className="record-card__table-scroll">
-                  <TableResource
-                    headers={[
-                      { key: 'label', header: 'Job Function', selected: true },
-                    ] as TableHeaderType<(typeof jobFunctionRows)[number]>[]}
-                    content={tableContent(jobFunctionRows)}
-                    loading={false}
-                    error={false}
-                    hideHeader
-                    size="md"
-                  />
-                </div>
-              ) : (
-                <p className="record-card__empty">No job functions recorded.</p>
-              )}
-            </RecordCard>
-
-            <RecordCard title="Special Forest Products" icon={Product} testId="scaler-authorization-sfp">
-              {sfpRows.length > 0 ? (
-                <div className="record-card__table-scroll">
-                  <TableResource
-                    headers={[
-                      { key: 'label', header: 'Special Forest Product', selected: true },
-                    ] as TableHeaderType<(typeof sfpRows)[number]>[]}
-                    content={tableContent(sfpRows)}
-                    loading={false}
-                    error={false}
-                    hideHeader
-                    size="md"
-                  />
-                </div>
-              ) : (
-                <p className="record-card__empty">No special forest products recorded.</p>
-              )}
+            {/* Two short lists read as fields of one card, as the Summary card's "Licence Type(s)". */}
+            <RecordCard
+              title="Job Functions and Special Forest Products"
+              icon={Tools}
+              testId="scaler-authorization-job-functions-sfp"
+            >
+              <div className="record-card__fields">
+                <ReadOnlyField
+                  label="Job Functions"
+                  valueId="job-functions"
+                  value={jobFunctionRows.map((row) => row.label).join(', ')}
+                />
+                <ReadOnlyField
+                  label="Special Forest Products"
+                  valueId="special-forest-products"
+                  value={sfpRows.map((row) => row.label).join(', ')}
+                />
+              </div>
             </RecordCard>
 
             {!isDistrictWide ? (
               <RecordCard title="Scale Sites" icon={Location} testId="scaler-authorization-scale-sites">
-                <div className="record-card__table-scroll">
-                  <TableResource
-                    headers={[
-                      {
-                        key: 'scaleSiteIdNmbr',
-                        header: 'Site #',
-                        selected: true,
-                        // Legacy parity: viewScalerAuthorization.jsp:156-158 links each site number
-                        // to scaleSiteView.do. This is the route by which an Industry Scaler reaches a
-                        // site record, so rendering it as text left the destination unreachable.
-                        renderAs: (value: unknown) => <ScaleSiteLink scaleSiteIdNmbr={value as string} />,
-                      },
-                      { key: 'siteName', header: 'Site Name', selected: true },
-                    ] as TableHeaderType<(typeof scaleSiteRows)[number]>[]}
-                    content={tableContent(scaleSiteRows)}
-                    loading={false}
-                    error={false}
-                    size="md"
-                    emptyText="No scale sites recorded."
-                  />
-                </div>
+                {scaleSiteRows.length === 0 ? (
+                  <p className="record-card__empty">No scale sites recorded.</p>
+                ) : (
+                  <div className="record-card__table-scroll">
+                    <TableResource
+                      headers={[
+                        {
+                          key: 'scaleSiteIdNmbr',
+                          header: 'Site #',
+                          selected: true,
+                          // Legacy parity: viewScalerAuthorization.jsp:156-158 links each site number
+                          // to scaleSiteView.do. This is the route by which an Industry Scaler reaches a
+                          // site record, so rendering it as text left the destination unreachable.
+                          renderAs: (value: unknown) => <ScaleSiteLink scaleSiteIdNmbr={value as string} />,
+                        },
+                        { key: 'siteName', header: 'Site Name', selected: true },
+                      ] as TableHeaderType<(typeof scaleSiteRows)[number]>[]}
+                      content={tableContent(scaleSiteRows)}
+                      loading={false}
+                      error={false}
+                      size="md"
+                    />
+                  </div>
+                )}
               </RecordCard>
             ) : null}
 

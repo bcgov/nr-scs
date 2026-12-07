@@ -75,6 +75,16 @@ export class SystemPage {
     await expect(this.saveButton).toBeEnabled();
   }
 
+  /**
+   * A client-side validation failure: the message under the Current News field (the textarea marked
+   * invalid), and no error banner — banners are kept for API failures.
+   */
+  async expectNewsFieldError(pattern: RegExp): Promise<void> {
+    await expect(this.newsField).toHaveAttribute('aria-invalid', 'true', { timeout: 10_000 });
+    await expect(this.page.locator('.cds--form-requirement').filter({ hasText: pattern })).toBeVisible();
+    await expect(this.errorBanner).toHaveCount(0);
+  }
+
   async expectSuccessBanner(): Promise<void> {
     await expect(this.successBanner.first()).toBeVisible({ timeout: 10_000 });
   }

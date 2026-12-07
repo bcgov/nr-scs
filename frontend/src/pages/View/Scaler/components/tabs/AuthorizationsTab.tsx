@@ -6,7 +6,7 @@ import {
   TableHead,
   TableRow,
 } from '@carbon/react';
-import { type FC, useMemo, useState } from 'react';
+import { type FC, useMemo } from 'react';
 
 import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
@@ -14,6 +14,7 @@ import PermissionGate from '@/components/PermissionGate';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 import Button from '@/components/core/Button';
 import RecordCard from '@/components/core/RecordCard';
 import { useAuthorizationLetterDownload } from '@/hooks/useAuthorizationLetterDownload';
@@ -25,7 +26,6 @@ import API from '@/services/APIs';
 import type { ScalerAuthorizationListItem } from '@/services/scalerAuthorizations.service';
 
 import AuthorizationsTabShell from '@/components/Form/authorizationsTab/AuthorizationsTabShell';
-import AddScalerAuthorizationDialog from '@/pages/Create/ScalerAuthorization/AddScalerAuthorizationDialog';
 
 interface Props {
   isActive: boolean;
@@ -33,8 +33,9 @@ interface Props {
 }
 
 const AuthorizationsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
-  // "Add Authorization" opens the create form in a dialog on this record (it was a page of its own).
-  const [addOpen, setAddOpen] = useState(false);
+  // "Add Authorization" opens the Add Scaler Authorization page with this scaler pre-filled; its
+  // breadcrumbs (and Cancel) lead back to this record and tab.
+  const navigate = useTrailNavigate();
   const letter = useAuthorizationLetterDownload({
     fetchLetter: (id, token) => API.scalerAuthorizations.getScalerAuthorizationLetter(id, token),
     letterRoute: (id) => `/scaler-authorizations/${encodeURIComponent(String(id))}/letter`,
@@ -104,7 +105,9 @@ const AuthorizationsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         kind="tertiary"
         type="button"
         size="sm"
-        onClick={() => setAddOpen(true)}
+        onClick={() =>
+          navigate(`/scaler-authorizations/create?scalerLicenceNo=${encodeURIComponent(normalizedScalerLicenceNo)}`)
+        }
         disabled={normalizedScalerLicenceNo.length === 0}
       >
         Add Authorization
@@ -251,14 +254,6 @@ const AuthorizationsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
           </TableBody>
         </Table>
       </AuthorizationsTabShell>
-      {/* Beside the shell, not in its header: the shell moves the Add button between its loading,
-          error and list layouts, which would unmount a half-filled dialog. Only the gated button opens it. */}
-      <AddScalerAuthorizationDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        scalerLicenceNo={normalizedScalerLicenceNo}
-        listQueryKey={listQueryKey}
-      />
     </>
   );
 };

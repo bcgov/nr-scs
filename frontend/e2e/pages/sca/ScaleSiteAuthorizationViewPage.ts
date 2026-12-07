@@ -6,8 +6,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Page object for the read-only Scale Site Authorization VIEW screen
  * (route /scale-site-authorizations/view/{id}, GET /api/scale-site-authorizations/{id}). Renders a
  * read-only Scale Site section (resolved via searchScaleSites) + Authorization fields + read-only
- * Conditions, "Edit Scale Site Authorization" on the authorization's card (the edit in place — see
- * ScaleSiteAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle.
+ * Conditions, and the title-bar actions: "Edit Scale Site Authorization" first (the whole-page edit in
+ * place — see ScaleSiteAuthorizationEditPage), a Create Letter / View Letter toggle, then Delete. While
+ * editing, the title bar shows only Cancel / Save changes.
  *
  * Delete branches (requestDelete): letterExists → a warning notice on the page (cannot delete, cancel
  * instead; it was a window.alert); else the "Delete Scale Site Authorization" confirm dialog ("Are you sure

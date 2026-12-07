@@ -20,6 +20,11 @@ const SERVER_FIELD_TO_FORM: Record<string, string> = {
   issuedDate: 'effectiveDate',
   expiryDate: 'expiryDate',
   oathTakenInd: 'oathTaken',
+  // The embedded appointment / exam the same save adds (ScalerAppointmentService, ScalerExamService).
+  scalerAppointmentType: 'appointment',
+  provinceWideInd: 'provinceWide',
+  'appointment.orgUnitNo': 'district',
+  scalerTrainingTypeId: 'examUpgrade',
 };
 
 /** Form keys that have a visible error slot in edit mode (client/loc render read-only there). */

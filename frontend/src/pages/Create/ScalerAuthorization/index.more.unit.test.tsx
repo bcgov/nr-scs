@@ -47,11 +47,6 @@ const fillBasics = async (container: HTMLElement) => {
   fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'Y' } });
 };
 
-const openConditions = async (container: HTMLElement) => {
-  await fillBasics(container);
-  await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
-  await waitFor(() => expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument());
-};
 
 // Filterable multi-select: open with its toggle, click the option, then close it again --
 // a menu left open swallows the next multi-select's toggle click as an outside click.
@@ -95,7 +90,7 @@ describe('Create Scaler Authorization — saving', () => {
     apiMock.scalerAuthorizations.createScalerAuthorization.mockResolvedValue({ scalerAuthorizationId: 9 });
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await pick(container, 'job-functions', 'Piece scale');
     await save();
 
@@ -118,7 +113,7 @@ describe('Create Scaler Authorization — saving', () => {
   it('offers only the job functions a scaler can hold', async () => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     fireEvent.click(container.querySelector('#job-functions-toggle-button')!);
 
     expect(await screen.findByText('Piece scale')).toBeInTheDocument();
@@ -130,7 +125,7 @@ describe('Create Scaler Authorization — saving', () => {
     apiMock.scalerAuthorizations.createScalerAuthorization.mockResolvedValue({ scalerAuthorizationId: 10 });
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await pick(container, 'job-functions', 'Special products');
     await pick(container, 'sfp-products', 'Poles');
     await save();
@@ -145,7 +140,7 @@ describe('Create Scaler Authorization — saving', () => {
   it('insists on a special forest product once the S job function is chosen', async () => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await pick(container, 'job-functions', 'Special products');
     await save();
 
@@ -155,15 +150,16 @@ describe('Create Scaler Authorization — saving', () => {
     expect(apiMock.scalerAuthorizations.createScalerAuthorization).not.toHaveBeenCalled();
   });
 
-  it('reports a refused create and stays on the form', async () => {
+  it('shows a refused create in the banner and stays on the form', async () => {
     apiMock.scalerAuthorizations.createScalerAuthorization.mockRejectedValue(new Error('Licence is suspended.'));
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await pick(container, 'job-functions', 'Piece scale');
     await save();
 
     expect((await screen.findAllByText(/Licence is suspended\.|Could not create scaler authorization\./)).length).toBeGreaterThan(0);
+    expect(screen.getByText('Could not save scaler authorization.')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument();
   });
@@ -172,7 +168,7 @@ describe('Create Scaler Authorization — saving', () => {
     apiMock.scalerAuthorizations.createScalerAuthorization.mockResolvedValue({});
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await pick(container, 'job-functions', 'Piece scale');
     await save();
 
@@ -184,7 +180,7 @@ describe('Create Scaler Authorization — saving', () => {
     apiMock.lov.getStaticLov.mockRejectedValue(new Error('down'));
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     fireEvent.click(container.querySelector('#job-functions-toggle-button')!);
 
     expect(screen.queryByText('Piece scale')).not.toBeInTheDocument();
@@ -202,7 +198,7 @@ describe('Create Scaler Authorization — scale sites when not district wide', (
     apiMock.scalerAuthorizations.createScalerAuthorization.mockResolvedValue({ scalerAuthorizationId: 11 });
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'N' } });
     await waitFor(() => expect(container.querySelector('#scale-site-number')).not.toBeNull());
     fireEvent.change(container.querySelector('#scale-site-number')!, { target: { value: 'SS-77' } });
@@ -224,7 +220,7 @@ describe('Create Scaler Authorization — scale sites when not district wide', (
     await waitFor(() =>
       expect(controlById<HTMLSelectElement>(container, 'district').options.length).toBeGreaterThan(1),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
+    await save();
     await screen.findByText('Licence # is required');
 
     fireEvent.change(controlById(container, 'authorized-scaler-licence'), { target: { value: 'S1234' } });

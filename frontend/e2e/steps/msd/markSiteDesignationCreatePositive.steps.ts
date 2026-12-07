@@ -8,7 +8,7 @@ import { creatableMarkHolder } from '../../fixtures/msd/msd-test-data';
  * until Save, which these never click) → no seed, no cleanup, parallel-safe. DOM lives in
  * pages/msd/MarkSiteDesignationCreatePage. The "no create request" prove-the-negative is reused from the
  * create steps (createMsdCalls === 0). "I look up timber mark" / "I add scale site" / "I fill valid mark
- * site basics …" / "I click Add Conditions" are reused from markSiteDesignation.steps.ts.
+ * site basics …" are reused from markSiteDesignation.steps.ts.
  */
 
 Then('the mark-holder fields are populated for the creatable mark', async ({ markSiteDesignationCreatePage }) => {
@@ -57,8 +57,10 @@ Then('the scale sites table no longer lists site {string}', async ({ markSiteDes
 // This closes the "positive conditions" items deferred across UC-MSD-001 CG#3 and UC-MSD-002 CG#1/#3 —
 // the identical component is embedded in MSD create/edit AND Scaler/Scale-Site authorizations.
 
-When('I open the conditions section', async ({ markSiteDesignationCreatePage }) => {
-  await markSiteDesignationCreatePage.openConditionsSection();
+// The section renders with the page (no "Add Conditions" step any more); wait for its mandatory
+// conditions so a following add/remove does not race the load.
+When('the conditions section has loaded', async ({ markSiteDesignationCreatePage }) => {
+  await markSiteDesignationCreatePage.waitForConditionsLoaded();
 });
 
 Then('the conditions table lists condition titled {string}', async ({ markSiteDesignationCreatePage }, title) => {

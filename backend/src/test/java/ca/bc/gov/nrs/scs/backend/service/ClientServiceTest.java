@@ -74,12 +74,13 @@ class HealthServiceCoverageTest {
 class MarkSiteDesignationServiceCoverageTest {
 
   @Mock private MarkSiteDesignationRepository repository;
+  @Mock private ReferenceDataValidator referenceData;
 
   private MarkSiteDesignationService service;
 
   @BeforeEach
   void setUp() {
-    service = new MarkSiteDesignationService(repository);
+    service = new MarkSiteDesignationService(repository, referenceData);
   }
 
   @Test

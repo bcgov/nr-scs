@@ -1,6 +1,6 @@
 import { Column, Grid } from '@carbon/react';
 import { Save as SaveIcon } from '@carbon/icons-react';
-import { type FC, useCallback, useEffect, useState } from 'react';
+import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
@@ -9,6 +9,7 @@ import ScalerForm, { type ScalerFormValues } from '@/components/Form/ScalerForm'
 import { buildCreateRequest, createEmptyScalerFormValues, validateScalerForm } from '@/components/Form/ScalerForm/logic';
 import { resolveServerErrors, useScalerFormLovOptions } from '@/components/Form/ScalerForm/support';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import API from '@/services/APIs';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -22,12 +23,20 @@ const ScalerCreatePage: FC = () => {
 
   const [values, setValues] = useState<ScalerFormValues>(createEmptyScalerFormValues);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner) and the appointment-or-exam rule (shown in its section) are kept apart.
   const [formError, setFormError] = useState<string | null>(null);
+  const [sectionError, setSectionError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { appointmentOptions, trainingOptions, appointmentTypesError, trainingTypesError } =
     useScalerFormLovOptions();
+
+  const districts = useCurrentDistricts();
+  const validationOptions = useMemo(
+    () => ({ currentDistricts: districts.ready ? districts.options : undefined }),
+    [districts.ready, districts.options],
+  );
 
   const handleFieldChange = useCallback(
     <K extends keyof ScalerFormValues>(field: K, value: ScalerFormValues[K]) => {
@@ -41,16 +50,18 @@ const ScalerCreatePage: FC = () => {
       return;
     }
 
-    const result = validateScalerForm(values, 'create');
+    const result = validateScalerForm(values, 'create', validationOptions);
     setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-  }, [submitAttempted, values]);
+    setSectionError(result.formError);
+    setFormError(null);
+  }, [submitAttempted, values, validationOptions]);
 
   const onSaveRecord = async () => {
     setSubmitAttempted(true);
-    const result = validateScalerForm(values, 'create');
+    const result = validateScalerForm(values, 'create', validationOptions);
     setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
+    setSectionError(result.formError);
+    setFormError(null);
     if (!result.ok) {
       scrollToError();
       return;
@@ -105,6 +116,7 @@ const ScalerCreatePage: FC = () => {
           onChange={handleFieldChange}
           fieldErrors={fieldErrors}
           formError={formError}
+          sectionError={sectionError}
           submitAttempted={submitAttempted}
           isSubmitting={isSubmitting}
           appointmentOptions={appointmentOptions}

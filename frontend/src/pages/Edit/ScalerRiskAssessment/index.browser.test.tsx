@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -165,6 +165,9 @@ describe('ScalerRiskAssessmentEditPage', () => {
     ],
   };
 
+  /** A ReadOnlyField's value, by the id its read-only input carried. */
+  const text = (id: string) => document.getElementById(id)?.textContent;
+
   // Mode is driven by the URL: /view/:id (view) vs /edit/:id (edit). Edit-interaction tests render
   // directly at /edit/42 because navigate() is mocked and does not change the location.
   const renderPage = (initialEntry = '/scaler-risk-assessments/view/42') => {
@@ -204,26 +207,32 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('loads and renders the data-driven assessment, computing the product total', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
 
     expect(mockGetScalerRiskAssessment).toHaveBeenCalledWith(42, 'token');
-    expect((screen.getByLabelText('Licence #') as HTMLInputElement).value).toBe('LIC123');
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('JOHN DOE');
-    expect((screen.getByLabelText('Region') as HTMLInputElement).value).toBe('South Coast Natural Resource Region');
-    expect((screen.getByLabelText('District') as HTMLInputElement).value).toBe('Vancouver Island Natural Resource District');
-    expect((screen.getByLabelText('Risk Assessment ID') as HTMLInputElement).value).toBe('42');
+    expect(text('scaler-licence-no')).toBe('LIC123');
+    expect(text('client-name')).toBe('JOHN DOE');
+    expect(text('region-name')).toBe('South Coast Natural Resource Region');
+    expect(text('district-name')).toBe('Vancouver Island Natural Resource District');
+    expect(text('risk-questionnaire-id')).toBe('42');
     // Section headers come straight from the template data.
     expect(screen.getByText('Consequences (C)')).toBeTruthy();
     expect(screen.getByText('Likelihood of a Detrimental Event (L)')).toBeTruthy();
-    // Dropdowns are populated from the template and pre-select the saved answer.
-    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).value).toBe('102');
-    expect((screen.getByLabelText('Knowledge and Experience') as HTMLSelectElement).value).toBe('401');
+    // The view shows each saved answer as text, under the id its select carries while editing.
+    expect(text('question-11')).toBe('Medium activity');
+    expect(text('question-22')).toBe('Good');
+    expect(document.querySelector('select')).toBeNull();
     // Grand total = product of section totals (7 * 9 = 63).
-    expect((screen.getByLabelText('Total') as HTMLInputElement).value).toBe('63');
+    expect(text('risk-rating')).toBe('63');
     // Maximum Total = product of each section's max weights ((5+4) * (6+4) = 90), computed from the
     // template (not the view's SUM-based max_risk_rating), so it is always >= the total.
-    expect((screen.getByLabelText('Maximum Total') as HTMLInputElement).value).toBe('90');
-    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).value).toBe('Some comments');
+    expect(text('max-risk-rating')).toBe('90');
+    expect(text('comments')).toBe('Some comments');
+    // Header, ID, totals and comments are ReadOnlyFields, not read-only inputs.
+    for (const id of ['scaler-licence-no', 'risk-questionnaire-id', 'risk-rating', 'max-risk-rating', 'comments']) {
+      expect(document.getElementById(id)?.className).toBe('read-only-field__value');
+    }
+    expect(document.querySelectorAll('input, textarea')).toHaveLength(0);
     // Risk levels come from the API: "<codeDescription> Risk - <ratingDescription>", with the
     // top row shown as ">= low" and the rest as "low - high".
     expect(screen.getByText('Very High Risk - 12 checks for every 12 months')).toBeTruthy();
@@ -257,24 +266,24 @@ describe('ScalerRiskAssessmentEditPage', () => {
 
     renderPage();
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     // Guidance text inside the legacy tags renders as text, not literal markup.
     expect(screen.getAllByText(/determined by scalers/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/<font/)).toBeNull();
-    // The &sup3; entity is decoded to a superscript 3 in the dropdown option.
-    expect(screen.getByRole('option', { name: '> 40,000 m³ or weight' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /&sup3;/ })).toBeNull();
+    // The &sup3; entity is decoded to a superscript 3 in the view's answer text.
+    expect(text('question-99')).toBe('> 40,000 m³ or weight');
+    expect(screen.queryByText(/&sup3;/)).toBeNull();
   });
 
   it('recomputes the product total when an answer changes', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
 
     // Change Activity Level from Medium (3) to High (5): section1 = 5 + 4 = 9; total = 9 * 9 = 81.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '103' } });
 
-    expect((screen.getByLabelText('Total') as HTMLInputElement).value).toBe('81');
+    expect(text('risk-rating')).toBe('81');
   });
 
   it('shows an error notification and keeps Edit disabled when the route id is invalid', async () => {
@@ -297,8 +306,10 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('view mode edits in place: Edit Risk Assessment opens the answers and comments without navigating', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('LIC123');
-    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).disabled).toBe(true);
+    await screen.findByText('LIC123');
+    // The view shows the comments as text: no box to type in until Edit.
+    expect(text('comments')).toBe('Some comments');
+    expect(document.querySelector('textarea#comments')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
@@ -311,10 +322,37 @@ describe('ScalerRiskAssessmentEditPage', () => {
     expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
   });
 
+  it('puts Edit Risk Assessment in the title bar, not on the first card', async () => {
+    renderPage();
+
+    await screen.findByText('LIC123');
+    const edit = screen.getByRole('button', { name: 'Edit Risk Assessment' });
+    expect(edit.closest('.page-title-actions')).toBeTruthy();
+    expect(edit.className).toContain('cds--btn--tertiary');
+    expect(edit.closest('[data-testid="risk-assessment-record"]')).toBeNull();
+  });
+
+  it('while editing, the title bar shows only Cancel / Save changes, and nothing is left under the form', async () => {
+    renderPage('/scaler-risk-assessments/edit/42');
+
+    await screen.findByText('LIC123');
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      'Save changes',
+    ]);
+    expect(within(titleActions).getByRole('button', { name: 'Cancel' }).className).toContain('cds--btn--secondary');
+    expect(within(titleActions).getByRole('button', { name: 'Save changes' }).className).toContain(
+      'cds--btn--primary',
+    );
+    expect(screen.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
+
   it('the edit route opens the view with the editor open: Cancel and Save changes (no Edit, no Reset)', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
 
     expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
@@ -326,7 +364,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('Cancel drops the changes and returns to the view; Edit again shows the saved values', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
 
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Changed comments' } });
@@ -336,7 +374,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
     // Opened from the view route, Cancel stays on it.
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
-    expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).value).toBe('Some comments');
+    expect(text('comments')).toBe('Some comments');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
     expect((screen.getByLabelText('Comments') as HTMLTextAreaElement).value).toBe('Some comments');
@@ -346,7 +384,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('caps the Comments field at 4000 characters', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
 
     const comments = screen.getByLabelText('Comments') as HTMLTextAreaElement;
     expect(comments.maxLength).toBe(4000);
@@ -355,7 +393,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('save sends the current values to the API and returns to the view with the saved assessment', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Updated comments' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
@@ -389,7 +427,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
 
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Update failed')).toBeTruthy();
@@ -403,18 +441,19 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('rejects a save that leaves any question unanswered, keeping the user on the form', async () => {
     renderPage('/scaler-risk-assessments/edit/42');
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
 
     // Clear a single answer — the assessment is no longer fully answered, so the save must be blocked.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(
-      await screen.findByText(
-        'All questions must be answered in order to save the assessment.',
-      ),
-    ).toBeTruthy();
+    // Over the questions, with the unanswered one marked — not in the banner.
+    expect(await screen.findByTestId('risk-assessment-unanswered-error')).toHaveTextContent(
+      'All questions must be answered in order to save the assessment.',
+    );
+    expect(screen.getByText('An answer is required.')).toBeTruthy();
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
     expect(mockUpdateScalerRiskAssessment).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -428,7 +467,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
     const ratingsKey = ['scaler-risk-ratings', 'LIC123'];
     queryClient.setQueryData(ratingsKey, [{ riskQuestionnaireId: 1, codeDescription: 'Medium' }]);
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
@@ -441,7 +480,7 @@ describe('ScalerRiskAssessmentEditPage', () => {
   it('has no Back button in view mode: the breadcrumb leads back', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('LIC123');
+    await screen.findByText('LIC123');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Scaler Risk Assessments' }).getAttribute('href')).toBe(
       '/scaler-risk-assessments',

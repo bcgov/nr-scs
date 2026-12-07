@@ -1,14 +1,16 @@
-import { Certificate } from '@carbon/icons-react';
-import { Form, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
-import type { ChangeEvent, FC, ReactNode } from 'react';
+import { Certificate, Tools } from '@carbon/icons-react';
+import { Form, InlineNotification } from '@carbon/react';
+import type { FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import FormSelect from '@/components/core/FormSelect';
 import RecordCard from '@/components/core/RecordCard';
 import ScalerCombo from '@/components/core/ScalerCombo';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import ScaleSitesSection from '@/components/Form/ScaleSitesSection';
+import { DISTRICT_WIDE_OPTIONS } from '@/pages/authorizations/authorizationValidation';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import { requiredLabel } from '@/utils/requiredLabel';
@@ -21,22 +23,17 @@ const REQUIRED = 'scaler-authorization-create__required';
 
 type Props = {
   form: ScalerAuthorizationCreateState;
-  /**
-   * 'page': the create page's record cards on a grey pane (nr-cbr's Add Site).
-   * 'dialog': the Add Scaler Authorization dialog's groups — a subtitle over each set of fields.
-   */
-  layout: 'page' | 'dialog';
 };
 
 /**
- * The Scaler Authorization create form's fields, laid out for the create page or for the record tabs'
- * dialog. State, validation and save live in {@link useScalerAuthorizationCreate}; the buttons belong
- * to whoever renders this (the page title's, or the dialog's own). The scaler licence # and the scale
- * sites are type-ahead pickers (no search dialogs).
+ * The Add Scaler Authorization page's form: every section at once, as record cards on a grey pane
+ * (nr-cbr's Add Site) — the authorization, its job functions and special forest products, its scale
+ * sites (only while District Wide is No) and its conditions. State, validation and save live in
+ * {@link useScalerAuthorizationCreate}; Cancel and Save are in the page title. The scaler licence # and
+ * the scale sites are type-ahead pickers (no search dialogs).
  */
-const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
+const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
   const {
-    authorizationNumber,
     scalerLicenceNo,
     setScalerLicenceNo,
     effectiveDate,
@@ -53,7 +50,6 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
     clearFieldError,
     showError,
     isSubmitting,
-    showConditions,
     conditions,
     setConditions,
     scaleSitesState,
@@ -74,24 +70,19 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
     onAddScaleSite,
     onRemoveScaleSite,
   } = scaleSitesState;
-  const isDialog = layout === 'dialog';
 
   const notice = formError ? (
-    <InlineNotification kind="error" lowContrast title="Please fix the errors below." subtitle={formError} />
+    // A failed save only: client-side validation shows under the fields.
+    <InlineNotification
+      kind="error"
+      lowContrast
+      title="Could not save scaler authorization."
+      subtitle={formError}
+    />
   ) : null;
 
   const basicFields = (
     <>
-      <div>
-        <TextInput
-          id="authorization-number"
-          value={authorizationNumber}
-          onChange={() => undefined}
-          labelText="Authorization #"
-          disabled
-        />
-      </div>
-
       <div>
         <ScalerCombo
           id="authorized-scaler-licence"
@@ -157,13 +148,15 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="district-wide"
           value={districtWideInd}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-            setDistrictWideInd(e.target.value as '' | 'Y' | 'N');
+          options={DISTRICT_WIDE_OPTIONS}
+          onChange={(value) => {
+            setDistrictWideInd(value as '' | 'Y' | 'N');
             clearFieldError('districtWideInd');
-            if (e?.target?.value === 'Y') {
+            // Scale Sites hides unless District Wide is No: its errors go with it.
+            if (value !== 'N') {
               setScaleSitesError(null);
               setFieldErrors((p) => {
                 const q = { ...p };
@@ -175,16 +168,13 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
           labelText={requiredLabel('District Wide?', REQUIRED)}
           invalid={showError('districtWideInd')}
           invalidText={fieldErrors.districtWideInd}
-        >
-          <SelectItem value="" text="" />
-          <SelectItem value="Y" text="Yes" />
-          <SelectItem value="N" text="No" />
-        </Select>
+        />
       </div>
     </>
   );
 
-  const wideClass = isDialog ? 'scs-dialog__wide' : 'criteria-grid__wide';
+  // Side by side, two columns each of the card's four (as the record's edit form lays them out).
+  const wideClass = 'criteria-grid__wide';
   const productFields = (
     <>
       <div className={wideClass}>
@@ -227,38 +217,39 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
     </>
   );
 
-  // The later stage's sections exist only once "Add Conditions" has passed the basics.
-  const scaleSitesSection =
-    !showConditions || districtWideInd === 'Y' ? null : (
-      <ScaleSitesSection
-        asCard={!isDialog}
-        districtWideInd={districtWideInd}
-        scaleSiteInput={scaleSiteInput}
-        onScaleSiteInputChange={(value) => {
-          setScaleSiteInput(value);
-          setScaleSitesError(null);
-          clearFieldError('scaleSites');
-        }}
-        scaleSites={scaleSites}
-        onAddScaleSite={onAddScaleSite}
-        onPickScaleSite={(site) => {
-          setScaleSitesError(null);
-          clearFieldError('scaleSites');
-          handleScaleSiteSelect(site);
-        }}
-        onRemoveScaleSite={onRemoveScaleSite}
-        addDisabled={isSubmitting || !scaleSiteInput.trim()}
-        pickDisabled={isSubmitting}
-        labelText={requiredLabel('Site #', REQUIRED)}
-        invalid={showError('scaleSites') || Boolean(scaleSitesError)}
-        invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
-        sectionError={scaleSitesError}
-      />
-    );
+  // Shown only while District Wide is No (ScaleSitesSection draws nothing otherwise), following the
+  // select as it changes: legacy's scaleSiteRequired() dependency.
+  const scaleSitesSection = (
+    <ScaleSitesSection
+      asCard
+      districtWideInd={districtWideInd}
+      scaleSiteInput={scaleSiteInput}
+      onScaleSiteInputChange={(value) => {
+        setScaleSiteInput(value);
+        setScaleSitesError(null);
+        clearFieldError('scaleSites');
+      }}
+      scaleSites={scaleSites}
+      onAddScaleSite={onAddScaleSite}
+      onPickScaleSite={(site) => {
+        setScaleSitesError(null);
+        clearFieldError('scaleSites');
+        handleScaleSiteSelect(site);
+      }}
+      onRemoveScaleSite={onRemoveScaleSite}
+      addDisabled={isSubmitting || !scaleSiteInput.trim()}
+      pickDisabled={isSubmitting}
+      labelText={requiredLabel('Site #', REQUIRED)}
+      invalid={showError('scaleSites') || Boolean(scaleSitesError)}
+      invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
+      sectionError={scaleSitesError}
+    />
+  );
 
-  const conditionsSection = showConditions ? (
+  // Its mandatory conditions and templates load when it mounts, so with the page.
+  const conditionsSection = (
     <AuthorizationConditionsSection
-      asCard={!isDialog}
+      asCard
       conditionClassCode="SCA"
       templateFilterField="SCA"
       conditions={conditions}
@@ -268,61 +259,28 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
       searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
       getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
     />
-  ) : null;
-
-  const wrap = (body: ReactNode, paneClass?: string) => (
-    <Form onSubmit={(e) => e.preventDefault()} className="scaler-authorization-create-form scs__form">
-      <fieldset disabled={isSubmitting} className="scaler-authorization-create__fieldset">
-        <div className={paneClass}>{body}</div>
-      </fieldset>
-    </Form>
   );
 
-  if (isDialog) {
-    return wrap(
-      <>
-        {notice}
-        <section className="scs-dialog__section" aria-label="Authorization">
-          <h3 className="scs-dialog__subtitle">Authorization</h3>
-          <div className="scs-dialog__fields">{basicFields}</div>
-        </section>
-        {showConditions ? (
-          <>
-            <section className="scs-dialog__section" aria-label="Job Functions and Special Forest Products">
-              <h3 className="scs-dialog__subtitle">Job Functions and Special Forest Products</h3>
-              <div className="scs-dialog__fields">{productFields}</div>
-            </section>
-            {scaleSitesSection ? (
-              <section className="scs-dialog__section authorization-create-dialog__embedded">
-                {scaleSitesSection}
-              </section>
-            ) : null}
-            <section className="scs-dialog__section authorization-create-dialog__embedded">
-              {conditionsSection}
-            </section>
-          </>
-        ) : null}
-      </>,
-    );
-  }
-
-  return wrap(
-    <>
-      {notice}
-      <RecordCard title="Scaler Authorization" icon={Certificate} testId="scaler-authorization-form">
-        <div className="criteria-grid">
-          {basicFields}
-          {showConditions ? productFields : null}
-        </div>
-      </RecordCard>
-      {showConditions ? (
-        <>
+  return (
+    <Form onSubmit={(e) => e.preventDefault()} className="scaler-authorization-create-form scs__form">
+      <fieldset disabled={isSubmitting} className="scaler-authorization-create__fieldset">
+        <div className="record-page__pane">
+          {notice}
+          <RecordCard title="Scaler Authorization" icon={Certificate} testId="scaler-authorization-form">
+            <div className="criteria-grid">{basicFields}</div>
+          </RecordCard>
+          <RecordCard
+            title="Job Functions and Special Forest Products"
+            icon={Tools}
+            testId="scaler-authorization-job-functions-sfp"
+          >
+            <div className="criteria-grid">{productFields}</div>
+          </RecordCard>
           {scaleSitesSection}
           {conditionsSection}
-        </>
-      ) : null}
-    </>,
-    'record-page__pane',
+        </div>
+      </fieldset>
+    </Form>
   );
 };
 

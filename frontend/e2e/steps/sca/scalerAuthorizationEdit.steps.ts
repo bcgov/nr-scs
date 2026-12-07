@@ -3,7 +3,7 @@ import { When, Then, expect } from '../fixtures';
 /**
  * UC-SCA-002 — Update Scaler Authorization. Each scenario reuses the "a scaler authorization exists" seed
  * (view steps), opens the view and its edit in place ("Edit Scaler Authorization"), and edits. Save
- * ("Save changes" in the in-card form) → PUT /api/scaler-authorizations/{id}. Negatives PROVE no write (scalerAuthUpdateCalls === 0). The letter-lock
+ * ("Save changes" in the title bar) → PUT /api/scaler-authorizations/{id}. Negatives PROVE no write (scalerAuthUpdateCalls === 0). The letter-lock
  * branch (S07) is deferred — no letterExists=true record obtainable (see defects.md). DOM lives in
  * pages/sca/ScalerAuthorizationEditPage.
  */

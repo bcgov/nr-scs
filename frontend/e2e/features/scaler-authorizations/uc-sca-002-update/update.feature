@@ -1,7 +1,7 @@
 # Re-grounded from UC-SCA-002 S01 (edit + save), S02 (required-field validation), S06 (reset discards
 # edits), S10 (District Wide toggle shows/hides Scale Sites). Editing is in place on the view
 # (/scaler-authorizations/view/{id}, "Edit Scaler Authorization"; the old /edit/{id} route opens it the
-# same way): one Cancel / Save changes for the whole record, and Reset is Cancel then Edit again. Write
+# same way): one Cancel / Save changes, in the title bar, for the whole record; Reset is Cancel then Edit again. Write
 # path PUT /api/scaler-authorizations/{id}. Each scenario API-SEEDS its own record (licence 8437, District
 # Wide=Y) then edits it (independent + self-cleaning via DELETE teardown). Success is PROVEN by a full API
 # read-back; negatives PROVE no PUT fired (scalerAuthUpdateCalls === 0). The letter-lock branch (S07 —

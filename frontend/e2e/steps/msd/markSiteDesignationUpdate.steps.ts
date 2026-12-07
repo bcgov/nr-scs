@@ -10,7 +10,7 @@ import {
 
 /**
  * MSD-domain steps for the Mark Site Designation EDITOR (UC-MSD-002), edited in place on the record's
- * view page ("Edit MSD Authorization" → Cancel / Save changes). DOM lives in the page object;
+ * view page ("Edit Mark Site Designation" → Cancel / Save changes). DOM lives in the page object;
  * these read as reusable domain language. Negatives PROVE no write (update-spy === 0) or read back the
  * persisted record via the API (bounded poll — the Save is UI-triggered/async). Update scenarios seed a
  * fresh record through the API (self-cleaning) rather than mutating a shared row.

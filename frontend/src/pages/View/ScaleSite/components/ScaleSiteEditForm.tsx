@@ -1,14 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useState } from 'react';
 
-import ScaleSiteForm, { type ScaleSiteFormErrors, type ScaleSiteFormValues, type ScaleSiteSiteTypeOption } from '@/components/Form/ScaleSiteForm';
-import { buildUpdateRequest, createEmptyScaleSiteFormValues, mapServerErrorToFormErrors, toScaleSiteFormValues, validateScaleSiteForm } from '@/components/Form/ScaleSiteForm/logic';
+import ScaleSiteForm, {
+  type ScaleSiteFormErrors,
+  type ScaleSiteFormValues,
+  type ScaleSiteSiteTypeOption,
+} from '@/components/Form/ScaleSiteForm';
+import {
+  buildUpdateRequest,
+  resolveScaleSiteServerErrors,
+  toSiteTypeSelectOptions,
+  createEmptyScaleSiteFormValues,
+  toScaleSiteFormValues,
+  validateScaleSiteForm,
+} from '@/components/Form/ScaleSiteForm/logic';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
 import type { ScaleSiteSummary } from '@/services/scaleSites.service';
-import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
@@ -64,6 +75,16 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
     .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
     .map((m) => ({ code: m.code, description: m.description }));
 
+  // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
+  const districts = useCurrentDistricts();
+  const validationOptions = {
+    currentDistricts: districts.ready ? districts.options : undefined,
+    currentSiteTypes:
+      !isLoadingScaleMethodTypes && !scaleMethodTypesError
+        ? toSiteTypeSelectOptions(siteTypeOptions)
+        : undefined,
+  };
+
   const handleFieldChange = useCallback(
     <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => {
       setValues((prev) => ({ ...prev, [field]: value }));
@@ -81,7 +102,7 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
       onClose();
     },
     onError: (error: unknown) => {
-      const mapped = mapServerErrorToFormErrors(extractApiError(error, 'Could not update scale site.'));
+      const mapped = resolveScaleSiteServerErrors(error, 'Could not update scale site.');
       setFieldErrors(mapped.fieldErrors);
       setFormError(mapped.formError);
     },
@@ -96,7 +117,7 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
 
   const handleSave = () => {
     setSubmitAttempted(true);
-    const { ok, errors } = validateScaleSiteForm(values);
+    const { ok, errors } = validateScaleSiteForm(values, validationOptions);
     setFieldErrors(errors);
     setFormError(null);
     if (!ok) {
@@ -122,6 +143,7 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
       onCancel={onDone}
       siteTypeOptions={siteTypeOptions}
       isLoadingSiteTypes={isLoadingScaleMethodTypes}
+      regDistRetiredText={summary.regDistDisplay}
     />
   );
 };

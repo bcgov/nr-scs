@@ -68,7 +68,11 @@ const SummaryTab: FC<Props> = ({ summary, tombstone }) => {
       }
     >
       {editing ? (
-        <ScalerEditForm onDone={() => setEditing(false)} scalerLicenceNo={scalerLicenceNo} />
+        <ScalerEditForm
+          onDone={() => setEditing(false)}
+          scalerLicenceNo={scalerLicenceNo}
+          orgUnitName={summary.orgUnitName}
+        />
       ) : (
         <div className="record-card__fields">
           <ReadOnlyField label="Licence #" value={summary.scalerLicenceNo} />

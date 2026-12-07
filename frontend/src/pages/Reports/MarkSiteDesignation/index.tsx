@@ -1,7 +1,7 @@
-import { Select, SelectItem } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
 import MultiValueInput from '@/components/core/MultiValueInput';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
@@ -10,6 +10,7 @@ import { useAuth } from '@/context/auth/useAuth';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import { dedupeCaseInsensitive } from '@/utils/dedupeCaseInsensitive';
+import { requiredLabelIf } from '@/utils/requiredLabel';
 import {
   hasReportDateErrors,
   noReportDateErrors,
@@ -40,6 +41,11 @@ const EXPIRY_WINDOW = {
 // mark off /timber-marks/exists, whose 20-character limit would refuse it with a 400 (shown here as "could not
 // verify") instead of flagging it on its field as not existing.
 const MARK_SITE_MAX_LENGTH = 12;
+
+const MARK_OR_SITE_OPTIONS = [
+  { value: 'MARK', text: 'Mark' },
+  { value: 'SITE', text: 'Site' },
+];
 
 const MarkSiteDesignationPage: FC = () => {
   const [regDist, setRegDist] = useState('');
@@ -226,16 +232,15 @@ const MarkSiteDesignationPage: FC = () => {
       <div className="criteria-grid">
         <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Select
+        <FormSelect
           id="mark-or-site"
           value={markOrSite}
-          onChange={(e) => setMarkOrSite(e.target.value as 'MARK' | 'SITE')}
+          onChange={(value) => setMarkOrSite(value as 'MARK' | 'SITE')}
+          options={MARK_OR_SITE_OPTIONS}
+          placeholder={null}
           labelText="Timber Mark or Scale Site #"
           disabled={isLoading}
-        >
-          <SelectItem value="MARK" text="Mark" />
-          <SelectItem value="SITE" text="Site" />
-        </Select>
+        />
 
         <MultiValueInput
           id="specific-values"
@@ -250,26 +255,29 @@ const MarkSiteDesignationPage: FC = () => {
           invalidText={siteMarkInvalidText}
         />
 
-        <Select
+        {/* A filter: blank is "All" (no filter), not "Select…". */}
+        <FormSelect
           id="mark-exceptions"
           value={markExceptions}
-          onChange={(e) => setMarkExceptions(e.target.value)}
+          onChange={setMarkExceptions}
+          options={markExceptionOptions}
+          placeholder="All"
+          optionsReady={!isLoadingStaticLovs}
           labelText="Mark Exemptions"
           disabled={isLoading || isLoadingStaticLovs}
-        >
-          <SelectItem value="" text="All" />
-          {markExceptionOptions.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value} text={opt.text} />
-          ))}
-        </Select>
+        />
 
+        {/*
+          Each date window is all-or-nothing (EFFECTIVE_WINDOW / EXPIRY_WINDOW `pairedRequired`): once one
+          half is filled the other is required, so it carries the asterisk from then on — and only then.
+        */}
         <DateInput
           id="effective-from"
           value={effectiveFrom}
           onChange={(v: string) => setEffectiveFrom(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Effective From Date"
-          labelText="Effective Date (From)"
+          labelText={requiredLabelIf(Boolean(effectiveTo), 'Effective Date (From)')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(effectiveErrors.fromError)}
@@ -281,7 +289,7 @@ const MarkSiteDesignationPage: FC = () => {
           onChange={(v: string) => setEffectiveTo(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Effective To Date"
-          labelText="Effective Date (To)"
+          labelText={requiredLabelIf(Boolean(effectiveFrom), 'Effective Date (To)')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(effectiveErrors.toError)}
@@ -294,7 +302,7 @@ const MarkSiteDesignationPage: FC = () => {
           onChange={(v: string) => setExpiryFrom(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Expiry From Date"
-          labelText="Expiry Date (From)"
+          labelText={requiredLabelIf(Boolean(expiryTo), 'Expiry Date (From)')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(expiryErrors.fromError)}
@@ -306,7 +314,7 @@ const MarkSiteDesignationPage: FC = () => {
           onChange={(v: string) => setExpiryTo(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Expiry To Date"
-          labelText="Expiry Date (To)"
+          labelText={requiredLabelIf(Boolean(expiryFrom), 'Expiry Date (To)')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(expiryErrors.toError)}

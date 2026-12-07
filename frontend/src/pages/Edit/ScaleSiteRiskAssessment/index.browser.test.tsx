@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -161,6 +161,9 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     ],
   };
 
+  /** A ReadOnlyField's value (or a view answer's text), by the id its input carried. */
+  const text = (id: string) => document.getElementById(id)?.textContent;
+
   // Mode is set by the route's component: /view/:id renders the View wrapper (read-only) and
   // /edit/:id the Edit wrapper. Edit-interaction tests render directly at /edit/99 because
   // navigate() is mocked and does not change the location.
@@ -201,24 +204,31 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('loads and renders the data-driven assessment, computing the product total', async () => {
     renderPage();
 
-    expect(await screen.findByDisplayValue('SITE001')).toBeTruthy();
-    expect((screen.getByLabelText('Scale Site #') as HTMLInputElement).value).toBe('SITE001');
-    expect((screen.getByLabelText('Site Name') as HTMLInputElement).value).toBe('MAIN YARD');
-    expect((screen.getByLabelText('Region') as HTMLInputElement).value).toBe('Kootenay-Boundary Natural Resource Region');
-    expect((screen.getByLabelText('District') as HTMLInputElement).value).toBe('Rocky Mountain Natural Resource District');
-    expect((screen.getByLabelText('Risk Assessment ID') as HTMLInputElement).value).toBe('99');
+    expect(await screen.findByText('SITE001')).toBeTruthy();
+    expect(text('scale-site-id-nmbr')).toBe('SITE001');
+    expect(text('site-name')).toBe('MAIN YARD');
+    expect(text('region-name')).toBe('Kootenay-Boundary Natural Resource Region');
+    expect(text('district-name')).toBe('Rocky Mountain Natural Resource District');
+    expect(text('risk-questionnaire-id')).toBe('99');
     expect(screen.getByText('Values (A)')).toBeTruthy();
     expect(screen.getByText('Likelihood of a Detrimental Event (B)')).toBeTruthy();
-    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).value).toBe('102');
-    expect((screen.getByLabelText('Total') as HTMLInputElement).value).toBe('63');
+    // The view shows the saved answer as text, under the id its select carries while editing.
+    expect(text('question-11')).toBe('Medium');
+    expect(text('risk-rating')).toBe('63');
     // Maximum Total = product of each section's max weights ((5+4) * (6+4) = 90), computed from the
     // template (not the view's SUM-based max_risk_rating), so it is always >= the total.
-    expect((screen.getByLabelText('Maximum Total') as HTMLInputElement).value).toBe('90');
+    expect(text('max-risk-rating')).toBe('90');
     // Risk levels: "<codeDescription> Risk - <ratingDescription>", top row shown as ">= low".
     expect(screen.getByText('High Risk - 9 checks for every 12 months')).toBeTruthy();
     expect(screen.getByText('Low Risk - 2 checks for every 12 months')).toBeTruthy();
     expect(screen.getByText('>= 50')).toBeTruthy();
     expect(screen.getByText('0 - 20')).toBeTruthy();
+    // Every value is a ReadOnlyField or text, "—" when empty; no controls in the view.
+    for (const id of ['scale-site-id-nmbr', 'site-name', 'risk-questionnaire-id', 'risk-rating', 'comments']) {
+      expect(document.getElementById(id)?.className).toBe('read-only-field__value');
+    }
+    expect(text('comments')).toBe('Initial comment');
+    expect(document.querySelectorAll('input, select, textarea')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
@@ -226,12 +236,12 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('recomputes the product total when an answer changes', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     // Activity Medium (3) -> High (5): section1 = 5 + 4 = 9; total = 9 * 9 = 81.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '103' } });
 
-    expect((screen.getByLabelText('Total') as HTMLInputElement).value).toBe('81');
+    expect(text('risk-rating')).toBe('81');
   });
 
   it('renders legacy embedded HTML/entities without leaking markup', async () => {
@@ -259,11 +269,11 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     renderPage();
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
     expect(screen.getAllByText(/determined by scalers/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/<font/)).toBeNull();
-    expect(screen.getByRole('option', { name: '> 40,000 m³ or weight' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /&sup3;/ })).toBeNull();
+    expect(text('question-99')).toBe('> 40,000 m³ or weight');
+    expect(screen.queryByText(/&sup3;/)).toBeNull();
   });
 
   it('shows an error notification and keeps Edit disabled when the route id is invalid', async () => {
@@ -272,6 +282,27 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     expect(await screen.findByText('Invalid Risk Assessment ID.')).toBeTruthy();
     expect(mockGetScaleSiteRiskAssessment).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Edit Risk Assessment' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows an empty answer and empty comments as an em dash in the view', async () => {
+    mockGetScaleSiteRiskAssessment.mockResolvedValueOnce({
+      ...stubDetail,
+      comments: '',
+      districtName: '',
+      sections: [
+        {
+          ...stubDetail.sections[0],
+          questions: [{ ...stubDetail.sections[0].questions[0], selectedAnswerId: null }],
+        },
+      ],
+    });
+
+    renderPage();
+
+    await screen.findByText('SITE001');
+    expect(text('question-11')).toBe('—');
+    expect(text('comments')).toBe('—');
+    expect(text('district-name')).toBe('—');
   });
 
   it('shows an error notification when the load request fails', async () => {
@@ -285,8 +316,10 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('view mode edits in place: Edit Risk Assessment opens the answers and comments without navigating', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('SITE001');
-    expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).disabled).toBe(true);
+    await screen.findByText('SITE001');
+    // The view: the answer is text, not a disabled select.
+    expect(text('question-11')).toBe('Medium');
+    expect(document.querySelector('select#question-11')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Risk Assessment' }));
@@ -319,16 +352,43 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     renderPage();
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
     expect(screen.queryByRole('button', { name: 'Edit Risk Assessment' })).toBeNull();
     // Still a reader: the breadcrumb leads back, so the page is not a dead end.
     expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' })).toBeTruthy();
   });
 
+  it('puts Edit Risk Assessment in the title bar, not on the first card', async () => {
+    renderPage();
+
+    await screen.findByText('SITE001');
+    const edit = screen.getByRole('button', { name: 'Edit Risk Assessment' });
+    expect(edit.closest('.page-title-actions')).toBeTruthy();
+    expect(edit.className).toContain('cds--btn--tertiary');
+    expect(edit.closest('[data-testid="risk-assessment-record"]')).toBeNull();
+  });
+
+  it('while editing, the title bar shows only Cancel / Save changes, and nothing is left under the form', async () => {
+    renderPage('/scale-site-risk-assessments/edit/99');
+
+    await screen.findByText('SITE001');
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      'Save changes',
+    ]);
+    expect(within(titleActions).getByRole('button', { name: 'Cancel' }).className).toContain('cds--btn--secondary');
+    expect(within(titleActions).getByRole('button', { name: 'Save changes' }).className).toContain(
+      'cds--btn--primary',
+    );
+    expect(screen.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
+
   it('the edit route opens the view with the editor open: Cancel and Save changes (no Edit, no Reset)', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     expect(screen.getByTestId('risk-assessment-edit-form')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
@@ -340,7 +400,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('Cancel drops the changes and returns to the view (the edit route to the view address)', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '103' } });
     expect((screen.getByLabelText('Activity Level') as HTMLSelectElement).value).toBe('103');
@@ -349,9 +409,9 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/scale-site-risk-assessments/view/99', { replace: true });
     expect(screen.queryByTestId('risk-assessment-edit-form')).toBeNull();
-    const activitySelect = screen.getByLabelText('Activity Level') as HTMLSelectElement;
-    expect(activitySelect.value).toBe('102');
-    expect(activitySelect.disabled).toBe(true);
+    // Back on the view, the saved answer reads as text again.
+    expect(text('question-11')).toBe('Medium');
+    expect(document.querySelector('select#question-11')).toBeNull();
     expect(screen.getByRole('button', { name: 'Edit Risk Assessment' })).toBeTruthy();
     expect(mockUpdateScaleSiteRiskAssessment).not.toHaveBeenCalled();
   });
@@ -359,7 +419,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('caps the Comments field at 4000 characters', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     const comments = screen.getByLabelText('Comments') as HTMLTextAreaElement;
     expect(comments.maxLength).toBe(4000);
@@ -368,7 +428,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('sends responses + comments to the API and returns to the view with the saved assessment', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     fireEvent.change(screen.getByLabelText('Comments'), { target: { value: 'Updated comment' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -401,7 +461,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
 
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Save failed')).toBeTruthy();
@@ -415,7 +475,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('rejects a save that leaves any question unanswered, keeping the user on the form', async () => {
     renderPage('/scale-site-risk-assessments/edit/99');
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
 
     // Clear a single answer — the assessment is no longer fully answered, so the save must be blocked.
     fireEvent.change(screen.getByLabelText('Activity Level'), { target: { value: '' } });
@@ -440,7 +500,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
     const ratingsKey = ['scale-site-risk-ratings', 'SITE001'];
     queryClient.setQueryData(ratingsKey, [{ riskQuestionnaireId: 1, codeDescription: 'Medium' }]);
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
@@ -453,7 +513,7 @@ describe('ScaleSiteRiskAssessmentEditPage', () => {
   it('has no Back button in view mode: the breadcrumb leads back', async () => {
     renderPage();
 
-    await screen.findByDisplayValue('SITE001');
+    await screen.findByText('SITE001');
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Scale Site Risk Assessments' }).getAttribute('href')).toBe(
       '/scale-site-risk-assessments',

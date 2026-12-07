@@ -102,6 +102,8 @@ const baseDetail = {
 };
 
 const licenceInput = () => document.getElementById('authorized-scaler-licence') as HTMLInputElement;
+/** Locked by a letter, the licence is a ReadOnlyField: its id is on the value's text. */
+const lockedLicence = () => document.getElementById('authorized-scaler-licence');
 const districtWideSelect = () => document.getElementById('district-wide') as HTMLSelectElement;
 
 describe('ScalerAuthorizationEditPage', () => {
@@ -145,12 +147,15 @@ describe('ScalerAuthorizationEditPage', () => {
     expect(districtWideSelect()).toHaveValue('Y');
   });
 
-  it('letter-lock disables everything except Cancellation Date and Reason', async () => {
+  it('letter-lock shows everything except Cancellation Date and Reason as read-only values', async () => {
     renderEdit({ ...baseDetail, letterExists: true });
 
-    await waitFor(() => expect(licenceInput()).toBeDisabled());
-    // Expiry is locked once a letter exists — only cancellation fields stay editable.
-    expect(screen.getByLabelText('Expiry Date')).toBeDisabled();
+    await waitFor(() => expect(lockedLicence()).toHaveTextContent('8437'));
+    // Expiry is locked once a letter exists — a ReadOnlyField, not a disabled input; only the
+    // cancellation fields stay editable.
+    expect(screen.queryByLabelText('Expiry Date')).toBeNull();
+    expect(document.getElementById('expiry-date')).toHaveTextContent('2026-12-31');
+    expect(document.getElementById('district-wide')).toHaveTextContent('Yes');
     expect(screen.getByLabelText('Cancellation Date')).not.toBeDisabled();
     expect(screen.getByLabelText('Cancellation Reason')).not.toBeDisabled();
   });
@@ -168,7 +173,7 @@ describe('ScalerAuthorizationEditPage', () => {
       jobFunctions: [],
     });
 
-    await waitFor(() => expect(licenceInput()).toBeDisabled());
+    await waitFor(() => expect(lockedLicence()?.closest('.read-only-field')).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
@@ -178,7 +183,7 @@ describe('ScalerAuthorizationEditPage', () => {
   it('letter-lock lets the user record a cancellation and saves it', async () => {
     renderEdit({ ...baseDetail, letterExists: true });
 
-    await waitFor(() => expect(licenceInput()).toBeDisabled());
+    await waitFor(() => expect(lockedLicence()?.closest('.read-only-field')).not.toBeNull());
     fireEvent.change(screen.getByLabelText('Cancellation Date'), { target: { value: '2026-06-30' } });
     fireEvent.change(screen.getByLabelText('Cancellation Reason'), { target: { value: 'No longer active' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -210,6 +215,18 @@ describe('ScalerAuthorizationEditPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/view/5');
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('opens with only Cancel / Save changes in the title bar, the record actions hidden', async () => {
+    renderEdit({ ...baseDetail });
+
+    await waitFor(() => expect(licenceInput()).toHaveValue('8437'));
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(titleActions).not.toBeNull();
+    expect(titleActions.contains(screen.getByRole('button', { name: 'Save changes' }))).toBe(true);
+    expect(titleActions.contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(true);
+    expect(titleActions.querySelectorAll('button')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Edit Scaler Authorization|Create Letter|Delete/ })).toBeNull();
   });
 
   it('switching District Wide to No reveals the Scale Sites section', async () => {

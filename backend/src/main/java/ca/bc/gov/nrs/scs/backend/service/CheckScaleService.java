@@ -31,6 +31,7 @@ import ca.bc.gov.nrs.scs.backend.domain.checkscale.TallyDoc;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.ValidationField;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.ValidationFieldError;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.repository.CheckScaleRepository;
@@ -52,8 +53,10 @@ public class CheckScaleService {
   private static final String EMPTY_STRING = "";
 
   private final CheckScaleRepository repository;
+  private final ReferenceDataValidator referenceData;
 
-  public CheckScaleService(CheckScaleRepository repository) {
+  public CheckScaleService(CheckScaleRepository repository, ReferenceDataValidator referenceData) {
+    this.referenceData = referenceData;
     this.repository = repository;
   }
 
@@ -477,6 +480,7 @@ public class CheckScaleService {
     if (!notBlank(cmd.checkDocNo()) || !notBlank(cmd.originalDocNo())) {
       throw new BadRequestException("Both Check and Original document refs must be supplied.");
     }
+    requireCurrentCheckScaleType(cmd.checkScaleTypeCode());
 
     Long id = repository.createCheckScale(CheckScaleParams.fromCreateCommand(cmd));
     if (id == null) {
@@ -502,6 +506,7 @@ public class CheckScaleService {
     requireNotNull(cmd.checkScaleNetValue(), "Check Scale Net Value is required.");
 
     CheckScale existing = loadById(cmd.checkScaleId());
+    requireCurrentCheckScaleType(cmd.checkScaleTypeCode());
     repository.updateCheckScale(
         cmd.checkScaleId(), CheckScaleParams.fromUpdateCommand(cmd, existing));
     return existing
@@ -527,6 +532,15 @@ public class CheckScaleService {
     }
     loadById(checkScaleId);
     repository.deleteCheckScale(checkScaleId);
+  }
+
+  /**
+   * The Check Scale Type must still be in effect (ReferenceDataValidator's rule): a record holding an
+   * expired type cannot keep it on save. A 400 VALIDATION_ERROR on {@code checkScaleTypeCode}.
+   */
+  private void requireCurrentCheckScaleType(String checkScaleTypeCode) {
+    referenceData.requireCurrentCode(
+        CodeTable.CHECK_SCALE_TYPE_CODE, checkScaleTypeCode, "checkScaleTypeCode", "Check Scale Type");
   }
 
   private CheckScale loadById(Long checkScaleId) {

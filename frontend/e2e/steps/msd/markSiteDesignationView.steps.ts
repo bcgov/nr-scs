@@ -82,7 +82,7 @@ Then(
 /** Resolve an action-button label to its page-object locator (all four view-screen buttons). */
 function actionButton(pageObj: { editButton: unknown; deleteButton: unknown; createLetterButton: unknown; viewLetterButton: unknown }, label: string) {
   const map: Record<string, unknown> = {
-    'Edit MSD Authorization': pageObj.editButton,
+    'Edit Mark Site Designation': pageObj.editButton,
     Delete: pageObj.deleteButton,
     'Create Letter': pageObj.createLetterButton,
     'View Letter': pageObj.viewLetterButton,
@@ -113,7 +113,7 @@ Then('no MSD record fields are shown', async ({ markSiteDesignationViewPage }) =
 
 // --- Navigation from the view screen (the action buttons actually navigate, not merely render) --------
 
-When('I click the MSD Edit MSD Authorization button', async ({ markSiteDesignationViewPage }) => {
+When('I click the MSD Edit Mark Site Designation button', async ({ markSiteDesignationViewPage }) => {
   await markSiteDesignationViewPage.clickEdit();
 });
 
@@ -131,7 +131,8 @@ When('I open the rich sample record at the old MSD edit address', async ({ markS
 Then('the mark site designation editor is open', async ({ page, markSiteDesignationEditPage }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/edit\/\d+/);
   await markSiteDesignationEditPage.waitReady();
-  await expect(markSiteDesignationEditPage.form.locator('#msd-number')).toHaveValue(richViewMsdId);
+  // MSD # can't change: the editor shows it as a read-only value (a ReadOnlyField), not an input.
+  await expect(markSiteDesignationEditPage.form.locator('#msd-number')).toHaveText(richViewMsdId);
 });
 
 When('I click the MSD Create Letter button', async ({ markSiteDesignationViewPage }) => {
@@ -140,7 +141,11 @@ When('I click the MSD Create Letter button', async ({ markSiteDesignationViewPag
 
 Then('I land on the mark site designation letter options screen', async ({ page }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/\d+\/letter/);
-  await expect(page.getByRole('heading', { name: 'Mark Site Designation Letter Options' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Mark Site Designation ${richViewMsdId} Letter` }),
+  ).toBeVisible();
+  // The breadcrumb leads back to the designation it was opened from.
+  await expect(page.getByRole('link', { name: `Mark Site Designation ${richViewMsdId}` })).toBeVisible();
 });
 
 // --- Empty child sections (a designation with no scale sites / no species) ----------------------------

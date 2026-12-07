@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ExamUpgradeServiceTest {
 
   @Mock private ExamUpgradeRepository repository;
+  @Mock private ReferenceDataValidator referenceData;
 
   @InjectMocks private ExamUpgradeService service;
 

@@ -1,16 +1,17 @@
-import { Select, SelectItem, TextInput } from '@carbon/react';
+import { TextInput } from '@carbon/react';
 import { type ChangeEvent, type FC, type ReactNode, useMemo } from 'react';
 
+import FormSelect from '@/components/core/FormSelect';
 import type { SpeciesProductGradeXref, StaticLov } from '@/services/lov.service';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabel, requiredLabelIf } from '@/utils/requiredLabel';
 import {
   buildSpeciesXrefIndex,
-  codeDescLabel,
   filterGradeOptions,
   filterProductOptions,
   gradeEnabled as computeGradeEnabled,
-  isSpecialForestProduct,
+  isProductRequired,
   productEnabled as computeProductEnabled,
+  toSpgSelectOptions,
   type ReturnTypeLabel,
   type SummaryCheckScaleSpgRowValues,
 } from './summaryCheckScaleViewModel';
@@ -52,7 +53,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
   xref,
   action,
 }) => {
-  const sfp = isSpecialForestProduct(returnType);
+  const productRequired = isProductRequired(returnType);
   const productIsEnabled = computeProductEnabled(returnType, values.speciesCode);
   const gradeIsEnabled = computeGradeEnabled(returnType, values.speciesCode, values.productCode);
   const showError = (key: string) => showErrors && Boolean(errors[key]);
@@ -71,53 +72,44 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
   return (
     <div className="criteria-grid">
       <div>
-        <Select
+        <FormSelect
           id="species"
           value={values.speciesCode}
-          onChange={(e: FieldChangeEvent) => onChange('speciesCode', e.target.value)}
+          options={toSpgSelectOptions(speciesLov)}
+          optionsReady={speciesLov.length > 0}
+          onChange={(value) => onChange('speciesCode', value)}
           labelText={requiredLabel('Species', REQUIRED_CLASS)}
           invalid={showError('speciesCode')}
           invalidText={errors.speciesCode}
-        >
-          <SelectItem value="" text="" />
-          {speciesLov.map((option) => (
-            <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
-          ))}
-        </Select>
+        />
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="product"
           value={values.productCode}
-          onChange={(e: FieldChangeEvent) => onChange('productCode', e.target.value)}
-          labelText={sfp ? requiredLabel('Product', REQUIRED_CLASS) : 'Product'}
+          options={toSpgSelectOptions(productOptions)}
+          optionsReady={productLov.length > 0}
+          onChange={(value) => onChange('productCode', value)}
+          labelText={requiredLabelIf(productRequired, 'Product', REQUIRED_CLASS)}
           disabled={!productIsEnabled}
           invalid={showError('productCode')}
           invalidText={errors.productCode}
-        >
-          <SelectItem value="" text="" />
-          {productOptions.map((option) => (
-            <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
-          ))}
-        </Select>
+        />
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="grade"
           value={values.gradeCode}
-          onChange={(e: FieldChangeEvent) => onChange('gradeCode', e.target.value)}
-          labelText={gradeIsEnabled ? requiredLabel('Grade', REQUIRED_CLASS) : 'Grade'}
+          options={toSpgSelectOptions(gradeOptions)}
+          optionsReady={gradeLov.length > 0}
+          onChange={(value) => onChange('gradeCode', value)}
+          labelText={requiredLabelIf(gradeIsEnabled, 'Grade', REQUIRED_CLASS)}
           disabled={!gradeIsEnabled}
           invalid={showError('gradeCode')}
           invalidText={errors.gradeCode}
-        >
-          <SelectItem value="" text="" />
-          {gradeOptions.map((option) => (
-            <SelectItem key={option.code ?? ''} value={option.code ?? ''} text={codeDescLabel(option)} />
-          ))}
-        </Select>
+        />
       </div>
 
       <div className="summary-check-scale-form__row-start">

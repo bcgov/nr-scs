@@ -13,9 +13,11 @@ import { useSortableTable } from '@/hooks/useSortableTable';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthTemplate, ScaleAuthTemplateSaveRequest } from '@/services/scaleAuthTemplates.service';
+import { extractFieldErrors } from '@/utils/extractApiError';
 import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import TemplatesModal from './TemplatesModal';
+import type { TemplateFieldErrors } from './validate';
 
 import './index.scss';
 
@@ -48,6 +50,7 @@ const TemplatesAdminPage: React.FC = () => {
   const [formValues, setFormValues] = useState<FormValues>(emptyForm());
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [serverFieldErrors, setServerFieldErrors] = useState<TemplateFieldErrors | undefined>(undefined);
 
   const typeCodesQuery = useQuery<StaticLov[], Error>({
     queryKey: ['static-lov', 'SCALE_CONDITION_CLASS_CODE'],
@@ -109,6 +112,7 @@ const TemplatesAdminPage: React.FC = () => {
       // to the view, not before: the detail query also runs in edit mode, and would otherwise refetch
       // (and skeleton the form) during the pause below.
       setBannerError(null);
+      setServerFieldErrors(undefined);
       const elapsed = Date.now() - (saveStartRef.current ?? 0);
       const delay = Math.max(0, 400 - elapsed);
       setTimeout(() => {
@@ -117,7 +121,26 @@ const TemplatesAdminPage: React.FC = () => {
         setModalMode('view');
       }, delay);
     },
-    onError: (e) => setBannerError(e.message ?? 'Save failed.'),
+    onError: (e) => {
+      // A 400 VALIDATION_ERROR (ReferenceDataValidator: an obsolete Reg / Dist, a retired Type) names its
+      // fields: show each under its input, and only what has no input in the banner.
+      const fieldKeys = new Set(['scaleAuthTemplateName', 'scaleConditionClassCode', 'orgUnitNo']);
+      const fieldErrors: TemplateFieldErrors = {};
+      const unplaced: string[] = [];
+      extractFieldErrors(e).forEach(({ field, message }) => {
+        if (fieldKeys.has(field)) {
+          fieldErrors[field as keyof TemplateFieldErrors] = message;
+        } else {
+          unplaced.push(message);
+        }
+      });
+      if (Object.keys(fieldErrors).length > 0) {
+        setServerFieldErrors(fieldErrors);
+        setBannerError(unplaced.length > 0 ? unplaced.join(' ') : null);
+        return;
+      }
+      setBannerError(e.message ?? 'Save failed.');
+    },
   });
 
   const deleteMutation = useMutation<void, Error, number>({
@@ -328,6 +351,8 @@ const TemplatesAdminPage: React.FC = () => {
         detailQueryLoading={detailQuery.isLoading}
         typeCodes={typeCodes}
         regionDistricts={regionDistricts}
+        listsReady={typeCodesQuery.isSuccess && regionDistrictQuery.isSuccess}
+        serverFieldErrors={serverFieldErrors}
         formValues={formValues}
         handleFieldChange={handleFieldChange}
         handleSave={handleSave}

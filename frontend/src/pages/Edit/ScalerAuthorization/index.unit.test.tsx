@@ -49,16 +49,16 @@ const loaded = async (container: HTMLElement) =>
   );
 
 /**
- * The edit route opens the view with its edit in place showing: the form's Cancel / Save changes sit
- * under its last card, inside the form found by its test id.
+ * The edit route opens the view with its edit in place showing: the edit covers the whole page, so its
+ * Cancel / Save changes are in the title bar (`.page-title-actions`), not in the form.
  */
-const editForm = () => screen.getByTestId('scaler-authorization-edit-form');
+const titleActions = () => document.querySelector('.page-title-actions') as HTMLElement;
 
 const save = async () => {
-  await userEvent.click(within(editForm()).getByRole('button', { name: /^Save changes$/ }));
+  await userEvent.click(within(titleActions()).getByRole('button', { name: /^Save changes$/ }));
 };
 
-const formAction = (name: RegExp) => within(editForm()).getByRole('button', { name });
+const formAction = (name: RegExp) => within(titleActions()).getByRole('button', { name });
 
 describe('Edit Scaler Authorization', () => {
   it('loads the authorization named in the route', async () => {
@@ -221,12 +221,35 @@ describe('Edit Scaler Authorization — once a letter exists', () => {
     navigate.mockClear();
     return renderPage();
   };
+  // Locked, the licence is a ReadOnlyField: its id is on the value's text, not on an input.
+  const lockedLoaded = async (container: HTMLElement) =>
+    waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
+
+  it('shows every locked value as a ReadOnlyField, with an em dash when empty', async () => {
+    apiMock.scalerAuthorizations.getScalerAuthorization.mockResolvedValue(
+      authorization({ letterExists: true, authorizationExpiryDate: null, authForestProducts: [] }),
+    );
+    const { container } = renderPage();
+
+    await lockedLoaded(container);
+    for (const id of ['authorized-scaler-licence', 'effective-date', 'expiry-date', 'district', 'district-wide', 'job-functions', 'sfp-products']) {
+      expect(container.querySelector(`input#${id}, select#${id}`)).toBeNull();
+      expect(controlById(container, id).closest('.read-only-field')).not.toBeNull();
+    }
+    expect(controlById(container, 'effective-date')).toHaveTextContent('2026-01-01');
+    expect(controlById(container, 'expiry-date')).toHaveTextContent('—');
+    expect(controlById(container, 'sfp-products')).toHaveTextContent('—');
+    // The cancellation pair stays editable; the conditions lose their add and template controls.
+    expect(container.querySelector('input#cancellation-date')).not.toBeNull();
+    expect(container.querySelector('textarea#cancellation-reason')).not.toBeNull();
+    expect(container.querySelector('#template-select')).toBeNull();
+  });
 
   it('saves through the update endpoint and opens the record', async () => {
     apiMock.scalerAuthorizations.updateScalerAuthorization.mockResolvedValue({ scalerAuthorizationId: 5 });
     const { container } = lockedRender();
 
-    await loaded(container);
+    await lockedLoaded(container);
     await save();
 
     await waitFor(() =>
@@ -239,7 +262,7 @@ describe('Edit Scaler Authorization — once a letter exists', () => {
     apiMock.scalerAuthorizations.updateScalerAuthorization.mockResolvedValue({});
     const { container } = lockedRender();
 
-    await loaded(container);
+    await lockedLoaded(container);
     await save();
 
     await waitFor(() => expect(apiMock.scalerAuthorizations.updateScalerAuthorization).toHaveBeenCalled());
@@ -250,7 +273,7 @@ describe('Edit Scaler Authorization — once a letter exists', () => {
     apiMock.scalerAuthorizations.updateScalerAuthorization.mockRejectedValue(new Error('Update refused.'));
     const { container } = lockedRender();
 
-    await loaded(container);
+    await lockedLoaded(container);
     await save();
 
     expect((await screen.findAllByText(/Update refused\./i)).length).toBeGreaterThan(0);
@@ -260,7 +283,7 @@ describe('Edit Scaler Authorization — once a letter exists', () => {
   it('still enforces the cancellation pairing while locked', async () => {
     const { container } = lockedRender();
 
-    await loaded(container);
+    await lockedLoaded(container);
     fireEvent.change(controlById(container, 'cancellation-date'), { target: { value: '2026-06-01' } });
     await save();
 

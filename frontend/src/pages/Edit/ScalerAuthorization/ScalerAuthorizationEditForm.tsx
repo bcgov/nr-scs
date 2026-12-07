@@ -1,11 +1,13 @@
-import { Certificate, Location, Product, Tools, UserProfile } from '@carbon/icons-react';
-import { Form, FormLabel, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Certificate, Location, Tools, UserProfile } from '@carbon/icons-react';
+import { Form, FormLabel, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import FormSelect from '@/components/core/FormSelect';
+import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
@@ -17,7 +19,11 @@ import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import {
+  DISTRICT_WIDE_OPTIONS,
+  resolveServerFieldErrors,
+  SCALER_AUTHORIZATION_SERVER_FIELDS,
   toOutcome,
   validateCancellationPair,
   validateScalerAuthorization,
@@ -30,8 +36,7 @@ import type {
   ScalerAuthorizationDetail,
   ScalerAuthorizationUpdateRequest,
 } from '@/services/scalerAuthorizations.service';
-import { extractApiError } from '@/utils/extractApiError';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabelIf } from '@/utils/requiredLabel';
 import { filterScalerAuthorizationJobFunctions } from '@/utils/scalerAuthorizationJobFunctions';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -50,8 +55,8 @@ type Props = {
   sfpLovs: StaticLov[];
   /** The Authorized Scaler card's read-only values, resolved by the view. */
   scaler: { name: string; region: string; district: string };
-  /** Back to the values, dropping what was typed. */
-  onCancel: () => void;
+  /** The page's title-bar Cancel / Save changes: Save changes runs this form's save. */
+  pageEdit: PageEditBinding;
   /** After a successful save: back to the values, fresh. */
   onSaved: (updated: ScalerAuthorizationDetail) => void | Promise<void>;
 };
@@ -74,8 +79,8 @@ const mapSelectedOptions = (codes: Array<string | null | undefined>, options: St
  * The Scaler Authorization's edit in place (nr-cbr's pattern), formerly the separate edit page. One PUT
  * saves the whole record, so "Edit Scaler Authorization" turns every card into its inputs together —
  * the licence where it stood in Authorized Scaler, the authorization's fields, the job functions, the
- * special forest products, the scale sites and the conditions — with one Cancel / Save changes under
- * the last card. The state, validation and payload are the edit page's, unchanged.
+ * special forest products, the scale sites and the conditions. Its Cancel / Save changes are the page's,
+ * in the title bar (`pageEdit`). The state, validation and payload are the edit page's, unchanged.
  */
 const ScalerAuthorizationEditForm: FC<Props> = ({
   scalerAuthorizationId,
@@ -83,7 +88,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
   jobFunctionLovs,
   sfpLovs,
   scaler,
-  onCancel,
+  pageEdit,
   onSaved,
 }) => {
   const { userToken } = useAuth();
@@ -143,6 +148,17 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
   }, []);
 
   const letterExists = Boolean(record.letterExists);
+  // Once a letter exists only the cancellation fields stay editable and nothing else is validated,
+  // so the other fields carry no asterisk then.
+  const required = !letterExists;
+  const label = (text: string) => requiredLabelIf(required, text, 'scaler-authorization-create__required');
+  // Loaded even when a letter locks Reg / Dist, whose value then shows as the district's name; validate
+  // still skips the list once a letter exists.
+  const districts = useCurrentDistricts();
+  const regDistText =
+    districts.options.find((option) => option.value === regDist.trim().toUpperCase())?.text ?? regDist;
+  const lovText = (items: StaticLov[]) =>
+    items.map((item) => String(item.description ?? item.code ?? '')).join(', ');
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -165,16 +181,19 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
 
     Object.assign(
       nextErrors,
-      validateScalerAuthorization({
-        scalerLicenceNo,
-        effectiveDate,
-        expiryDate,
-        regDist,
-        districtWideInd,
-        selectedJobFunctions,
-        scaleSites,
-        selectedForestProducts,
-      }).nextErrors,
+      validateScalerAuthorization(
+        {
+          scalerLicenceNo,
+          effectiveDate,
+          expiryDate,
+          regDist,
+          districtWideInd,
+          selectedJobFunctions,
+          scaleSites,
+          selectedForestProducts,
+        },
+        { currentDistricts: districts.ready ? districts.options : undefined },
+      ).nextErrors,
     );
 
     return toOutcome(nextErrors);
@@ -190,23 +209,24 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
       return;
     }
 
+    // Backstops for the rules `validate` already applies: each shows under its own field, not as a banner.
     const orgUnitNo = Number(regDist);
-    if (!Number.isFinite(orgUnitNo)) {
-      setFormError('Reg / Dist must be a valid number.');
-      return;
-    }
-
     const selectedJobFunctionCodes = (selectedJobFunctions ?? [])
       .map((item) => String(item.code ?? ''))
       .filter((c) => c);
-
-    if (!letterExists && selectedJobFunctionCodes.length === 0) {
-      setFormError('At least one Job Function is required.');
-      return;
+    const backstop: Record<string, string> = {};
+    if (!Number.isFinite(orgUnitNo)) {
+      backstop.regDist = 'Reg / Dist must be a valid number.';
     }
-
+    if (!letterExists && selectedJobFunctionCodes.length === 0) {
+      backstop.jobFunctions = 'At least one Job Function is required.';
+    }
     if (!letterExists && districtWideInd === 'N' && scaleSites.length === 0) {
-      setFormError('At least one Scale Site is required when District Wide is No.');
+      backstop.scaleSites = 'At least one Scale Site is required when District Wide is No.';
+    }
+    if (Object.keys(backstop).length > 0) {
+      setFieldErrors(backstop);
+      scrollToError();
       return;
     }
 
@@ -249,11 +269,19 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
         return;
       }
     } catch (error) {
-      setFormError(extractApiError(error, 'Could not update scaler authorization.'));
+      const resolved = resolveServerFieldErrors(
+        error,
+        'Could not update scaler authorization.',
+        SCALER_AUTHORIZATION_SERVER_FIELDS,
+      );
+      setFieldErrors(resolved.fieldErrors);
+      setFormError(resolved.formError);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  usePageEditForm(pageEdit, () => void onSaveRecord(), isSubmitting);
 
   const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
 
@@ -266,35 +294,45 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
       <fieldset disabled={isSubmitting} className="scaler-authorization-edit__fieldset">
         <div className="record-page__pane">
           {formError ? (
+            // A failed save only: client-side validation shows under the fields.
             <InlineNotification
               kind="error"
               lowContrast
-              title="Please fix the errors below."
+              title="Could not save scaler authorization."
               subtitle={formError}
             />
           ) : null}
 
           <RecordCard title="Authorized Scaler" icon={UserProfile} testId="scaler-authorization-scaler">
             <div className="criteria-grid">
-              <div>
-                <FormLabel style={{ marginBottom: '8px' }}>
-                  {requiredLabel('Authorized Scaler Licence #', 'scaler-authorization-create__required')}
-                </FormLabel>
-                <TextInput
-                  id="authorized-scaler-licence"
+              {/* Once a letter exists only the cancellation fields can change: every other value reads as a
+                  ReadOnlyField, its id kept for the E2E suite. */}
+              {letterExists ? (
+                <ReadOnlyField
+                  label="Authorized Scaler Licence #"
+                  valueId="authorized-scaler-licence"
                   value={scalerLicenceNo}
-                  onChange={(e) => {
-                    setScalerLicenceNo(e.target.value);
-                    clearFieldError('scalerLicenceNo');
-                  }}
-                  labelText=""
-                  hideLabel
-                  maxLength={8}
-                  invalid={showError('scalerLicenceNo')}
-                  invalidText={fieldErrors.scalerLicenceNo}
-                  disabled={letterExists}
                 />
-              </div>
+              ) : (
+                <div>
+                  <FormLabel style={{ marginBottom: '8px' }}>
+                    {label('Authorized Scaler Licence #')}
+                  </FormLabel>
+                  <TextInput
+                    id="authorized-scaler-licence"
+                    value={scalerLicenceNo}
+                    onChange={(e) => {
+                      setScalerLicenceNo(e.target.value);
+                      clearFieldError('scalerLicenceNo');
+                    }}
+                    labelText=""
+                    hideLabel
+                    maxLength={8}
+                    invalid={showError('scalerLicenceNo')}
+                    invalidText={fieldErrors.scalerLicenceNo}
+                  />
+                </div>
+              )}
               <ReadOnlyField label="Name" valueId="authorized-scaler-name" value={scaler.name} />
               <ReadOnlyField label="Region" valueId="authorized-scaler-region" value={scaler.region} />
               <ReadOnlyField label="District" valueId="authorized-scaler-district" value={scaler.district} />
@@ -314,85 +352,93 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                 value={record.status ? <StatusTag status={record.status} /> : null}
               />
 
-              <div>
-                <DateInput
-                  id="effective-date"
-                  value={effectiveDate}
-                  onChange={(v: string) => {
-                    setEffectiveDate(v);
-                    clearFieldError('effectiveDate');
-                    clearFieldError('expiryDate');
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  ariaLabel="Effective Date"
-                  labelText={requiredLabel('Effective Date', 'scaler-authorization-create__required')}
-                  hideLabel={false}
-                  invalid={Boolean(fieldErrors.effectiveDate)}
-                  invalidText={fieldErrors.effectiveDate}
-                  disabled={letterExists}
-                />
-              </div>
+              {letterExists ? (
+                <>
+                  <ReadOnlyField label="Effective Date" valueId="effective-date" value={effectiveDate} />
+                  <ReadOnlyField label="Expiry Date" valueId="expiry-date" value={expiryDate} />
+                  <ReadOnlyField label="Reg / Dist" valueId="district" value={regDistText} />
+                  <ReadOnlyField
+                    label="District Wide?"
+                    valueId="district-wide"
+                    value={districtWideInd === 'Y' ? 'Yes' : districtWideInd === 'N' ? 'No' : ''}
+                  />
+                </>
+              ) : (
+                <>
+                  <div>
+                    <DateInput
+                      id="effective-date"
+                      value={effectiveDate}
+                      onChange={(v: string) => {
+                        setEffectiveDate(v);
+                        clearFieldError('effectiveDate');
+                        clearFieldError('expiryDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Effective Date"
+                      labelText={label('Effective Date')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.effectiveDate)}
+                      invalidText={fieldErrors.effectiveDate}
+                    />
+                  </div>
 
-              <div>
-                <DateInput
-                  id="expiry-date"
-                  value={expiryDate}
-                  onChange={(v: string) => {
-                    setExpiryDate(v);
-                    clearFieldError('expiryDate');
-                    clearFieldError('effectiveDate');
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  ariaLabel="Expiry Date"
-                  labelText={requiredLabel('Expiry Date', 'scaler-authorization-create__required')}
-                  hideLabel={false}
-                  invalid={Boolean(fieldErrors.expiryDate)}
-                  invalidText={fieldErrors.expiryDate}
-                  disabled={letterExists}
-                />
-              </div>
+                  <div>
+                    <DateInput
+                      id="expiry-date"
+                      value={expiryDate}
+                      onChange={(v: string) => {
+                        setExpiryDate(v);
+                        clearFieldError('expiryDate');
+                        clearFieldError('effectiveDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Expiry Date"
+                      labelText={label('Expiry Date')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.expiryDate)}
+                      invalidText={fieldErrors.expiryDate}
+                    />
+                  </div>
 
-              <div>
-                <DistrictSelect
-                  value={regDist}
-                  onChange={(v) => {
-                    setRegDist(v);
-                    clearFieldError('regDist');
-                  }}
-                  hideLabel={false}
-                  labelText={requiredLabel('Reg / Dist', 'scaler-authorization-create__required')}
-                  invalid={showError('regDist')}
-                  invalidText={fieldErrors.regDist}
-                  disabled={letterExists}
-                />
-              </div>
+                  <div>
+                    <DistrictSelect
+                      value={regDist}
+                      onChange={(v) => {
+                        setRegDist(v);
+                        clearFieldError('regDist');
+                      }}
+                      hideLabel={false}
+                      labelText={label('Reg / Dist')}
+                      invalid={showError('regDist')}
+                      invalidText={fieldErrors.regDist}
+                    />
+                  </div>
 
-              <div>
-                <Select
-                  id="district-wide"
-                  value={districtWideInd}
-                  onChange={(e) => {
-                    setDistrictWideInd(e.target.value as DistrictWide);
-                    clearFieldError('districtWideInd');
-                    if (e?.target?.value === 'Y') {
-                      setScaleSitesError(null);
-                      setFieldErrors((p) => {
-                        const q = { ...p };
-                        delete q.scaleSites;
-                        return q;
-                      });
-                    }
-                  }}
-                  labelText={requiredLabel('District Wide?', 'scaler-authorization-create__required')}
-                  invalid={showError('districtWideInd')}
-                  invalidText={fieldErrors.districtWideInd}
-                  disabled={letterExists}
-                >
-                  <SelectItem value="" text="" />
-                  <SelectItem value="Y" text="Yes" />
-                  <SelectItem value="N" text="No" />
-                </Select>
-              </div>
+                  <div>
+                    <FormSelect
+                      id="district-wide"
+                      value={districtWideInd}
+                      options={DISTRICT_WIDE_OPTIONS}
+                      onChange={(value) => {
+                        setDistrictWideInd(value as DistrictWide);
+                        clearFieldError('districtWideInd');
+                        if (value === 'Y') {
+                          setScaleSitesError(null);
+                          setFieldErrors((p) => {
+                            const q = { ...p };
+                            delete q.scaleSites;
+                            return q;
+                          });
+                        }
+                      }}
+                      labelText={label('District Wide?')}
+                      invalid={showError('districtWideInd')}
+                      invalidText={fieldErrors.districtWideInd}
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
                 <DateInput
@@ -430,50 +476,67 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
             </div>
           </RecordCard>
 
-          <RecordCard title="Job Functions" icon={Tools} testId="scaler-authorization-job-functions">
-            <div className="criteria-grid">
-              <div className="criteria-grid__wide">
-                <ActiveMultiSelect<StaticLov>
-                  id="job-functions"
-                  items={jobFunctionOptions}
-                  itemToString={(item) => (item?.description ? String(item.description) : '')}
-                  titleText={requiredLabel('Job Functions', 'scaler-authorization-create__required')}
-                  selectedItems={selectedJobFunctions}
-                  onChange={(event) => {
-                    setSelectedJobFunctions(event.selectedItems ?? []);
-                    clearFieldError('jobFunctions');
-                  }}
-                  invalid={Boolean(fieldErrors.jobFunctions)}
-                  invalidText={fieldErrors.jobFunctions}
-                  disabled={letterExists}
-                />
+          {/* One card, as the view's: the two multi-selects side by side, each over two grid columns. */}
+          <RecordCard
+            title="Job Functions and Special Forest Products"
+            icon={Tools}
+            testId="scaler-authorization-job-functions-sfp"
+          >
+            {letterExists ? (
+              <div className="criteria-grid">
+                <div className="criteria-grid__wide">
+                  <ReadOnlyField
+                    label="Job Functions"
+                    valueId="job-functions"
+                    value={lovText(selectedJobFunctions)}
+                  />
+                </div>
+                <div className="criteria-grid__wide">
+                  <ReadOnlyField
+                    label="Special Forest Products"
+                    valueId="sfp-products"
+                    value={lovText(selectedForestProducts)}
+                  />
+                </div>
               </div>
-            </div>
-          </RecordCard>
-
-          <RecordCard title="Special Forest Products" icon={Product} testId="scaler-authorization-sfp">
-            <div className="criteria-grid">
-              <div className="criteria-grid__wide">
-                <ActiveMultiSelect<StaticLov>
-                  id="sfp-products"
-                  items={sfpLovs}
-                  itemToString={(item) => (item?.description ? String(item.description) : '')}
-                  titleText={
-                    (selectedJobFunctions ?? []).some((j) => String(j?.code ?? '') === 'S')
-                      ? requiredLabel('Special Forest Products', 'scaler-authorization-create__required')
-                      : 'Special Forest Products'
-                  }
-                  selectedItems={selectedForestProducts}
-                  onChange={(event) => {
-                    setSelectedForestProducts(event.selectedItems ?? []);
-                    clearFieldError('sfpProducts');
-                  }}
-                  invalid={Boolean(fieldErrors.sfpProducts)}
-                  invalidText={fieldErrors.sfpProducts}
-                  disabled={letterExists}
-                />
+            ) : (
+              <div className="criteria-grid">
+                <div className="criteria-grid__wide">
+                  <ActiveMultiSelect<StaticLov>
+                    id="job-functions"
+                    items={jobFunctionOptions}
+                    itemToString={(item) => (item?.description ? String(item.description) : '')}
+                    titleText={label('Job Functions')}
+                    selectedItems={selectedJobFunctions}
+                    onChange={(event) => {
+                      setSelectedJobFunctions(event.selectedItems ?? []);
+                      clearFieldError('jobFunctions');
+                    }}
+                    invalid={Boolean(fieldErrors.jobFunctions)}
+                    invalidText={fieldErrors.jobFunctions}
+                  />
+                </div>
+                <div className="criteria-grid__wide">
+                  <ActiveMultiSelect<StaticLov>
+                    id="sfp-products"
+                    items={sfpLovs}
+                    itemToString={(item) => (item?.description ? String(item.description) : '')}
+                    titleText={
+                      (selectedJobFunctions ?? []).some((j) => String(j?.code ?? '') === 'S')
+                        ? label('Special Forest Products')
+                        : 'Special Forest Products'
+                    }
+                    selectedItems={selectedForestProducts}
+                    onChange={(event) => {
+                      setSelectedForestProducts(event.selectedItems ?? []);
+                      clearFieldError('sfpProducts');
+                    }}
+                    invalid={Boolean(fieldErrors.sfpProducts)}
+                    invalidText={fieldErrors.sfpProducts}
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </RecordCard>
 
           {districtWideInd !== 'Y' ? (
@@ -487,39 +550,40 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                   style={{ marginBottom: '16px' }}
                 />
               ) : null}
-              <div className="criteria-grid scaler-authorization-edit__scale-site-controls">
-                <div className="criteria-grid__wide">
-                  <div className="scaler-authorization-create__input-row">
-                    {/* The Site # type-ahead: a pick goes straight into the list (as the search
+              {letterExists ? null : (
+                <div className="criteria-grid scaler-authorization-edit__scale-site-controls">
+                  <div className="criteria-grid__wide">
+                    <div className="scaler-authorization-create__input-row">
+                      {/* The Site # type-ahead: a pick goes straight into the list (as the search
                         dialog's pick did); a site # typed in full is added with Add. */}
-                    <ScaleSiteCombo
-                      id="scale-site-number"
-                      titleText={requiredLabel('Site #', 'scaler-authorization-create__required')}
-                      value={scaleSiteInput}
-                      onChange={(value) => {
-                        setScaleSiteInput(value);
-                        setScaleSitesError(null);
-                        clearFieldError('scaleSites');
-                      }}
-                      onPick={handleScaleSiteSelect}
-                      clearOnSelect
-                      invalid={showError('scaleSites') || Boolean(scaleSitesError)}
-                      invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
-                      disabled={letterExists}
-                    />
-                    <div className="scaler-authorization-edit__scale-site-buttons">
-                      <Button
-                        kind="secondary"
-                        className="scs__input-search-button"
-                        onClick={onAddScaleSite}
-                        disabled={letterExists || !scaleSiteInput.trim()}
-                      >
-                        Add
-                      </Button>
+                      <ScaleSiteCombo
+                        id="scale-site-number"
+                        titleText={label('Site #')}
+                        value={scaleSiteInput}
+                        onChange={(value) => {
+                          setScaleSiteInput(value);
+                          setScaleSitesError(null);
+                          clearFieldError('scaleSites');
+                        }}
+                        onPick={handleScaleSiteSelect}
+                        clearOnSelect
+                        invalid={showError('scaleSites') || Boolean(scaleSitesError)}
+                        invalidText={fieldErrors.scaleSites ?? scaleSitesError ?? ''}
+                      />
+                      <div className="scaler-authorization-edit__scale-site-buttons">
+                        <Button
+                          kind="secondary"
+                          className="scs__input-search-button"
+                          onClick={onAddScaleSite}
+                          disabled={!scaleSiteInput.trim()}
+                        >
+                          Add
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
               {scaleSites.length > 0 ? (
                 <div className="record-card__table-scroll">
                   <TableResource
@@ -532,20 +596,23 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                           renderAs: (value: string) => <ScaleSiteLink scaleSiteIdNmbr={value} />,
                         },
                         { key: 'siteName', header: 'Site Name', selected: true },
-                        {
-                          key: 'remove',
-                          header: ' ',
-                          selected: true,
-                          renderAs: (_v: unknown, r: SelectedScaleSite) => (
-                            <div style={{ textAlign: 'right' }}>
-                              <TableRemoveButton
-                                onClick={() => onRemoveScaleSite(r.scaleSiteIdNmbr)}
-                                disabled={letterExists}
-                                ariaLabel={`Remove scale site ${r?.scaleSiteIdNmbr ?? ''}`}
-                              />
-                            </div>
-                          ),
-                        },
+                        ...(letterExists
+                          ? []
+                          : [
+                              {
+                                key: 'remove',
+                                header: ' ',
+                                selected: true,
+                                renderAs: (_v: unknown, r: SelectedScaleSite) => (
+                                  <div style={{ textAlign: 'right' }}>
+                                    <TableRemoveButton
+                                      onClick={() => onRemoveScaleSite(r.scaleSiteIdNmbr)}
+                                      ariaLabel={`Remove scale site ${r?.scaleSiteIdNmbr ?? ''}`}
+                                    />
+                                  </div>
+                                ),
+                              },
+                            ]),
                       ] as TableHeaderType<SelectedScaleSite>[]
                     }
                     content={
@@ -564,6 +631,8 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                     size="md"
                   />
                 </div>
+              ) : letterExists ? (
+                <p className="record-card__empty">No scale sites recorded.</p>
               ) : null}
             </RecordCard>
           ) : null}
@@ -575,20 +644,12 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
             conditions={conditions}
             setConditions={setConditions}
             disabled={letterExists}
+            readOnly={letterExists}
+            showControls={!letterExists}
             conditionLinkPath="/maintenance/conditions"
             searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
             getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
           />
-
-          {/* One Cancel / Save changes for the whole record, under its last card. */}
-          <div className="record-edit__actions">
-            <Button kind="tertiary" size="sm" noIcon onClick={onCancel} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button kind="primary" size="sm" noIcon onClick={onSaveRecord} disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : 'Save changes'}
-            </Button>
-          </div>
         </div>
       </fieldset>
     </Form>

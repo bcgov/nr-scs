@@ -116,10 +116,11 @@ Then('a system save error should be shown', async ({ systemPage }) => {
 Then('a required-field validation message should be shown', async ({ systemPage }) => {
   // Tightened to the exact message the fix delivers (client-side validateNews / backend
   // SystemSettingService), now that divergence #1 is closed — not just a loose /is required/i.
-  await systemPage.expectMessage(/Current News is required\./);
+  // Under the field, with no banner: the client-side check stops the save before any API call.
+  await systemPage.expectNewsFieldError(/Current News is required\./);
 });
 
 Then('a maximum-length validation message should be shown', async ({ systemPage }) => {
   // Tightened to the exact message the fix delivers, now that divergence #2 is closed.
-  await systemPage.expectMessage(/Current News can not be greater than 4000 characters\./);
+  await systemPage.expectNewsFieldError(/Current News can not be greater than 4000 characters\./);
 });

@@ -4,6 +4,7 @@ import type {
   ScaleSiteContactUpdateRequest,
 } from '@/services/scaleSiteContacts.types';
 import { compareDateOnly, isValidDateOnly } from '@/utils/dateOnly';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 
 export interface ContactFormValues {
   clientContactId: string;
@@ -114,4 +115,34 @@ export function buildUpdateRequest(values: ContactFormValues): ScaleSiteContactU
   };
 }
 
-
+/**
+ * Splits a failed save into what goes under the form's own inputs (server `fieldErrors` named after a
+ * form field) and what goes in the "Could not save contact." banner: field errors with no input here,
+ * or the API's message when it sent no field errors. `banner` is null when every error was placed.
+ */
+export function mapContactSaveError(
+  error: unknown,
+  fallback: string,
+): { errors: ContactFormErrors; banner: string | null } {
+  const errors: ContactFormErrors = {};
+  const unmapped: string[] = [];
+  // The fields the form draws an error under (Primary Contact is fixed by the Add button, not an input).
+  const formKeys = new Set<string>([
+    'clientContactId',
+    'contactRoleDescription',
+    'siteInformationAccessInd',
+    'effectiveDate',
+    'expiryDate',
+  ]);
+  extractFieldErrors(error).forEach(({ field, message }) => {
+    if (formKeys.has(field)) {
+      errors[field as keyof ContactFormValues] = message;
+    } else if (message) {
+      unmapped.push(message);
+    }
+  });
+  if (unmapped.length > 0) {
+    return { errors, banner: unmapped.join(' ') };
+  }
+  return { errors, banner: Object.keys(errors).length > 0 ? null : extractApiError(error, fallback) };
+}

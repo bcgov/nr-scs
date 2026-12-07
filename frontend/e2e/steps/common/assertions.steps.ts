@@ -12,6 +12,11 @@ Then('I should see the error {string}', async ({ page }, message) => {
   await expect(page.getByText(message).first()).toBeVisible();
 });
 
+// The negative mirror: a boundary value must NOT trip the rule (asserted after the action that would show it).
+Then('I should not see the error {string}', async ({ page }, message) => {
+  await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+});
+
 Then('I should be returned to {string}', async ({ page }, target) => {
   const re = new RegExp(`${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   await expect(page).toHaveURL(re);

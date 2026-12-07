@@ -34,6 +34,9 @@ class ScaleAuthTemplateServiceTest {
   @Mock
   private ScaleAuthTemplateRepository repository;
 
+  @Mock
+  private ReferenceDataValidator referenceData;
+
   @InjectMocks
   private ScaleAuthTemplateService service;
 

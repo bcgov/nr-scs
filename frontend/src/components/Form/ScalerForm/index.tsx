@@ -5,8 +5,6 @@ import {
   Column,
   InlineLoading,
   InlineNotification,
-  Select,
-  SelectItem,
 } from '@carbon/react';
 import {
   Education,
@@ -14,16 +12,24 @@ import {
   Save as SaveIcon,
   UserProfile,
 } from '@carbon/icons-react';
-import { type ChangeEvent, type FC, type ReactNode, useMemo } from 'react';
+import { type FC, type ReactNode, useMemo } from 'react';
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
+import SectionError from '@/components/core/SectionError';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
-import { requiredLabel } from '@/utils/requiredLabel';
+import FormSelect from '@/components/core/FormSelect';
+import { requiredLabelIf } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
 import './index.scss';
-import { computeActiveBranchKeys, FIXED_CLIENT_LOC } from './logic';
+import {
+  computeActiveBranchKeys,
+  computeRequiredKeys,
+  FIXED_CLIENT_LOC,
+  isApptExamSectionRequired,
+} from './logic';
 import type {
   ScalerFormMode,
   ScalerAppointmentOption,
@@ -45,7 +51,13 @@ interface ScalerFormProps {
   values: ScalerFormValues;
   onChange: <K extends keyof ScalerFormValues>(field: K, value: ScalerFormValues[K]) => void;
   fieldErrors: Record<string, string>;
+  /** A failed save (API): shown in the banner. Client-side validation never sets it. */
   formError: string | null;
+  /**
+   * The appointment-or-exam rule's message (client-side, no single field): shown in that section,
+   * under its subtitle, not in the banner.
+   */
+  sectionError?: string | null;
   submitAttempted: boolean;
   isSubmitting: boolean;
   appointmentOptions: ScalerAppointmentOption[];
@@ -68,7 +80,23 @@ interface ScalerFormProps {
   layout?: 'modal' | 'inline';
   /** Inline edit: leave the form, discarding what was typed (nr-cbr's Cancel). */
   onCancel?: () => void;
+  /**
+   * Edit mode: the appointment-XOR-exam gate (true when the scaler has no prior appointment or exam).
+   * When false the section is optional: its asterisks hide and its title says "(optional)".
+   */
+  enforceApptExamXor?: boolean;
+  /** Edit mode: the record's org unit name, shown if its Reg / Dist is no longer a current district. */
+  regDistRetiredText?: string | null;
 }
+
+const YES_NO_OPTIONS: SelectOption[] = [
+  { value: 'Yes', text: 'Yes' },
+  { value: 'No', text: 'No' },
+];
+const NO_YES_OPTIONS: SelectOption[] = [
+  { value: 'No', text: 'No' },
+  { value: 'Yes', text: 'Yes' },
+];
 
 /** The scaler create/edit form (legacy createScaler.jsp / updateScaler.jsp), shared by the Create page and the edit modal. */
 const ScalerForm: FC<ScalerFormProps> = ({
@@ -77,6 +105,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
   onChange,
   fieldErrors,
   formError,
+  sectionError,
   submitAttempted,
   isSubmitting,
   appointmentOptions,
@@ -89,8 +118,19 @@ const ScalerForm: FC<ScalerFormProps> = ({
   scalerLicenceNo,
   layout = 'modal',
   onCancel,
+  enforceApptExamXor = true,
+  regDistRetiredText,
 }) => {
   const edit = mode === 'edit';
+
+  // Asterisks follow the rule validateScalerForm applies, in the form's current state.
+  const requiredKeys = useMemo(
+    () => computeRequiredKeys(values, mode, { enforceApptExamXor }),
+    [values, mode, enforceApptExamXor],
+  );
+  const label = (key: string, text: string) =>
+    requiredLabelIf(requiredKeys.has(key), text, 'scaler-create__required');
+  const sectionOptional = !isApptExamSectionRequired(values, mode, { enforceApptExamXor });
 
   const visibleFieldErrors = useMemo(() => {
     const alwaysVisible = edit
@@ -99,9 +139,6 @@ const ScalerForm: FC<ScalerFormProps> = ({
     const allowed = new Set([...alwaysVisible, ...computeActiveBranchKeys(values)]);
     return Object.fromEntries(Object.entries(fieldErrors).filter(([key]) => allowed.has(key)));
   }, [edit, fieldErrors, values]);
-
-  const notificationSubtitle =
-    formError ?? Object.values(visibleFieldErrors)[0] ?? 'Some required fields are missing.';
 
   const showError = (key: string) => submitAttempted && Boolean(visibleFieldErrors[key]);
 
@@ -134,12 +171,12 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const noticeStyle = grid ? undefined : { marginBottom: '24px' };
   const notifications = (
     <>
-      {submitAttempted && (formError || Object.keys(visibleFieldErrors).length > 0) ? (
+      {formError ? (
         <InlineNotification
           kind="error"
           lowContrast
-          title="Please fix the errors below."
-          subtitle={notificationSubtitle}
+          title="Save failed"
+          subtitle={formError}
           style={noticeStyle}
         />
       ) : null}
@@ -196,7 +233,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
           // 00, so only location-00 clients are suggested and the location stays 00.
           <ClientLocCombo
             id="clientNumber"
-            titleText={requiredLabel('Scaler (Client / Loc)', 'scaler-create__required')}
+            titleText={label('client', 'Scaler (Client / Loc)')}
             clientNumber={values.client}
             clientLocnCode={values.loc}
             fixedLocnCode={FIXED_CLIENT_LOC}
@@ -220,7 +257,8 @@ const ScalerForm: FC<ScalerFormProps> = ({
           value={values.regDist}
           onChange={(v: string) => onChange('regDist', v)}
           hideLabel={false}
-          labelText={requiredLabel(edit ? 'Reg / Dist' : 'District', 'scaler-create__required')}
+          labelText={label('district', edit ? 'Reg / Dist' : 'District')}
+          retiredText={regDistRetiredText}
           invalid={showError('district')}
           invalidText={visibleFieldErrors.district}
         />
@@ -230,7 +268,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         cell(
           <fieldset className="scs__form__licence-types">
             <legend className="cds--label">
-              {requiredLabel('Licence Type', 'scaler-create__required')}
+              {label('licenceTypes', 'Licence Type')}
             </legend>
             <Checkbox
               id="licence-type-scaling"
@@ -262,7 +300,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
           onChange={(v: string) => onChange('effectiveDate', v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Effective Date"
-          labelText={requiredLabel('Effective Date', 'scaler-create__required')}
+          labelText={label('effectiveDate', 'Effective Date')}
           hideLabel={false}
           invalid={showError('effectiveDate')}
           invalidText={visibleFieldErrors.effectiveDate}
@@ -277,7 +315,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
             onChange={(v: string) => onChange('expiryDate', v)}
             placeholder="YYYY-MM-DD"
             ariaLabel="Expiry Date"
-            labelText="Expiry Date"
+            labelText={label('expiryDate', 'Expiry Date')}
             hideLabel={false}
             invalid={showError('expiryDate')}
             invalidText={visibleFieldErrors.expiryDate}
@@ -286,20 +324,15 @@ const ScalerForm: FC<ScalerFormProps> = ({
       ) : null}
 
       {cell(
-        <Select
+        <FormSelect
           id="scaler-oath-taken"
           value={values.oathTaken}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            onChange('oathTaken', e.target.value as ScalerFormValues['oathTaken'])
-          }
-          labelText={requiredLabel('Scaler Oath Taken?', 'scaler-create__required')}
+          options={NO_YES_OPTIONS}
+          onChange={(v) => onChange('oathTaken', v as ScalerFormValues['oathTaken'])}
+          labelText={label('oathTaken', 'Scaler Oath Taken?')}
           invalid={showError('oathTaken')}
           invalidText={visibleFieldErrors.oathTaken}
-        >
-          <SelectItem value="" text="" />
-          <SelectItem value="No" text="No" />
-          <SelectItem value="Yes" text="Yes" />
-        </Select>
+        />
       )}
     </>,
   );
@@ -307,36 +340,27 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const appointmentFields = fieldGrid(
     <>
       {cell(
-        <Select
+        <FormSelect
           id="appointment"
           value={values.appointment}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange('appointment', e.target.value)}
-          labelText={requiredLabel('Appointment', 'scaler-create__required')}
+          options={appointmentOptions}
+          onChange={(v) => onChange('appointment', v)}
+          labelText={label('appointment', 'Appointment')}
           invalid={showError('appointment')}
           invalidText={visibleFieldErrors.appointment}
-        >
-          <SelectItem value="" text="" />
-          {appointmentOptions.map((option) => (
-            <SelectItem key={option.value} value={option.value} text={option.text} />
-          ))}
-        </Select>
+        />
       )}
 
       {cell(
-        <Select
+        <FormSelect
           id="province-wide"
           value={values.provinceWide}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-            onChange('provinceWide', e.target.value as ScalerFormValues['provinceWide'])
-          }
-          labelText={requiredLabel('Province Wide?', 'scaler-create__required')}
+          options={YES_NO_OPTIONS}
+          onChange={(v) => onChange('provinceWide', v as ScalerFormValues['provinceWide'])}
+          labelText={label('provinceWide', 'Province Wide?')}
           invalid={showError('provinceWide')}
           invalidText={visibleFieldErrors.provinceWide}
-        >
-          <SelectItem value="" text="" />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
+        />
       )}
 
       {cell(
@@ -346,7 +370,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
           onChange={(v: string) => onChange('appointmentEffectiveDate', v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Appointment Effective Date"
-          labelText={requiredLabel('Effective Date', 'scaler-create__required')}
+          labelText={label('appointmentEffectiveDate', 'Effective Date')}
           hideLabel={false}
           invalid={showError('appointmentEffectiveDate')}
           invalidText={visibleFieldErrors.appointmentEffectiveDate}
@@ -372,19 +396,15 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const examFields = fieldGrid(
     <>
       {cell(
-        <Select
+        <FormSelect
           id="exam-upgrade"
           value={values.examUpgrade}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange('examUpgrade', e.target.value)}
-          labelText={requiredLabel('Exam / Upgrade', 'scaler-create__required')}
+          options={trainingOptions}
+          onChange={(v) => onChange('examUpgrade', v)}
+          labelText={label('examUpgrade', 'Exam / Upgrade')}
           invalid={showError('examUpgrade')}
           invalidText={visibleFieldErrors.examUpgrade}
-        >
-          <SelectItem value="" text="" />
-          {trainingOptions.map((option) => (
-            <SelectItem key={option.value} value={option.value} text={option.text} />
-          ))}
-        </Select>
+        />
       )}
 
       {cell(
@@ -394,7 +414,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
           onChange={(v: string) => onChange('completedBy', v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="Completed By"
-          labelText={requiredLabel('Completed By', 'scaler-create__required')}
+          labelText={label('completedBy', 'Completed By')}
           hideLabel={false}
           invalid={showError('completedBy')}
           invalidText={visibleFieldErrors.completedBy}
@@ -402,6 +422,10 @@ const ScalerForm: FC<ScalerFormProps> = ({
       )}
     </>,
   );
+
+  const apptExamError = submitAttempted ? (
+    <SectionError message={sectionError} testId="scaler-form-section-error" />
+  ) : null;
 
   const actionRow = (
     <div className="scaler-search__actions form-actions">
@@ -425,7 +449,10 @@ const ScalerForm: FC<ScalerFormProps> = ({
         {notifications}
         {coreFields}
 
-        <h3 className="record-card__subtitle">Add an appointment or an exam / upgrade</h3>
+        <h3 className="record-card__subtitle" data-testid="scaler-edit-appt-exam-title">
+          Add an appointment or an exam / upgrade{sectionOptional ? ' (optional)' : ''}
+        </h3>
+        {apptExamError}
         {appointmentFields}
         <h3 className="record-card__subtitle">or</h3>
         {examFields}
@@ -453,6 +480,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
 
           <RecordCard title="Appointment or Exam / Upgrade" icon={Education} testId="scaler-form-qualification">
             <p className="record-card__note scaler-form__choice-note">Please select one of the following</p>
+            {apptExamError}
             {appointmentFields}
             <h3 className="record-card__subtitle">or</h3>
             {examFields}
@@ -469,7 +497,10 @@ const ScalerForm: FC<ScalerFormProps> = ({
 
       <div className="scs__form__divider" />
 
-      <h4 className="scs__form__section-title">Please select one of the following</h4>
+      <h4 className="scs__form__section-title">
+        {sectionOptional ? 'Add an appointment or an exam / upgrade (optional)' : 'Please select one of the following'}
+      </h4>
+      {apptExamError}
       {appointmentFields}
 
       <div className="scs__form__divider" />

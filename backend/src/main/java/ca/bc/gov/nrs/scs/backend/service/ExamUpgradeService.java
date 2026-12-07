@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.scs.backend.service;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.domain.examupgrade.ExamUpgradeRecord;
 import ca.bc.gov.nrs.scs.backend.dto.ExamUpgradeRow;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.model.ExamUpgrade;
 import ca.bc.gov.nrs.scs.backend.model.ExamUpgradeCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ExamUpgradeUpdateRequest;
@@ -24,9 +25,11 @@ public class ExamUpgradeService {
     private static final int DESCRIPTION_MAX_LENGTH = 120;
 
     private final ExamUpgradeRepository repository;
+    private final ReferenceDataValidator referenceData;
 
-    public ExamUpgradeService(ExamUpgradeRepository repository) {
+    public ExamUpgradeService(ExamUpgradeRepository repository, ReferenceDataValidator referenceData) {
         this.repository = repository;
+        this.referenceData = referenceData;
     }
 
     public List<ExamUpgrade> getAllExamUpgrades(String classCode) {
@@ -90,6 +93,10 @@ public class ExamUpgradeService {
         if (SCSUtils.isBlank(request.getScalerTrainingClassCode())) {
             throw new BadRequestException("Type is required.");
         }
+        // The Type is chosen only on create (it is part of the key, so update never changes it): it must
+        // be a class code still in effect, as the dropdown offers.
+        referenceData.requireCurrentCode(CodeTable.SCALER_TRAINING_CLASS_CODE,
+                request.getScalerTrainingClassCode(), "scalerTrainingClassCode", "Type");
         validateRequiredFields(
                 request.getLicenceAccreditInd(),
                 request.getDescription(),

@@ -209,7 +209,8 @@ export class AppointmentTypesPage {
   async expectViewValue(label: string, value: string): Promise<void> {
     const id = APPOINTMENT_VIEW_IDS[label];
     if (!id) throw new Error(`Unknown Appointment Type view field: "${label}".`);
-    await expect(this.page.locator(id)).toHaveValue(value);
+    // A ReadOnlyField: text, not an input value; an empty one reads "—".
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /** True once the main Modal has fully closed. */

@@ -1,4 +1,4 @@
-import { ChartColumn, Edit as EditIcon, TrashCan } from '@carbon/icons-react';
+import { ChartColumn, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useState } from 'react';
@@ -10,7 +10,6 @@ import { usePermissions } from '@/context/auth/usePermissions';
 import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
 import RecordCard from '@/components/core/RecordCard';
-import { summaryCheckScaleUpdatePath } from '@/components/core/checkScaleTable/sharedColumns';
 import SummaryCheckScaleListTable from '@/components/core/SummaryCheckScaleListTable';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCheckScaleTypeLov } from '@/hooks/useCheckScaleTypeLov';
@@ -31,8 +30,9 @@ interface Props {
  * and the Check Scale # drilldown carry { backTo, scalerName } route state so the existing
  * create/update pages' context-sensitive Back button returns to this tab.
  *
- * Each row carries nr-cbr's row actions: Edit opens the update page (as the Check Scale # link does),
- * Delete confirms and deletes the whole record here — it is no longer part of the update page.
+ * Each row carries Delete, which confirms and deletes the whole record here. There is no row Edit: the
+ * Check Scale # opens the record, whose title bar has Edit. The licence # columns open the scaler in a
+ * new tab.
  */
 const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { userToken } = useAuth();
@@ -43,14 +43,10 @@ const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { canAny } = usePermissions();
 
   /**
-   * Whether the Actions column exists at all: each button is gated on its own verb (the update route's
-   * and the old Delete Record's), and a role holding neither would otherwise get a column of empty
-   * cells. Same treatment as the Performance Remarks tab.
+   * Whether the Actions column exists at all: a role without delete would otherwise get a column of
+   * empty cells. Same treatment as the Performance Remarks tab.
    */
-  const showRowActions = canAny([
-    PERMISSIONS.SUMMARY_CHECK_SCALE_UPDATE,
-    PERMISSIONS.SUMMARY_CHECK_SCALE_DELETE,
-  ]);
+  const showRowActions = canAny([PERMISSIONS.SUMMARY_CHECK_SCALE_DELETE]);
 
   const [deleteCandidate, setDeleteCandidate] = useState<SummaryCheckScaleRow | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -114,17 +110,6 @@ const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const renderRowActions = (row: SummaryCheckScaleRow) =>
     row.checkScaleId != null ? (
       <div className="record-card__row-actions">
-        <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_UPDATE}>
-          <Button
-            kind="ghost"
-            size="sm"
-            type="button"
-            renderIcon={EditIcon}
-            onClick={() => navigate(summaryCheckScaleUpdatePath(row.checkScaleId as number), { state: navState })}
-          >
-            Edit
-          </Button>
-        </PermissionGate>
         <PermissionGate permission={PERMISSIONS.SUMMARY_CHECK_SCALE_DELETE}>
           <Button
             kind="danger--ghost"

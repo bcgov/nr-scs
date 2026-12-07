@@ -7,7 +7,6 @@ import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
-import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ScaleSiteLink from '@/components/core/ScaleSiteLink';
 import PageTitle from '@/components/core/PageTitle';
@@ -15,6 +14,8 @@ import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import StatusTag from '@/components/core/StatusTag';
 import AuditFields from '@/components/core/AuditFields';
+import PageEditActions from '@/components/core/PageEditActions';
+import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { useAuth } from '@/context/auth/useAuth';
@@ -165,8 +166,11 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
   const downloadLetter = useReportDownload('PDF', `mark-site-designation-letter-${resolvedAuthorizationId}`);
   const [speciesOptions, setSpeciesOptions] = useState<StaticLov[]>([]);
   const [exemptionOptions, setExemptionOptions] = useState<StaticLov[]>([]);
-  // nr-cbr's edit in place: "Edit MSD Authorization" turns the record's cards into the form.
+  // nr-cbr's edit in place: "Edit Mark Site Designation" turns the record's cards into the form. It edits
+  // the whole page, so Edit — and, while editing, Cancel / Save changes in place of the record actions —
+  // sit in the title bar.
   const [editing, setEditing] = useState(initialEditing);
+  const pageEdit = usePageEdit();
   // Bumped after a save made in place, so the record is read again and shows what was saved.
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -372,36 +376,59 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       >
         {record && !loading ? (
           <div className="page-title-actions">
-            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary. */}
-            {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
-            <PermissionGate
-              permission={
-                record?.letterExists ? PERMISSIONS.MSD_LETTER_VIEW : PERMISSIONS.MSD_LETTER_CREATE
-              }
-            >
-              <CarbonButton
-                kind="tertiary"
-                size="md"
-                type="button"
-                renderIcon={Document}
-                onClick={handleLetterClick}
-                disabled={isGeneratingReport}
-              >
-                {record?.letterExists ? 'View Letter' : 'Create Letter'}
-              </CarbonButton>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
-              <CarbonButton
-                kind="danger--tertiary"
-                size="md"
-                type="button"
-                renderIcon={TrashCan}
-                disabled={isDeleting || isGeneratingReport}
-                onClick={() => setConfirmDeleteOpen(true)}
-              >
-                {isDeleting ? 'Deleting...' : 'Delete'}
-              </CarbonButton>
-            </PermissionGate>
+            {editing ? (
+              <PageEditActions
+                onCancel={handleCancelEdit}
+                onSave={pageEdit.save}
+                saving={pageEdit.saving}
+                canSave={pageEdit.canSave}
+              />
+            ) : (
+              <>
+                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+                    then Delete last as danger--tertiary. */}
+                <PermissionGate permission={PERMISSIONS.MSD_UPDATE}>
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    type="button"
+                    renderIcon={Edit}
+                    onClick={() => setEditing(true)}
+                  >
+                    Edit Mark Site Designation
+                  </CarbonButton>
+                </PermissionGate>
+                {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
+                <PermissionGate
+                  permission={
+                    record?.letterExists ? PERMISSIONS.MSD_LETTER_VIEW : PERMISSIONS.MSD_LETTER_CREATE
+                  }
+                >
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    type="button"
+                    renderIcon={Document}
+                    onClick={handleLetterClick}
+                    disabled={isGeneratingReport}
+                  >
+                    {record?.letterExists ? 'View Letter' : 'Create Letter'}
+                  </CarbonButton>
+                </PermissionGate>
+                <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
+                  <CarbonButton
+                    kind="danger--tertiary"
+                    size="md"
+                    type="button"
+                    renderIcon={TrashCan}
+                    disabled={isDeleting || isGeneratingReport}
+                    onClick={() => setConfirmDeleteOpen(true)}
+                  >
+                    {isDeleting ? 'Deleting...' : 'Delete'}
+                  </CarbonButton>
+                </PermissionGate>
+              </>
+            )}
           </div>
         ) : null}
       </PageTitle>
@@ -428,7 +455,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
                 record={record}
                 speciesOptions={speciesOptions}
                 exemptionOptions={exemptionOptions}
-                onCancel={handleCancelEdit}
+                pageEdit={pageEdit.binding}
                 onSaved={handleSaved}
               />
             ) : null}
@@ -439,22 +466,6 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
                   title="MSD Authorization"
                   icon={Tag}
                   testId="msd-authorization"
-                  action={
-                    <>
-                      {/* Gone while the record is being edited: its own Cancel / Save changes end the edit. */}
-                      <PermissionGate permission={PERMISSIONS.MSD_UPDATE}>
-                        <Button
-                          kind="tertiary"
-                          size="sm"
-                          type="button"
-                          renderIcon={Edit}
-                          onClick={() => setEditing(true)}
-                        >
-                          Edit MSD Authorization
-                        </Button>
-                      </PermissionGate>
-                    </>
-                  }
                 >
                   <div className="record-card__fields">
                     {field('msd-number', 'MSD #', textValue(record.haulingMarkAuthorizationId))}

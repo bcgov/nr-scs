@@ -1,7 +1,7 @@
 # The action-button NAVIGATION + empty-section render that view.feature (@S01) only asserted by presence.
-# view.feature proves the Edit MSD Authorization / Create Letter buttons are SHOWN; here they are actually
+# view.feature proves the Edit Mark Site Designation / Create Letter buttons are SHOWN; here they are actually
 # CLICKED and the destination is asserted to load:
-#   - Edit MSD Authorization → the record's editor, in place on the view  (STA-002 → edit)
+#   - Edit Mark Site Designation → the record's editor, in place on the view  (STA-002 → edit)
 #   - the old address /mark-site-designations/edit/{id} → the record with its editor already open
 #   - Create Letter (letterless record) → /mark-site-designations/{id}/letter  (STA-007 → letter options)
 # Plus the empty child-section render: a district-wide designation with no scale sites and no species shows
@@ -12,9 +12,9 @@
 Feature: View Mark Site Designation — Navigation & Empty Sections
 
   @S02 @p1
-  Scenario: The Edit MSD Authorization button opens the editor in place
+  Scenario: The Edit Mark Site Designation button opens the editor in place
     Given I open the Mark Site Designation view for the rich sample record
-    When I click the MSD Edit MSD Authorization button
+    When I click the MSD Edit Mark Site Designation button
     Then the mark site designation editor opens in place
 
   @S02 @p2

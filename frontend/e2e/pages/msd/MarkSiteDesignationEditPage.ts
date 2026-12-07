@@ -4,17 +4,19 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 
 /**
  * Page object for the Mark Site Designation EDITOR — edited in place on the record's view page
- * (/mark-site-designations/view?haulingMarkAuthorizationId={id}): "Edit MSD Authorization" on the first
- * card turns every card of the record into its inputs together (the record saves in one PUT), inside the
- * form `data-testid="msd-edit-form"`. The old address /mark-site-designations/edit/:authorizationId still
+ * (/mark-site-designations/view?haulingMarkAuthorizationId={id}): "Edit Mark Site Designation" in the
+ * page's title bar turns every card of the record into its inputs together (the record saves in one PUT),
+ * inside the form `data-testid="msd-edit-form"`; while it is open the title bar shows only Cancel / Save
+ * changes. The old address /mark-site-designations/edit/:authorizationId still
  * opens the record with the editor already open. All DOM selectors for MSD edit live here; steps call
- * these methods. The editor exposes the same field set as create (read-only MSD #/Timber Mark/Mark
- * Holder, editable dates/Reg-Dist/District Wide/volumes/text areas, Scale Sites when District Wide=No,
- * Species/Exceptions/Conditions), plus Cancel / Save changes under the last card.
+ * these methods. The editor exposes the same field set as create (MSD #/Timber Mark/Mark Holder/Mark Status
+ * as ReadOnlyField values — read with `toHaveText`, not `toHaveValue` — and editable dates/Reg-Dist/District Wide/volumes/text areas, Scale Sites when District Wide=No,
+ * Species/Exceptions/Conditions); its Cancel / Save changes are the title bar's (`.page-title-actions`).
  *
  * The ONLY write is PUT /api/mark-site-designations/{id} from "Save changes"; adding a scale site and
  * clicking Cancel never PUT. When a letter has been issued (letterExists=true) the editor enters a
- * RESTRICTED mode: an info banner shows and every field except Expiry Date is disabled.
+ * RESTRICTED mode: an info banner shows and every field except Expiry Date reads as a value (a
+ * ReadOnlyField carrying the field's id), not an input.
  *
  * Field ids are the app's stable Carbon ids (View/MarkSiteDesignation/components/MarkSiteDesignationEditForm.tsx
  * + shared components):
@@ -47,7 +49,7 @@ export class MarkSiteDesignationEditPage {
   readonly page: Page;
   /** The in-card editor; gone while the record shows its values. */
   readonly form: Locator;
-  /** "Edit MSD Authorization", on the record's first card (hidden while the editor is open). */
+  /** "Edit Mark Site Designation", in the page's title bar (hidden while the editor is open). */
   readonly editButton: Locator;
   readonly errorBanner: Locator;
   readonly letterBanner: Locator;
@@ -68,7 +70,8 @@ export class MarkSiteDesignationEditPage {
   constructor(page: Page) {
     this.page = page;
     this.form = page.getByTestId('msd-edit-form');
-    this.editButton = page.getByRole('button', { name: 'Edit MSD Authorization' });
+    const titleActions = page.locator('.page-title-actions');
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Mark Site Designation' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     // The restricted-mode ("Letter issued") notice is the info-kind inline notification on the form.
     this.letterBanner = this.form.locator('.cds--inline-notification--info');
@@ -89,13 +92,13 @@ export class MarkSiteDesignationEditPage {
     this.speciesAddButton = this.form
       .locator('.mark-site-designation-create__species-input-field--add')
       .getByRole('button', { name: 'Add', exact: true });
-    this.saveChangesButton = this.form.getByRole('button', { name: 'Save changes' });
-    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
+    this.saveChangesButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /**
    * Log in (mock IDIR), client-side navigate to the record's view (so the in-memory session survives),
-   * then open its editor in place with "Edit MSD Authorization".
+   * then open its editor in place with "Edit Mark Site Designation".
    */
   async goto(authorizationId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
@@ -214,7 +217,7 @@ export class MarkSiteDesignationEditPage {
 
   /**
    * What the old Reset did: Cancel drops what was typed and returns the record to its values, then
-   * "Edit MSD Authorization" opens the editor again, re-seeded from the record.
+   * "Edit Mark Site Designation" opens the editor again, re-seeded from the record.
    */
   async cancelAndReopen(): Promise<void> {
     await this.cancelButton.click();
@@ -230,15 +233,18 @@ export class MarkSiteDesignationEditPage {
 
   /**
    * Assert the RESTRICTED edit mode a letter triggers: the "Letter issued" info banner is shown, Expiry
-   * Date stays editable, and the other core fields are disabled (Carbon renders `disabled` inputs).
+   * Date stays an editable input, and the other core fields read as values, not inputs: each id is then on
+   * a ReadOnlyField's value (a span), so no input, select or textarea carries it.
    */
   async expectRestrictedMode(): Promise<void> {
     await expect(this.letterBanner).toBeVisible();
     await expect(this.expiryDate).toBeEnabled();
-    await expect(this.effectiveDate).toBeDisabled();
-    await expect(this.form.locator('#district')).toBeDisabled();
-    await expect(this.districtWide).toBeDisabled();
-    await expect(this.estVolume).toBeDisabled();
-    await expect(this.geographicLocation).toBeDisabled();
+    for (const id of ['effective-date', 'district', 'district-wide', 'estimated-volume', 'geographic-location']) {
+      await expect(this.form.locator(`#${id}`)).toBeVisible();
+      await expect(
+        this.form.locator(`input#${id}, select#${id}, textarea#${id}`),
+        `#${id} should be read-only once a letter exists`,
+      ).toHaveCount(0);
+    }
   }
 }

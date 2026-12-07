@@ -2,6 +2,9 @@ package ca.bc.gov.nrs.scs.backend.service;
 
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
+import ca.bc.gov.nrs.scs.backend.model.RegionDistrictRollupLov;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSignatoryBlock;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSignatoryBlockCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSignatoryBlockUpdateRequest;
@@ -9,7 +12,9 @@ import ca.bc.gov.nrs.scs.backend.repository.ScaleSignatoryBlockRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
+import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.getNullable;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 
 @Service
@@ -17,10 +22,15 @@ public class ScaleSignatoryBlockService {
 
   private static final int MAX_NAME_LENGTH = 40;
 
-  private final ScaleSignatoryBlockRepository repository;
+  private static final String REG_DIST_FIELD = "orgUnitNo";
+  private static final String REG_DIST_LABEL = "Reg / Dist";
 
-  public ScaleSignatoryBlockService(ScaleSignatoryBlockRepository repository) {
+  private final ScaleSignatoryBlockRepository repository;
+  private final LovService lovService;
+
+  public ScaleSignatoryBlockService(ScaleSignatoryBlockRepository repository, LovService lovService) {
     this.repository = repository;
+    this.lovService = lovService;
   }
 
   public List<ScaleSignatoryBlock> searchSignatureBlocks(
@@ -180,9 +190,28 @@ public class ScaleSignatoryBlockService {
     return new SignatoryNames(first, middle, last, title);
   }
 
+  /**
+   * The Reg / Dist must be supplied and must be a current org unit of the signatory dropdown's list —
+   * the region / district roll-up ({@code scs_reg_dist_all_lov_vw}: regions, districts and branches,
+   * which a signatory may sign for; DEV holds blocks on regions 1904 / 1905 / 1910). That is a wider
+   * list than {@link ReferenceDataValidator#checkCurrentDistrict}'s districts-only view, so the check is
+   * made here against the roll-up, with the same field-error shape and wording. A block held against an
+   * obsolete org unit (e.g. 17, "OBSOLETE - Clearwater Forest District") has to move to a current one
+   * before it is saved again.
+   */
   private void requireOrgUnit(Long orgUnitNo) {
     if (orgUnitNo == null) {
-      throw new BadRequestException("Reg / Dist is required.");
+      throw new FieldValidationException(
+          List.of(new FieldErrorDetail(REG_DIST_FIELD, REG_DIST_LABEL + " is required.")));
+    }
+    List<RegionDistrictRollupLov> current = lovService.getRegionDistrictRollupLov(null, null, null);
+    boolean isCurrent = current != null && current.stream()
+        .map(row -> getNullable(row.getCode()))
+        .filter(Objects::nonNull)
+        .anyMatch(orgUnitNo::equals);
+    if (!isCurrent) {
+      throw new FieldValidationException(List.of(new FieldErrorDetail(REG_DIST_FIELD,
+          REG_DIST_LABEL + " is no longer available. Choose a current region or district.")));
     }
   }
 

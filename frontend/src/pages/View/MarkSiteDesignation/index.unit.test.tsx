@@ -78,12 +78,19 @@ describe('View Mark Site Designation', () => {
     );
   });
 
-  it('offers the record actions', async () => {
+  it('offers the record actions, Edit first in the title bar', async () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Mark Site Designation/i })).toBeInTheDocument(),
     );
+    // The edit covers the whole page, so Edit is the title bar's first action, not a card's.
+    const edit = screen.getByRole('button', { name: 'Edit Mark Site Designation' });
+    expect(edit).toHaveClass('cds--btn--tertiary');
+    expect(edit.closest('.page-title-actions')?.firstElementChild).toBe(edit);
+    expect(
+      within(screen.getByTestId('msd-authorization')).queryByRole('button', { name: /^Edit/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
     // nr-cbr: no Back button (the breadcrumb leads back), and Delete is tertiary-danger and last.
     expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
@@ -96,15 +103,15 @@ describe('View Mark Site Designation', () => {
     const { container } = renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Mark Site Designation/i })).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole('button', { name: /Edit MSD Authorization/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Edit Mark Site Designation/i }));
 
     // No separate page: the cards turn into the form, and the Edit button goes while it is open.
     expect(navigate).not.toHaveBeenCalled();
     expect(await screen.findByTestId('msd-edit-form')).toBeInTheDocument();
-    expect(container.querySelector('input#timber-mark')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /Edit MSD Authorization/i })).toBeNull();
+    expect(container.querySelector('input#expiry-date')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Edit Mark Site Designation/i })).toBeNull();
     expect(screen.getByRole('button', { name: /Save changes/i })).toBeInTheDocument();
   });
 
@@ -116,13 +123,59 @@ describe('View Mark Site Designation', () => {
     );
     renderPage();
 
-    await userEvent.click(await screen.findByRole('button', { name: /Edit MSD Authorization/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /Edit Mark Site Designation/i }));
     await userEvent.click(await screen.findByRole('button', { name: /Save changes/i }));
 
     await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
     expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(apiMock.markSiteDesignation.getMarkSiteDesignation).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Edit Mark Site Designation/i })).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('shows only Cancel and Save changes in the title bar while editing', async () => {
+    const { container } = renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await screen.findByTestId('msd-edit-form');
+
+    const titleActions = container.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      'Save changes',
+    ]);
+    // The letter and Delete are hidden while editing; no actions are left under the form.
+    expect(screen.queryByRole('button', { name: /Create Letter/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete$/ })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('msd-edit-form')).queryByRole('button', { name: /Save changes/i })).toBeNull();
+  });
+
+  it('validates before saving from the title bar', async () => {
+    // As loaded, the record has no district or District Wide, which the form requires.
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+
+    // Under the fields, with no banner.
+    expect(await screen.findByText('District Wide is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
+    expect(screen.getByTestId('msd-edit-form')).toBeInTheDocument();
+  });
+
+  it('restores the view and its record actions on Cancel', async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await screen.findByTestId('msd-edit-form');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByTestId('msd-edit-form')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Mark Site Designation' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Delete$/ })).toBeInTheDocument();
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -130,7 +183,7 @@ describe('View Mark Site Designation', () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /Edit Mark Site Designation/i })).toBeInTheDocument(),
     );
 
     expect(apiMock.markSiteDesignation.removeMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
@@ -160,7 +213,7 @@ describe('View Mark Site Designation', () => {
 
 describe('View Mark Site Designation — delete and letter', () => {
   const ready = async () =>
-    waitFor(() => expect(screen.getByRole('button', { name: /Edit MSD Authorization/i })).toBeInTheDocument());
+    waitFor(() => expect(screen.getByRole('button', { name: /Edit Mark Site Designation/i })).toBeInTheDocument());
 
   const confirmDialog = () => screen.getByRole('dialog');
 

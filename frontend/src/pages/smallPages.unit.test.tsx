@@ -99,17 +99,35 @@ describe('Letter pages', () => {
     );
     expect(endpoint()).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
 
     await waitFor(() => expect(endpoint()).toHaveBeenCalledTimes(1));
     expect(String(endpoint().mock.calls[0][0])).toBe('5');
   });
 
-  it.each(cases)('%s letter offers Back', async (_name, Page, path, route) => {
+  it.each(cases)('%s letter offers Cancel in place of Back', async (_name, Page, path, route) => {
     const { container } = renderWithProviders(<Page />, { route, path });
 
     await waitFor(() => expect(container.querySelector('#email-recipient')).not.toBeNull());
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+  });
+
+  // Titled after the record, its default crumb leading back to it.
+  it.each([
+    [ScalerAuthorizationLetter, '/scaler-authorizations/:scalerAuthorizationId/letter', '/scaler-authorizations/5/letter',
+      'Scaler Authorization 5', '/scaler-authorizations/view/5', 'Letter'],
+    [ScaleSiteAuthorizationLetter, '/scale-site-authorizations/:scaleSiteAuthorizationId/letter', '/scale-site-authorizations/5/letter',
+      'Scale Site Authorization 5', '/scale-site-authorizations/view/5', 'Letter'],
+    [MarkSiteDesignationLetter, '/mark-site-designations/:haulingMarkAuthorizationId/letter', '/mark-site-designations/5/letter',
+      'Mark Site Designation 5', '/mark-site-designations/view?haulingMarkAuthorizationId=5', 'Letter'],
+    [CheckScaleAdvisoryLetter, '/check-scales/:checkScaleId/advisory-letter', '/check-scales/5/advisory-letter',
+      'Check Scale 5', '/check-scales/view/5', 'Advisory Letter'],
+  ] as const)('titles %#: the record, then the letter', (Page, path, route, record, recordPath, letter) => {
+    renderWithProviders(<Page />, { route, path });
+
+    expect(screen.getByRole('heading', { level: 1, name: `${record} ${letter}` })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: record })).toHaveAttribute('href', recordPath);
   });
 });
 

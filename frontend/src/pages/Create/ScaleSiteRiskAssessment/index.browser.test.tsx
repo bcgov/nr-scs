@@ -124,7 +124,11 @@ describe("ScaleSiteRiskAssessmentCreatePage", () => {
     expect(await screen.findByText("Scale Site Record")).toBeInTheDocument();
     expect(mockGetCreateInit).toHaveBeenCalledWith("A12345", "token");
     expect(await screen.findByText("Values (A)")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("MAIN YARD")).toBeInTheDocument();
+    // The header is fixed: ReadOnlyField text, not a read-only input.
+    expect(document.getElementById("site-name")?.textContent).toBe("MAIN YARD");
+    expect(document.getElementById("site-name")?.tagName).toBe("SPAN");
+    // No assessment ID before the record is saved.
+    expect(document.getElementById("risk-questionnaire-id")?.textContent).toBe("—");
   });
 
   it("blocks create until every question is answered", async () => {

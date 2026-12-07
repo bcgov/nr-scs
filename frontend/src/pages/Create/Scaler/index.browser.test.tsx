@@ -8,6 +8,8 @@ import type { AuthContextType } from '../../../context/auth/AuthContext';
 import * as authModule from '../../../context/auth/useAuth';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as lovOptionsModule from '../../../hooks/useLovOptions';
+import { REGION_DISTRICT_LOV } from '../../../hooks/useCurrentDistricts';
+import { GRADING_CODE_APPOINTMENT_TYPE_LOV } from '../../../utils/lovCache';
 
 import ScalerCreatePage from './index';
 
@@ -149,7 +151,6 @@ vi.mock('@/components/core/DistrictSelect', () => ({
 }));
 
 describe('ScalerCreatePage', () => {
-  let useLovOptionsCallCount = 0;
   const mockUseAuth = vi.mocked(authModule.useAuth);
   const mockUseLovOptions = vi.mocked(lovOptionsModule.useLovOptions);
   const createAuthContextValue = (): AuthContextType => ({
@@ -164,17 +165,19 @@ describe('ScalerCreatePage', () => {
   });
 
   beforeEach(() => {
-    useLovOptionsCallCount = 0;
     mockNavigate.mockReset();
     mockCreateScaler.mockReset();
     mockCreateScaler.mockResolvedValue({ scalerLicenceNo: '1234' });
 
     mockUseAuth.mockReturnValue(createAuthContextValue());
 
-    mockUseLovOptions.mockImplementation(() => {
-      useLovOptionsCallCount += 1;
+    mockUseLovOptions.mockImplementation((_loader, opts) => {
+      // The current districts (useCurrentDistricts), which the form validates Reg / Dist against.
+      if (opts?.cacheKey === REGION_DISTRICT_LOV) {
+        return { data: [{ code: '1', description: 'District 1' }], isLoading: false, error: null };
+      }
 
-      if (useLovOptionsCallCount % 2 === 1) {
+      if (opts?.cacheKey === GRADING_CODE_APPOINTMENT_TYPE_LOV) {
         return {
           data: [
             {
@@ -283,6 +286,36 @@ describe('ScalerCreatePage', () => {
     });
   });
 
+  it('shows the appointment-or-exam rule in its section, with no banner', async () => {
+    renderPage();
+    fillCoreFields();
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Completed By'), { target: { value: '2025-01-15' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+
+    const sectionError = await screen.findByTestId('scaler-form-section-error');
+    expect(sectionError).toHaveTextContent('not both');
+    expect(screen.getByTestId('scaler-form-qualification')).toContainElement(sectionError);
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
+    expect(mockCreateScaler).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed save that names no field in the banner', async () => {
+    mockCreateScaler.mockRejectedValue({ response: { status: 500, data: { message: 'ORA-01234 boom' } } });
+    renderPage();
+    fillCoreFields();
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
+    fireEvent.change(document.getElementById('province-wide') as HTMLSelectElement, { target: { value: 'Yes' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByText('ORA-01234 boom')).toBeInTheDocument();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+  });
+
   it('highlights the client field when the server reports the client already has a scaler', async () => {
     mockCreateScaler.mockRejectedValue({
       response: {
@@ -304,11 +337,12 @@ describe('ScalerCreatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(mockCreateScaler).toHaveBeenCalledTimes(1));
-    // Field-scoped message on the client input; the banner keeps its standard behavior
+    // Field-scoped message on the client input, and no banner: the error was placed.
     await waitFor(() =>
       expect(screen.getAllByText('A scaler already exists for this client.').length).toBeGreaterThan(0),
     );
-    expect(screen.getByText('Please fix the errors below.')).toBeInTheDocument();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

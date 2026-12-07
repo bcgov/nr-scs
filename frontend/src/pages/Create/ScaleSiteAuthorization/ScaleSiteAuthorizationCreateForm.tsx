@@ -1,6 +1,6 @@
 import { Certificate } from '@carbon/icons-react';
 import { Form, InlineNotification, TextInput } from '@carbon/react';
-import type { ChangeEvent, FC, ReactNode } from 'react';
+import type { ChangeEvent, FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import RecordCard from '@/components/core/RecordCard';
@@ -17,21 +17,16 @@ const REQUIRED = 'scale-site-authorization-create__required';
 
 type Props = {
   form: ScaleSiteAuthorizationCreateState;
-  /**
-   * 'page': the create page's record cards on a grey pane (nr-cbr's Add Site).
-   * 'dialog': the Add Scale Site Authorization dialog's groups — a subtitle over each set of fields.
-   */
-  layout: 'page' | 'dialog';
 };
 
 /**
- * The Scale Site Authorization create form's fields, laid out for the create page or for the Scale Site
- * record's dialog. State, validation and save live in {@link useScaleSiteAuthorizationCreate}; the
- * buttons belong to whoever renders this. The Scale Site # is a type-ahead picker (no search dialog).
+ * The Add Scale Site Authorization page's form: the authorization and its conditions together, as
+ * record cards on a grey pane (nr-cbr's Add Site). State, validation and save live in
+ * {@link useScaleSiteAuthorizationCreate}; Cancel and Save are in the page title. The Scale Site # is a
+ * type-ahead picker (no search dialog).
  */
-const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
+const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
   const {
-    authorizationNumber,
     scaleSiteNumber,
     setScaleSiteNumber,
     effectiveDate,
@@ -45,11 +40,9 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
     clearFieldError,
     showError,
     isSubmitting,
-    showConditions,
     conditions,
     setConditions,
   } = form;
-  const isDialog = layout === 'dialog';
 
   const notice = formError ? (
     <InlineNotification
@@ -63,16 +56,6 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
 
   const basicFields = (
     <>
-      <div>
-        <TextInput
-          id="authorization-number"
-          value={authorizationNumber}
-          onChange={() => undefined}
-          labelText="Authorization #"
-          disabled
-        />
-      </div>
-
       <div>
         <ScaleSiteCombo
           id="scale-site-number"
@@ -140,9 +123,10 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
     </>
   );
 
-  const conditionsSection = showConditions ? (
+  // Its mandatory conditions and templates load when it mounts, so with the page.
+  const conditionsSection = (
     <AuthorizationConditionsSection
-      asCard={!isDialog}
+      asCard
       conditionClassCode="SIA"
       templateFilterField="SIA"
       conditions={conditions}
@@ -152,42 +136,24 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form, layout }) => {
       searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
       getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
     />
-  ) : null;
-
-  const wrap = (body: ReactNode, paneClass?: string) => (
-    <Form onSubmit={(e) => e.preventDefault()} className="scale-site-authorization-create-form scs__form">
-      <fieldset disabled={isSubmitting} className="scale-site-authorization-create__fieldset">
-        <div className={paneClass}>{body}</div>
-      </fieldset>
-    </Form>
   );
 
-  if (isDialog) {
-    return wrap(
-      <>
-        {notice}
-        <section className="scs-dialog__section" aria-label="Authorization">
-          <h3 className="scs-dialog__subtitle">Authorization</h3>
-          <div className="scs-dialog__fields">{basicFields}</div>
-        </section>
-        {conditionsSection ? (
-          <section className="scs-dialog__section authorization-create-dialog__embedded">
-            {conditionsSection}
-          </section>
-        ) : null}
-      </>,
-    );
-  }
-
-  return wrap(
-    <>
-      {notice}
-      <RecordCard title="Scale Site Authorization" icon={Certificate} testId="scale-site-authorization-form">
-        <div className="criteria-grid">{basicFields}</div>
-      </RecordCard>
-      {conditionsSection}
-    </>,
-    'record-page__pane',
+  return (
+    <Form onSubmit={(e) => e.preventDefault()} className="scale-site-authorization-create-form scs__form">
+      <fieldset disabled={isSubmitting} className="scale-site-authorization-create__fieldset">
+        <div className="record-page__pane">
+          {notice}
+          <RecordCard
+            title="Scale Site Authorization"
+            icon={Certificate}
+            testId="scale-site-authorization-form"
+          >
+            <div className="criteria-grid">{basicFields}</div>
+          </RecordCard>
+          {conditionsSection}
+        </div>
+      </fieldset>
+    </Form>
   );
 };
 

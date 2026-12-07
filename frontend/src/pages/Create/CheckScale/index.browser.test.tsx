@@ -169,8 +169,9 @@ describe('CheckScaleCreatePage', () => {
     });
 
     // Step 2 — preview rendered. Length total is formatted to 1 decimal place per legacy.
-    await waitFor(() => expect(screen.getByDisplayValue('12.3')).toBeInTheDocument());
-    expect(screen.getByDisplayValue('12.7')).toBeInTheDocument();
+    // Read-only values on step two (ReadOnlyField), not inputs.
+    await waitFor(() => expect(screen.getByText('12.3')).toHaveClass('read-only-field__value'));
+    expect(screen.getByText('12.7')).toHaveClass('read-only-field__value');
 
     // Fill the editable step-2 fields.
     fireEvent.change(document.getElementById('check-scale-type') as HTMLSelectElement, {

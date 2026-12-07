@@ -7,15 +7,17 @@ import { previousCrumb } from '../common/breadcrumb';
 /**
  * Page Object for the DETAIL Check Scale — View screen (route: /check-scales/view/{id}).
  *
- * The screen renders `CheckScaleForm mode="view"` (all fields read-only) + a Check Scale Summary table
- * (Original / Check / Difference / Variance %) + the Species Product Grade Summary, each a card, with the
- * page actions beside the title (Create Letter, Add Check Scale, then Delete last; no Back — the breadcrumb
- * is the way back, as nr-cbr) and the record's Edit in the
- * details card's header ("Edit Check Scale Details", nr-cbr's edit in place — see CheckScaleEditPage).
- * Edit and Delete are DISABLED for a legacy (LGCS) record.
+ * The screen renders `CheckScaleForm mode="view"` (every field a `ReadOnlyField`: a label over the value
+ * text) + a Check Scale Summary table (Original / Check / Difference / Variance %) + the Species Product
+ * Grade Summary, each a card, with the page actions beside the title (Edit Check Scale first — nr-cbr's
+ * edit in place, covering the page, see CheckScaleEditPage — then Create Letter, then Delete last; no Back
+ * — the breadcrumb is the way back, as nr-cbr; no Add Check Scale — that is the Scaler's Check Scales
+ * tab's and the Create menu's). While editing, the title bar shows only Cancel / Save changes.
+ * A legacy (LGCS) record has NO Edit and NO Delete: a gray "Legacy record" tag beside the title and an
+ * info notice at the top of the pane say why.
  *
- * Used by UC-CHK-003 (the View UC) and UC-CHK-002 S04 (legacy Edit-disabled). `goto`, `editButton`, and
- * `deleteButton` keep their original shape so the UC-CHK-002 step keeps working.
+ * Used by UC-CHK-003 (the View UC), UC-CHK-002 S04 and UC-CHK-004 S07 (legacy Edit / Delete hidden).
+ * `goto`, `editButton`, and `deleteButton` keep their original shape so those steps keep working.
  */
 export class CheckScaleViewPage {
   readonly page: Page;
@@ -27,8 +29,13 @@ export class CheckScaleViewPage {
   readonly previousCrumb: Locator;
   readonly editButton: Locator;
   readonly createLetterButton: Locator;
+  /** Add Check Scale — no longer on this page (asserted absent). */
   readonly addCheckScaleButton: Locator;
   readonly deleteButton: Locator;
+  /** The gray "Legacy record" tag beside the title (LGCS records only). */
+  readonly legacyTag: Locator;
+  /** The info notice at the top of the pane on a legacy (LGCS) record. */
+  readonly legacyNotice: Locator;
   /** The "Check Scale Summary" (Totals) table — scoped by its stable class. */
   readonly summaryTable: Locator;
   /** The Species Product Grade Summary table — scoped by its unique "Species Grade" column header. */
@@ -53,15 +60,15 @@ export class CheckScaleViewPage {
     const actions = page.locator('.page-title-actions');
     this.backButton = actions.getByRole('button', { name: 'Back', exact: true });
     this.previousCrumb = previousCrumb(page);
-    // The record's Edit is the details card's own, in its header (nr-cbr's edit in place).
-    this.editButton = page
-      .getByTestId('check-scale-details')
-      .getByRole('button', { name: 'Edit Check Scale Details' });
+    // The record's Edit is the title bar's first action (its edit in place covers the page).
+    this.editButton = actions.getByRole('button', { name: 'Edit Check Scale', exact: true });
     this.createLetterButton = actions.getByRole('button', { name: 'Create Letter' });
     this.addCheckScaleButton = actions.getByRole('button', { name: 'Add Check Scale' });
     // Carbon renders a danger-kind button's accessible name as "danger Delete" (documented SCS quirk),
     // not "Delete" — match the danger-prefixed name.
     this.deleteButton = actions.getByRole('button', { name: 'danger Delete', exact: true });
+    this.legacyTag = page.getByTestId('check-scale-legacy-tag');
+    this.legacyNotice = page.getByTestId('check-scale-legacy-notice');
     this.summaryTable = page.locator('.view-check-scale__summary-table');
     this.speciesTable = page.locator('table', {
       has: page.getByRole('columnheader', { name: 'Species Grade' }),
@@ -110,13 +117,21 @@ export class CheckScaleViewPage {
     await clientSideNavigate(this.page, `/check-scales/view/${id}`);
   }
 
-  /** A read-only field's control, resolved by its visible label. Throws on an unknown label. */
+  /**
+   * A read-only field's value (the `ReadOnlyField`'s `valueId` element), resolved by its visible label.
+   * Read it as text. Throws on an unknown label.
+   */
   field(label: string): Locator {
     const id = CHECK_SCALE_VIEW_FIELD_IDS[label];
     if (!id) {
       throw new Error(`Unknown Check Scale view field: "${label}". Add it to CHECK_SCALE_VIEW_FIELD_IDS.`);
     }
     return this.page.locator(id);
+  }
+
+  /** The link to the scaler inside a scaler-licence field's value. */
+  fieldLink(label: string): Locator {
+    return this.field(label).getByRole('link');
   }
 
   /** A row-label cell of the Check Scale Summary table (e.g. "Original:", "Variance %:"). */

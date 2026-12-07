@@ -343,6 +343,7 @@ const ScaleSiteRiskAssessmentsPage: React.FC = () => {
         onChange={(value) => setFormData((prev) => ({ ...prev, orgUnitNo: value }))}
         hideLabel={false}
         labelText="Reg / Dist"
+        placeholder="Any district"
         disabled={isBusy}
       />
 

@@ -23,7 +23,7 @@ import {
 export class SummaryCheckScaleCreatePage {
   readonly page: Page;
   readonly saveButton: Locator;
-  /** The form-level "Please fix the errors below." notification (shown after a failed save). */
+  /** The error notification over the form: an API failure only (a client-side failure shows none). */
   readonly errorBanner: Locator;
   /** Cancel, beside the title: returns to the caller's `backTo` (the scaler record), else back. */
   readonly cancelButton: Locator;

@@ -6,11 +6,12 @@ import {
   TableHead,
   TableRow,
 } from '@carbon/react';
-import { type FC, useState } from 'react';
+import { type FC } from 'react';
 
 import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
@@ -25,7 +26,6 @@ import { asText } from '@/utils/display';
 import type { ScaleSiteAuthorizationDetail } from '@/services/scaleSiteAuthorizations.service';
 
 import AuthorizationsTabShell from '@/components/Form/authorizationsTab/AuthorizationsTabShell';
-import AddScaleSiteAuthorizationDialog from '@/pages/Create/ScaleSiteAuthorization/AddScaleSiteAuthorizationDialog';
 
 interface Props {
   isActive: boolean;
@@ -33,8 +33,9 @@ interface Props {
 }
 
 const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  // "Add Authorization" opens the create form in a dialog on this record (it was a page of its own).
-  const [addOpen, setAddOpen] = useState(false);
+  // "Add Authorization" opens the Add Scale Site Authorization page with this site pre-filled; its
+  // breadcrumbs (and Cancel) lead back to this record and tab.
+  const navigate = useTrailNavigate();
   const letter = useAuthorizationLetterDownload({
     fetchLetter: (id, token) => API.scaleSiteAuthorizations.getScaleSiteAuthorizationLetter(id, token),
     letterRoute: (id) => `/scale-site-authorizations/${encodeURIComponent(String(id))}/letter`,
@@ -63,7 +64,9 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
         kind="tertiary"
         type="button"
         size="sm"
-        onClick={() => setAddOpen(true)}
+        onClick={() =>
+          navigate(`/scale-site-authorizations/create?scaleSiteIdNmbr=${encodeURIComponent(normalizedScaleSiteIdNmbr)}`)
+        }
         disabled={normalizedScaleSiteIdNmbr.length === 0}
       >
         Add Authorization
@@ -164,14 +167,6 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
           </TableBody>
         </Table>
       </AuthorizationsTabShell>
-      {/* Beside the shell, not in its header: the shell moves the Add button between its loading,
-          error and list layouts, which would unmount a half-filled dialog. Only the gated button opens it. */}
-      <AddScaleSiteAuthorizationDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        scaleSiteIdNmbr={normalizedScaleSiteIdNmbr}
-        listQueryKey={listQueryKey}
-      />
     </>
   );
 };

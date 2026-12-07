@@ -8,9 +8,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * GET /api/mark-site-designations/{id}). All DOM selectors for the MSD view live here; steps call these
  * methods. The screen renders the header fields as label-over-value read-only fields (each value a
  * `<span>` with a stable id), the Scale Sites / Species Content / Exemptions / Conditions cards (the
- * shared TableResource, or a "No … recorded." sentence when empty), "Edit MSD Authorization" in the first
- * card's header (opens the record's editor in place — see MarkSiteDesignationEditPage), and two page
- * actions beside the title (Delete, and a Create Letter / View Letter toggle keyed on letterExists).
+ * shared TableResource, or a "No … recorded." sentence when empty), and the title-bar actions: "Edit Mark
+ * Site Designation" first (opens the whole-page editor in place — see MarkSiteDesignationEditPage), a
+ * Create Letter / View Letter toggle keyed on letterExists, then Delete.
  *
  * Read-only: opening a record never mutates it, so view tests need no cleanup and are parallel-safe by
  * construction. The one concurrency hazard is the FILED `letterExists` false-positive bug (see
@@ -60,7 +60,9 @@ export class MarkSiteDesignationViewPage {
     this.heading = page.getByRole('heading', { level: 1, name: /^Mark Site Designation \d+$/ });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.msdNumber = page.locator(VIEW_FIELD_ID.msdNumber);
-    this.editButton = page.getByRole('button', { name: 'Edit MSD Authorization' });
+    this.editButton = page
+      .locator('.page-title-actions')
+      .getByRole('button', { name: 'Edit Mark Site Designation' });
     // Carbon `danger` buttons expose a "danger "-prefixed accessible name, so an exact "Delete" match
     // misses (documented Carbon quirk). Substring match is unambiguous here — only one Delete button.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
@@ -127,7 +129,7 @@ export class MarkSiteDesignationViewPage {
     return message;
   }
 
-  /** Click "Edit MSD Authorization" → the record's cards turn into its editor in place (no navigation). */
+  /** Click "Edit Mark Site Designation" → the record's cards turn into its editor in place (no navigation). */
   async clickEdit(): Promise<void> {
     await this.editButton.click();
   }

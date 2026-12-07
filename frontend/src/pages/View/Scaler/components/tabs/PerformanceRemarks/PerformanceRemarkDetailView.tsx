@@ -26,8 +26,8 @@ interface Props {
 /**
  * Detail for a single performance remark — the modern equivalent of the legacy
  * `scalerPerformanceRemark.jsp` view screen reached by clicking an "Issue #" on the summary tab.
- * Reuses the create/edit field grid (`PerformanceRemarksForm`) in read-only mode so the screens stay
- * in lock-step, showing the data the tab already loaded (no extra fetch). Back returns to the list.
+ * Its values are `PerformanceRemarksForm`'s read-only fields (label over value, "—" when empty) in
+ * the card's grid, showing the data the tab already loaded (no extra fetch). Back returns to the list.
  *
  * Edited in place, as nr-cbr edits a card: "Edit Performance Remark" in the card's header turns the
  * values into the form (`PerformanceRemarksAction`) in the same card, and its Cancel / Save changes
@@ -79,10 +79,8 @@ const PerformanceRemarkDetailView: FC<Props> = ({ scalerLicenceNo, remark, editi
               values={values}
               issueNumber={issueNumber}
               issueTypeDisplay={issueTypeLabel(remark)}
+              extraFields={<AuditFields audit={remark} />}
             />
-
-            {/* The remark form lays its values out in a Carbon grid, not a card field grid. */}
-            <AuditFields audit={remark} layout="standalone" />
 
             <div className="scs__form__divider scs__form__divider--actions" />
 

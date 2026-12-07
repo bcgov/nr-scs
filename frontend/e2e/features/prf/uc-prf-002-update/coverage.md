@@ -19,7 +19,7 @@ Description is unchanged**.
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | Update a remark's Description end-to-end (persisted) | S01 / BR-PRF-002-01 | Edit → PUT `/…/{id}`; GET read-back asserts new Description | update `@S01 @p0` | covered | — |
-| Reach the edit form via the read-only detail view (Edit Performance Remark) | S04 | Issue # button → detail card → "Edit Performance Remark" → the card edited in place | update `@S04 @p1` | covered | — |
+| Reach the edit form via the read-only detail view (Edit Performance Remark) | S04 | Issue # button → detail card (values as `ReadOnlyField`s, ids kept on the values; the edit's Issue # also a read-only value) → "Edit Performance Remark" → the card edited in place (the page object pins the form by `input#performance-remark-logged-timestamp`) | update `@S04 @p1` | covered | — |
 | Back from the edit form discards changes | S03 | re-ground: Cancel → the detail card; nothing PUT | update `@S03 @p2` (read-back unchanged) | covered | — |
 | Reset restores original values before saving | S02 | re-ground: Cancel then Edit Performance Remark re-seeds from the remark → save persists originals | update `@S02 @p2` (read-back unchanged) | covered | — |
 | Description required on edit (ERR-005) | S05 | shared `validate` rule 6 → "Description is required." | validation `@S05 @p1` (outline) | covered | — |

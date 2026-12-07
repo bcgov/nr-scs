@@ -15,6 +15,7 @@ import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.service.inspection.InspectionQuestionAssembler;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.service.inspection.InspectionQuestionAssembler.AnswerOptionLoad;
 import ca.bc.gov.nrs.scs.backend.service.inspection.InspectionValidator;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScaleSiteInspectionApiMapper;
@@ -72,6 +73,7 @@ public class ScaleSiteInspectionService {
   private final InspectionValidator inspectionValidator;
   private final InspectionQuestionAssembler inspectionQuestionAssembler;
   private final ClientScopeGuard clientScopeGuard;
+  private final ReferenceDataValidator referenceData;
 
   public ScaleSiteInspectionService(
       ScaleSiteInspectionRepository scaleSiteInspectionRepository,
@@ -79,7 +81,9 @@ public class ScaleSiteInspectionService {
       LovService lovService,
       InspectionValidator inspectionValidator,
       InspectionQuestionAssembler inspectionQuestionAssembler,
-      ClientScopeGuard clientScopeGuard) {
+      ClientScopeGuard clientScopeGuard,
+      ReferenceDataValidator referenceData) {
+    this.referenceData = referenceData;
     this.scaleSiteInspectionRepository = scaleSiteInspectionRepository;
     this.scaleSiteRepository = scaleSiteRepository;
     this.lovService = lovService;
@@ -191,6 +195,10 @@ public class ScaleSiteInspectionService {
     String normalizedScaleSiteIdNmbr = requireScaleSiteIdNmbr(command.scaleSiteIdNmbr());
     requireScaleSiteExists(normalizedScaleSiteIdNmbr);
 
+    // The Inspection Type must still be in effect: a field error on inspectionTypeCode (the frontend's
+    // stage-one select), ahead of the normalization below.
+    referenceData.requireCurrentCode(
+        CodeTable.SCALE_SITE_INSPCTN_TYPE_CODE, command.inspectionTypeCode(), "inspectionTypeCode", "Inspection Type");
     Map<String, String> inspectionTypeDescriptions =
         lovService.getStaticLovDescriptionMap(INSPECTION_TYPE_TABLE_KEY);
     String normalizedInspectionTypeCode =

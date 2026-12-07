@@ -41,6 +41,11 @@ type ScaleSitesSectionProps = {
    * divider and heading. Off by default so hosts not yet converted keep their layout.
    */
   asCard?: boolean;
+  /**
+   * The list can't change (an edit locked by an issued letter): no Site # type-ahead, Add or Remove,
+   * and an empty list reads as a sentence. Card layout only.
+   */
+  readOnly?: boolean;
 };
 
 const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
@@ -60,6 +65,7 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
   sectionError,
   sectionErrorTitle = 'Scale Sites',
   asCard = false,
+  readOnly = false,
 }) => {
   if (districtWideInd !== 'N') {
     return null;
@@ -101,44 +107,63 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
         invalidText={invalidText}
       />
       <div className="scale-sites-section__button-group">
-        <Button kind="secondary" className="scs__input-search-button" onClick={onAddScaleSite} disabled={addDisabled} renderIcon={Add}>
+        <Button
+          kind="secondary"
+          className="scs__input-search-button"
+          onClick={onAddScaleSite}
+          disabled={addDisabled}
+          renderIcon={Add}
+        >
           {isAddingScaleSite ? 'Adding...' : 'Add'}
         </Button>
       </div>
     </div>
   );
 
-  const table = scaleSites.length > 0 ? (
-    <TableResource
-      headers={[
-        { key: 'scaleSiteIdNmbr', header: 'Site #', selected: true },
-        { key: 'siteName', header: 'Site Name', selected: true },
-        {
-          key: 'remove',
-          header: '\u00A0',
-          selected: true,
-          renderAs: (_value: unknown, row: SelectedScaleSite) => (
-            <div style={{ textAlign: 'right' }}>
-              <TableRemoveButton onClick={() => onRemoveScaleSite(row.scaleSiteIdNmbr)} />
-            </div>
-          ),
-        },
-      ] as TableHeaderType<SelectedScaleSite>[]}
-      content={scaleSiteTableContent}
-      loading={false}
-      error={false}
-      size={asCard ? 'md' : undefined}
-    />
-  ) : null;
+  const table =
+    scaleSites.length > 0 ? (
+      <TableResource
+        headers={
+          [
+            { key: 'scaleSiteIdNmbr', header: 'Site #', selected: true },
+            { key: 'siteName', header: 'Site Name', selected: true },
+            ...(readOnly
+              ? []
+              : [
+                  {
+                    key: 'remove',
+                    header: '\u00A0',
+                    selected: true,
+                    renderAs: (_value: unknown, row: SelectedScaleSite) => (
+                      <div style={{ textAlign: 'right' }}>
+                        <TableRemoveButton onClick={() => onRemoveScaleSite(row.scaleSiteIdNmbr)} />
+                      </div>
+                    ),
+                  },
+                ]),
+          ] as TableHeaderType<SelectedScaleSite>[]
+        }
+        content={scaleSiteTableContent}
+        loading={false}
+        error={false}
+        size={asCard ? 'md' : undefined}
+      />
+    ) : null;
 
   if (asCard) {
     return (
       <RecordCard title="Scale Sites" icon={Location} testId="scale-sites-section">
         {errorNode}
-        <div className="criteria-grid scale-sites-section__card-controls">
-          <div className="criteria-grid__wide">{inputRow}</div>
-        </div>
-        {table ? <div className="record-card__table-scroll">{table}</div> : null}
+        {readOnly ? null : (
+          <div className="criteria-grid scale-sites-section__card-controls">
+            <div className="criteria-grid__wide">{inputRow}</div>
+          </div>
+        )}
+        {table ? (
+          <div className="record-card__table-scroll">{table}</div>
+        ) : readOnly ? (
+          <p className="record-card__empty">No scale sites recorded.</p>
+        ) : null}
       </RecordCard>
     );
   }

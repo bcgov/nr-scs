@@ -1,17 +1,15 @@
-import {
-  RadioButton,
-  RadioButtonGroup,
-  Select,
-  SelectItem,
-  TextArea,
-  TextInput,
-} from '@carbon/react';
+import { RadioButton, RadioButtonGroup, TextArea, TextInput } from '@carbon/react';
 import type { ChangeEvent, FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import SectionError from '@/components/core/SectionError';
+import { toCheckScaleTypeOptions } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import type { StaticLov } from '@/services/lov.service';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabel, requiredLabelIf } from '@/utils/requiredLabel';
 import {
+  isPartialLoadRequired,
   partialLoadVisible as computePartialLoadVisible,
   type ReturnTypeLabel,
   type SummaryCheckScaleHeaderValues,
@@ -20,6 +18,11 @@ import {
 import './index.scss';
 
 const REQUIRED_CLASS = 'summary-check-scale-form__required';
+
+const YES_NO_OPTIONS = [
+  { value: 'Yes', text: 'Yes' },
+  { value: 'No', text: 'No' },
+];
 
 type FieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
 
@@ -34,8 +37,8 @@ export interface SummaryCheckScaleFormProps {
   showErrors: boolean;
   checkScaleTypeOptions: StaticLov[];
   /**
-   * When true the Return Type control is disabled and the stored value preserved (Update page —
-   * the return type is locked once SPG rows exist).
+   * When true the Return Type shows as a read-only value and the stored value is preserved (Update
+   * page — the return type is locked once SPG rows exist).
    */
   returnTypeLocked?: boolean;
   /**
@@ -43,6 +46,11 @@ export interface SummaryCheckScaleFormProps {
    * Ignored when {@code returnTypeLocked}.
    */
   onReturnTypeChange?: (value: ReturnTypeLabel) => void;
+  /**
+   * The Load Arrival # / Weigh Slip # rule's message (`validateHeader`'s `formError`): shown under the
+   * pair, as it belongs to neither field alone. Hidden while both are filled — each field says so then.
+   */
+  loadWeighError?: string | null;
 }
 
 /**
@@ -58,6 +66,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
   checkScaleTypeOptions,
   returnTypeLocked = false,
   onReturnTypeChange,
+  loadWeighError,
 }) => {
   const showError = (key: string) => showErrors && Boolean(errors[key]);
   const partialVisible = computePartialLoadVisible(values.returnType);
@@ -79,22 +88,26 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
   return (
     <div className="criteria-grid">
       <div className="criteria-grid__wide">
-        <RadioButtonGroup
-          legendText={requiredLabel('Return Type', REQUIRED_CLASS)}
-          aria-label="Return Type"
-          name="returnType"
-          valueSelected={values.returnType}
-          onChange={(value: unknown) => handleReturnType(value as ReturnTypeLabel)}
-          disabled={returnTypeLocked}
-        >
-          <RadioButton labelText="Log Tally" value="Log Tally" id="return-type-log-tally" />
-          <RadioButton labelText="Sample Log Tally" value="Sample Log Tally" id="return-type-sample-log-tally" />
-          <RadioButton
-            labelText="Special Forest Product"
-            value="Special Forest Product"
-            id="return-type-special-forest-product"
-          />
-        </RadioButtonGroup>
+        {/* Locked once the record has SPG rows: a value that can't change reads as a ReadOnlyField. */}
+        {returnTypeLocked ? (
+          <ReadOnlyField label="Return Type" valueId="return-type" value={values.returnType} />
+        ) : (
+          <RadioButtonGroup
+            legendText={requiredLabel('Return Type', REQUIRED_CLASS)}
+            aria-label="Return Type"
+            name="returnType"
+            valueSelected={values.returnType}
+            onChange={(value: unknown) => handleReturnType(value as ReturnTypeLabel)}
+          >
+            <RadioButton labelText="Log Tally" value="Log Tally" id="return-type-log-tally" />
+            <RadioButton labelText="Sample Log Tally" value="Sample Log Tally" id="return-type-sample-log-tally" />
+            <RadioButton
+              labelText="Special Forest Product"
+              value="Special Forest Product"
+              id="return-type-special-forest-product"
+            />
+          </RadioButtonGroup>
+        )}
         {showError('returnType') ? (
           <div className="summary-check-scale-form__field-error" role="alert">
             {errors.returnType}
@@ -104,23 +117,16 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
 
       {/* Starts the next row: Return Type stands alone on the first. */}
       <div className="summary-check-scale-form__row-start">
-        <Select
+        <FormSelect
           id="check-scale-type"
           value={values.checkScaleType}
-          onChange={change('checkScaleType')}
+          options={toCheckScaleTypeOptions(checkScaleTypeOptions)}
+          optionsReady={checkScaleTypeOptions.length > 0}
+          onChange={(value) => onChange('checkScaleType', value)}
           labelText={requiredLabel('Check Scale Type', REQUIRED_CLASS)}
           invalid={showError('checkScaleType')}
           invalidText={errors.checkScaleType}
-        >
-          <SelectItem value="" text="Select" disabled />
-          {checkScaleTypeOptions.map((option) => (
-            <SelectItem
-              key={option.code ?? ''}
-              value={option.code ?? ''}
-              text={option.description ?? option.code ?? ''}
-            />
-          ))}
-        </Select>
+        />
       </div>
 
       <div>
@@ -178,6 +184,12 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
+      {showErrors && loadWeighError && !bothLoadAndWeigh ? (
+        <div className="criteria-grid__wide">
+          <SectionError message={loadWeighError} testId="summary-check-scale-load-weigh-error" />
+        </div>
+      ) : null}
+
       <div>
         <TextInput
           id="timber-mark"
@@ -203,64 +215,52 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="followed-good-practices"
           value={values.followedGoodPractices}
-          onChange={change('followedGoodPractices')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('followedGoodPractices', value)}
           labelText={requiredLabel('Followed Good Practices?', REQUIRED_CLASS)}
           invalid={showError('followedGoodPractices')}
           invalidText={errors.followedGoodPractices}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
+        />
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="original-within-standard"
           value={values.originalWithinStandard}
-          onChange={change('originalWithinStandard')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('originalWithinStandard', value)}
           labelText={requiredLabel('Original within Standard?', REQUIRED_CLASS)}
           invalid={showError('originalWithinStandard')}
           invalidText={errors.originalWithinStandard}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
+        />
       </div>
 
       <div>
-        <Select
+        <FormSelect
           id="check-replaces-original"
           value={values.checkReplacesOriginal}
-          onChange={change('checkReplacesOriginal')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('checkReplacesOriginal', value)}
           labelText={requiredLabel('Check Replaces Original?', REQUIRED_CLASS)}
           invalid={showError('checkReplacesOriginal')}
           invalidText={errors.checkReplacesOriginal}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
+        />
       </div>
 
       {partialVisible ? (
         <div>
-          <Select
+          <FormSelect
             id="partial-load"
             value={values.partialLoad}
-            onChange={change('partialLoad')}
-            labelText={requiredLabel('Partial Load?', REQUIRED_CLASS)}
+            options={YES_NO_OPTIONS}
+            onChange={(value) => onChange('partialLoad', value)}
+            labelText={requiredLabelIf(isPartialLoadRequired(values.returnType), 'Partial Load?', REQUIRED_CLASS)}
             invalid={showError('partialLoad')}
             invalidText={errors.partialLoad}
-          >
-            <SelectItem value="" text="Select" disabled />
-            <SelectItem value="Yes" text="Yes" />
-            <SelectItem value="No" text="No" />
-          </Select>
+          />
         </div>
       ) : null}
 

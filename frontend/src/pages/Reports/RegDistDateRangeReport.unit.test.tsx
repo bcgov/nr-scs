@@ -37,11 +37,11 @@ describe('RegDistDateRangeReport', () => {
     const { unmount } = renderWithProviders(
       <RegDistDateRangeReport {...baseProps} dateRules={DATE_RULES} submit={okSubmit()} />,
     );
-    expect(screen.getByLabelText(/^From Date \*/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^From Date\s?\*/)).toBeInTheDocument();
     unmount();
 
     renderWithProviders(<RegDistDateRangeReport {...baseProps} submit={okSubmit()} />);
-    expect(screen.queryByLabelText(/^From Date \*/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^From Date\s?\*/)).not.toBeInTheDocument();
   });
 
   it('does not submit when a required window is left blank', async () => {

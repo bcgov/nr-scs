@@ -15,12 +15,14 @@ import ca.bc.gov.nrs.scs.backend.domain.checkscale.SummaryCheckScaleEntry;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.SummaryCheckScaleSpgRowCommand;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.SummaryCheckScaleUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.repository.CheckScaleRepository;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -40,14 +42,17 @@ public class SummaryCheckScaleService {
   private final CheckScaleRepository repository;
   private final CheckScaleService checkScaleService;
   private final CheckScaleReferenceValidator referenceValidator;
+  private final ReferenceDataValidator referenceData;
 
   public SummaryCheckScaleService(
       CheckScaleRepository repository,
       CheckScaleService checkScaleService,
-      CheckScaleReferenceValidator referenceValidator) {
+      CheckScaleReferenceValidator referenceValidator,
+      ReferenceDataValidator referenceData) {
     this.repository = repository;
     this.checkScaleService = checkScaleService;
     this.referenceValidator = referenceValidator;
+    this.referenceData = referenceData;
   }
 
   /**
@@ -67,10 +72,14 @@ public class SummaryCheckScaleService {
   @Transactional
   public Long createSummaryCheckScale(SummaryCheckScaleCreateCommand cmd) {
     validate(cmd);
-    validateReferences(
-        cmd.originalScalerLicenceNo(), cmd.checkScalerLicenceNo(), cmd.timberMark(), cmd.scaleSiteIdNmbr());
-
     ReturnType returnType = ReturnType.fromCkscType(cmd.ckscType());
+    List<FieldErrorDetail> codeErrors = new ArrayList<>();
+    checkCurrentCheckScaleType(cmd.checkScaleTypeCode(), codeErrors);
+    cmd.spgRows().forEach(row -> checkCurrentSpgCodes(returnType, row, codeErrors));
+    validateReferences(
+        cmd.originalScalerLicenceNo(), cmd.checkScalerLicenceNo(), cmd.timberMark(), cmd.scaleSiteIdNmbr(),
+        codeErrors);
+
     cmd.spgRows().forEach(row -> validateSpgRow(returnType, row));
 
     Long id = repository.createCheckScale(CheckScaleParams.fromSummaryCreateCommand(cmd));
@@ -117,8 +126,11 @@ public class SummaryCheckScaleService {
         cmd.checkScalerLicenceNo(),
         cmd.originalScaleDate(),
         cmd.chkScaleDate());
+    List<FieldErrorDetail> codeErrors = new ArrayList<>();
+    checkCurrentCheckScaleType(cmd.checkScaleTypeCode(), codeErrors);
     validateReferences(
-        cmd.originalScalerLicenceNo(), cmd.checkScalerLicenceNo(), cmd.timberMark(), cmd.scaleSiteIdNmbr());
+        cmd.originalScalerLicenceNo(), cmd.checkScalerLicenceNo(), cmd.timberMark(), cmd.scaleSiteIdNmbr(),
+        codeErrors);
 
     repository.updateCheckScale(
         checkScaleId, CheckScaleParams.fromSummaryUpdateCommand(cmd, existing));
@@ -139,6 +151,9 @@ public class SummaryCheckScaleService {
     }
     CheckScale existing = loadById(checkScaleId);
     ReturnType returnType = ReturnType.fromCkscType(existing.ckscType());
+    List<FieldErrorDetail> codeErrors = new ArrayList<>();
+    checkCurrentSpgCodes(returnType, row, codeErrors);
+    ReferenceDataValidator.throwIfAny(codeErrors);
     validateSpgRow(returnType, row);
     repository.insertSpgSummaryRow(checkScaleId, row.blankFor(returnType.isSpecialForestProduct()));
     return loadById(checkScaleId);
@@ -300,11 +315,45 @@ public class SummaryCheckScaleService {
    * {@code ORA-02291} FK violation from the insert/update.
    */
   private void validateReferences(
-      String originalScalerLicenceNo, String checkScalerLicenceNo, String timberMark, String scaleSiteIdNmbr) {
-    List<FieldErrorDetail> refErrors =
-        referenceValidator.validate(originalScalerLicenceNo, checkScalerLicenceNo, timberMark, scaleSiteIdNmbr);
-    if (!refErrors.isEmpty()) {
-      throw new FieldValidationException(refErrors);
+      String originalScalerLicenceNo,
+      String checkScalerLicenceNo,
+      String timberMark,
+      String scaleSiteIdNmbr,
+      List<FieldErrorDetail> codeErrors) {
+    List<FieldErrorDetail> errors = new ArrayList<>(codeErrors);
+    errors.addAll(
+        referenceValidator.validate(originalScalerLicenceNo, checkScalerLicenceNo, timberMark, scaleSiteIdNmbr));
+    ReferenceDataValidator.throwIfAny(errors);
+  }
+
+  /** The header's Check Scale Type must still be in effect (ReferenceDataValidator's rule). */
+  private void checkCurrentCheckScaleType(String checkScaleTypeCode, List<FieldErrorDetail> errors) {
+    referenceData.checkCurrentCode(
+            CodeTable.CHECK_SCALE_TYPE_CODE, checkScaleTypeCode, "checkScaleTypeCode", "Check Scale Type")
+        .ifPresent(errors::add);
+  }
+
+  /**
+   * An SPG row's species, product and grade must still be in effect. Only the codes the return type
+   * uses (and the row carries) are checked: "required" stays with {@link #validateSpgRow} and bean
+   * validation, and a non-applicable code is blanked before insert.
+   */
+  private void checkCurrentSpgCodes(
+      ReturnType returnType, SummaryCheckScaleSpgRowCommand row, List<FieldErrorDetail> errors) {
+    checkIfPresent(CodeTable.SCALE_SPECIES_CODE, row.speciesCode(), "scaleSpeciesCode", "Species", errors);
+    boolean sfp = returnType.isSpecialForestProduct();
+    if (sfp) {
+      checkIfPresent(CodeTable.SCALE_PRODUCT_CODE, row.productCode(), "scaleProductCode", "Product", errors);
+    }
+    if (!sfp || "XM".equals(row.productCode())) {
+      checkIfPresent(CodeTable.SCALE_GRADE_CODE, row.gradeCode(), "scaleGradeCode", "Grade", errors);
+    }
+  }
+
+  private void checkIfPresent(
+      CodeTable table, String code, String field, String label, List<FieldErrorDetail> errors) {
+    if (!isBlank(code)) {
+      referenceData.checkCurrentCode(table, code, field, label).ifPresent(errors::add);
     }
   }
 }

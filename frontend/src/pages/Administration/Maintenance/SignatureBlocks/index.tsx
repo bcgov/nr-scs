@@ -1,5 +1,5 @@
 import { Pen } from '@carbon/icons-react';
-import { type FC, useEffect, useMemo, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 
 import RegDistSelect from '@/components/core/RegDistSelect';
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
@@ -14,6 +14,7 @@ import {
   type MaintenanceCrudConfig,
   useMaintenanceCrud,
 } from '@/hooks/useMaintenanceCrud';
+import { useLovOptions } from '@/hooks/useLovOptions';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import API from '@/services/APIs';
 import type { RegionDistrictRollupLov } from '@/services/lov.service';
@@ -22,6 +23,7 @@ import type {
   ScaleSignatoryBlockCreateRequest,
   ScaleSignatoryBlockUpdateRequest,
 } from '@/services/signatureBlocks.service';
+import { selectFieldError } from '@/utils/selectOptions';
 import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import {
@@ -62,21 +64,20 @@ const buildFullName = (block: ScaleSignatoryBlock) => {
 const SignatureBlocksAdminPage: FC = () => {
   const { userToken } = useAuth();
 
-  const [regionDistricts, setRegionDistricts] = useState<RegionDistrictRollupLov[]>([]);
   const [filterValue, setFilterValue] = useState('');
 
-  useEffect(() => {
-    const loadLovs = async () => {
-      try {
-        const token = await userToken();
-        const districts = await API.lov.getRegionDistrictRollupLov(undefined, token);
-        setRegionDistricts(districts ?? []);
-      } catch {
-        setRegionDistricts([]);
-      }
-    };
-    void loadLovs();
+  // The same cached roll-up the Reg / Dist dropdowns read (RegDistSelect), so both agree on what is
+  // current: regions, districts and branches a signatory may sign for.
+  const loadRegionDistricts = useCallback(async () => {
+    const token = await userToken();
+    return API.lov.getRegionDistrictRollupLov(undefined, token);
   }, [userToken]);
+  const { data: regionDistricts, isLoading: regionDistrictsLoading, error: regionDistrictsError } =
+    useLovOptions<RegionDistrictRollupLov>(loadRegionDistricts, {
+      errorMessage: 'Could not load regions/districts.',
+      cacheKey: 'region-district-lov:rollup',
+    });
+  const regionDistrictsReady = !regionDistrictsLoading && !regionDistrictsError && regionDistricts.length > 0;
 
   const resolveOrgUnitNo = (orgUnitCode?: string) => {
     const trimmed = String(orgUnitCode ?? '').trim();
@@ -86,12 +87,6 @@ const SignatureBlocksAdminPage: FC = () => {
     return regionDistricts.find((lov) => String(lov.orgUnitCode ?? '') === trimmed)?.code ?? null;
   };
 
-  const resolveOrgUnitCode = (orgUnitNo?: number | null) => {
-    if (orgUnitNo == null) {
-      return '';
-    }
-    return regionDistricts.find((lov) => String(lov.code ?? '') === String(orgUnitNo))?.orgUnitCode ?? '';
-  };
 
   const resolveRegDist = (orgUnitNo?: number | null, orgUnitDescription?: string | null) => {
     const trimmedDescription = String(orgUnitDescription ?? '').trim();
@@ -123,7 +118,7 @@ const SignatureBlocksAdminPage: FC = () => {
       const buildPayload = (
         form: SignatureBlockFormState,
       ): ScaleSignatoryBlockCreateRequest & ScaleSignatoryBlockUpdateRequest => ({
-        orgUnitNo: resolveOrgUnitNo(form.orgUnitNo) as number,
+        orgUnitNo: Number(form.orgUnitNo),
         firstName: form.firstName.trim(),
         middleName: form.middleName.trim().length > 0 ? form.middleName.trim() : null,
         lastName: form.lastName.trim(),
@@ -141,8 +136,17 @@ const SignatureBlocksAdminPage: FC = () => {
         if (!form.signatureTitle.trim()) {
           errors.signatureTitle = 'Position is required.';
         }
-        if (!form.orgUnitNo.trim() || resolveOrgUnitNo(form.orgUnitNo) == null) {
-          errors.orgUnitNo = 'Reg / Dist is required.';
+        // Required, and one of the dropdown's current org units: a block held against an obsolete one
+        // (shown as "(no longer available)") must move to a current one. Skipped while the list loads.
+        const regDistError = selectFieldError(
+          form.orgUnitNo,
+          regionDistrictsReady
+            ? regionDistricts.filter((lov) => lov.code != null).map((lov) => ({ value: String(lov.code) }))
+            : undefined,
+          { label: 'Reg / Dist', noun: 'region or district' },
+        );
+        if (regDistError) {
+          errors.orgUnitNo = regDistError;
         }
         const maxLen = (key: keyof SignatureBlockFormState, value: string, label: string) => {
           if (value.trim().length > 40) {
@@ -179,7 +183,7 @@ const SignatureBlocksAdminPage: FC = () => {
           middleName: entity.middleName ?? '',
           lastName: entity.lastName ?? '',
           signatureTitle: entity.signatureTitle ?? '',
-          orgUnitNo: resolveOrgUnitCode(entity.orgUnitNo ?? null),
+          orgUnitNo: entity.orgUnitNo != null ? String(entity.orgUnitNo) : '',
         }),
         buildCreatePayload: buildPayload,
         buildUpdatePayload: (form) => buildPayload(form),
@@ -193,7 +197,7 @@ const SignatureBlocksAdminPage: FC = () => {
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [regionDistricts],
+    [regionDistricts, regionDistrictsReady],
   );
 
   const crud = useMaintenanceCrud(crudConfig);
@@ -247,7 +251,7 @@ const SignatureBlocksAdminPage: FC = () => {
       hideLabel={false}
       value={filterValue}
       onChange={(value) => handleFilterChange(value)}
-      emptyText=""
+      placeholder="All"
     />
   );
 
@@ -301,6 +305,7 @@ const SignatureBlocksAdminPage: FC = () => {
         renderFormFields={() => (
           <SignatureBlocksFormFields
             selected={crud.selected}
+            regionDistricts={regionDistricts}
             formState={crud.formState}
             formErrors={crud.formErrors}
             onFieldChange={crud.updateForm}

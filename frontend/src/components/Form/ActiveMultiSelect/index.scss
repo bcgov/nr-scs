@@ -1,0 +1,11 @@
+// Once something is picked, the box shows the picks as its input's placeholder (see index.tsx), as
+// nr-cbr's MultiCodeSelect does. Placeholder grey would read as "nothing picked", so they take the
+// normal text colour, and long lists cut off with an ellipsis.
+.active-multi-select--picked input::placeholder {
+  color: var(--cds-text-primary);
+  opacity: 1;
+}
+
+.active-multi-select input {
+  text-overflow: ellipsis;
+}

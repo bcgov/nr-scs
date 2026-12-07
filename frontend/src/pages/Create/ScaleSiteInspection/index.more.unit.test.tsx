@@ -248,10 +248,14 @@ describe('Create Scale Site Inspection — odd replies', () => {
 
     await advance(container);
 
-    const texts = Array.from(controlById<HTMLSelectElement>(container, 'question-answer-1').options).map((o) => o.textContent);
+    const select = controlById<HTMLSelectElement>(container, 'question-answer-1');
+    const texts = Array.from(select.options).map((o) => o.textContent);
     expect(texts).not.toContain('Blank code');
     expect(texts).toContain('M');
-    expect(texts).toContain('Legacy answer');
-    expect(texts.indexOf('Legacy answer')).toBeLessThan(texts.indexOf('M'));
+    // A stored answer the question no longer offers is kept on screen, but as a disabled
+    // "(no longer available)" option rather than a choosable one.
+    expect(texts).toContain('Legacy answer (no longer available)');
+    expect((select.querySelector('option[value="Q"]') as HTMLOptionElement).disabled).toBe(true);
+    expect(select).toHaveValue('Q');
   });
 });

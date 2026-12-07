@@ -10,10 +10,11 @@ import {
 /**
  * Page Object for the DETAIL Check Scale edit (UC-CHK-002) — nr-cbr's edit in place on the view.
  *
- * The check scale is edited where it is shown: on /check-scales/view/{id}, "Edit Check Scale Details" in
- * the details card's header turns the details and comparison cards into one form
+ * The check scale is edited where it is shown: on /check-scales/view/{id}, "Edit Check Scale" in the
+ * page's title bar turns the details and comparison cards into one form
  * (`data-testid="check-scale-edit-form"`, CheckScaleForm in `edit` mode — the same six editable outcome
- * fields as the create step-2 preview), with Cancel / Save changes under the comparison table. Save
+ * fields as the create step-2 preview); while it is open the title bar (`.page-title-actions`) shows only
+ * Cancel / Save changes. Save
  * PUTs /api/check-scales/{id} and returns to the record's values; Cancel drops what was typed. The old
  * /check-scales/edit/{id} route still opens the view with the edit already open (leaving the edit then
  * returns the address to /check-scales/view/{id}), which is how `goto` lands in the editor. Legacy Reset
@@ -22,23 +23,22 @@ import {
  */
 export class CheckScaleEditPage {
   readonly page: Page;
-  /** The in-card form; every field and form button is scoped to it. */
+  /** The in-place form; every field is scoped to it (its Cancel / Save changes are the title bar's). */
   readonly form: Locator;
   readonly saveButton: Locator;
   readonly cancelButton: Locator;
-  /** The details card's own Edit, shown again once the edit ends. */
+  /** The title bar's Edit, shown again once the edit ends. */
   readonly editButton: Locator;
-  /** The form-level "Please fix the errors below." / "Save failed" notification. */
+  /** The "Save failed" notification: an API failure only (client-side validation shows under the fields). */
   readonly errorBanner: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.form = page.getByTestId('check-scale-edit-form');
-    this.saveButton = this.form.getByRole('button', { name: 'Save changes' });
-    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
-    this.editButton = page
-      .getByTestId('check-scale-details')
-      .getByRole('button', { name: 'Edit Check Scale Details' });
+    const titleActions = page.locator('.page-title-actions');
+    this.saveButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Check Scale', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
   }
 
@@ -94,7 +94,7 @@ export class CheckScaleEditPage {
     await expect(this.form).toBeHidden();
   }
 
-  /** Open the edit in place from the record's values ("Edit Check Scale Details"). */
+  /** Open the edit in place from the record's values ("Edit Check Scale"). */
   async openEdit(): Promise<void> {
     await this.editButton.click();
     await expect(this.form).toBeVisible();

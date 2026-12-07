@@ -6,6 +6,7 @@ import type {
 } from '@/services/scalerPerformanceRemarks.types';
 import { compareDateOnly, isValidDateOnly, parseDateOnly } from '@/utils/dateOnly';
 import { toValueTextOptions, type ValueTextOption } from '@/utils/lovOptions';
+import { selectFieldError } from '@/utils/selectOptions';
 
 export type IssueTypeOption = ValueTextOption;
 
@@ -47,8 +48,18 @@ export function createEmptyPerformanceRemarkFormValues(): PerformanceRemarkFormV
   };
 }
 
+export interface ValidatePerformanceRemarkOptions {
+  /**
+   * The current Action / Outcome codes, once loaded. A code not among them (expired since the remark
+   * was logged) fails "… is no longer available". Omit while loading: only "required" is checked.
+   */
+  actionOptions?: readonly IssueTypeOption[];
+  outcomeOptions?: readonly IssueTypeOption[];
+}
+
 export function validatePerformanceRemarkForm(
   values: PerformanceRemarkFormValues,
+  { actionOptions, outcomeOptions }: ValidatePerformanceRemarkOptions = {},
 ): PerformanceRemarkFormErrors {
   const errors: PerformanceRemarkFormErrors = {};
 
@@ -62,11 +73,17 @@ export function validatePerformanceRemarkForm(
 
   // Only the code matching the selected Issue Type is required (and the only one submitted).
   if (values.issueType === 'ACTION') {
-    if (!values.scalerPerformanceActnCode) {
-      errors.scalerPerformanceActnCode = 'Action is required.';
+    const actionError = selectFieldError(values.scalerPerformanceActnCode, actionOptions, { label: 'Action' });
+    if (actionError) {
+      errors.scalerPerformanceActnCode = actionError;
     }
-  } else if (!values.scalerPerformanceOutcmCode) {
-    errors.scalerPerformanceOutcmCode = 'Outcome is required.';
+  } else {
+    const outcomeError = selectFieldError(values.scalerPerformanceOutcmCode, outcomeOptions, {
+      label: 'Outcome',
+    });
+    if (outcomeError) {
+      errors.scalerPerformanceOutcmCode = outcomeError;
+    }
   }
 
   if (!values.performanceRemarkDesc.trim()) {
@@ -108,6 +125,8 @@ export interface ServerFieldError {
 // form-level error with no field) falls back to the banner.
 const SERVER_FIELD_KEYS = new Set<string>([
   'loggedTimestamp',
+  'scalerPerformanceActnCode',
+  'scalerPerformanceOutcmCode',
   'performanceRemarkDesc',
   'suspendStartDate',
   'suspendEndDate',

@@ -19,7 +19,8 @@ concurrent access.)
   app — there is no enable/disable toggle, only the welcome message. → not-applicable.
 - Legacy **S05 (blank)** and **S06 (> 4000)** showed clean field messages. These WERE divergences (the new
   backend surfaced a generic HTTP 500) — now **FIXED** in nr-scs `SystemSettingService` (clean 400 +
-  meaningful message), so both scenarios are green. See defects.md Divergences #1 and #2 (CLOSED).
+  meaningful message), so both scenarios are green. See defects.md Divergences #1 and #2 (CLOSED). The
+  blank check also runs client-side first: its message shows under the Current News field, with no banner.
 
 | Source item (UC-SYS-002) | Source citation | App enforcement point | Scenario (tags) | Status |
 |---|---|---|---|---|

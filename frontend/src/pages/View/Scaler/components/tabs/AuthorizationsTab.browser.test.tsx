@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/config/tests/setup-env';
+import { publishTrail } from '@/context/breadcrumbTrail';
 import type { AuthContextType } from '@/context/auth/AuthContext';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as authModule from '@/context/auth/useAuth';
@@ -230,22 +231,21 @@ describe('AuthorizationsTab', () => {
     expect(await screen.findByText(/could not load authorizations/i)).toBeInTheDocument();
   });
 
-  it('opens the Add Scaler Authorization dialog prefilled with the scaler licence', async () => {
+  it('opens the Add Scaler Authorization page prefilled with the scaler licence, carrying the trail', async () => {
     mockListScalerAuthorizations.mockResolvedValue([]);
+    // The record page's PageTitle publishes this; the tab's Add carries it so the page leads back.
+    const trail = [{ name: 'Queries' }, { name: 'Scaler 1234', path: '/scalers/view/1234?tab=authorizations' }];
+    publishTrail(trail);
 
     renderTab();
 
-    const addButton = await screen.findByRole('button', { name: /add authorization/i });
-    fireEvent.click(addButton);
+    fireEvent.click(await screen.findByRole('button', { name: /add authorization/i }));
 
-    // The create form opens on this record instead of navigating to the create page.
-    const dialog = await screen.findByTestId('add-scaler-authorization-dialog');
-    expect(within(dialog).getByText('Add Scaler Authorization')).toBeInTheDocument();
-    expect(dialog.querySelector<HTMLInputElement>('#authorized-scaler-licence')?.value).toBe('1234');
-    expect(mockNavigate).not.toHaveBeenCalled();
-
-    // Cancel closes it with nothing saved.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('add-scaler-authorization-dialog')).not.toBeInTheDocument());
+    // A page of its own, not a dialog on this record.
+    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create?scalerLicenceNo=1234', {
+      state: { trail },
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    publishTrail([]);
   });
 });

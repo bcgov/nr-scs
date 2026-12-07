@@ -16,6 +16,7 @@ import {
   EMPTY_SPG_ROW,
   RETURN_TYPE_API,
   buildSpgRowRequest,
+  buildSpeciesXrefIndex,
   mapServerFieldErrors,
   nextSpgRowAfterChange,
   toYesNoInd,
@@ -49,7 +50,9 @@ const SummaryCheckScaleCreatePage: FC = () => {
   const [spgRow, setSpgRow] = useState<SummaryCheckScaleSpgRowValues>(EMPTY_SPG_ROW);
 
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner), apart from the Load Arrival / Weigh Slip rule (shown under that pair).
   const [formError, setFormError] = useState<string | null>(null);
+  const [loadWeighError, setLoadWeighError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   // Bumped on each failed save attempt; the effect below scrolls to the first error post-commit
@@ -86,11 +89,17 @@ const SummaryCheckScaleCreatePage: FC = () => {
 
   const onSaveRecord = async () => {
     setSubmitAttempted(true);
-    const headerResult = validateHeader(header);
-    const spgResult = validateSpgRow(header.returnType, spgRow);
+    const headerResult = validateHeader(header, { checkScaleTypeOptions });
+    const spgResult = validateSpgRow(header.returnType, spgRow, {
+      speciesLov,
+      productLov,
+      gradeLov,
+      xrefIndex: buildSpeciesXrefIndex(spgXref),
+    });
     const mergedErrors = { ...headerResult.errors, ...spgResult.errors };
     setFieldErrors(mergedErrors);
-    setFormError(headerResult.formError);
+    setLoadWeighError(headerResult.formError);
+    setFormError(null);
     if (Object.keys(mergedErrors).length > 0) {
       setScrollTick((t) => t + 1);
       return;
@@ -133,7 +142,8 @@ const SummaryCheckScaleCreatePage: FC = () => {
         // Inline the server-side referential errors (e.g. scaler/timber mark/scale site not found).
         const { errors, banner } = mapServerFieldErrors(serverFieldErrors);
         setFieldErrors((prev) => ({ ...prev, ...errors }));
-        setFormError(banner ?? 'Please fix the errors below.');
+        // Placed fields need no banner; only what could not be placed shows there.
+        setFormError(banner ?? null);
         setScrollTick((t) => t + 1);
       } else {
         setFormError(extractApiError(err, 'Unable to save the summary check scale. Please try again.'));
@@ -169,13 +179,9 @@ const SummaryCheckScaleCreatePage: FC = () => {
 
       <Column sm={4} md={8} lg={16}>
         <Form onSubmit={(e) => e.preventDefault()} className="summary-check-scale-create-form record-page__pane">
-          {submitAttempted && (formError || Object.keys(fieldErrors).length > 0) ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Please fix the errors below."
-              subtitle={formError ?? 'Some required fields are missing.'}
-            />
+          {/* A failed save only: client-side validation shows under the fields. */}
+          {formError ? (
+            <InlineNotification kind="error" lowContrast title="Save failed" subtitle={formError} />
           ) : null}
 
           <RecordCard title="Summary Check Scale" icon={Scales} testId="summary-check-scale-header">
@@ -186,6 +192,7 @@ const SummaryCheckScaleCreatePage: FC = () => {
               showErrors={submitAttempted}
               checkScaleTypeOptions={checkScaleTypeOptions}
               onReturnTypeChange={onReturnTypeChange}
+              loadWeighError={loadWeighError}
             />
           </RecordCard>
 

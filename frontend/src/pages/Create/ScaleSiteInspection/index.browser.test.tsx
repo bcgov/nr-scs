@@ -195,8 +195,8 @@ describe('ScaleSiteInspectionCreatePage', () => {
     });
 
     expect(await screen.findByText('Inspection Report Details')).toBeTruthy();
-    expect((screen.getByLabelText('Scale Site #') as HTMLInputElement).value).toBe('SITE001');
-    expect((screen.getByLabelText('Inspection Type') as HTMLInputElement).value).toBe('Compliance');
+    expect(document.getElementById('inspection-scale-site-number')?.textContent).toBe('SITE001');
+    expect(document.getElementById('inspection-type-description')?.textContent).toBe('Compliance');
     expect(screen.getByDisplayValue('F5E59074276C40558FF6A17CF1AB3EC2')).toBeTruthy();
     expect(screen.getByDisplayValue('2026-03-11')).toBeTruthy();
     expect(screen.getByDisplayValue('Created from staged workflow.')).toBeTruthy();

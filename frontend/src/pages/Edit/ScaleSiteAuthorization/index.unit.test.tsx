@@ -34,12 +34,16 @@ const renderPage = () =>
     path: '/scale-site-authorizations/:scaleSiteAuthorizationId/edit',
   });
 
-// The edit route opens the view with its edit in place showing; Save changes sits under the last card.
+// The edit route opens the view with its edit in place showing; the edit covers the whole page, so its
+// Cancel / Save changes are in the title bar (`.page-title-actions`).
+const titleActions = (container: HTMLElement) =>
+  container.querySelector('.page-title-actions') as HTMLElement;
+
 const editForm = (container: HTMLElement) =>
   container.querySelector('[data-testid="scale-site-authorization-edit-form"]') as HTMLElement;
 
 const save = async (container: HTMLElement) => {
-  const button = within(editForm(container)).getByRole('button', { name: /^Save changes$/ });
+  const button = within(titleActions(container)).getByRole('button', { name: /^Save changes$/ });
   await userEvent.click(button);
   return button;
 };
@@ -142,7 +146,7 @@ describe('Edit Scale Site Authorization', () => {
     fireEvent.change(controlById(container, 'expected-annual-scale-volume'), {
       target: { value: '999' },
     });
-    await userEvent.click(within(editForm(container)).getByRole('button', { name: /^Cancel$/ }));
+    await userEvent.click(within(titleActions(container)).getByRole('button', { name: /^Cancel$/ }));
 
     // The edit route leaves for the view's own route, which this harness does not mount.
     await waitFor(() => expect(editForm(container)).toBeNull());

@@ -5,13 +5,23 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
-import ScaleSiteForm, { type ScaleSiteFormErrors, type ScaleSiteFormValues, type ScaleSiteSiteTypeOption } from '@/components/Form/ScaleSiteForm';
-import { buildCreateRequest, createEmptyScaleSiteFormValues, mapServerErrorToFormErrors, validateScaleSiteForm } from '@/components/Form/ScaleSiteForm/logic';
+import ScaleSiteForm, {
+  type ScaleSiteFormErrors,
+  type ScaleSiteFormValues,
+  type ScaleSiteSiteTypeOption,
+} from '@/components/Form/ScaleSiteForm';
+import {
+  buildCreateRequest,
+  resolveScaleSiteServerErrors,
+  toSiteTypeSelectOptions,
+  createEmptyScaleSiteFormValues,
+  validateScaleSiteForm,
+} from '@/components/Form/ScaleSiteForm/logic';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
-import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
@@ -53,6 +63,16 @@ const ScaleSiteCreatePage: FC = () => {
     .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
     .map((m) => ({ code: m.code, description: m.description }));
 
+  // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
+  const districts = useCurrentDistricts();
+  const validationOptions = {
+    currentDistricts: districts.ready ? districts.options : undefined,
+    currentSiteTypes:
+      !isLoadingScaleMethodTypes && !scaleMethodTypesError
+        ? toSiteTypeSelectOptions(siteTypeOptions)
+        : undefined,
+  };
+
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const handleCancel = () => {
     if (backTo) {
@@ -64,7 +84,7 @@ const ScaleSiteCreatePage: FC = () => {
 
   const handleSave = async () => {
     setSubmitAttempted(true);
-    const { ok, errors } = validateScaleSiteForm(values);
+    const { ok, errors } = validateScaleSiteForm(values, validationOptions);
     setFieldErrors(errors);
     setFormError(null);
     if (!ok) {
@@ -83,7 +103,7 @@ const ScaleSiteCreatePage: FC = () => {
       }
       setFormError('Scale site was created, but no scale site number was returned.');
     } catch (error) {
-      const mapped = mapServerErrorToFormErrors(extractApiError(error, 'Could not create scale site.'));
+      const mapped = resolveScaleSiteServerErrors(error, 'Could not create scale site.');
       setFieldErrors(mapped.fieldErrors);
       setFormError(mapped.formError);
     } finally {

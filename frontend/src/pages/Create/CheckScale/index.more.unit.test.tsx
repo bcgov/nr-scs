@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
@@ -11,10 +11,8 @@ import CreateCheckScale from './index';
 
 beforeEach(() => {
   resetApiMock();
-  sessionStorage.removeItem('checkScaleDraft');
   apiMock.lov.getStaticLov.mockResolvedValue([{ code: 'F', description: 'Field' }]);
 });
-afterEach(() => sessionStorage.removeItem('checkScaleDraft'));
 
 const renderPage = () => renderWithProviders(<CreateCheckScale />);
 
@@ -70,48 +68,6 @@ describe('Create Check Scale — lookups and backend errors', () => {
   });
 });
 
-describe('Create Check Scale — remembered draft', () => {
-  it('restores a Sample Log Tally draft from the session', () => {
-    sessionStorage.setItem(
-      'checkScaleDraft',
-      JSON.stringify({
-        chkSampleLogTallyDocNo: 'S1',
-        chkSampleLogTallyVer: 2,
-        orgSampleLogTallyDocNo: 'O1',
-        orgSampleLogTallyVer: 3,
-      }),
-    );
-    const { container } = renderPage();
-
-    expect(controlById(container, 'rt-sample')).toBeChecked();
-    expect(controlById(container, 'ddn-check')).toHaveValue('S1');
-    expect(controlById(container, 'ddv-check')).toHaveValue('2');
-    expect(controlById(container, 'ddn-orig')).toHaveValue('O1');
-    expect(controlById(container, 'ddv-orig')).toHaveValue('3');
-  });
-
-  it('restores a Log Tally draft and leaves missing parts blank', () => {
-    sessionStorage.setItem('checkScaleDraft', JSON.stringify({ chkLogTallyDocNo: 'L1', orgLogTallyVer: 4 }));
-    const { container } = renderPage();
-
-    expect(controlById(container, 'rt-log')).toBeChecked();
-    expect(controlById(container, 'ddn-check')).toHaveValue('L1');
-    expect(controlById(container, 'ddv-check')).toHaveValue('');
-    expect(controlById(container, 'ddn-orig')).toHaveValue('');
-    expect(controlById(container, 'ddv-orig')).toHaveValue('4');
-  });
-
-  it('ignores a draft that is not JSON, or is null', () => {
-    sessionStorage.setItem('checkScaleDraft', '{not json');
-    const first = renderPage();
-    expect(controlById(first.container, 'ddn-check')).toHaveValue('');
-    first.unmount();
-
-    sessionStorage.setItem('checkScaleDraft', 'null');
-    const second = renderPage();
-    expect(controlById(second.container, 'ddn-check')).toHaveValue('');
-  });
-});
 
 describe('Create Check Scale — reading the validated return', () => {
   const rich = {
@@ -165,15 +121,16 @@ describe('Create Check Scale — reading the validated return', () => {
     fillStepOne(container);
     await next();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM9'));
-    expect(controlById(container, 'scale-site')).toHaveValue('SS-9');
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM9'));
+    expect(controlById(container, 'scale-site')).toHaveTextContent('SS-9');
     expect(controlById(container, 'followed-good-practices')).toHaveValue('Yes');
     expect(controlById(container, 'original-within-standard')).toHaveValue('Yes');
     expect(controlById(container, 'check-scale-type')).toHaveValue('F');
     expect(controlById(container, 'orig-net')).toHaveValue('1000');
     expect(controlById(container, 'check-net')).toHaveValue('1010');
-    expect(controlById(container, 'ddn-check')).toHaveValue('S777');
-    expect(controlById(container, 'ddv-orig')).toHaveValue('4');
+    // Fixed by step one: read-only values on step two, not inputs.
+    expect(controlById(container, 'ddn-check')).toHaveTextContent('S777');
+    expect(controlById(container, 'ddv-orig')).toHaveTextContent('4');
   });
 
   it('marks Net Value required, as legacy does with its red asterisk', async () => {

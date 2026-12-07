@@ -46,9 +46,9 @@ When(
 );
 
 When(
-  'I click Edit Inspection Report Details on the inspection view',
+  'I click Edit Site Inspection on the inspection view',
   async ({ inspectionViewPage }) => {
-    await inspectionViewPage.clickEditInspectionReportDetails();
+    await inspectionViewPage.clickEditSiteInspection();
   },
 );
 
@@ -295,8 +295,8 @@ When('I make the inspection edit otherwise valid', async ({ inspectionEditPage }
   await inspectionEditPage.answerAllQuestions('Y');
 });
 
-Then('the inspection edit validation banner is shown', async ({ inspectionEditPage }) => {
-  await inspectionEditPage.expectValidationBanner();
+Then('the inspection edit shows no validation banner', async ({ inspectionEditPage }) => {
+  await inspectionEditPage.expectNoValidationBanner();
 });
 
 // --- not-found / server-rejection paths --------------------------------------------------------

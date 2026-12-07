@@ -12,11 +12,12 @@ import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
 import { Certificate, Document, Edit, Location, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
-import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import AuditFields from '@/components/core/AuditFields';
+import PageEditActions from '@/components/core/PageEditActions';
+import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -53,8 +54,10 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // nr-cbr's edit in place: "Edit Scale Site Authorization" turns every card into its inputs (one PUT
-  // saves the whole record), Cancel / Save changes turn them back.
+  // saves the whole record). It edits the whole page, so Edit — and, while editing, Cancel / Save changes
+  // in place of the record actions — sit in the title bar.
   const [editing, setEditing] = useState(initialEditing);
+  const pageEdit = usePageEdit();
   const isGeneratingReport = statusMessage !== null;
   const resolvedNumericId = useMemo(() => Number(scaleSiteAuthorizationId ?? 0), [scaleSiteAuthorizationId]);
   const downloadLetter = useReportDownload('PDF', `scale-site-authorization-letter-${resolvedNumericId}`);
@@ -271,37 +274,60 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
         {record && !loading ? (
           <div className="page-title-actions">
-            {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
-                No Back button — the breadcrumb is the way back. */}
-            {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
-            <PermissionGate
-              permission={
-                record?.letterExists
-                  ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
-                  : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
-              }
-            >
-              <CarbonButton
-                kind="tertiary"
-                size="md"
-                renderIcon={Document}
-                onClick={handleLetterClick}
-                disabled={isGeneratingReport}
-              >
-                {letterLabel}
-              </CarbonButton>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
-              <CarbonButton
-                kind="danger--tertiary"
-                size="md"
-                renderIcon={TrashCan}
-                onClick={requestDelete}
-                disabled={isGeneratingReport}
-              >
-                Delete
-              </CarbonButton>
-            </PermissionGate>
+            {editing ? (
+              <PageEditActions
+                onCancel={cancelEdit}
+                onSave={pageEdit.save}
+                saving={pageEdit.saving}
+                canSave={pageEdit.canSave}
+              />
+            ) : (
+              <>
+                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+                    then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+                {/* Gated as the old "Edit Record" page action was. */}
+                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    renderIcon={Edit}
+                    onClick={() => setEditing(true)}
+                    disabled={isGeneratingReport}
+                  >
+                    Edit Scale Site Authorization
+                  </CarbonButton>
+                </PermissionGate>
+                {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
+                <PermissionGate
+                  permission={
+                    record?.letterExists
+                      ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
+                      : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
+                  }
+                >
+                  <CarbonButton
+                    kind="tertiary"
+                    size="md"
+                    renderIcon={Document}
+                    onClick={handleLetterClick}
+                    disabled={isGeneratingReport}
+                  >
+                    {letterLabel}
+                  </CarbonButton>
+                </PermissionGate>
+                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
+                  <CarbonButton
+                    kind="danger--tertiary"
+                    size="md"
+                    renderIcon={TrashCan}
+                    onClick={requestDelete}
+                    disabled={isGeneratingReport}
+                  >
+                    Delete
+                  </CarbonButton>
+                </PermissionGate>
+              </>
+            )}
           </div>
         ) : null}
       </PageTitle>
@@ -340,7 +366,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
             scaleSiteAuthorizationId={resolvedNumericId}
             record={record}
             scaleSite={scaleSite}
-            onCancel={cancelEdit}
+            pageEdit={pageEdit.binding}
             onSaved={onSaved}
           />
         ) : null}
@@ -369,21 +395,6 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
               title="Scale Site Authorization"
               icon={Certificate}
               testId="scale-site-authorization-details"
-              action={
-                // Gated as the old "Edit Record" page action was.
-                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
-                  <Button
-                    kind="tertiary"
-                    type="button"
-                    size="sm"
-                    renderIcon={Edit}
-                    onClick={() => setEditing(true)}
-                    disabled={isGeneratingReport}
-                  >
-                    Edit Scale Site Authorization
-                  </Button>
-                </PermissionGate>
-              }
             >
               <div className="record-card__fields">
                 <ReadOnlyField

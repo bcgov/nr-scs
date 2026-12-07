@@ -6,6 +6,7 @@ import type {
   CheckScaleFormErrors,
   CheckScaleFormValues,
 } from '@/components/Form/CheckScaleForm';
+import { checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type {
@@ -17,7 +18,7 @@ import type {
   FieldErrorField,
 } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { validateNetValue } from '@/utils/netValue';
 import { formatNetVolume } from '@/utils/netVolume';
 import { scrollToError } from '@/utils/scrollToError';
@@ -187,7 +188,8 @@ const mergeApiValues = (prev: CheckScaleFormValues, src: CheckScaleApiSource): C
   return next;
 };
 
-const mapBackendField = (field: FieldErrorField): string => {
+/** A HBS validation error's input, or null when it names none (it then shows in the banner). */
+const mapBackendField = (field: FieldErrorField): string | null => {
   switch (field) {
     case 'returnType':
       return 'returnType';
@@ -200,7 +202,7 @@ const mapBackendField = (field: FieldErrorField): string => {
     case 'originalScaleDdv':
       return 'originalScaleDdv';
     default:
-      return 'returnType';
+      return null;
   }
 };
 
@@ -261,7 +263,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     };
   }, [userToken]);
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [serverError, setServerError] = useState('');
@@ -302,17 +303,25 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
   const applyFieldErrors = (errors: FieldError[]) => {
     const mapped: Record<string, string> = {};
+    const unplaced: string[] = [];
     for (const err of errors) {
       const key = mapBackendField(err.field);
-      mapped[key] = mapped[key] ? `${mapped[key]} ${err.message}` : err.message;
+      if (key) {
+        mapped[key] = mapped[key] ? `${mapped[key]} ${err.message}` : err.message;
+      } else if (err.message) {
+        unplaced.push(err.message);
+      }
     }
     setFieldErrors(mapped);
-    setServerError('');
+    // Placed errors show under their fields; only what names no field goes to the banner.
+    setServerError(unplaced.join(' '));
+    if (Object.keys(mapped).length > 0) {
+      scrollToError();
+    }
   };
 
   /** Step 1's "Next": validate the DDN/DDV pairs here, then against HBS. */
   const onNext = async () => {
-    setSubmitAttempted(true);
     const result = validate();
     setFieldErrors(result.nextErrors);
     if (!result.ok) {
@@ -341,12 +350,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
       const token = await userToken();
       const res = await API.checkScale.validateCheckScale(payload, token);
 
-      try {
-        sessionStorage.setItem('checkScaleDraft', JSON.stringify(payload));
-      } catch {
-        // ignore
-      }
-
       if (res?.ok) {
         setApiResponse(res);
         setServerError('');
@@ -371,8 +374,9 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
   const validateStep2 = () => {
     const next: Record<string, string> = {};
-    if (!values.checkScaleType) {
-      next.checkScaleType = 'Check Scale Type is required.';
+    const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
+    if (typeError) {
+      next.checkScaleType = typeError;
     }
     if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
       next.followedGoodPractices = 'Followed Good Practices is required.';
@@ -393,7 +397,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
   /** Step 2's create: validate the outcome fields, then POST the check scale. */
   const onCreate = async () => {
-    setSubmitAttempted(true);
     const step2 = validateStep2();
     setFieldErrors(step2.next);
     if (!step2.ok) {
@@ -439,42 +442,21 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
       queryClient.removeQueries({ queryKey: ['scaler-check-scales'] });
       queryClient.removeQueries({ queryKey: ['scale-site-check-scales'] });
 
-      try {
-        sessionStorage.removeItem('checkScaleDraft');
-      } catch {
-        // ignore
-      }
       onCreated(String(res.checkScaleId));
     } catch (err) {
-      setServerError(extractApiError(err, 'Save failed'));
+      const typeFieldError = extractFieldErrors(err).find((fe) => fe.field === 'checkScaleTypeCode');
+      if (typeFieldError) {
+        // Under Check Scale Type, not in the banner.
+        setFieldErrors((prev) => ({ ...prev, checkScaleType: typeFieldError.message }));
+        setServerError('');
+        scrollToError();
+      } else {
+        setServerError(extractApiError(err, 'Save failed'));
+      }
     } finally {
       setIsSaving(false);
     }
   };
-
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('checkScaleDraft');
-      if (!raw) {
-        return;
-      }
-      const cs = JSON.parse(raw);
-      if (!cs) {
-        return;
-      }
-      const isSample = Boolean(cs.chkSampleLogTallyDocNo);
-      setValues((prev) => ({
-        ...prev,
-        returnType: isSample ? 'Sample Log Tally' : 'Log Tally',
-        checkDdn: asString(firstDefined(cs.chkSampleLogTallyDocNo, cs.chkLogTallyDocNo), prev.checkDdn),
-        checkDdv: asString(firstDefined(cs.chkSampleLogTallyVer, cs.chkLogTallyVer), prev.checkDdv),
-        originalDdn: asString(firstDefined(cs.orgSampleLogTallyDocNo, cs.orgLogTallyDocNo), prev.originalDdn),
-        originalDdv: asString(firstDefined(cs.orgSampleLogTallyVer, cs.orgLogTallyVer), prev.originalDdv),
-      }));
-    } catch {
-      // ignore parse errors
-    }
-  }, []);
 
   useEffect(() => {
     if (!apiResponse) {
@@ -521,8 +503,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     checkScaleTypeOptions,
     fieldErrors,
     formErrors,
-    /** The "Please fix the errors below." notice shows once a submit has found errors. */
-    showErrorSummary: submitAttempted && Object.keys(fieldErrors).length > 0,
     serverError,
     /** Step 2 once validation resolved the pairs. */
     onStepTwo: apiResponse !== null,

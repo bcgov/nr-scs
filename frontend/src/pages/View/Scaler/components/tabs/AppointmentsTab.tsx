@@ -20,12 +20,13 @@ import Dialog, { DialogActions } from '@/components/core/Dialog';
 import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { asText, ynToDisplay } from '@/pages/View/Scaler/utils';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScalerAppointmentDetail } from '@/services/scalerAppointments.types';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import ScalerAppointmentForm from '../appointments/ScalerAppointmentForm';
@@ -35,6 +36,7 @@ import {
   buildCreateRequest,
   buildUpdateRequest,
   createEmptyAppointmentFormValues,
+  resolveAppointmentSelection,
   toAppointmentFormValues,
   validateAppointmentForm,
   type AppointmentFormErrors,
@@ -42,6 +44,16 @@ import {
   type AppointmentOption,
   type ScalerAppointmentFormValues,
 } from '../appointments/appointmentFormUtils';
+
+/** The server's fieldErrors[].field → the form input that shows it. */
+const SERVER_FIELD_TO_FORM: Record<string, keyof ScalerAppointmentFormValues> = {
+  orgUnitNo: 'orgUnitNo',
+  scalerAppointmentType: 'appointmentCode',
+  scaleGradingSystemCode: 'appointmentCode',
+  provinceWideInd: 'provinceWideInd',
+  issuedDate: 'issuedDate',
+  expiryDate: 'expiryDate',
+};
 
 interface Props {
   isActive: boolean;
@@ -110,6 +122,8 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     staleTime: 5 * 60 * 1000,
   });
 
+  const currentDistricts = useCurrentDistricts({ enabled: isActive });
+
   const appointmentOptions = useMemo<AppointmentOption[]>(
     () => buildAppointmentOptions(appointmentLovQuery.data ?? []),
     [appointmentLovQuery.data],
@@ -152,9 +166,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       await queryClient.invalidateQueries({ queryKey: ['scaler-appointments', scalerLicenceNo] });
       closeEditor();
     },
-    onError: (error: unknown) => {
-      setEditorError(extractApiError(error, 'Could not create appointment.'));
-    },
+    onError: (error: unknown) => handleSaveError(error, 'Could not create appointment.'),
   });
 
   const updateMutation = useMutation({
@@ -174,10 +186,32 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       await queryClient.invalidateQueries({ queryKey: ['scaler-appointments', scalerLicenceNo] });
       closeEditor();
     },
-    onError: (error: unknown) => {
-      setEditorError(extractApiError(error, 'Could not update appointment.'));
-    },
+    onError: (error: unknown) => handleSaveError(error, 'Could not update appointment.'),
   });
+
+  function handleSaveError(error: unknown, fallback: string) {
+    const fieldErrors: AppointmentFormErrors = {};
+    const unmapped: string[] = [];
+    extractFieldErrors(error).forEach(({ field, message }) => {
+      const key = SERVER_FIELD_TO_FORM[field];
+      if (key) {
+        fieldErrors[key] = message;
+      } else {
+        unmapped.push(message);
+      }
+    });
+    const mapped = Object.keys(fieldErrors).length > 0;
+    if (mapped) {
+      // Placed under their fields: no banner for these.
+      setFormErrors((previous) => ({ ...previous, ...fieldErrors }));
+      scrollToError();
+    }
+    if (unmapped.length > 0) {
+      setEditorError(unmapped.join(' '));
+    } else {
+      setEditorError(mapped ? null : extractApiError(error, fallback));
+    }
+  }
 
   const deleteMutation = useMutation({
     mutationFn: async () => {
@@ -267,11 +301,14 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   };
 
   const handleSave = () => {
-    const nextErrors = validateAppointmentForm(formValues, appointmentOptions, editorMode);
+    const nextErrors = validateAppointmentForm(formValues, appointmentOptions, editorMode, {
+      currentDistricts: currentDistricts.ready ? currentDistricts.options : undefined,
+    });
     setFormErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setEditorError(Object.values(nextErrors)[0] ?? 'Please fix the errors below.');
+      // Client-side validation: each error shows under its field, no banner.
+      setEditorError(null);
       scrollToError();
       return;
     }
@@ -285,15 +322,21 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     updateMutation.mutate();
   };
 
-  const appointmentTypeLabel = (appointment: ScalerAppointmentDetail) => {
+  // The stored appointment, when no longer offered, is named from its type and grading system.
+  const appointmentRetiredText =
+    editingAppointment && !resolveAppointmentSelection(formValues, appointmentOptions)
+      ? `${appointmentTypeLabel(editingAppointment)} - ${gradingSystemLabel(editingAppointment)}`
+      : null;
+
+  function appointmentTypeLabel(appointment: ScalerAppointmentDetail) {
     const code = appointment.scalerAppointmentType ?? '';
     return appointmentTypeDescriptions.get(code) ?? asText(code);
-  };
+  }
 
-  const gradingSystemLabel = (appointment: ScalerAppointmentDetail) => {
+  function gradingSystemLabel(appointment: ScalerAppointmentDetail) {
     const code = appointment.scaleGradingSystemCode ?? '';
     return gradingSystemDescriptions.get(code) ?? asText(code);
-  };
+  }
 
   const districtLabel = (appointment: ScalerAppointmentDetail) => {
     if (appointment.orgUnitNo == null) {
@@ -474,7 +517,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
             <InlineNotification
               kind="error"
               lowContrast
-              title="Please fix the appointment form."
+              title="Could not save appointment."
               subtitle={editorError}
               className="view-scaler__notification"
             />
@@ -486,6 +529,8 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
             isSubmitting={isEditorSubmitting}
             mode={editorMode}
             values={formValues}
+            appointmentRetiredText={appointmentRetiredText}
+            appointmentOptionsReady={!appointmentLovQuery.isLoading}
             onChange={handleFieldChange}
           />
 

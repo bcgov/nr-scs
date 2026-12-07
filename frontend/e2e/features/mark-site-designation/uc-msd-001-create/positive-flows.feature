@@ -23,7 +23,6 @@ Feature: Create Mark Site Designation — Positive Section Flows
   Scenario: Species rows can be added, listed and removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I click Add Conditions
     And I add valid species "AL" at "100"
     Then the species table lists "Alder"
     When I add valid species "BA" at "50"
@@ -40,7 +39,6 @@ Feature: Create Mark Site Designation — Positive Section Flows
   Scenario: Multiple scale sites can be added, a duplicate is rejected, and one can be removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "No"
-    And I click Add Conditions
     And I add scale site "520"
     Then the scale sites table lists site "520"
     When I add scale site "525"

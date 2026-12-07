@@ -51,6 +51,12 @@ vi.mock('@/services/APIs', () => ({
     },
     lov: {
       getStaticLov: (...args: unknown[]) => mockGetStaticLov(...args),
+      getRegionDistrictLov: () => Promise.resolve([]),
+    },
+    // The edit form's conditions section, read when Edit opens it.
+    scalerAuthorizations: {
+      searchActiveScaleAuthConditions: () => Promise.resolve([]),
+      getScaleAuthTemplateConditions: () => Promise.resolve([]),
     },
   },
 }));
@@ -168,7 +174,7 @@ describe('MarkSiteDesignationViewPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Edit MSD Authorization' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit Mark Site Designation' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Create Letter' })).toBeTruthy();
     });
 
@@ -231,6 +237,30 @@ describe('MarkSiteDesignationViewPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/mark-site-designations/12345/letter');
   });
 
+  it('swaps the title bar for Cancel / Save changes while editing, and back on Cancel', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
+        <Routes>
+          <Route path="/mark-site-designations/view" element={<MarkSiteDesignationViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await screen.findByTestId('msd-edit-form');
+
+    const row = container.querySelector<HTMLElement>('.page-title-actions')!;
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Save changes']);
+    expect(screen.queryByRole('button', { name: 'Create Letter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Edit Mark Site Designation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create Letter' })).toBeTruthy();
+  });
+
   /**
    * An Industry Scaler holds MSD_READ (matrix row "Mark Site Designation" = R), so this page is
    * legitimately reachable by a role that can change nothing — the whole action row must be absent.
@@ -252,7 +282,7 @@ describe('MarkSiteDesignationViewPage', () => {
     // Wait for the record to render before asserting absence, so this cannot pass vacuously.
     await waitFor(() => expect(screen.getByText('Yes')).toBeTruthy());
 
-    expect(screen.queryByRole('button', { name: 'Edit MSD Authorization' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Mark Site Designation' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create Letter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'View Letter' })).toBeNull();

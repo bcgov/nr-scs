@@ -1,7 +1,9 @@
-import { Column, Form, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Column, Form, Grid, TextArea } from '@carbon/react';
 import type { ChangeEvent, FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { ClientContactSearchResult } from '@/services/scaleSiteContacts.types';
 import { requiredLabel } from '@/utils/requiredLabel';
 
@@ -13,13 +15,18 @@ import type {
 
 import './ScaleSiteContactForm.scss';
 
+const YES_NO_OPTIONS = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
+];
+
 interface Props {
   values: ContactFormValues;
   onChange: <K extends keyof ContactFormValues>(field: K, value: ContactFormValues[K]) => void;
   errors: ContactFormErrors;
   isSubmitting: boolean;
   // Edit flows pre-fill an existing contact, so the Client Contact ID is fixed
-  // (read-only, no lookup). Create flows look one up with the contact type-ahead.
+  // (shown as a value, no lookup). Create flows look one up with the contact type-ahead.
   readOnlyClientId?: boolean;
   /** Create: the site owner's client #, whose business contacts the type-ahead suggests. */
   ownerClientNumber?: string;
@@ -44,12 +51,10 @@ const ScaleSiteContactForm: FC<Props> = ({
       <Grid className="scs__modal-grid">
         <Column lg={8} md={4} sm={4}>
           {readOnlyClientId ? (
-            <TextInput
-              id="contact-client-contact-id"
-              labelText="Client Contact ID"
+            <ReadOnlyField
+              label="Client Contact ID"
+              valueId="contact-client-contact-id"
               value={values.clientContactId}
-              disabled
-              readOnly
             />
           ) : (
             // The typed text is the Client Contact ID, as in the plain box this replaced (a whole ID typed
@@ -71,24 +76,18 @@ const ScaleSiteContactForm: FC<Props> = ({
           )}
         </Column>
         <Column lg={8} md={4} sm={4}>
-          <Select
+          <FormSelect
             id="contact-site-info-access-ind"
             labelText={requiredLabel('Access to Site Information?', 'scs__required')}
             value={values.siteInformationAccessInd}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-              onChange(
-                'siteInformationAccessInd',
-                event.target.value as ContactFormValues['siteInformationAccessInd'],
-              )
+            options={YES_NO_OPTIONS}
+            onChange={(value) =>
+              onChange('siteInformationAccessInd', value as ContactFormValues['siteInformationAccessInd'])
             }
             invalid={Boolean(errors.siteInformationAccessInd)}
             invalidText={errors.siteInformationAccessInd}
             disabled={isSubmitting}
-          >
-            <SelectItem value="" text="" />
-            <SelectItem value="Y" text="Yes" />
-            <SelectItem value="N" text="No" />
-          </Select>
+          />
         </Column>
 
         <Column lg={8} md={4} sm={4}>

@@ -12,7 +12,9 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSitePriorityCode;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictLov;
@@ -22,8 +24,10 @@ import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScaleSiteApiMapper;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -47,16 +51,25 @@ public class ScaleSiteService {
   private final ScaleSiteRepository scaleSiteRepository;
   private final ClientRepository clientRepository;
   private final ClientScopeGuard clientScopeGuard;
+  private final ReferenceDataValidator referenceData;
+
+  /** The site type slots' labels, as the form names them, by priority code. */
+  private static final Map<String, String> SITE_TYPE_LABELS = Map.of(
+      ScaleSitePriorityCode.PRIMARY, "Primary site type",
+      ScaleSitePriorityCode.SECONDARY, "Secondary site type",
+      ScaleSitePriorityCode.TERTIARY, "Tertiary site type");
 
   public ScaleSiteService(
       ScaleSiteRepository scaleSiteRepository,
       LovService lovService,
       ClientRepository clientRepository,
-      ClientScopeGuard clientScopeGuard) {
+      ClientScopeGuard clientScopeGuard,
+      ReferenceDataValidator referenceData) {
     this.scaleSiteRepository = scaleSiteRepository;
     this.lovService = lovService;
     this.clientRepository = clientRepository;
     this.clientScopeGuard = clientScopeGuard;
+    this.referenceData = referenceData;
   }
 
   @Transactional
@@ -144,11 +157,33 @@ public class ScaleSiteService {
     validateScalingMethods(domain.scalingMethods());
     validateTimberBrand(domain.timberBrand());
     validateCoordinates(domain.latitude(), domain.longitude());
+    validateReferenceData(domain);
 
     if (!clientRepository.checkClientExists(domain.ownerClientNumber(), domain.ownerClientLocnCode())) {
       throw new UnprocessableEntityException(
           "Owner client " + domain.ownerClientNumber() + " / " + domain.ownerClientLocnCode() + " does not exist.");
     }
+  }
+
+  /**
+   * The Reg / Dist must be a current district and each site type a scale method type in effect —
+   * collected, so every refused field comes back at once. Each site type error is keyed
+   * {@code scalingMethods[<priority>]} so the form puts it under its Primary / Secondary / Tertiary
+   * select. A site still on a retired org unit or method type cannot be saved until one is chosen.
+   */
+  private void validateReferenceData(ScaleSite domain) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    referenceData.checkCurrentDistrict(domain.orgUnitNo(), "orgUnitNo", "Reg / Dist").ifPresent(errors::add);
+    for (SiteScalingMethod method : domain.scalingMethods()) {
+      String priority = method.scaleSitePriorityCode();
+      String label = SITE_TYPE_LABELS.getOrDefault(priority, "Site type");
+      referenceData.checkCurrentCode(CodeTable.SCALE_METHOD_TYPE_CODE, method.scaleMethodTypeCode(), "", label)
+          .map(error -> new FieldErrorDetail(
+              "scalingMethods[" + priority + "]",
+              label + " is no longer available. Choose a current site type."))
+          .ifPresent(errors::add);
+    }
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   private static void requireString(String label, String value, int maxLength) {

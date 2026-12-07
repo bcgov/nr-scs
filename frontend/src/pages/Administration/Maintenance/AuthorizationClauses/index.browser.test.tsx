@@ -120,7 +120,10 @@ describe('AuthorizationClausesAdminPage', () => {
 
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('WT', 10, 'token'));
     expect(await screen.findByText('Authorization Clause Detail')).toBeInTheDocument();
-    expect(await screen.findByDisplayValue('Clause text ABC')).toBeInTheDocument();
+    // Shown as a ReadOnlyField (label over value), not a read-only text area.
+    // (the list row shows the same text, so the value is found by its id).
+    await waitFor(() => expect(document.getElementById('view-clause-text')).toHaveTextContent('Clause text ABC'));
+    expect(document.getElementById('view-clause-expiry')).toHaveTextContent('—');
   });
 
   it('validates the create form', async () => {

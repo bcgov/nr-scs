@@ -1,7 +1,7 @@
-import { Select, SelectItem } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
@@ -25,6 +25,17 @@ const primarySortMap: Record<string, number> = {
 const DEFAULT_PRIMARY_SORT = 'Scaler Last Name';
 
 const toCode = (value: string) => value?.toUpperCase() || 'ALL';
+
+// Status filters: "All" is a real choice (its own value), not a "Select…" placeholder, so the selects
+// render no blank option.
+const LICENCE_STATUS_OPTIONS = ['All', 'Cancelled', 'Expired', 'Suspended', 'Valid'].map((v) => ({ value: v, text: v }));
+const AUTH_STATUS_OPTIONS = [
+  { value: 'ALL', text: 'All' },
+  { value: 'CANCELLED', text: 'Cancelled' },
+  { value: 'EXPIRED', text: 'Expired' },
+  { value: 'VALID', text: 'Valid' },
+];
+const APPOINTMENT_STATUS_OPTIONS = ['All', 'Cancelled', 'Expired', 'Valid'].map((v) => ({ value: v, text: v }));
 
 const ScalerRegisterPage: FC = () => {
   const [regDist, setRegDist] = useState('');
@@ -119,45 +130,35 @@ const ScalerRegisterPage: FC = () => {
       <div className="criteria-grid">
         <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Select
+        <FormSelect
           id="licence-status"
           value={licenceStatus}
-          onChange={(e) => setLicenceStatus(e.target.value)}
+          onChange={setLicenceStatus}
+          options={LICENCE_STATUS_OPTIONS}
+          placeholder={null}
           disabled={isLoading}
           labelText="Licence Status"
-        >
-          <SelectItem value="All" text="All" />
-          <SelectItem value="Cancelled" text="Cancelled" />
-          <SelectItem value="Expired" text="Expired" />
-          <SelectItem value="Suspended" text="Suspended" />
-          <SelectItem value="Valid" text="Valid" />
-        </Select>
+        />
 
-        <Select
+        <FormSelect
           id="auth-status"
           value={authStatus}
-          onChange={(e) => setAuthStatus(e.target.value)}
+          onChange={setAuthStatus}
+          options={AUTH_STATUS_OPTIONS}
+          placeholder={null}
           disabled={isLoading}
           labelText="Authorization Status"
-        >
-          <SelectItem value="ALL" text="All" />
-          <SelectItem value="CANCELLED" text="Cancelled" />
-          <SelectItem value="EXPIRED" text="Expired" />
-          <SelectItem value="VALID" text="Valid" />
-        </Select>
+        />
 
-        <Select
+        <FormSelect
           id="appointment-status"
           value={appointmentStatus}
-          onChange={(e) => setAppointmentStatus(e.target.value)}
+          onChange={setAppointmentStatus}
+          options={APPOINTMENT_STATUS_OPTIONS}
+          placeholder={null}
           disabled={isLoading}
           labelText="Appointment Type Status"
-        >
-          <SelectItem value="All" text="All" />
-          <SelectItem value="Cancelled" text="Cancelled" />
-          <SelectItem value="Expired" text="Expired" />
-          <SelectItem value="Valid" text="Valid" />
-        </Select>
+        />
 
         <DateInput
           id="from-date"

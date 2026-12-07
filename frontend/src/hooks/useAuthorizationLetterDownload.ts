@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
 import { useAuth } from '@/context/auth/useAuth';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 import { extractApiErrorAsync } from '@/utils/extractApiError';
 
 interface LetterDownload {
@@ -26,7 +26,8 @@ interface Options {
  */
 export function useAuthorizationLetterDownload({ fetchLetter, letterRoute, fallbackBaseName }: Options) {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
+  // Carries the record's breadcrumb trail, so the letter page leads back to it.
+  const navigate = useTrailNavigate();
   const downloadLetter = useReportDownload('PDF', fallbackBaseName);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);

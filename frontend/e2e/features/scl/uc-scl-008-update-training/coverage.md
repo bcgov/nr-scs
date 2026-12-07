@@ -8,8 +8,8 @@ update-training write path (`ExamUpgradesTab.tsx` → `ScalerExamController.upda
 
 **Re-grounding.** The legacy `.scalerTrainingUpdate` (`/scalerTrainingUpdate.do`) Struts page is the new
 app's **Exams / Upgrades** tab in EDIT mode. A row's **"Edit"** reopens the SAME modal titled
-**"Edit Exam / Upgrade"**: the type Select `#exam-training-type` is **disabled** (the immutable composite
-PK — legacy carried it as a hidden field), and only the Completed By date `#exam-completion-date` (Carbon
+**"Edit Exam / Upgrade"**: the type `#exam-training-type` is a **read-only value** (a `ReadOnlyField`, not a
+select — the immutable composite PK; legacy carried it as a hidden field), and only the Completed By date `#exam-completion-date` (Carbon
 `DatePicker`, `Y-m-d`, commits on blur) is editable. **Save** (was Save Record) → `updateMutation` → the PUT with body
 `{ scalerTrainingTypeId, completionDate: <blank ? null : value> }`, which invalidates the list query and
 closes the modal on success (`ExamUpgradesTab.tsx:174-198, 229-237, 277-288`). The dialog is nr-cbr's

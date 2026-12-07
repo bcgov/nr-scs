@@ -83,6 +83,10 @@ class ScalerServiceTest {
   @Mock
   private ScalerSearchRepository scalerSearchRepository;
 
+  /** A mock passes every reference check (Optional.empty()); ScalerServiceReferenceDataTest runs the real one. */
+  @Mock
+  private ReferenceDataValidator referenceDataValidator;
+
   @InjectMocks
   private ScalerService service;
 

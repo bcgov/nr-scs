@@ -19,15 +19,19 @@ import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { asText } from '@/pages/View/Scaler/utils';
 import API from '@/services/APIs';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { requiredLabel } from '@/utils/requiredLabel';
+import { scrollToError } from '@/utils/scrollToError';
+import { selectFieldError } from '@/utils/selectOptions';
 
 import type { ScalerExamDetail } from '@/services/scalerExams.types';
 
@@ -61,6 +65,7 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     createEmptyFormValues(),
   );
   const [editorError, setEditorError] = useState<string | null>(null);
+  const [typeError, setTypeError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] =
     useState<ScalerExamDetail | null>(null);
@@ -103,6 +108,15 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const trainingTypes = useMemo(
     () => (trainingTypeLovQuery.data ?? []).filter((item) => item.code),
     [trainingTypeLovQuery.data],
+  );
+
+  const trainingTypeOptions = useMemo(
+    () =>
+      trainingTypes.map((item) => ({
+        value: String(item.code),
+        text: String(item.description ?? item.code),
+      })),
+    [trainingTypes],
   );
 
   const typeDescriptions = useMemo(
@@ -172,9 +186,17 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       closeEditor();
     },
     onError: (error: unknown) => {
+      const fieldError = extractFieldErrors(error).find(
+        (fe) => fe.field === 'scalerTrainingTypeId',
+      )?.message;
+      // A type error from the API goes under its field, without a banner.
+      setTypeError(fieldError ?? null);
       setEditorError(
-        extractApiError(error, 'Could not create exam / upgrade.'),
+        fieldError ? null : extractApiError(error, 'Could not create exam / upgrade.'),
       );
+      if (fieldError) {
+        scrollToError();
+      }
     },
   });
 
@@ -198,9 +220,11 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       closeEditor();
     },
     onError: (error: unknown) => {
-      setEditorError(
-        extractApiError(error, 'Could not update exam / upgrade.'),
-      );
+      const fieldError = extractFieldErrors(error).find(
+        (fe) => fe.field === 'scalerTrainingTypeId',
+      )?.message;
+      // The type is a value, not an input, while editing, so a type error from the API is the banner.
+      setEditorError(fieldError ?? extractApiError(error, 'Could not update exam / upgrade.'));
     },
   });
 
@@ -252,6 +276,7 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditingExam(null);
     setFormValues(createEmptyFormValues());
     setEditorError(null);
+    setTypeError(null);
     setEditorOpen(true);
   };
 
@@ -263,6 +288,7 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       completionDate: exam.completionDate ?? '',
     });
     setEditorError(null);
+    setTypeError(null);
     setEditorOpen(true);
   };
 
@@ -274,8 +300,17 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   };
 
   const handleSave = () => {
-    if (formValues.scalerTrainingTypeId.trim() === '') {
-      setEditorError('Exam / Upgrade is required.');
+    // The type is the row's key and cannot change on edit, so only a new exam must pick a current one.
+    const nextTypeError = selectFieldError(
+      formValues.scalerTrainingTypeId,
+      editorMode === 'create' && trainingTypeLovQuery.isSuccess ? trainingTypeOptions : undefined,
+      { label: 'Exam / Upgrade', noun: 'exam / upgrade' },
+    );
+    setTypeError(nextTypeError);
+    if (nextTypeError) {
+      // Client-side validation: the error shows under its field, no banner.
+      setEditorError(null);
+      scrollToError();
       return;
     }
     setEditorError(null);
@@ -462,34 +497,39 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
             <InlineNotification
               kind="error"
               lowContrast
-              title="Please fix the exam / upgrade form."
+              title="Could not save exam / upgrade."
               subtitle={editorError}
               className="view-scaler__notification"
             />
           ) : null}
 
           <div className="scs-dialog__fields">
-            <Select
-              id="exam-training-type"
-              labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
-              value={formValues.scalerTrainingTypeId}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                setFormValues((previous) => ({
-                  ...previous,
-                  scalerTrainingTypeId: event.target.value,
-                }))
-              }
-              disabled={editorMode === 'edit' || isLovLoading}
-            >
-              <SelectItem value="" text="Select" />
-              {trainingTypes.map((item) => (
-                <SelectItem
-                  key={String(item.code)}
-                  value={String(item.code)}
-                  text={String(item.description ?? item.code)}
-                />
-              ))}
-            </Select>
+            {/* The type is the record's key: fixed once it exists, so the edit shows it as a value. */}
+            {editorMode === 'edit' ? (
+              <ReadOnlyField
+                label="Exam / Upgrade"
+                valueId="exam-training-type"
+                value={typeDescriptions.get(formValues.scalerTrainingTypeId) ?? formValues.scalerTrainingTypeId}
+              />
+            ) : (
+              <FormSelect
+                id="exam-training-type"
+                labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
+                value={formValues.scalerTrainingTypeId}
+                options={trainingTypeOptions}
+                optionsReady={trainingTypeLovQuery.isSuccess}
+                onChange={(value) => {
+                  setTypeError(null);
+                  setFormValues((previous) => ({
+                    ...previous,
+                    scalerTrainingTypeId: value,
+                  }));
+                }}
+                invalid={Boolean(typeError)}
+                invalidText={typeError ?? undefined}
+                disabled={isLovLoading}
+              />
+            )}
             <DateInput
               id="exam-completion-date"
               labelText="Completed By"

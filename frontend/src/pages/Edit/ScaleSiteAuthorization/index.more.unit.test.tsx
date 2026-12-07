@@ -48,7 +48,14 @@ describe('Edit Scale Site Authorization — more', () => {
     load(authorization({ letterExists: true, expectedScaleVolume: null, scaleSiteIdNmbr: 'ss-1' }));
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue('ss-1'));
+    // Locked, every value but the cancellation pair is a ReadOnlyField: "—" for the missing volume.
+    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveTextContent('ss-1'));
+    for (const id of ['scale-site-number', 'effective-date', 'expiry-date', 'expected-annual-scale-volume']) {
+      expect(container.querySelector(`input#${id}`)).toBeNull();
+      expect(controlById(container, id).closest('.read-only-field')).not.toBeNull();
+    }
+    expect(controlById(container, 'expected-annual-scale-volume')).toHaveTextContent('—');
+    expect(container.querySelector('input#cancellation-date')).not.toBeNull();
     await save();
 
     await waitFor(() => expect(update()).toHaveBeenCalled());

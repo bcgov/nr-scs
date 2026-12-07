@@ -9,9 +9,9 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
  * Page object for the read-only Site Inspection VIEW screen
  * (nr-scs `pages/View/ScaleSiteInspection`, route `/scale-sites/:id/inspections/view/:inspectionId`).
  * Renders the ScaleSiteInspectionDetails (mode="view") + ScaleSiteInspectionQuestions (mode="view")
- * with Send / View Report and Delete beside the title (no Back: the breadcrumb is the way back, as nr-cbr)
- * and "Edit Inspection Report Details" in the first card's
- * header (it opens the edit in place — see ScaleSiteInspectionEditPage). Every display value is text (a label-over-value
+ * with the title-bar actions "Edit Site Inspection" (first — it opens the whole-page edit in place, see
+ * ScaleSiteInspectionEditPage), Send / View Report and Delete (no Back: the breadcrumb is the way back, as
+ * nr-cbr). While editing, the title bar shows only Cancel / Save changes. Every display value is text (a label-over-value
  * field in a record card) under a stable id — the id the read-only input carried — so values are read as text.
  */
 export class ScaleSiteInspectionViewPage {
@@ -24,7 +24,7 @@ export class ScaleSiteInspectionViewPage {
     return this.page.locator('.scale-site-inspection-questions__question-table');
   }
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit Inspection Report Details' });
+    return this.page.locator('.page-title-actions').getByRole('button', { name: 'Edit Site Inspection' });
   }
   private get deleteButton(): Locator {
     return this.page.getByRole('button', { name: 'Delete' });
@@ -141,8 +141,8 @@ export class ScaleSiteInspectionViewPage {
 
   // ---- Edit in place ---------------------------------------------------------------------------
 
-  /** Click "Edit Inspection Report Details" — the record's cards turn into the edit form, in place. */
-  async clickEditInspectionReportDetails(): Promise<void> {
+  /** Click "Edit Site Inspection" — the record's cards turn into the edit form, in place. */
+  async clickEditSiteInspection(): Promise<void> {
     await this.editButton.click();
   }
 

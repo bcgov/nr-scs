@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import {
+  resolveServerFieldErrors,
+  SCALER_AUTHORIZATION_SERVER_FIELDS,
   validateScalerAuthorization,
-  validateScalerAuthorizationBasics,
 } from '@/pages/authorizations/authorizationValidation';
 import { useSelectedScaleSites } from '@/pages/authorizations/useSelectedScaleSites';
 import API from '@/services/APIs';
@@ -13,31 +15,28 @@ import type {
   ScaleAuthCondition,
   ScalerAuthorizationCreateRequest,
 } from '@/services/scalerAuthorizations.service';
-import { extractApiError } from '@/utils/extractApiError';
 import { filterScalerAuthorizationJobFunctions } from '@/utils/scalerAuthorizationJobFunctions';
 import { scrollToError } from '@/utils/scrollToError';
 
 type Options = {
-  /** The licence the form opens with: the page's `?scalerLicenceNo=`, or the scaler record the dialog is on. */
+  /** The licence the form opens with: the page's `?scalerLicenceNo=`, set by the Scaler record's Add Authorization. */
   initialScalerLicenceNo?: string;
   /** Called with the new authorization's id once it is saved; the caller decides where to go. */
   onCreated: (scalerAuthorizationId: number) => void;
 };
 
 /**
- * The Scaler Authorization create form's state, validation and save — shared by the create page
- * (`/scaler-authorizations/create`) and the Add Scaler Authorization dialog on the record tabs, so
- * both send the same payload through the same rules.
+ * The Add Scaler Authorization page's state, validation and save (`/scaler-authorizations/create`,
+ * reached from the Create menu and from the record tabs' "Add Authorization").
  *
- * Two stages, as the page always had: the basics, validated by "Add Conditions" before the job
- * functions, special forest products, scale sites and conditions are shown (and their LOVs loaded);
- * then the save, which validates the whole form.
+ * One step: every section is on the page from the start, and its LOVs load with it. Legacy split the
+ * form at "Add Conditions" only because Struts round-tripped each list add; here Save validates the
+ * whole form in one pass.
  */
 export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCreated }: Options) => {
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
-  const [authorizationNumber] = useState('');
   const [scalerLicenceNo, setScalerLicenceNo] = useState(() => initialScalerLicenceNo.trim());
   const [effectiveDate, setEffectiveDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -48,7 +47,6 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showConditions, setShowConditions] = useState(false);
 
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>([]);
 
@@ -59,6 +57,10 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
   const [selectedJobFunctions, setSelectedJobFunctions] = useState<StaticLov[]>([]);
   const [authForestProducts, setAuthForestProducts] = useState<StaticLov[]>([]);
   const [selectedForestProducts, setSelectedForestProducts] = useState<StaticLov[]>([]);
+
+  // Reg / Dist must be a current district; skipped while the list loads (the server still checks).
+  const districts = useCurrentDistricts();
+  const referenceData = { currentDistricts: districts.ready ? districts.options : undefined };
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -81,35 +83,10 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
       selectedJobFunctions,
       scaleSites,
       selectedForestProducts,
-    });
+    }, referenceData);
 
-  // Lightweight validation used before opening the Conditions section
-  const validateBasics = () =>
-    validateScalerAuthorizationBasics({
-      scalerLicenceNo,
-      effectiveDate,
-      expiryDate,
-      regDist,
-      districtWideInd,
-    });
-
-  const onAddConditions = async () => {
-    setSubmitAttempted(true);
-    const result = validateBasics();
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
-      scrollToError();
-      return;
-    }
-    setShowConditions(true);
-  };
-
+  // The job function and special forest product choices load with the page.
   useEffect(() => {
-    if (!showConditions) {
-      return;
-    }
-
     let isMounted = true;
 
     const loadLovs = async () => {
@@ -137,7 +114,7 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
     return () => {
       isMounted = false;
     };
-  }, [showConditions, userToken]);
+  }, [userToken]);
 
   const onSaveRecord = async () => {
     setSubmitAttempted(true);
@@ -149,23 +126,24 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
       return;
     }
 
+    // Backstops for the rules `validate` already applies: each shows under its own field, not as a banner.
     const orgUnitNo = Number(regDist);
-    if (!Number.isFinite(orgUnitNo)) {
-      setFormError('Reg / Dist must be a valid number.');
-      return;
-    }
-
     const selectedJobFunctionCodes = (selectedJobFunctions ?? [])
       .map((item) => String(item.code ?? ''))
       .filter(Boolean);
-
-    if (selectedJobFunctionCodes.length === 0) {
-      setFormError('At least one Job Function is required.');
-      return;
+    const backstop: Record<string, string> = {};
+    if (!Number.isFinite(orgUnitNo)) {
+      backstop.regDist = 'Reg / Dist must be a valid number.';
     }
-
+    if (selectedJobFunctionCodes.length === 0) {
+      backstop.jobFunctions = 'At least one Job Function is required.';
+    }
     if (districtWideInd === 'N' && scaleSites.length === 0) {
-      setFormError('At least one Scale Site is required when District Wide is No.');
+      backstop.scaleSites = 'At least one Scale Site is required when District Wide is No.';
+    }
+    if (Object.keys(backstop).length > 0) {
+      setFieldErrors(backstop);
+      scrollToError();
       return;
     }
 
@@ -203,11 +181,19 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
         // and show the new record when the user returns.
         queryClient.removeQueries({ queryKey: ['scaler-authorizations', scalerLicenceNo.trim()] });
         queryClient.removeQueries({ queryKey: ['workbench', 'scaler-authorizations'] });
+        // The Scale Site record's Authorized Scalers tab lists them too (keyed by site, so by prefix).
+        queryClient.removeQueries({ queryKey: ['scale-site-authorized-scalers'] });
         onCreated(created.scalerAuthorizationId);
         return;
       }
     } catch (error) {
-      setFormError(extractApiError(error, 'Could not create scaler authorization.'));
+      const resolved = resolveServerFieldErrors(
+        error,
+        'Could not create scaler authorization.',
+        SCALER_AUTHORIZATION_SERVER_FIELDS,
+      );
+      setFieldErrors(resolved.fieldErrors);
+      setFormError(resolved.formError);
     } finally {
       setIsSubmitting(false);
     }
@@ -216,7 +202,6 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
   const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
 
   return {
-    authorizationNumber,
     scalerLicenceNo,
     setScalerLicenceNo,
     effectiveDate,
@@ -233,7 +218,6 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
     clearFieldError,
     showError,
     isSubmitting,
-    showConditions,
     conditions,
     setConditions,
     scaleSitesState,
@@ -243,7 +227,6 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
     authForestProducts,
     selectedForestProducts,
     setSelectedForestProducts,
-    onAddConditions,
     onSaveRecord,
   };
 };

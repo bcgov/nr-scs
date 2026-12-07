@@ -29,9 +29,9 @@ export const MULTISELECT_IDS: Record<string, string> = {
 
 /**
  * When a question has been used (`isReadOnly` in QuestionsModal.tsx), Question/Inspection Type/Scaling
- * Methods/Valid Responses swap to a DIFFERENT, `-readonly`-suffixed disabled TextInput/TextArea (their
- * interactive control disappears entirely); Comment Required/Effective Date keep their normal id and
- * just gain the `disabled` attribute. Sort Order and Expiry Date are never disabled by `isReadOnly`.
+ * Methods/Valid Responses swap to a ReadOnlyField whose value carries a DIFFERENT, `-readonly`-suffixed
+ * id (their interactive control disappears entirely); Comment Required/Effective Date become a
+ * ReadOnlyField whose value keeps their normal id. Sort Order and Expiry Date stay inputs.
  */
 const READONLY_SWAP_IDS: Record<string, string> = {
   Question: '#question-text-readonly',
@@ -255,14 +255,20 @@ export class QuestionsPage {
   }
 
   /**
-   * Assert a field is disabled when the question is "used" (S07) — either its readonly-swapped
-   * TextInput/TextArea (Question/Inspection Type/Scaling Methods/Valid Responses) or, for
-   * Comment Required/Effective Date, its normal control now carrying `disabled`.
+   * Assert a field is read-only when the question is "used" (S07): shown as a ReadOnlyField (label over
+   * value text), not an input — by its readonly-swapped id (Question/Inspection Type/Scaling
+   * Methods/Valid Responses) or, for Comment Required/Effective Date, its normal id.
    */
-  async expectFieldDisabledWhenUsed(label: string): Promise<void> {
+  async expectFieldReadOnlyWhenUsed(label: string): Promise<void> {
     const readonlyId = READONLY_SWAP_IDS[label];
     const locator = this.page.locator(readonlyId ?? this.fieldId(label));
-    await expect(locator).toBeDisabled();
+    await expect(locator).toBeVisible();
+    await expect(locator).toHaveClass(/\bread-only-field__value\b/);
+  }
+
+  /** Assert a read-only view field's text (a ReadOnlyField; an empty one reads "—"). */
+  async expectViewValue(id: string, value: string): Promise<void> {
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /** The info banner shown when editing a "used" question (STA-002, re-grounded text). */

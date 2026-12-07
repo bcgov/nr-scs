@@ -61,7 +61,7 @@ class ScaleAuthTemplateCacheEvictionTest {
 
     @Bean
     ScaleAuthTemplateService scaleAuthTemplateService(ScaleAuthTemplateRepository repo) {
-      return new ScaleAuthTemplateService(repo);
+      return new ScaleAuthTemplateService(repo, mock(ReferenceDataValidator.class));
     }
   }
 

@@ -62,6 +62,20 @@ describe('resolveServerErrors', () => {
     });
   });
 
+  it("maps the embedded appointment's and exam's refusals onto their own inputs", () => {
+    const result = resolveServerErrors(
+      withFieldErrors([
+        { field: 'scalerAppointmentType', message: 'a' },
+        { field: 'provinceWideInd', message: 'b' },
+        { field: 'scalerTrainingTypeId', message: 'c' },
+      ]),
+      'Save failed.',
+    );
+
+    expect(result.fieldErrors).toEqual({ appointment: 'a', provinceWide: 'b', examUpgrade: 'c' });
+    expect(result.formError).toBeNull();
+  });
+
   it('banners an unmapped field rather than dropping its message', () => {
     const result = resolveServerErrors(
       withFieldErrors([{ field: 'somethingNew', message: 'Backend says no.' }]),

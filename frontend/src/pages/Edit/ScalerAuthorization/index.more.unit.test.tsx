@@ -146,7 +146,11 @@ describe('Edit Scaler Authorization — saving', () => {
     load(authorization({ letterExists: true, jobFunctions: [], districtWideInd: 'N', scaleSites: [] }));
     const { container } = renderPage();
 
-    await loaded(container);
+    // Locked, the licence is a ReadOnlyField: its text, not an input's value.
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
+    // The locked, empty scale-site list reads as a sentence, with no Site # picker.
+    expect(screen.getByText('No scale sites recorded.')).toBeInTheDocument();
+    expect(container.querySelector('#scale-site-number')).toBeNull();
     await save();
 
     await waitFor(() => expect(update()).toHaveBeenCalled());

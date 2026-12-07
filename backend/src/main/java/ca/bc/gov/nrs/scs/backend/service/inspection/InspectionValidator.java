@@ -10,8 +10,8 @@ import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
-import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -135,16 +135,33 @@ public class InspectionValidator {
       Function<Long, Set<String>> validAnswerCodesLookup) {
     Set<Long> seenQuestionIds = new HashSet<>();
     Map<Long, Set<String>> validAnswerCodesByQuestion = new LinkedHashMap<>();
-    for (InspectionQuestionResponseInput row : rows) {
-      validateQuestionResponse(row, seenQuestionIds, validAnswerCodesByQuestion, validAnswerCodesLookup);
+    List<FieldErrorDetail> answerErrors = new ArrayList<>();
+    for (int index = 0; index < rows.size(); index++) {
+      validateQuestionResponse(
+          rows.get(index), index, seenQuestionIds, validAnswerCodesByQuestion, validAnswerCodesLookup,
+          answerErrors);
     }
+    if (!answerErrors.isEmpty()) {
+      throw new FieldValidationException(answerErrors);
+    }
+  }
+
+  /**
+   * The field an answer's error is reported on, {@code questionResponses[i].inspectionAnswerCode}: the
+   * row's position in the submitted list, which is the form's question order, so the frontend shows
+   * it under that question's Answer.
+   */
+  public static String answerField(int index) {
+    return "questionResponses[" + index + "].inspectionAnswerCode";
   }
 
   private void validateQuestionResponse(
       InspectionQuestionResponseInput row,
+      int index,
       Set<Long> seenQuestionIds,
       Map<Long, Set<String>> validAnswerCodesByQuestion,
-      Function<Long, Set<String>> validAnswerCodesLookup) {
+      Function<Long, Set<String>> validAnswerCodesLookup,
+      List<FieldErrorDetail> answerErrors) {
     if (row == null) {
       throw new BadRequestException("Question responses cannot contain null rows.");
     }
@@ -158,19 +175,19 @@ public class InspectionValidator {
       throw new BadRequestException(
           "Duplicate question response submitted for inspectionQuestionId " + questionId);
     }
-    String normalizedAnswerCode =
-        SCSUtils.requireText(
-            upperOrNull(row.inspectionAnswerCode()),
-            "inspectionAnswerCode must not be blank for inspectionQuestionId " + questionId);
-
-    Set<String> validAnswerCodes = validAnswerCodesByQuestion.computeIfAbsent(
-        questionId, validAnswerCodesLookup);
-    if (!validAnswerCodes.contains(normalizedAnswerCode)) {
-      throw new BadRequestException(
-          "inspectionAnswerCode "
-              + normalizedAnswerCode
-              + " is not valid for inspectionQuestionId "
-              + questionId);
+    // The answer must be one the question offers now (its active valid responses, the Answer
+    // dropdown's options): blank fails "required", and a retired answer kept from an earlier save
+    // fails as ReferenceDataValidator fails a retired code, inline under that question's Answer.
+    String normalizedAnswerCode = upperOrNull(row.inspectionAnswerCode());
+    if (normalizedAnswerCode == null) {
+      answerErrors.add(new FieldErrorDetail(answerField(index), "Answer is required."));
+    } else {
+      Set<String> validAnswerCodes = validAnswerCodesByQuestion.computeIfAbsent(
+          questionId, validAnswerCodesLookup);
+      if (!validAnswerCodes.contains(normalizedAnswerCode)) {
+        answerErrors.add(new FieldErrorDetail(
+            answerField(index), "Answer is no longer available. Choose a current answer."));
+      }
     }
 
     validateFollowUpFields(row, questionId);

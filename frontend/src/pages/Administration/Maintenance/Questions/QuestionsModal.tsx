@@ -1,11 +1,14 @@
-import { Column, Form, Grid, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Column, Grid, InlineNotification, TextArea, TextInput } from '@carbon/react';
 
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { FormErrors } from '@/hooks/useMaintenanceCrud';
 import type { InspectionQuestionDetail } from '@/services/inspectionQuestions.service';
 import type { ScaleMethodTypeLov, StaticLov } from '@/services/lov.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
 
 export type QuestionFormState = {
   questionText: string;
@@ -18,9 +21,9 @@ export type QuestionFormState = {
   validResponseCodes: string[];
 };
 
-const yesNoOptions = [
-  { value: 'Y', label: 'Yes' },
-  { value: 'N', label: 'No' },
+const yesNoOptions: SelectOption[] = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
 ];
 
 const labelFor = (lov: { code?: string | null; description?: string | null }[], code: string) =>
@@ -33,74 +36,50 @@ type ViewProps = {
   validResponses: StaticLov[];
 };
 
-/** Read-only field layout shown in the view modal (reads the fetched detail record). */
+const labelsFor = (lov: { code?: string | null; description?: string | null }[], codes?: string[] | null) =>
+  (codes ?? []).map((c) => labelFor(lov, c)).join(', ');
+
+const yesNoLabel = (value?: string | null) => (value === 'Y' ? 'Yes' : value === 'N' ? 'No' : '');
+
+/** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const QuestionsViewFields = ({ selected, inspectionTypes, scalingMethods, validResponses }: ViewProps) => {
   if (!selected) {
     return null;
   }
   return (
-    <Form className="scs__form">
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput
-            id="view-question-id"
-            labelText="Question Id"
-            value={selected.inspectionQuestionId ? String(selected.inspectionQuestionId) : ''}
-            className="scs__disabled-plain-input"
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-sort-order" labelText="Sort Order" value={selected.sortOrderNo != null ? String(selected.sortOrderNo) : ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-inspection-types"
-            labelText="Inspection Type"
-            value={(selected.inspectionTypeCodes ?? []).map((c) => labelFor(inspectionTypes, c)).join(', ')}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-comment-required"
-            labelText="Comment Required"
-            value={selected.commentRequiredInd === 'Y' ? 'Yes' : selected.commentRequiredInd === 'N' ? 'No' : ''}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-scaling-methods"
-            labelText="Scaling Methods"
-            value={(selected.scalingMethodTypeCodes ?? []).map((c) => labelFor(scalingMethods, c)).join(', ')}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-valid-responses"
-            labelText="Valid Responses"
-            value={(selected.validResponseCodes ?? []).map((c) => labelFor(validResponses, c)).join(', ')}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-effective-date" labelText="Effective Date" value={selected.effectiveDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-expiry-date" labelText="Expiry Date" value={selected.expiryDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={16} md={8} sm={4}>
-          <TextArea id="view-question-text" labelText="Question" value={selected.questionText ?? ''} readOnly rows={4} />
-        </Column>
-      </Grid>
-    </Form>
+    <div className="scs-dialog__fields">
+      <ReadOnlyField
+        label="Question Id"
+        valueId="view-question-id"
+        value={selected.inspectionQuestionId ? String(selected.inspectionQuestionId) : ''}
+      />
+      <ReadOnlyField
+        label="Sort Order"
+        valueId="view-sort-order"
+        value={selected.sortOrderNo != null ? String(selected.sortOrderNo) : ''}
+      />
+      <ReadOnlyField
+        label="Inspection Type"
+        valueId="view-inspection-types"
+        value={labelsFor(inspectionTypes, selected.inspectionTypeCodes)}
+      />
+      <ReadOnlyField label="Comment Required" valueId="view-comment-required" value={yesNoLabel(selected.commentRequiredInd)} />
+      <ReadOnlyField
+        label="Scaling Methods"
+        valueId="view-scaling-methods"
+        value={labelsFor(scalingMethods, selected.scalingMethodTypeCodes)}
+      />
+      <ReadOnlyField
+        label="Valid Responses"
+        valueId="view-valid-responses"
+        value={labelsFor(validResponses, selected.validResponseCodes)}
+      />
+      <ReadOnlyField label="Effective Date" valueId="view-effective-date" value={selected.effectiveDate ?? ''} />
+      <ReadOnlyField label="Expiry Date" valueId="view-expiry-date" value={selected.expiryDate ?? ''} />
+      <div className="scs-dialog__wide record-card__comment">
+        <ReadOnlyField label="Question" valueId="view-question-text" value={selected.questionText ?? ''} />
+      </div>
+    </div>
   );
 };
 
@@ -150,14 +129,16 @@ export const QuestionsFormFields = ({
         </div>
       ) : null}
       <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
-          <TextInput
-            id="question-id"
-            labelText="Question Id"
-            value={isEdit && selected?.inspectionQuestionId ? String(selected.inspectionQuestionId) : ''}
-            disabled
-          />
-        </Column>
+        {/* The id is assigned on save: shown once the record exists, never entered. */}
+        {isEdit ? (
+          <Column lg={8} md={8} sm={4}>
+            <ReadOnlyField
+              label="Question Id"
+              valueId="question-id"
+              value={selected?.inspectionQuestionId ? String(selected.inspectionQuestionId) : ''}
+            />
+          </Column>
+        ) : null}
 
         <Column lg={8} md={8} sm={4}>
           <TextInput
@@ -171,14 +152,9 @@ export const QuestionsFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
+        <Column lg={8} md={8} sm={4}>
           {isReadOnly ? (
-            <TextInput
-              id="inspection-type-readonly"
-              labelText="Inspection Type"
-              value={(formState.inspectionTypeCodes ?? []).map((c) => labelFor(inspectionTypes, c)).join(', ')}
-              disabled
-            />
+            <ReadOnlyField label="Inspection Type" valueId="inspection-type-readonly" value={labelsFor(inspectionTypes, formState.inspectionTypeCodes)} />
           ) : (
             <ActiveMultiSelect<StaticLov>
               id="inspection-type"
@@ -194,14 +170,9 @@ export const QuestionsFormFields = ({
           )}
         </Column>
 
-        <Column lg={8} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
+        <Column lg={8} md={8} sm={4}>
           {isReadOnly ? (
-            <TextInput
-              id="scaling-methods-readonly"
-              labelText="Scaling Methods"
-              value={(formState.scalingMethodTypeCodes ?? []).map((c) => labelFor(scalingMethods, c)).join(', ')}
-              disabled
-            />
+            <ReadOnlyField label="Scaling Methods" valueId="scaling-methods-readonly" value={labelsFor(scalingMethods, formState.scalingMethodTypeCodes)} />
           ) : (
             <ActiveMultiSelect<ScaleMethodTypeLov>
               id="scaling-methods"
@@ -217,14 +188,9 @@ export const QuestionsFormFields = ({
           )}
         </Column>
 
-        <Column lg={8} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
+        <Column lg={8} md={8} sm={4}>
           {isReadOnly ? (
-            <TextInput
-              id="valid-responses-readonly"
-              labelText="Valid Responses"
-              value={(formState.validResponseCodes ?? []).map((c) => labelFor(validResponses, c)).join(', ')}
-              disabled
-            />
+            <ReadOnlyField label="Valid Responses" valueId="valid-responses-readonly" value={labelsFor(validResponses, formState.validResponseCodes)} />
           ) : (
             <ActiveMultiSelect<StaticLov>
               id="valid-responses"
@@ -240,36 +206,44 @@ export const QuestionsFormFields = ({
           )}
         </Column>
 
-        <Column lg={8} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
-          <Select
-            id="comment-required"
-            labelText={requiredLabel('Comment Required', 'scs__required')}
-            value={formState.commentRequiredInd}
-            onChange={(event) => onFieldChange({ commentRequiredInd: event.target.value })}
-            invalid={Boolean(formErrors.commentRequiredInd)}
-            invalidText={formErrors.commentRequiredInd}
-            disabled={isSubmitting || isReadOnly}
-          >
-            <SelectItem value="" text="" />
-            {yesNoOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value} text={option.label} />
-            ))}
-          </Select>
+        <Column lg={8} md={8} sm={4}>
+          {isReadOnly ? (
+            <ReadOnlyField
+              label="Comment Required"
+              valueId="comment-required"
+              value={yesNoLabel(formState.commentRequiredInd)}
+            />
+          ) : (
+            <FormSelect
+              id="comment-required"
+              labelText={requiredLabel('Comment Required', 'scs__required')}
+              value={formState.commentRequiredInd}
+              onChange={(value) => onFieldChange({ commentRequiredInd: value })}
+              options={yesNoOptions}
+              invalid={Boolean(formErrors.commentRequiredInd)}
+              invalidText={formErrors.commentRequiredInd}
+              disabled={isSubmitting}
+            />
+          )}
         </Column>
 
-        <Column lg={8} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
-          <DateInput
-            id="effective-date"
-            value={formState.effectiveDate}
-            onChange={(value: string) => onFieldChange({ effectiveDate: value })}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="Effective Date"
-            labelText={requiredLabel('Effective Date', 'scs__required')}
-            hideLabel={false}
-            invalid={Boolean(formErrors.effectiveDate)}
-            invalidText={formErrors.effectiveDate}
-            disabled={isSubmitting || isReadOnly}
-          />
+        <Column lg={8} md={8} sm={4}>
+          {isReadOnly ? (
+            <ReadOnlyField label="Effective Date" valueId="effective-date" value={formState.effectiveDate} />
+          ) : (
+            <DateInput
+              id="effective-date"
+              value={formState.effectiveDate}
+              onChange={(value: string) => onFieldChange({ effectiveDate: value })}
+              placeholder="YYYY-MM-DD"
+              ariaLabel="Effective Date"
+              labelText={requiredLabel('Effective Date', 'scs__required')}
+              hideLabel={false}
+              invalid={Boolean(formErrors.effectiveDate)}
+              invalidText={formErrors.effectiveDate}
+              disabled={isSubmitting}
+            />
+          )}
         </Column>
 
         <Column lg={8} md={8} sm={4}>
@@ -287,9 +261,11 @@ export const QuestionsFormFields = ({
           />
         </Column>
 
-        <Column lg={16} md={8} sm={4} className={isReadOnly ? 'scs__disabled-plain' : undefined}>
+        <Column lg={16} md={8} sm={4}>
           {isReadOnly ? (
-            <TextArea id="question-text-readonly" labelText="Question" value={formState.questionText} disabled rows={4} />
+            <div className="record-card__comment">
+              <ReadOnlyField label="Question" valueId="question-text-readonly" value={formState.questionText} />
+            </div>
           ) : (
             <TextArea
               id="question-text"

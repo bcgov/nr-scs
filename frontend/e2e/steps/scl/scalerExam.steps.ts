@@ -101,7 +101,16 @@ Then('only an exam \\/ upgrade row of class {string} is shown', async ({ scalerE
   await expect(scalerExamsPage.rowByText(classLabel)).toBeVisible();
 });
 
+Then('I should see the exam \\/ upgrade field error {string}', async ({ scalerExamsPage }, message) => {
+  // Client-side validation: under the select, with no banner.
+  await scalerExamsPage.expectFieldError(message);
+});
+
+/** A save the API refused (no field to place it under): the dialog's "Could not save exam / upgrade." banner. */
 Then('I should see the exam \\/ upgrade error {string}', async ({ scalerExamsPage }, message) => {
+  await expect(scalerExamsPage.modal.locator('.cds--inline-notification--error')).toContainText(
+    'Could not save exam / upgrade.',
+  );
   await expect(scalerExamsPage.errorText(message)).toBeVisible();
 });
 

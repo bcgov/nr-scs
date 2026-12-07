@@ -1,9 +1,9 @@
 @sca @UC-RPT-007 @letter
 Feature: Scaler Authorization Letter — output-option validation
-  The Scaler Authorization Letter Options screen (route /scaler-authorizations/{id}/letter, shared
-  LetterOptionsPage/ReportPage) validates the output options on the client BEFORE requesting generation.
+  The Scaler Authorization letter options screen (route /scaler-authorizations/{id}/letter, shared
+  LetterOptionsPage, titled "Scaler Authorization {id} Letter") validates the output options on the client BEFORE requesting generation.
   These scenarios drive the three pre-submit guards against the read-only sample record 3071 (licence 8437):
-  each blocks the "Send / View Report" action and proves no letter-generate request is sent.
+  each blocks the "Send / View Letter" action and proves no letter-generate request is sent.
 
   Letter GENERATION (POST → Jasper SCS_REP003.rpt) and stored-letter VIEW are env/data-blocked and covered
   in defects.md, not here.
@@ -29,5 +29,5 @@ Feature: Scaler Authorization Letter — output-option validation
   Scenario: A signature block must be selected when signature blocks exist
     When I clear the scaler letter signature block
     And I submit the scaler letter options
-    Then the scaler letter shows the error "Signature block is required."
+    Then the scaler letter signature block shows the error "Signature block is required."
     And no scaler letter request should be sent

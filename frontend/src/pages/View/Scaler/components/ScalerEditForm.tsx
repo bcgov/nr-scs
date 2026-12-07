@@ -10,6 +10,7 @@ import {
   useScalerFormLovOptions,
 } from '@/components/Form/ScalerForm/support';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import API from '@/services/APIs';
 import type { ScalerDetail } from '@/services/scalers.service';
 import { scrollToError } from '@/utils/scrollToError';
@@ -18,6 +19,11 @@ interface Props {
   /** Back to the card's values: after a save, or on Cancel (what was typed is dropped). */
   onDone: () => void;
   scalerLicenceNo: string;
+  /**
+   * The record's org unit name (the summary's `orgUnitName`). Shown as "{name} (no longer available)"
+   * when the scaler is held against a retired org unit, which the current-districts list omits.
+   */
+  orgUnitName?: string | null;
 }
 
 /**
@@ -27,7 +33,7 @@ interface Props {
  * licence type codes only exist on the detail). Delete is not part of the edit: it is the record's
  * title-bar action (`useScalerDelete`).
  */
-const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
+const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => {
   const open = true;
   const onClose = onDone;
   const { userToken } = useAuth();
@@ -35,7 +41,9 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
 
   const [values, setValues] = useState<ScalerFormValues>(createEmptyScalerFormValues);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner) and the appointment-or-exam rule (shown in its section) are kept apart.
   const [formError, setFormError] = useState<string | null>(null);
+  const [sectionError, setSectionError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isResetting, setIsResetting] = useState(false);
 
@@ -61,12 +69,20 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
       setValues(toScalerFormValues(detailQuery.data));
       setSubmitAttempted(false);
       setFormError(null);
+      setSectionError(null);
       setFieldErrors({});
     }
   }, [open, detailQuery.data]);
 
   const { appointmentOptions, trainingOptions, appointmentTypesError, trainingTypesError } =
     useScalerFormLovOptions();
+
+  // A Reg / Dist no longer in the current list (e.g. an obsolete region) fails validation on save.
+  const districts = useCurrentDistricts();
+  const validationOptions = useMemo(
+    () => ({ enforceApptExamXor, currentDistricts: districts.ready ? districts.options : undefined }),
+    [enforceApptExamXor, districts.ready, districts.options],
+  );
 
   const handleFieldChange = useCallback(
     <K extends keyof ScalerFormValues>(field: K, value: ScalerFormValues[K]) => {
@@ -80,10 +96,11 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
       return;
     }
 
-    const result = validateScalerForm(values, 'edit', { enforceApptExamXor });
+    const result = validateScalerForm(values, 'edit', validationOptions);
     setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-  }, [submitAttempted, values, enforceApptExamXor]);
+    setSectionError(result.formError);
+    setFormError(null);
+  }, [submitAttempted, values, validationOptions]);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -115,6 +132,7 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
   const handleReset = () => {
     setSubmitAttempted(false);
     setFormError(null);
+    setSectionError(null);
     setFieldErrors({});
     setIsResetting(true);
     void detailQuery
@@ -129,9 +147,10 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
 
   const handleSave = () => {
     setSubmitAttempted(true);
-    const result = validateScalerForm(values, 'edit', { enforceApptExamXor });
+    const result = validateScalerForm(values, 'edit', validationOptions);
     setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
+    setSectionError(result.formError);
+    setFormError(null);
     if (!result.ok) {
       scrollToError();
       return;
@@ -158,6 +177,7 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
           onChange={handleFieldChange}
           fieldErrors={fieldErrors}
           formError={formError}
+          sectionError={sectionError}
           submitAttempted={submitAttempted}
           isSubmitting={updateMutation.isPending}
           appointmentOptions={appointmentOptions}
@@ -169,6 +189,8 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo }) => {
           isResetting={isResetting}
           scalerLicenceNo={scalerLicenceNo}
           onCancel={onDone}
+          enforceApptExamXor={enforceApptExamXor}
+          regDistRetiredText={orgUnitName}
         />
       )}
     </>

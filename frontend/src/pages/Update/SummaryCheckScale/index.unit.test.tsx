@@ -69,8 +69,18 @@ const renderPage = () =>
     path: '/summary-check-scales/:checkScaleId/update',
   });
 
-const loaded = async (container: HTMLElement) =>
-  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+/** The record as it opens: read-only, its values as text. */
+const viewLoaded = async () => {
+  await screen.findByRole('button', { name: 'Edit Summary Check Scale' });
+  await waitFor(() => expect(document.getElementById('timber-mark')).toHaveTextContent('TM1234'));
+};
+
+/** Opens the edit from the title bar and waits for the form to hold the record. */
+const loaded = async (container: HTMLElement) => {
+  await viewLoaded();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Summary Check Scale' }));
+  await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+};
 
 describe('Update Summary Check Scale', () => {
   it('loads the summary check scale named in the route', async () => {
@@ -98,6 +108,24 @@ describe('Update Summary Check Scale', () => {
     expect(controlById(container, 'return-type-special-forest-product')).toBeInTheDocument();
   });
 
+  it('shows a locked Return Type (the record has SPG rows) as a ReadOnlyField, not disabled radios', async () => {
+    apiMock.summaryCheckScale.getSummaryCheckScale.mockResolvedValue(
+      model({
+        speciesSummary: [
+          { speciesCode: 'FIR', speciesGrade: '1', productCode: 'XM', orgPieces: 10, chkPieces: 11 },
+        ],
+      }),
+    );
+    const { container } = renderPage();
+
+    await loaded(container);
+    expect(container.querySelector('#return-type-log-tally')).toBeNull();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    const value = controlById(container, 'return-type');
+    expect(value.closest('.read-only-field')).not.toBeNull();
+    expect(value).toHaveTextContent('Log Tally');
+  });
+
   it('renders the indicator fields', async () => {
     const { container } = renderPage();
 
@@ -106,13 +134,25 @@ describe('Update Summary Check Scale', () => {
     expect(controlById(container, 'original-within-standard')).toBeInTheDocument();
   });
 
-  it('offers the record actions', async () => {
+  it('opens read-only, with Edit and Create Letter in the title bar', async () => {
+    const { container } = renderPage();
+
+    await viewLoaded();
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add$/i })).not.toBeInTheDocument();
+    expect(container.querySelector('input#timber-mark')).toBeNull();
+    expect(document.getElementById('scale-site-number')).toHaveTextContent('SS-1');
+  });
+
+  it('while editing, the title bar carries only Cancel and Save changes', async () => {
     const { container } = renderPage();
 
     await loaded(container);
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Create Letter/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Summary Check Scale' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
   });
@@ -127,6 +167,9 @@ describe('Update Summary Check Scale', () => {
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
     );
+    // Back to the record, read-only.
+    expect(await screen.findByRole('button', { name: 'Edit Summary Check Scale' })).toBeInTheDocument();
+    expect(container.querySelector('input#timber-mark')).toBeNull();
   });
 
   it('reports a failed save', async () => {
@@ -141,7 +184,35 @@ describe('Update Summary Check Scale', () => {
     await waitFor(() =>
       expect(apiMock.summaryCheckScale.updateSummaryCheckScale).toHaveBeenCalled(),
     );
-    expect(container.textContent ?? '').not.toBe('');
+    // An API failure keeps the banner, and the form stays open.
+    expect(await screen.findByText('Action failed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  });
+
+  it('a client-side validation failure shows under the fields, with no banner', async () => {
+    const { container } = renderPage();
+
+    await loaded(container);
+    fireEvent.change(controlById(container, 'timber-mark'), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
+    expect(container.querySelector('.cds--inline-notification--error')).toBeNull();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+    expect(apiMock.summaryCheckScale.updateSummaryCheckScale).not.toHaveBeenCalled();
+  });
+
+  it('shows the Load Arrival / Weigh Slip rule under that pair, not as a banner', async () => {
+    const { container } = renderPage();
+
+    await loaded(container);
+    fireEvent.change(controlById(container, 'load-arrival-number'), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByTestId('summary-check-scale-load-weigh-error')).toHaveTextContent(
+      'Either Load Arrival # or Weigh Slip # is required.',
+    );
+    expect(container.querySelector('.cds--inline-notification--error')).toBeNull();
   });
 
   it('deletes nothing without confirmation', async () => {
@@ -180,9 +251,10 @@ describe('Update Summary Check Scale', () => {
       }),
     );
     renderPage();
+    await viewLoaded();
 
     // The species LOV is loaded, so the code renders with its description.
-    expect((await screen.findAllByText(/FIR/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Douglas Fir/)).length).toBeGreaterThan(0);
   });
 });
 
@@ -249,34 +321,41 @@ describe('Update Summary Check Scale — species product grade rows', () => {
 
 describe('Update Summary Check Scale — record actions', () => {
   it('carries no Delete Record: deleting the record is its list row\'s action', async () => {
-    const { container } = renderPage();
+    renderPage();
 
-    await loaded(container);
+    await viewLoaded();
     expect(screen.queryByRole('button', { name: /Delete Record/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(apiMock.summaryCheckScale.deleteSummaryCheckScale).not.toHaveBeenCalled();
   });
 
   it('navigates to the advisory letter for this check scale', async () => {
-    const { container } = renderPage();
+    renderPage();
 
-    await loaded(container);
+    await viewLoaded();
     await userEvent.click(screen.getByRole('button', { name: /Create Letter/i }));
 
-    expect(navigate).toHaveBeenCalledWith('/check-scales/5/advisory-letter');
+    // With the trail this record passes on, so the letter page leads back here.
+    expect(navigate).toHaveBeenCalledWith(
+      '/check-scales/5/advisory-letter',
+      expect.objectContaining({ state: expect.objectContaining({ trail: expect.any(Array) }) }),
+    );
   });
 
-  it('Cancel, opened with nowhere to go back to, reloads the persisted record rather than clearing the form', async () => {
+  it('Cancel drops the edits and returns to the record, without saving or leaving', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await waitFor(() => expect(apiMock.summaryCheckScale.getSummaryCheckScale).toHaveBeenCalledTimes(1));
     fireEvent.change(controlById(container, 'load-arrival-number'), { target: { value: 'CHANGED' } });
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() =>
-      expect(apiMock.summaryCheckScale.getSummaryCheckScale.mock.calls.length).toBeGreaterThan(1),
-    );
+    await viewLoaded();
+    expect(document.getElementById('load-arrival-number')).toHaveTextContent('LA1');
+    expect(apiMock.summaryCheckScale.updateSummaryCheckScale).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Editing again starts from the stored record.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Summary Check Scale' }));
     await waitFor(() => expect(controlById(container, 'load-arrival-number')).toHaveValue('LA1'));
   });
 
@@ -296,5 +375,7 @@ describe('Update Summary Check Scale — record actions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect((await screen.findAllByText('Timber Mark is not active.')).length).toBeGreaterThan(0);
+    // Placed under its field: no banner.
+    expect(container.querySelector('.cds--inline-notification--error')).toBeNull();
   });
 });

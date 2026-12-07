@@ -15,7 +15,7 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  *   (`data-testid="scaler-performance-remark-edit-form"`), and Cancel / Save changes return to the detail.
  * - DELETE is a confirm dialog.
  *
- * Field ids (all stable, from PerformanceRemarksForm.tsx): #performance-remark-issue-number (read-only),
+ * Field ids (all stable, from PerformanceRemarksForm.tsx): #performance-remark-issue-number (a read-only value),
  * #performance-remark-logged-timestamp (Date of Incident, Carbon DatePicker), #performance-remark-issue-type
  * (Select ACTION/OUTCOME), #performance-remark-action-code / #performance-remark-outcome-code (the one shown
  * depends on Issue Type), #performance-remark-description, #performance-remark-outcome-description,
@@ -41,13 +41,14 @@ export class PerformanceRemarksTabPage {
     // is scoped to `is-visible` — while sibling tabs (Summary, Exams/Upgrades) carry their OWN "Save
     // changes"/"Cancel". Page-scoped role lookups resolve uniquely only while no sibling panel exposes a
     // same-named button; a future visible-but-inactive tab would flip these into strict-mode violations. So
-    // scope to the PRF form panel, pinned by its unique Date-of-Incident input (present only on the
-    // create/edit form — not the list or read-only detail panel). Mirrors the sibling SCL tab page objects.
+    // scope to the PRF form panel, pinned by its unique Date-of-Incident input (an input only on the
+    // create/edit form — the read-only detail card shows that id on a ReadOnlyField value). Mirrors the
+    // sibling SCL tab page objects.
     // The form is either in the open dialog (Add / row Edit) or in the detail card (edit in place); both
     // are pinned by the Date-of-Incident input. Its save is "Add", "Save" or "Save changes" respectively.
     const formPanel = page
       .locator('.cds--modal.is-visible, .scs__tab-view__panel')
-      .filter({ has: page.locator('#performance-remark-logged-timestamp') })
+      .filter({ has: page.locator('input#performance-remark-logged-timestamp') })
       .last();
     this.saveButton = formPanel.getByRole('button', { name: /^(Add|Save|Save changes)$/ });
     this.cancelButton = formPanel.getByRole('button', { name: 'Cancel', exact: true });
@@ -99,7 +100,7 @@ export class PerformanceRemarksTabPage {
   async clickAdd(): Promise<void> {
     await this.addButton.click();
     // Readiness: the Date of Incident input is unique to the loaded create/edit form.
-    await expect(this.page.locator('#performance-remark-logged-timestamp')).toBeVisible();
+    await expect(this.page.locator('input#performance-remark-logged-timestamp')).toBeVisible();
   }
 
   // --- form field setters (create + edit share the same form) ---------------------------------------
@@ -158,7 +159,8 @@ export class PerformanceRemarksTabPage {
 
   /** True while the create/edit form panel is shown (Date of Incident input present). */
   async expectOnForm(): Promise<void> {
-    await expect(this.page.locator('#performance-remark-logged-timestamp')).toBeVisible();
+    // The input: the read-only detail card shows the same id on its Date of Incident value.
+    await expect(this.page.locator('input#performance-remark-logged-timestamp')).toBeVisible();
   }
 
   /** A create form opened afresh (Cancel then Add again) starts from its empty-create defaults

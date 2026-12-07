@@ -14,3 +14,14 @@ export const requiredLabel = (text: string, className?: string): React.ReactElem
     </span>
   </span>
 );
+
+/**
+ * A label that carries the asterisk only while the field is required in the form's current state —
+ * e.g. a section required only when the record has no appointment or exam yet. Derive `required` from
+ * the same rule the form validates with, so the asterisk and the "is required" message agree.
+ */
+export const requiredLabelIf = (
+  required: boolean,
+  text: string,
+  className?: string,
+): React.ReactElement | string => (required ? requiredLabel(text, className) : text);

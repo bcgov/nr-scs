@@ -5,11 +5,11 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 /**
  * Page object for the new single-page Mark Site Designation CREATE screen
  * (route /mark-site-designations/create). All DOM selectors for MSD create live here; steps call
- * these methods. The screen has two stages on one route: the always-visible "MSD Authorization"
- * basics, and an advanced section (Scale Sites / Species / Exceptions / Conditions) revealed by
- * "Add Conditions" once the basics validate. The ONLY write (POST /api/mark-site-designations) fires
- * from "Save"; "Add Conditions" validates client-side and never POSTs. Both sit in the page title beside
- * Cancel, one at a time (the step's primary); there is no Back or Reset.
+ * these methods. One step: every section renders on load — the "MSD Authorization" basics, Scale Sites
+ * (District Wide = No only), Species Content, Exemptions and Conditions (whose mandatory conditions load
+ * on mount). The title "Add Mark Site Designation" carries Cancel and Save; there is no Back or Reset.
+ * Save validates the whole form in one pass (errors inline, no banner) and is the ONLY write
+ * (POST /api/mark-site-designations).
  *
  * Field ids are the app's stable Carbon ids (index.tsx): #timber-mark, #effective-date, #expiry-date,
  * #district (Reg/Dist), #district-wide, #estimated-volume, #estimated-truck-loads. The Scale Sites
@@ -56,7 +56,6 @@ export class MarkSiteDesignationCreatePage {
   readonly errorBanner: Locator;
   readonly timberMark: Locator;
   readonly updateMarkButton: Locator;
-  readonly addConditionsButton: Locator;
   readonly saveRecordButton: Locator;
   readonly scaleSiteInput: Locator;
   readonly scaleSiteAddButton: Locator;
@@ -75,15 +74,14 @@ export class MarkSiteDesignationCreatePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation - Create' });
+    this.heading = page.getByRole('heading', { name: 'Add Mark Site Designation' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.timberMark = page.locator('#timber-mark');
     this.updateMarkButton = page.getByRole('button', { name: 'Update Timber Mark' });
-    this.addConditionsButton = page.getByRole('button', { name: 'Add Conditions' });
     this.saveRecordButton = page.getByRole('button', { name: 'Save', exact: true });
     this.scaleSiteInput = page.locator('#scale-site-number');
-    // Several "Add" buttons exist on the advanced section; scope each to its own row (exact name so
-    // "Add" never matches "Add Conditions"/"Adding...").
+    // Several "Add" buttons exist on the form; scope each to its own row (exact name so "Add" never
+    // matches "Adding...").
     this.scaleSiteAddButton = page
       .locator('.scale-sites-section__button-group')
       .getByRole('button', { name: 'Add', exact: true });
@@ -102,7 +100,7 @@ export class MarkSiteDesignationCreatePage {
       .getByRole('button', { name: 'Add', exact: true });
     this.markHolderName = page.locator('#mark-holder-name');
     this.markStatus = page.locator('#mark-status');
-    // Scope the two child tables by a column header unique to each (the advanced section renders a Species
+    // Scope the two child tables by a column header unique to each (the form renders a Species
     // table and, for District Wide=No, a Scale Sites table — mirrors MarkSiteDesignationViewPage).
     this.speciesTable = page
       .getByRole('table')
@@ -138,9 +136,8 @@ export class MarkSiteDesignationCreatePage {
     return this.page.getByRole('button', { name: `Remove condition ${id}` });
   }
 
-  /** Reveal the advanced section AND wait for the mandatory conditions to finish loading (no race with add). */
-  async openConditionsSection(): Promise<void> {
-    await this.clickAddConditions();
+  /** Wait for the conditions section's mandatory conditions to finish loading (no race with add). */
+  async waitForConditionsLoaded(): Promise<void> {
     await expect(this.conditionRowByTitle('DIRECT TRANSPORTATION')).toBeVisible();
   }
 
@@ -247,10 +244,6 @@ export class MarkSiteDesignationCreatePage {
     await this.updateMarkButton.click();
   }
 
-  async clickAddConditions(): Promise<void> {
-    await this.addConditionsButton.click();
-  }
-
   async clickSaveRecord(): Promise<void> {
     await this.saveRecordButton.click();
   }
@@ -296,12 +289,12 @@ export class MarkSiteDesignationCreatePage {
   }
 
   /**
-   * Happy-path create: fill basics, reveal the advanced section, optionally add a scale site (District
-   * Wide=No), then Save. On success the app navigates to the view route.
+   * Happy-path create: fill basics, wait for the mandatory conditions to load, optionally add a scale site
+   * (District Wide=No), then Save. On success the app navigates to the view route.
    */
   async createRecord(values: Partial<MarkSiteBasics>, scaleSiteId?: string): Promise<void> {
     await this.fillBasics(values);
-    await this.clickAddConditions();
+    await this.waitForConditionsLoaded();
     if (scaleSiteId) {
       await this.addScaleSite(scaleSiteId);
       // Adding a site is async (search → append row). WAIT web-first for the row before Save, else Save

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/services/APIs', () => import('@/config/tests/apiMock'));
 
@@ -21,10 +21,8 @@ import AddCheckScaleButton from './CheckScaleCreateDialog';
 beforeEach(() => {
   resetApiMock();
   navigate.mockClear();
-  sessionStorage.removeItem('checkScaleDraft');
   apiMock.lov.getStaticLov.mockResolvedValue([{ code: 'F', description: 'Field' }]);
 });
-afterEach(() => sessionStorage.removeItem('checkScaleDraft'));
 
 const dialog = () => screen.getByTestId('add-check-scale-dialog');
 const byId = <T extends HTMLElement = HTMLInputElement>(id: string): T => {
@@ -88,7 +86,10 @@ describe('Add Check Scale dialog', () => {
 
     await userEvent.click(button('Next'));
 
-    expect(await within(dialog()).findByText('Please fix the errors below.')).toBeInTheDocument();
+    // Under each field, with no banner.
+    expect((await within(dialog()).findAllByText('Required.')).length).toBeGreaterThan(0);
+    expect(within(dialog()).queryByText('Please fix the errors below.')).toBeNull();
+    expect(dialog().querySelector('.cds--inline-notification--error')).toBeNull();
     expect(apiMock.checkScale.validateCheckScale).not.toHaveBeenCalled();
   });
 
@@ -104,13 +105,37 @@ describe('Add Check Scale dialog', () => {
     expect(apiMock.checkScale.createCheckScale).not.toHaveBeenCalled();
   });
 
+  it('starts empty every time it opens: nothing typed before Cancel is remembered', async () => {
+    renderWithProviders(<AddCheckScaleButton />);
+    await openDialog();
+    // Past Next too: step one's values used to be kept in the session and refill the next opening.
+    await toStepTwo();
+    await userEvent.click(button('Cancel'));
+    await waitFor(() => expect(screen.queryByTestId('add-check-scale-dialog')).toBeNull());
+
+    await openDialog();
+
+    expect(byId('ddn-check')).toHaveValue('');
+    expect(byId('ddv-check')).toHaveValue('');
+    expect(byId('ddn-orig')).toHaveValue('');
+    expect(byId('ddv-orig')).toHaveValue('');
+    expect(sessionStorage.getItem('checkScaleDraft')).toBeNull();
+  });
+
   it('goes to step two on Next, and back to step one on Back', async () => {
     renderWithProviders(<AddCheckScaleButton />);
     await openDialog();
 
     await toStepTwo();
-    expect(byId('timber-mark')).toHaveValue('TM1234');
+    expect(byId('timber-mark')).toHaveTextContent('TM1234');
     expect(button('Add')).toBeInTheDocument();
+    // Only what can change is an input; the values step one fixed read as ReadOnlyFields in the dialog's grid.
+    expect(byId('timber-mark')).toHaveClass('read-only-field__value');
+    expect(byId('ddn-check')).toHaveClass('read-only-field__value');
+    expect(byId('orig-date')).toHaveClass('read-only-field__value');
+    expect(byId('timber-mark').closest('.scs-dialog__fields')).not.toBeNull();
+    expect(byId('orig-net').tagName).toBe('INPUT');
+    expect(byId('check-scale-type').tagName).toBe('SELECT');
 
     await userEvent.click(button('Back'));
     await waitFor(() => expect(dialog().querySelector('#rt-log')).not.toBeNull());

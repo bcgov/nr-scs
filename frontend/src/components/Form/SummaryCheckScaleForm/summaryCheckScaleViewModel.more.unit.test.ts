@@ -4,7 +4,10 @@ import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
 import {
   buildHeaderValues,
+  buildSpeciesXrefIndex,
   codeDescLabel,
+  isPartialLoadRequired,
+  isProductRequired,
   mapServerFieldErrors,
   toYesNoInd,
   validateHeader,
@@ -491,5 +494,49 @@ describe('mapServerFieldErrors — chkScalerCommentTxt', () => {
 
     expect(result.errors).toEqual({ checkScalerComment: 'Comment is too long.' });
     expect(result.banner).toBeNull();
+  });
+});
+
+describe('current-code checks on save', () => {
+  const lovOf = (...codes: string[]): StaticLov[] => codes.map((code) => ({ code, description: `${code} desc` }));
+
+  it('refuses a check scale type no longer in effect, and skips the check while the list loads', () => {
+    expect(validateHeader(validHeader(), { checkScaleTypeOptions: lovOf('F') }).errors.checkScaleType).toBeUndefined();
+    expect(validateHeader(validHeader(), { checkScaleTypeOptions: lovOf('G') }).errors.checkScaleType).toBe(
+      'Check Scale Type is no longer available. Choose a current check scale type.',
+    );
+    expect(validateHeader(validHeader(), { checkScaleTypeOptions: [] }).errors.checkScaleType).toBeUndefined();
+    expect(validateHeader({ ...validHeader(), checkScaleType: '' }).errors.checkScaleType).toBe(
+      'Check Scale Type is required.',
+    );
+  });
+
+  it('refuses a species no longer offered, and a product not valid for the species', () => {
+    const xrefIndex = buildSpeciesXrefIndex([
+      { scaleSpeciesCode: 'FIR', scaleProductCode: 'XM', scaleGradeCode: '1' },
+    ]);
+    const options = { speciesLov: lovOf('FIR'), productLov: lovOf('XM', 'BG'), gradeLov: lovOf('1'), xrefIndex };
+
+    expect(validateSpgRow('Special Forest Product', validSpgRow(), options).ok).toBe(true);
+    expect(
+      validateSpgRow('Special Forest Product', { ...validSpgRow(), speciesCode: 'OLD' }, options).errors.speciesCode,
+    ).toBe('Species is no longer available. Choose a current species.');
+    expect(
+      validateSpgRow('Special Forest Product', { ...validSpgRow(), productCode: 'BG', gradeCode: '' }, options).errors
+        .productCode,
+    ).toBe('Product is no longer available. Choose a current product.');
+  });
+
+  it('requires Product and Partial Load only for a Special Forest Product return', () => {
+    expect(isProductRequired('Special Forest Product')).toBe(true);
+    expect(isProductRequired('Log Tally')).toBe(false);
+    expect(isPartialLoadRequired('Special Forest Product')).toBe(true);
+    expect(isPartialLoadRequired('Sample Log Tally')).toBe(false);
+  });
+
+  it('maps the SPG code field errors onto the row inputs', () => {
+    expect(
+      mapServerFieldErrors([{ field: 'scaleSpeciesCode', message: 'Species is no longer available.' }]).errors,
+    ).toEqual({ speciesCode: 'Species is no longer available.' });
   });
 });

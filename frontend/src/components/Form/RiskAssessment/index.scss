@@ -42,16 +42,16 @@
     color: var(--cds-text-primary, #161616);
   }
 
-  // Answer dropdowns render flat in BOTH view and edit mode - transparent background, solid
-  // underline, full-strength text and arrow - so they match the read-only fields and the table
-  // background rather than Carbon's filled/boxed field look.
+  // Answer dropdowns (edit and create; the view shows the answer as text) render flat - transparent
+  // background, solid underline, full-strength text and arrow - matching the table background rather
+  // than Carbon's filled/boxed field look.
   .cds--select-input {
     background-color: transparent;
     color: var(--cds-text-primary, #161616);
     border-bottom: 1px solid var(--cds-border-strong, #8d8d8d);
   }
 
-  // Disabled (view mode) must beat the global scs__disabled-plain helper's !important fill.
+  // Disabled (while loading or saving) must beat the global scs__disabled-plain helper's !important fill.
   .cds--select-input:disabled {
     background-color: transparent !important;
     color: var(--cds-text-primary, #161616) !important;
@@ -62,12 +62,6 @@
   .cds--select--disabled {
     opacity: 1;
   }
-}
-
-// The dropdown chevron is shown in edit mode (so the selects look interactive) but hidden in view
-// mode, where the disabled selects should read as flat read-only fields.
-.risk-assessment-form--view .risk-assessment__table .cds--select__arrow {
-  display: none;
 }
 
 .risk-assessment__risk-levels-table {

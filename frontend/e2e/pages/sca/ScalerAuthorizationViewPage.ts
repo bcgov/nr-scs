@@ -7,9 +7,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * (route /scaler-authorizations/view/{id}, GET /api/scaler-authorizations/{id}). Renders a read-only
  * "Authorized Scaler" tombstone + authorization fields, Job Functions / Special Forest Products / Scale
  * Sites tables (Scale Sites only when NOT district-wide), a read-only AuthorizationConditionsSection,
- * "Edit Scaler Authorization" on the authorization's card (the edit in place — see
- * ScalerAuthorizationEditPage), and the page actions Delete and a Create Letter / View Letter toggle
- * keyed on letterExists.
+ * and the title-bar actions: "Edit Scaler Authorization" first (the whole-page edit in place — see
+ * ScalerAuthorizationEditPage), a Create Letter / View Letter toggle keyed on letterExists, then Delete.
+ * While editing, the title bar shows only Cancel / Save changes.
  *
  * Delete branches (requestDelete): letterExists → a warning notice on the page (cannot delete, cancel
  * instead; it was a window.alert); else the "Delete Scaler Authorization" confirm dialog (Cancel / Delete; it
@@ -48,7 +48,7 @@ export class ScalerAuthorizationViewPage {
   constructor(page: Page) {
     this.page = page;
     this.licenceField = page.locator('#authorized-scaler-licence');
-    this.editButton = page.getByRole('button', { name: 'Edit Scaler Authorization' });
+    this.editButton = page.locator('.page-title-actions').getByRole('button', { name: 'Edit Scaler Authorization' });
     // Carbon `danger` button exposes a "danger "-prefixed accessible name — substring match is unambiguous.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
     this.deleteDialog = page

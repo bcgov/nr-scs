@@ -90,7 +90,7 @@ the neighbouring ledgers.
   - **Status:** OPEN · **Found:** 2026-09-09
   - **Test:** none — recorded as Coverage gap #3 in [`coverage.md`](./coverage.md).
 
-### CG-4 — the "Edit Inspection Report Details" button's visibility per role is untested
+### CG-4 — the "Edit Site Inspection" button's visibility per role is untested
 
 Same root cause, same recommended fix, and the same single owner as the Delete button beside it — so it
 is written up **once**, in

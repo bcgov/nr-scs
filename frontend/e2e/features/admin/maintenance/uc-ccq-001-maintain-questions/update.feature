@@ -45,12 +45,12 @@ Feature: Maintain Inspection Question — Update
     And I am on the Questions list
     When I open the question edit form from its row
     Then an info banner should explain only Sort Order and Expiry Date can be updated
-    And the "Question" field should be disabled
-    And the "Inspection Type" field should be disabled
-    And the "Scaling Methods" field should be disabled
-    And the "Valid Responses" field should be disabled
-    And the "Comment Required" field should be disabled
-    And the "Effective Date" field should be disabled
+    And the "Question" field should be read-only
+    And the "Inspection Type" field should be read-only
+    And the "Scaling Methods" field should be read-only
+    And the "Valid Responses" field should be read-only
+    And the "Comment Required" field should be read-only
+    And the "Effective Date" field should be read-only
     When I set the question's "Sort Order" field to "777"
     And I set the Expiry Date to 3650 days in the future
     And I save the question

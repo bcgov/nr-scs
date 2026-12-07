@@ -73,7 +73,7 @@ class ExamUpgradeCacheEvictionTest {
 
     @Bean
     ExamUpgradeService examUpgradeService(ExamUpgradeRepository repo) {
-      return new ExamUpgradeService(repo);
+      return new ExamUpgradeService(repo, mock(ReferenceDataValidator.class));
     }
   }
 

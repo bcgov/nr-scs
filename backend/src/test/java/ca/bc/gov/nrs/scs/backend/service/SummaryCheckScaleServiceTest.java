@@ -20,6 +20,7 @@ import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
+import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import ca.bc.gov.nrs.scs.backend.repository.CheckScaleRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,7 +50,68 @@ class SummaryCheckScaleServiceTest {
     // override this with a non-empty list.
     Mockito.when(referenceValidator.validate(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
         .thenReturn(List.of());
-    service = new SummaryCheckScaleService(repository, checkScaleService, referenceValidator);
+    // The real ReferenceDataValidator over a mocked LOV: the codes the fixtures use are in effect.
+    LovService lovService = Mockito.mock(LovService.class);
+    Mockito.when(lovService.getStaticLov("CHECK_SCALE_TYPE_CODE")).thenReturn(codes("FRST"));
+    Mockito.when(lovService.getStaticLov("SCALE_SPECIES_CODE")).thenReturn(codes("FI"));
+    Mockito.when(lovService.getStaticLov("SCALE_PRODUCT_CODE")).thenReturn(codes("XX", "XM", "BG"));
+    Mockito.when(lovService.getStaticLov("SCALE_GRADE_CODE")).thenReturn(codes("1"));
+    service = new SummaryCheckScaleService(
+        repository, checkScaleService, referenceValidator, new ReferenceDataValidator(lovService));
+  }
+
+  private static List<StaticLov> codes(String... values) {
+    List<StaticLov> rows = new ArrayList<>();
+    for (String value : values) {
+      rows.add(new StaticLov().code(value).description(value));
+    }
+    return rows;
+  }
+
+  @Test
+  void createSummaryCheckScale_refusesRetiredTypeAndSpecies_withFieldErrors() {
+    SummaryCheckScaleSpgRowCommand oldSpecies =
+        new SummaryCheckScaleSpgRowCommand("ZZ", " ", "1", 10, 12.5, 100.0, 9, 11.0, 95.0);
+    SummaryCheckScaleCreateCommand cmd = new SummaryCheckScaleCreateCommand(
+        "LTSCS", "OLD", YesNo.Y, YesNo.Y, YesNo.Y, YesNo.N, null, "AAAA", "BBBB", "0001", "ABC123",
+        "LD1", null, ORG_DATE, 100, CHK_DATE, 101, List.of(oldSpecies));
+
+    FieldValidationException ex =
+        assertThrows(FieldValidationException.class, () -> service.createSummaryCheckScale(cmd));
+    assertEquals(
+        List.of(
+            new FieldErrorDetail(
+                "checkScaleTypeCode", "Check Scale Type is no longer available. Choose a current check scale type."),
+            new FieldErrorDetail("scaleSpeciesCode", "Species is no longer available. Choose a current species.")),
+        ex.getFieldErrors());
+    verify(repository, never()).createCheckScale(any());
+  }
+
+  @Test
+  void updateSummaryCheckScale_refusesRetiredCheckScaleType() {
+    when(checkScaleService.search(any())).thenReturn(List.of(loadedSummary("LTSCS")));
+    SummaryCheckScaleUpdateCommand cmd = new SummaryCheckScaleUpdateCommand(
+        "LTSCS", "OLD", YesNo.Y, YesNo.Y, YesNo.Y, YesNo.N, null, "AAAA", "BBBB", "0001", "ABC123",
+        "LD1", null, ORG_DATE, 100, CHK_DATE, 101);
+
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class, () -> service.updateSummaryCheckScale(CHECK_SCALE_ID, cmd));
+    assertEquals("checkScaleTypeCode", ex.getFieldErrors().get(0).field());
+    verify(repository, never()).updateCheckScale(any(), any());
+  }
+
+  @Test
+  void addSpgRow_refusesRetiredProduct_forSfp() {
+    when(checkScaleService.search(any())).thenReturn(List.of(loadedSummary("SFPSCS", 1)));
+    SummaryCheckScaleSpgRowCommand row =
+        new SummaryCheckScaleSpgRowCommand("FI", "OLDP", "", 10, 12.5, 100.0, 9, 11.0, 95.0);
+
+    FieldValidationException ex =
+        assertThrows(FieldValidationException.class, () -> service.addSpgRow(CHECK_SCALE_ID, row));
+    assertEquals(
+        List.of(new FieldErrorDetail("scaleProductCode", "Product is no longer available. Choose a current product.")),
+        ex.getFieldErrors());
+    verify(repository, never()).insertSpgSummaryRow(any(), any());
   }
 
   @Test

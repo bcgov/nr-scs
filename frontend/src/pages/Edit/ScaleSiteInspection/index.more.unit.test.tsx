@@ -63,7 +63,7 @@ const renderPage = (route = '/scale-sites/SS-1/inspections/7/edit') =>
   });
 
 const loaded = async (container: HTMLElement) =>
-  waitFor(() => expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1'));
+  waitFor(() => expect(controlById(container, 'inspection-scale-site-number')).toHaveTextContent('SS-1'));
 
 const save = async () => userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 const update = () => apiMock.scaleSiteInspections.updateScaleSiteInspection;
@@ -213,10 +213,13 @@ describe('Edit Scale Site Inspection — follow-up', () => {
 
     await loaded(container);
 
-    const texts = Array.from(controlById<HTMLSelectElement>(container, 'question-answer-1').options).map((o) => o.textContent);
+    const select = controlById<HTMLSelectElement>(container, 'question-answer-1');
+    const texts = Array.from(select.options).map((o) => o.textContent);
     expect(texts).not.toContain('Blank code');
     expect(texts).toContain('M');
-    expect(texts).toContain('Legacy answer');
+    // The stored answer is retired: shown, selected, but not choosable.
+    expect(texts).toContain('Legacy answer (no longer available)');
+    expect((select.querySelector('option[value="Q"]') as HTMLOptionElement).disabled).toBe(true);
   });
 
   it('normalises odd yes/no values to blank', async () => {

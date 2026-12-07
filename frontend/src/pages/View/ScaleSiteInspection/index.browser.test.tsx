@@ -255,16 +255,26 @@ describe('ScaleSiteInspectionViewPage', () => {
     expect(await screen.findByText('Inspection Report Details')).toBeTruthy();
   });
 
-  it('opens the edit in place from the report details card', async () => {
+  it('opens the edit in place from the title bar, which then shows only Cancel / Save changes', async () => {
     renderPage();
 
-    const editButton = await screen.findByRole('button', { name: 'Edit Inspection Report Details' });
+    const editButton = await screen.findByRole('button', { name: 'Edit Site Inspection' });
+    expect(editButton.closest('.page-title-actions')?.firstElementChild).toBe(editButton);
     fireEvent.click(editButton);
 
     expect(await screen.findByTestId('inspection-edit-form')).toBeTruthy();
     expect(document.querySelector('select#site-operator-present')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit Inspection Report Details' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Site Inspection' })).toBeNull();
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      'Save changes',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Send / View Report' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+    await waitFor(() =>
+      expect(within(titleActions).getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false),
+    );
     expect(mockGetScaleSiteInspectionEdit).toHaveBeenCalledWith(12345, 'token');
     expect(mockNavigate).not.toHaveBeenCalled();
   });
@@ -288,9 +298,11 @@ describe('ScaleSiteInspectionViewPage', () => {
     });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Inspection Report Details' }));
-    const form = await screen.findByTestId('inspection-edit-form');
-    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Site Inspection' }));
+    await screen.findByTestId('inspection-edit-form');
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    fireEvent.click(save);
 
     await waitFor(() => expect(mockUpdateScaleSiteInspection).toHaveBeenCalledWith(12345, expect.anything(), 'token'));
     expect(await screen.findByText('Updated comments')).toBeTruthy();
@@ -301,11 +313,12 @@ describe('ScaleSiteInspectionViewPage', () => {
   it('Cancel returns to the values without saving', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Inspection Report Details' }));
-    const form = await screen.findByTestId('inspection-edit-form');
-    fireEvent.click(await within(form).findByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Site Inspection' }));
+    await screen.findByTestId('inspection-edit-form');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(await screen.findByRole('button', { name: 'Edit Inspection Report Details' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Edit Site Inspection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send / View Report' })).toBeTruthy();
     expect(screen.queryByTestId('inspection-edit-form')).toBeNull();
     expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();

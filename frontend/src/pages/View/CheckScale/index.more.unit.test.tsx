@@ -31,7 +31,7 @@ beforeEach(() => {
 
 const renderPage = () => renderWithProviders(<ViewCheckScale />, { route: '/check-scales/5', path: '/check-scales/:checkScaleId' });
 const loaded = async () =>
-  waitFor(() => expect(screen.getByRole('button', { name: 'Edit Check Scale Details' })).toBeInTheDocument());
+  waitFor(() => expect(screen.getByRole('button', { name: 'Edit Check Scale' })).toBeInTheDocument());
 // Both are Carbon danger buttons, whose accessible names carry a hidden "danger" prefix.
 const pageDelete = () => screen.getByRole('button', { name: /^danger Delete$/ });
 const confirmDelete = () => within(screen.getByRole('dialog')).getByRole('button', { name: /Delete$/ });

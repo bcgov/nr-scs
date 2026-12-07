@@ -1,4 +1,4 @@
-# Re-grounded from UC-CHK-002 S02 (reset), S03 (cancel/back), S04 (legacy Edit disabled),
+# Re-grounded from UC-CHK-002 S02 (reset), S03 (cancel/back), S04 (legacy Edit — disabled in legacy, not offered now),
 # S07 (record not found), S08 (not authorized). These scenarios never persist (or open a legacy/missing
 # record), so they open the shared fixtures read-only.
 #
@@ -26,11 +26,12 @@ Feature: Update Detail Check Scale — Navigation & Access
     And no check scale should be updated
 
   @S04 @p1
-  Scenario: Edit Check Scale Details is disabled for a legacy check scale (STA-001)
+  Scenario: Edit Check Scale is not offered for a legacy check scale (STA-001)
     Given I am viewing the legacy check scale
-    Then the Edit Check Scale Details button should be disabled
+    Then the Edit Check Scale button should be hidden
+    And the check scale is marked as a legacy record
 
-  # The other half of S04: the button is disabled, but is legacy read-only a RULE? No — and legacy was the
+  # The other half of S04: the button is not offered, but is legacy read-only a RULE? No — and legacy was the
   # same. `viewCheckScale.jsp:20,303,325` disabled Edit/Delete on `isLegacy`, and NO legacy Java ever
   # checked `ckscType` before a write (every `getCkscType()` comparison in the legacy tree is a display
   # label, a length/blank check, or a summary-only branch). So the server accepting this write is legacy

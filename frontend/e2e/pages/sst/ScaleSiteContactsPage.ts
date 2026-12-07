@@ -13,7 +13,7 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * (card `data-testid="scale-site-contact-form"`) has the same Cancel / Save changes. Writes:
  *   POST   /scale-sites/{id}/contacts           (create — clientContactId typed in full, or picked from the
  *                                                 #contact-client-contact-id type-ahead of the owner's contacts)
- *   PUT    /scale-sites/{id}/contacts/{cc}       (update — clientContactId read-only)
+ *   PUT    /scale-sites/{id}/contacts/{cc}       (update — clientContactId a read-only value)
  *   DELETE /scale-sites/{id}/contacts/{cc}       (delete — confirm modal)
  * Client-side `validateContactForm` blocks create/update writes (inline errors, no request). Form field
  * ids (ScaleSiteContactForm): #contact-client-contact-id, #contact-site-info-access-ind (Y/N),

@@ -41,7 +41,7 @@ DB-cleaned), so they don't depend on a real record surviving a re-extract.
 | All questions required on CREATE (ERR-001) | S02 / ERR-001 | `allQuestionsAnswered` gate + backend `requireAllAnswered` | validation `@S02 @p1 @ERR-001` (error + spy=0) | covered | — |
 | All questions required on EDIT (edit mirrors create) | S05 | enforced on edit: `onSave` (edit branch) → `allQuestionsAnswered` + `RiskQuestionnaireService.save` → `requireAllAnswered` block an incomplete save before any write | validation `@S05 @p1` | covered | Divergence #1 (FIXED 2026-09-23) + follow-on (all-answered, 2026-10-01) |
 | Comments max 4000 (ERR-003) | S03 / ERR-003 | re-ground: `TextArea maxLength=4000` hard-caps input (legacy message not browser-reachable) | validation `@S03 @p2 @ERR-003` (cap holds) | covered (re-ground) | verified-not-defect #2 |
-| Read-only display of an assessment (P118) | (omitted by S06 slice — see spec gap) | view surface (`mode="view"`): answer selects + comments disabled; Edit, no Back (breadcrumb, 2026-12-03) | view `@p1` | covered | Spec gap #1 |
+| Read-only display of an assessment (P118) | (omitted by S06 slice — see spec gap) | view surface (`mode="view"`): each answer and the comments as text (no select or text box), header / ID / totals as `ReadOnlyField`s ("—" when empty); Edit, no Back (breadcrumb, 2026-12-03) | view `@p1` | covered | Spec gap #1 |
 | Add button hidden / links → display-only / notAuthorized when permission denied (STA-002/003, ERR-004) | S06 | no per-element permission gate in the new app; mock auth grants only `SCS_SYS_ADMIN` | — | blocked | Coverage gap #1 |
 | Tombstone-null silent no-op on Add (STA-004) | S07 | re-ground: the new app is stateless (scaler licence in the URL) — no session tombstone, no silent no-op equivalent | — | not-applicable | Coverage gap #2 |
 
@@ -65,3 +65,8 @@ equivalent) · `blocked` (env/auth) · `divergence` (see `defects.md`). **2 dive
 scenario is now a normal green regression guard) and Divergence #2 (Risk Rating tab shows a stale list
 immediately after create; log-only, stems from the shared `refetchOnMount:false` design decision). Both
 mirror the scale-site twin's findings on the shared write path / shared tab component.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Risk Assessment — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/rsk/BaseRiskAssessmentFormPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

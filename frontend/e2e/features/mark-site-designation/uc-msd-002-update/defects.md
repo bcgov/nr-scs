@@ -162,7 +162,8 @@ findings are data-independent and remain OPEN — re-repro on the current seed u
     `errors.maxlength` message, so create and edit cannot drift apart. Lengths are measured on the
     **trimmed** value, which is what the payload sends.
   - Create (`pages/Create/MarkSiteDesignation/index.tsx`): the rule runs in the new shared
-    `validateMarkSiteOptionalFields`, so it fires at **"Add Conditions"** as well as Save — all four
+    `validateMarkSiteOptionalFields`, so it fires on Save (the create page's former **"Add Conditions"** step is
+    gone — the page is one step since 2026-12) — all four
     fields live in the first section, alongside the Est. Volume / Est. Truck Loads integer checks that
     already ran there. Each textarea now takes `invalid` / `invalidText`.
   - Edit (`pages/Edit/MarkSiteDesignation/index.tsx`): the rule joins `validateSave` **below** the

@@ -3,13 +3,15 @@ import { type Locator, type Page, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 
 /**
- * Page object for the MSD Letter Options screen (UC-RPT-009 — "Generate Timber Mark Site Designation
+ * Page object for the MSD letter options screen (UC-RPT-009 — "Generate Timber Mark Site Designation
  * Letter"). Route `/mark-site-designations/{letterId}/letter`
- * (pages/Letters/MarkSiteDesignationLetter → shared LetterOptionsPage/ReportPage). Reached from the MSD
- * view's "Create Letter" button (letterless record).
+ * (pages/Letters/MarkSiteDesignationLetter → shared LetterOptionsPage). Reached from the MSD view's
+ * "Create Letter" button (letterless record). Laid out as a create page: the title "Mark Site Designation
+ * {id} Letter" with Cancel and "Send / View Letter" beside it, then the "Letter Options" and "Output
+ * Options" cards.
  *
  * SCOPE: this page object drives the screen's CLIENT-SIDE validation (the email/preview rules
- * `ReportPage.handleSend` runs BEFORE the generate request) AND — since 2026-09-10 — real letter
+ * `LetterOptionsPage.handleSend` runs BEFORE the generate request) AND — since 2026-09-10 — real letter
  * GENERATION (`generateAndDownload`).
  *
  * ⚠️ GENERATION MUTATES THE RECORD — ONLY DRIVE IT AGAINST A DISPOSABLE, SEEDED MSD. Unlike a report,
@@ -26,17 +28,20 @@ export class MarkSiteDesignationLetterPage {
   readonly emailInput: Locator;
   readonly previewNoRadioLabel: Locator;
   readonly sendButton: Locator;
+  readonly cancelButton: Locator;
   readonly emailError: Locator;
   readonly regDistSelect: Locator;
   readonly signatureBlockSelect: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation Letter Options' });
+    this.heading = page.getByRole('heading', { level: 1, name: /^Mark Site Designation \d+ Letter$/ });
     this.emailInput = page.locator('#email-recipient');
     // Carbon RadioButton visually hides the <input>; click its label (label[for="preview-no"]) instead.
     this.previewNoRadioLabel = page.locator('label[for="preview-no"]');
-    this.sendButton = page.getByRole('button', { name: 'Send / View Report' });
+    // The page's actions sit in its title bar (`.page-title-actions`).
+    this.sendButton = page.locator('.page-title-actions').getByRole('button', { name: 'Send / View Letter' });
+    this.cancelButton = page.locator('.page-title-actions').getByRole('button', { name: 'Cancel' });
     this.emailError = page.locator('.report-output-email-error');
     // "Org. Unit Signature Block" reg/dist select — RegDistSelect's default id, its option value is the
     // orgUnitCode (e.g. "DCC"); "Select Letter Signature" is the block picker the reg/dist choice populates.
@@ -61,6 +66,10 @@ export class MarkSiteDesignationLetterPage {
 
   async clickSend(): Promise<void> {
     await this.sendButton.click();
+  }
+
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapInspectionServerFieldErrors } from './fieldErrors';
+import { mapInspectionServerFieldErrors, mergeQuestionAnswerErrors } from './fieldErrors';
 
 /** Shapes an axios-style error carrying the backend's structured fieldErrors. */
 const apiError = (fieldErrors: Array<{ field: string; message: string }>) => ({
@@ -14,7 +14,30 @@ describe('mapInspectionServerFieldErrors', () => {
       firstFieldId: null,
       firstMessage: null,
       unmapped: [],
+      questionAnswerErrors: {},
     });
+  });
+
+  it("maps a question row's answer error by its index, not to the banner", () => {
+    const result = mapInspectionServerFieldErrors(
+      apiError([
+        {
+          field: 'questionResponses[2].inspectionAnswerCode',
+          message: 'Answer is no longer available. Choose a current answer.',
+        },
+      ]),
+    );
+    expect(result.questionAnswerErrors).toEqual({
+      2: 'Answer is no longer available. Choose a current answer.',
+    });
+    expect(result.unmapped).toEqual([]);
+    expect(result.firstFieldId).toBeNull();
+  });
+
+  it('merges answer errors into the per-question errors, keeping the others', () => {
+    expect(
+      mergeQuestionAnswerErrors([{ commentsText: 'Too long.' }], { 1: 'Answer is required.' }, 2),
+    ).toEqual([{ commentsText: 'Too long.' }, { inspectionAnswerCode: 'Answer is required.' }]);
   });
 
   it('maps a known inspection field to an inline error', () => {

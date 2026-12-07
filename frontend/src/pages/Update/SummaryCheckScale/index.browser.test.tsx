@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,10 +44,10 @@ vi.mock('@/services/APIs', () => ({
 }));
 
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title, subtitle }: { title: string; subtitle?: string }) => (
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
     <div>
       <h1>{title}</h1>
-      <p>{subtitle}</p>
+      {children}
     </div>
   ),
 }));
@@ -128,7 +129,11 @@ describe('SummaryCheckScaleUpdatePage', () => {
     userToken: vi.fn().mockResolvedValue('token'),
   });
 
-  const renderPage = (state?: { backTo?: string; scalerName?: string }) => {
+  /**
+   * Opens the page as the Scaler tab's row Edit does (`editing: true`), unless a test passes its own
+   * state: the Check Scale # link carries none and opens the record to read.
+   */
+  const renderPage = (state: { backTo?: string; scalerName?: string; editing?: boolean } = { editing: true }) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -157,8 +162,45 @@ describe('SummaryCheckScaleUpdatePage', () => {
     renderPage();
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('7', 'token'));
     expect(await screen.findByDisplayValue('persisted comment')).toBeInTheDocument();
-    expect(screen.getByText('Summary Check Scale - Update')).toBeInTheDocument();
-    expect(screen.getByText('Check Scale #7')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Summary Check Scale 7' })).toBeInTheDocument();
+  });
+
+  it('opens read-only without the editing state (the Check Scale # link)', async () => {
+    renderPage({ backTo: '/scalers/123', scalerName: 'JANE DOE' });
+    expect(await screen.findByText('persisted comment')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('persisted comment')).not.toBeInTheDocument();
+    // Title-bar order: Edit, then Create Letter.
+    const edit = screen.getByRole('button', { name: 'Edit Summary Check Scale' });
+    const letter = screen.getByRole('button', { name: 'Create Letter' });
+    expect(edit.compareDocumentPosition(letter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    // The species table has no add row and no delete actions.
+    expect(screen.queryByRole('button', { name: /^Add$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete row/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Totals:')).toBeInTheDocument();
+  });
+
+  it('Edit turns the page into the form, with only Cancel and Save changes in the title bar', async () => {
+    renderPage({});
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Summary Check Scale' }));
+
+    expect(await screen.findByDisplayValue('persisted comment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('cds--btn--secondary');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toHaveClass('cds--btn--primary');
+    expect(screen.queryByRole('button', { name: 'Create Letter' })).not.toBeInTheDocument();
+  });
+
+  it('Save changes saves and returns to the record with the saved values', async () => {
+    mockUpdate.mockResolvedValue({ ...loadedRecord, chkScalerCommentTxt: 'saved comment' });
+    renderPage();
+    await screen.findByDisplayValue('persisted comment');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    expect(await screen.findByText('saved comment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Summary Check Scale' })).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("offers nr-cbr's Cancel and Save changes in place of Back, Reset and Save Record", async () => {
@@ -171,18 +213,19 @@ describe('SummaryCheckScaleUpdatePage', () => {
     }
   });
 
-  it('Cancel returns to backTo when arriving from a scaler context, without saving', async () => {
-    renderPage({ backTo: '/scalers/123/check-scales', scalerName: 'JANE DOE' });
+  it('Cancel returns to the record without saving or leaving the page', async () => {
+    renderPage({ backTo: '/scalers/123/check-scales', scalerName: 'JANE DOE', editing: true });
     await screen.findByDisplayValue('persisted comment');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/scalers/123/check-scales');
+    expect(await screen.findByRole('button', { name: 'Edit Summary Check Scale' })).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('navigates to the advisory-letter flow when Create Letter is clicked (UC-RPT-002)', async () => {
-    renderPage();
-    await screen.findByDisplayValue('persisted comment');
+    renderPage({});
+    await screen.findByText('persisted comment');
 
     fireEvent.click(screen.getByRole('button', { name: /Create Letter/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/check-scales/7/advisory-letter');
@@ -191,8 +234,10 @@ describe('SummaryCheckScaleUpdatePage', () => {
   it('locks the Return Type when the record has SPG rows', async () => {
     renderPage();
     await screen.findByDisplayValue('persisted comment');
-    expect(screen.getByLabelText('Special Forest Product')).toBeDisabled();
-    expect(screen.getByLabelText('Log Tally')).toBeDisabled();
+    // A value that can't change reads as a ReadOnlyField, not as disabled radios.
+    expect(screen.queryByLabelText('Special Forest Product')).toBeNull();
+    expect(screen.queryByLabelText('Log Tally')).toBeNull();
+    expect(document.getElementById('return-type')).toHaveTextContent('Special Forest Product');
   });
 
   it('leaves the Return Type editable on a zero-row record (legacy parity)', async () => {
@@ -276,20 +321,20 @@ describe('SummaryCheckScaleUpdatePage', () => {
    * the row action on the Scaler record's Summary Check Scales tab.
    */
   describe('Delete Record has left the update page', () => {
-    it('keeps Save and Create Letter for a Check Scaler', async () => {
+    it('keeps Edit and Create Letter for a Check Scaler', async () => {
       mockUseAuth.mockReturnValue(authContextValue(['SCS_CHECK_SCALER']));
 
-      renderPage();
-      await screen.findByDisplayValue('persisted comment');
+      renderPage({});
+      await screen.findByText('persisted comment');
 
-      expect(screen.queryByRole('button', { name: /Delete Record/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Edit Summary Check Scale' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Create Letter/ })).toBeInTheDocument();
     });
 
     it('shows no Delete Record even to an administrator', async () => {
-      renderPage();
-      await screen.findByDisplayValue('persisted comment');
+      renderPage({});
+      await screen.findByText('persisted comment');
 
       expect(screen.queryByRole('button', { name: /Delete Record/ })).not.toBeInTheDocument();
     });

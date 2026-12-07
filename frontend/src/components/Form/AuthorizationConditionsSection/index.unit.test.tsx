@@ -199,6 +199,20 @@ describe('AuthorizationConditionsSection', () => {
     expect(await screen.findByText(/Condition service down\./i)).toBeInTheDocument();
   });
 
+  it('shows an empty card as a sentence, not an empty table', () => {
+    setup({ asCard: true, readOnly: true, showControls: false, conditions: [] });
+
+    expect(screen.getByTestId('authorization-conditions-empty')).toHaveTextContent('No conditions recorded.');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('keeps the table in the card when there are conditions', async () => {
+    setup({ asCard: true, readOnly: true, showControls: false, conditions: [condition(7, 'Bark')] });
+
+    expect((await screen.findAllByText('Bark')).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('authorization-conditions-empty')).toBeNull();
+  });
+
   it('hides the controls when asked to', () => {
     const { container } = setup({ showControls: false });
 

@@ -51,8 +51,8 @@ anchor's known display quirk isn't mistaken for a gap here.
 
 ## Verified — not a defect
 
-### V1 — the type Select is disabled in edit mode by design (immutable PK), so there is no "change type" slice
-- In edit mode `#exam-training-type` is `disabled` (`ExamUpgradesTab.tsx:444`), pre-set to the row's type,
+### V1 — the type is read-only in edit mode by design (immutable PK), so there is no "change type" slice
+- In edit mode `#exam-training-type` is a read-only value (`ReadOnlyField` in `ExamUpgradesTab.tsx`), the row's type,
   and the PUT body carries the same `scalerTrainingTypeId` as the URL path — the composite PK cannot change.
   Legacy carried the type as hidden PK fields with the same intent (UC-SCL-008-technical.md). New app ==
   legacy → no divergence; only the completion date is editable, which is exactly what S01/S07 exercise.

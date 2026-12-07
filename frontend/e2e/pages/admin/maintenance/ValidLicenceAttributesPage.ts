@@ -138,9 +138,12 @@ export class ValidLicenceAttributesPage {
     await this.resetButton.click();
   }
 
-  /** Assert the read-only view shows `value` for a given view field id. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
-    await expect(this.page.locator(id)).toHaveValue(value);
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /** S09: the "Cannot delete" dialog explains why, and the delete confirmation never opens. */

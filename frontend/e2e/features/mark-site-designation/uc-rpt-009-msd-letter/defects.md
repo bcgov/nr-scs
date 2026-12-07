@@ -64,12 +64,15 @@ Data pinned in `fixtures/msd/msd-test-data.ts` (real letterless MSD `richViewMsd
 - **Status: CLOSED · `covered`** — green end-to-end 2026-09-11. History: `blocked (env)` (before 2026-08-11)
   → authored 2026-09-10 → green 2026-09-11.
 
-### Coverage gap #1 — S03 (org-unit signature reload) / S04 (Back) / signature-block-required — `deferred`
+### Coverage gap #1 — S03 (org-unit signature reload) / signature-block-required — `deferred` (S04 now covered)
 - These are client-side slices that don't depend on generation: S03 (selecting a reg/dist reloads the
   signature-block list), S04 (Back returns to the MSD view), and the "Signature block is required."
   validation (fires only when the chosen reg/dist actually has blocks). Modest value and each needs a
   reg/dist ↔ signature-block data anchor (most districts have no blocks; block 744 is org unit 70, a branch
   not a district). Not authored in this first RPT pass. **Status:** OPEN — `deferred`.
+- S04 is no longer part of this gap: the page's Back became the title bar's **Cancel** (the letter page now
+  follows the create-page layout), which returns to the designation it was opened from by its breadcrumb
+  trail. It needs no data anchor beyond `richViewMsdId` and is covered by `validation.feature @S04 @p2`.
 
 ### Coverage gap #2 — S07 not-authorized (no `timberMarkSiteDesignationLetterReport`) — `blocked` by mock auth
 - The denied branch needs a user *without* the letter permission; mock auth grants only `SCS_SYS_ADMIN` and

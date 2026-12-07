@@ -4,7 +4,7 @@ import { daysAhead } from '../../fixtures/common/dates';
 /**
  * UC-SCA-006 — Update Scale Site Authorization. Each scenario reuses the "a scale site authorization exists"
  * seed (view steps), opens the view and its edit in place ("Edit Scale Site Authorization"), and edits. Save
- * ("Save changes" in the in-card form) → PUT /api/scale-site-authorizations/{id}. Negatives PROVE no write (scaleSiteAuthUpdateCalls === 0). The
+ * ("Save changes" in the title bar) → PUT /api/scale-site-authorizations/{id}. Negatives PROVE no write (scaleSiteAuthUpdateCalls === 0). The
  * letter-lock branch is deferred — no letterExists=true record obtainable (see defects.md). DOM lives in
  * pages/sca/ScaleSiteAuthorizationEditPage.
  */

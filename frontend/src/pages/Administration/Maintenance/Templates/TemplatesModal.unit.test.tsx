@@ -129,7 +129,15 @@ describe('TemplatesModal — edit mode', () => {
   it('shows the template id being edited', () => {
     const { container } = setup(editProps);
 
-    expect(container.querySelector('#tmpl-id')).not.toBeNull();
+    expect(container.querySelector('#tmpl-id')).toHaveTextContent('7');
+  });
+
+  it('shows the id and the Type, fixed once the template exists, as ReadOnlyFields', () => {
+    const { container } = setup(editProps);
+
+    expect(container.querySelector('#tmpl-id')).toHaveClass('read-only-field__value');
+    expect(container.querySelector('#tmpl-type')).toHaveClass('read-only-field__value');
+    expect(container.querySelector('#tmpl-type')).toHaveTextContent('Scaler authorization');
   });
 
   it('fills the fields from the supplied form values', () => {
@@ -181,6 +189,25 @@ describe('TemplatesModal — view mode', () => {
     expect(container.querySelector('#view-template-id')).not.toBeNull();
     expect(container.querySelector('#view-template-type')).not.toBeNull();
     expect(container.querySelector('#view-template-org')).not.toBeNull();
+  });
+
+  it('shows the values as ReadOnlyFields, not inputs, with an em dash for an empty one', () => {
+    const { container } = setup({ ...viewProps, detail: template({ scaleAuthTemplateName: null, conditions: [] }) });
+
+    const details = container.querySelector('.scs-dialog__fields')!;
+    expect(details.querySelector('input, textarea, select')).toBeNull();
+    expect(container.querySelector('#view-template-id')).toHaveClass('read-only-field__value');
+    expect(container.querySelector('#view-template-id')).toHaveTextContent('7');
+    expect(container.querySelector('#view-template-type')).toHaveTextContent('Scaler authorization');
+    expect(container.querySelector('#view-template-org')).toHaveTextContent('DCK');
+    expect(container.querySelector('#view-template-name')).toHaveTextContent('—');
+  });
+
+  it('says so in a sentence when the template has no conditions', () => {
+    const { container } = setup({ ...viewProps, detail: template({ conditions: [] }) });
+
+    expect(screen.getByText('This template has no conditions.')).toHaveClass('record-card__empty');
+    expect(container.querySelector('table')).toBeNull();
   });
 
   it('never saves from a read-only view', async () => {

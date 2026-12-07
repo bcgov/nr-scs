@@ -168,9 +168,12 @@ export class SignatureBlocksPage {
     await this.cancelDeleteButton.click();
   }
 
-  /** Assert the read-only view shows `value` for a given view field id. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
-    await expect(this.page.locator(id)).toHaveValue(value);
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /**
@@ -180,8 +183,9 @@ export class SignatureBlocksPage {
    */
   async readCreatedBlockId(): Promise<string> {
     const field = this.page.locator('#view-block-id');
-    await expect(field).not.toHaveValue('', { timeout: 10_000 });
-    return (await field.inputValue()).trim();
+    // A ReadOnlyField: its text, once it holds a number rather than the empty field's "—".
+    await expect(field).not.toHaveText(/^\s*—?\s*$/, { timeout: 10_000 });
+    return ((await field.textContent()) ?? '').trim();
   }
 
   async expectModalClosed(): Promise<void> {

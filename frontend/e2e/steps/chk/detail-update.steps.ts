@@ -98,8 +98,11 @@ Then('no check scale should be updated', async ({ updateDetailCalls }) => {
   expect(updateDetailCalls()).toBe(0);
 });
 
-Then('the Edit Check Scale Details button should be disabled', async ({ checkScaleViewPage }) => {
-  await expect(checkScaleViewPage.editButton).toBeDisabled();
+Then('the Edit Check Scale button should be hidden', async ({ checkScaleViewPage }) => {
+  // Once the record has loaded (goto waits for it), so absence is not just "not rendered yet". A legacy
+  // record offers no Edit at all, rather than a disabled one.
+  await expect(checkScaleViewPage.checkScaleIdText).toBeVisible();
+  await expect(checkScaleViewPage.editButton).toHaveCount(0);
 });
 
 Then('the check scale not-found error should be shown', async ({ page }) => {

@@ -25,7 +25,15 @@ export interface MappedInspectionFieldErrors {
    * no field). Callers show these in the banner instead of a contentless generic message.
    */
   unmapped: string[];
+  /**
+   * Answer errors by question row (`questionResponses[i].inspectionAnswerCode`: an answer the
+   * question no longer offers, or a blank one), to show under that question's Answer.
+   */
+  questionAnswerErrors: Record<number, string>;
 }
+
+/** The backend's field name for one question row's answer: its index in the submitted list. */
+const QUESTION_ANSWER_FIELD = /^questionResponses\[(\d+)\]\.inspectionAnswerCode$/;
 
 /**
  * Splits an API error's structured `fieldErrors` into inline messages for the known inspection
@@ -35,10 +43,14 @@ export interface MappedInspectionFieldErrors {
 export function mapInspectionServerFieldErrors(error: unknown): MappedInspectionFieldErrors {
   const errors: Partial<Record<InspectionFieldKey, string>> = {};
   const unmapped: string[] = [];
+  const questionAnswerErrors: Record<number, string> = {};
   const known = new Set<string>(INSPECTION_FIELD_MAP.map((entry) => entry.field));
 
   for (const fieldError of extractFieldErrors(error)) {
-    if (known.has(fieldError.field)) {
+    const answerMatch = QUESTION_ANSWER_FIELD.exec(fieldError.field);
+    if (answerMatch) {
+      questionAnswerErrors[Number(answerMatch[1])] ??= fieldError.message;
+    } else if (known.has(fieldError.field)) {
       const key = fieldError.field as InspectionFieldKey;
       // Keep the first message per field if the backend ever repeats one.
       errors[key] ??= fieldError.message;
@@ -53,5 +65,22 @@ export function mapInspectionServerFieldErrors(error: unknown): MappedInspection
     firstFieldId: first ? first.elementId : null,
     firstMessage: first ? (errors[first.field] ?? null) : null,
     unmapped,
+    questionAnswerErrors,
   };
+}
+
+/**
+ * Merges server answer errors (by question row) into the form's per-question errors, keeping the
+ * other fields' errors, for a form of `questionCount` questions.
+ */
+export function mergeQuestionAnswerErrors<T extends { inspectionAnswerCode?: string }>(
+  previous: T[] | undefined,
+  answerErrors: Record<number, string>,
+  questionCount: number,
+): T[] {
+  return Array.from({ length: questionCount }, (_, index) => {
+    const row = (previous?.[index] ?? {}) as T;
+    const message = answerErrors[index];
+    return message ? { ...row, inspectionAnswerCode: message } : row;
+  });
 }

@@ -12,7 +12,9 @@ const CheckScaleAdvisoryLetterPage: FC = () => {
 
   return (
     <LetterOptionsPage
-      title="Check Scale Advisory Letter Options"
+      recordLabel={`Check Scale ${letterId}`}
+      recordPath={`/check-scales/view/${letterId}`}
+      letterName="Advisory Letter"
       reportBaseName={`Check-Scale-Advisory-Letter-${letterId}`}
       letterId={letterId}
       showSignatureBlockToggle={false}

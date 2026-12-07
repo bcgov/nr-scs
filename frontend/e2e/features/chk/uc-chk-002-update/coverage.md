@@ -6,7 +6,7 @@ Sources reconciled: `gherkin/UC-CHK-002-S01..S08.feature` + `UC-CHK-002-slices.m
 matrix) + `UC-CHK-002-technical.md` (ERR-001..009), against the new app's write path:
 `pages/View/CheckScale/CheckScaleEditForm.tsx` (the edit in place on the view, nr-cbr's pattern:
 `validate` = the same six-field check as create step 2, `onSave` → PUT, Cancel drops the edit),
-`pages/View/CheckScale/index.tsx` (legacy-disable + "Edit Check Scale Details"; `/check-scales/edit/{id}`
+`pages/View/CheckScale/index.tsx` (legacy-disable + "Edit Check Scale"; `/check-scales/edit/{id}`
 renders it with the edit open), `services/checkScales.service.ts` (`updateCheckScale` PUT `/{id}`, `getCheckScale` GET
 `/search`). Messages ground-truthed against the live PUT/GET on 2026-07-08.
 
@@ -22,7 +22,7 @@ own record keeps them independent + parallel-safe. S04 reuses a real loaded lega
 | Happy path — edit six fields + save, read-back | S01 | `onSave` PUT `/{id}` → view (Edit index.tsx:131-163) | update `@S01 @p0` | covered | — |
 | Reset reverts unsaved edits to saved values | S02 | Cancel then Edit again re-seeds `buildFormValues(checkScale)` (CheckScaleEditForm) | update-navigation `@S02 @p1` | covered (re-ground) | verified-not-defect |
 | Back cancels edit, nothing persisted | S03 | Cancel returns to the view (`endEditing`); zero PUTs | update-navigation `@S03 @p1` | covered | — |
-| Edit disabled for legacy (STA-001) | S04 / technical:217 | "Edit Check Scale Details" `disabled={isLegacyCheckScale}` (View index.tsx) | update-navigation `@S04 @p1` | covered | — |
+| Edit disabled for legacy (STA-001) | S04 / technical:217 | "Edit Check Scale" not rendered when `isLegacyCheckScale`, with a "Legacy record" tag + notice (View index.tsx); the edit route opens such a record on its values | update-navigation `@S04 @p1` (asserts Edit hidden + the tag/notice) | covered (re-ground) | legacy disabled the button; the new app hides it and says why (2026-12-07) |
 | Legacy record → what the **server** does with the same write (STA-001's server half) | S04 / technical:217 | no `cksc_type` guard — `PUT` on an LGCS record returns 200, and **legacy did the same** (the rule lived only in `viewCheckScale.jsp`'s `disabled` attribute) | update-navigation `@S04 @p1` (asserts the accepted write + the record stays LGCS) | covered (re-ground) | Divergence #2 RETRACTED — legacy parity; hardening question open in defects.md |
 | Required blank — Check Scale Type (ERR-001) | S05 / technical:261 | `validate()` (Edit index.tsx:100) | update-validation `@S05 @p1` outline | covered | — |
 | Required blank — Followed Good Practices (ERR-002) | S05 / technical:262 | `validate()` (index.tsx:101-103) | update-validation `@S05 @p1` outline | covered | — |
@@ -52,3 +52,8 @@ about that, kept in a single place rather than restated per UC.
 **Status values:** `covered` · `covered (re-ground)` · `covered (parity)` · `covered elsewhere` ·
 `not-applicable`. **No divergences remain in this UC:** #1 was fixed in the app (PR #267) and #2 was
 retracted as legacy parity — see defects.md for both, and for the open hardening question #2 raised.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Check Scale (was "Edit Check Scale Details" in the details card) — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/chk/CheckScaleEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

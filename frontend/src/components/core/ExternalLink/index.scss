@@ -1,0 +1,13 @@
+// As nr-cbr's: inline-flex so the icon sits on the text's line and never wraps away from the label it
+// belongs to, and no wrapping, so an id or a licence # reads as one word in a narrow table column.
+.external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.external-link__icon {
+  flex: 0 0 auto;
+  fill: currentColor;
+}

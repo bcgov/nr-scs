@@ -4,13 +4,14 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 
 /**
  * Page object for editing a Scale Site Authorization. Editing is in place (nr-cbr's pattern): on the view
- * (/scale-site-authorizations/view/{id}), the "Scale Site Authorization" card's "Edit Scale Site
- * Authorization" turns every card of the record into its inputs together (one PUT saves the whole
- * record), with one Cancel / Save changes under the last card. The old /scale-site-authorizations/edit/{id}
- * route still opens the view with that edit showing. Every locator is scoped to the in-card form
- * (`scale-site-authorization-edit-form`).
+ * (/scale-site-authorizations/view/{id}), "Edit Scale Site Authorization" in the page's title bar turns
+ * every card of the record into its inputs together (one PUT saves the whole record); while it is open the
+ * title bar shows only Cancel / Save changes. The old /scale-site-authorizations/edit/{id} route still
+ * opens the view with that edit showing. The fields are scoped to the in-place form
+ * (`scale-site-authorization-edit-form`), the buttons to the title bar (`.page-title-actions`).
  *
- * When the record has a letter (`letterExists`) every editable field except cancellation is disabled and
+ * When the record has a letter (`letterExists`) every field except cancellation reads as a value (a
+ * ReadOnlyField with the field's id — read it with `toHaveText`, not `toHaveValue`) and
  * validation short-circuits — the letter-lock branch is deferred here (no letterExists=true record
  * obtainable; letters are env-blocked). Save changes → PUT /api/scale-site-authorizations/{id} → back to
  * the values, fetched afresh. There is no Reset: Cancel drops what was typed and reopening Edit re-seeds
@@ -27,12 +28,13 @@ export class ScaleSiteAuthorizationEditPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.editButton = page.getByRole('button', { name: 'Edit Scale Site Authorization' });
+    const titleActions = page.locator('.page-title-actions');
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Scale Site Authorization' });
     this.form = page.getByTestId('scale-site-authorization-edit-form');
     this.scaleSiteNumber = this.form.locator('#scale-site-number');
     this.expiryDate = this.form.locator('#expiry-date');
-    this.saveButton = this.form.getByRole('button', { name: 'Save changes' });
-    this.cancelButton = this.form.getByRole('button', { name: 'Cancel', exact: true });
+    this.saveButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /** Log in (mock IDIR), open the record's view and its edit in place; wait for the form to be seeded. */

@@ -10,6 +10,7 @@ import { usePermissions } from '@/context/auth/usePermissions';
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import TableResource from '@/components/Form/TableResource';
 import { toPageableContent, useClientTableSort } from '@/components/Form/TableResource/clientTable';
@@ -385,35 +386,46 @@ const PerformanceRemarksTab: FC<Props> = ({
           />
         ) : null}
 
-        <div className="record-card__toolbar">
-          <DateInput
-            id="scaler-licence-cancelled-date"
-            labelText="Licence Cancelled Date"
-            hideLabel={false}
-            value={cancelledDate}
-            readOnly={!canCancelLicence}
-            onChange={(value) => {
-              setCancelledDate(value);
-              setCancelError(null);
-              if (cancelMutation.isSuccess || cancelMutation.isError) {
-                cancelMutation.reset();
-              }
-            }}
-          />
+        {/* A role without the cancellation permission reads the date (part of their record) as a
+            value, not as a read-only input. */}
+        {!canCancelLicence ? (
+          <div className="record-card__fields">
+            <ReadOnlyField
+              label="Licence Cancelled Date"
+              valueId="scaler-licence-cancelled-date"
+              value={cancelledDate}
+            />
+          </div>
+        ) : (
+          <div className="record-card__toolbar">
+            <DateInput
+              id="scaler-licence-cancelled-date"
+              labelText="Licence Cancelled Date"
+              hideLabel={false}
+              value={cancelledDate}
+              onChange={(value) => {
+                setCancelledDate(value);
+                setCancelError(null);
+                if (cancelMutation.isSuccess || cancelMutation.isError) {
+                  cancelMutation.reset();
+                }
+              }}
+            />
 
-          <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
-            <Button
-              kind="primary"
-              size="md"
-              type="button"
-              onClick={() => cancelMutation.mutate()}
-              renderIcon={SaveIcon}
-              disabled={cancelMutation.isPending}
-            >
-              Save Record
-            </Button>
-          </PermissionGate>
-        </div>
+            <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
+              <Button
+                kind="primary"
+                size="md"
+                type="button"
+                onClick={() => cancelMutation.mutate()}
+                renderIcon={SaveIcon}
+                disabled={cancelMutation.isPending}
+              >
+                Save Record
+              </Button>
+            </PermissionGate>
+          </div>
+        )}
       </RecordCard>
 
       {dialogOpen ? (

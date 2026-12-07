@@ -1,22 +1,15 @@
-import {
-  Column,
-  Form,
-  Grid,
-  InlineNotification,
-  Select,
-  SelectItem,
-  TextArea,
-  TextInput,
-} from '@carbon/react';
+import { Column, Form, Grid, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { Category, Location, Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
 import type { FC } from 'react';
 import Button from '@/components/core/Button';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DmsInput from '@/components/core/DmsInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import FormSelect from '@/components/core/FormSelect';
 import RecordCard from '@/components/core/RecordCard';
+import SectionError from '@/components/core/SectionError';
 import { requiredLabel } from '@/utils/requiredLabel';
-import { coordinateFieldMessages, coordinateInvalidParts } from './logic';
+import { coordinateFieldMessages, coordinateInvalidParts, toSiteTypeSelectOptions } from './logic';
 import type {
   ScaleSiteFormMode,
   ScaleSiteFormValues,
@@ -47,6 +40,8 @@ export interface ScaleSiteFormProps {
   onReset?: () => void;
   siteTypeOptions: ScaleSiteSiteTypeOption[];
   isLoadingSiteTypes: boolean;
+  /** The site's org unit name, for a Reg / Dist no longer offered: "{name} (no longer available)". */
+  regDistRetiredText?: string | null;
   /**
    * Laid out as a record page's form (nr-cbr's Add Site): each section a white card, its inputs in
    * the four-column grid, and no button row of its own — the page puts Cancel / Save beside its
@@ -74,6 +69,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
   onReset,
   siteTypeOptions,
   isLoadingSiteTypes,
+  regDistRetiredText,
   card = false,
   inline = false,
   onCancel,
@@ -121,6 +117,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       onChange={(v) => onChange('regDist', v)}
       hideLabel={false}
       labelText={requiredLabel('Reg / Dist', 'scale-site-create__required')}
+      retiredText={regDistRetiredText}
       invalid={showError('regDist')}
       invalidText={errors.regDist}
     />
@@ -181,63 +178,40 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
     />
   );
 
-  const siteTypesNotification = errors.siteTypes ? (
-    <InlineNotification
-      kind="error"
-      lowContrast
-      hideCloseButton
-      title="Site type"
-      subtitle={errors.siteTypes}
-      style={{ marginBottom: '16px' }}
-    />
+  // The site types' group rule (codes distinct) has no single field: it shows over the three selects.
+  const siteTypesNotification = submitAttempted ? (
+    <SectionError message={errors.siteTypes} testId="scale-site-form-site-types-error" />
   ) : null;
 
-  const primarySiteType = (
-    <Select
-      id="site-type-primary"
-      value={values.primarySiteType}
-      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange('primarySiteType', e.target.value)}
-      labelText={requiredLabel('Primary', 'scale-site-create__required')}
-      invalid={showError('primarySiteType')}
-      invalidText={errors.primarySiteType}
+  // Site types: a stored code no longer in SCALE_METHOD_TYPE_CODE shows as "(no longer available)"
+  // once the list has loaded (the summary carries only the code, so the code is its label).
+  const siteTypeSelectOptions = toSiteTypeSelectOptions(siteTypeOptions);
+  const siteTypesReady = !isLoadingSiteTypes && !loadError;
+  const siteTypeSelect = (
+    id: string,
+    field: 'primarySiteType' | 'secondarySiteType' | 'tertiarySiteType',
+    label: React.ReactNode,
+  ) => (
+    <FormSelect
+      id={id}
+      value={values[field]}
+      options={siteTypeSelectOptions}
+      optionsReady={siteTypesReady}
+      onChange={(value) => onChange(field, value)}
+      labelText={label}
+      invalid={showError(field)}
+      invalidText={errors[field]}
       disabled={isLoadingSiteTypes}
-    >
-      <SelectItem value="" text="Select" disabled />
-      {siteTypeOptions.map((opt) => (
-        <SelectItem key={opt.code} value={opt.code} text={opt.description} />
-      ))}
-    </Select>
+    />
   );
 
-  const secondarySiteType = (
-    <Select
-      id="site-type-secondary"
-      value={values.secondarySiteType}
-      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange('secondarySiteType', e.target.value)}
-      labelText="Secondary"
-      disabled={isLoadingSiteTypes}
-    >
-      <SelectItem value="" text="Select" />
-      {siteTypeOptions.map((opt) => (
-        <SelectItem key={opt.code} value={opt.code} text={opt.description} />
-      ))}
-    </Select>
+  const primarySiteType = siteTypeSelect(
+    'site-type-primary',
+    'primarySiteType',
+    requiredLabel('Primary', 'scale-site-create__required'),
   );
-
-  const tertiarySiteType = (
-    <Select
-      id="site-type-tertiary"
-      value={values.tertiarySiteType}
-      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange('tertiarySiteType', e.target.value)}
-      labelText="Tertiary"
-      disabled={isLoadingSiteTypes}
-    >
-      <SelectItem value="" text="Select" />
-      {siteTypeOptions.map((opt) => (
-        <SelectItem key={opt.code} value={opt.code} text={opt.description} />
-      ))}
-    </Select>
-  );
+  const secondarySiteType = siteTypeSelect('site-type-secondary', 'secondarySiteType', 'Secondary');
+  const tertiarySiteType = siteTypeSelect('site-type-tertiary', 'tertiarySiteType', 'Tertiary');
 
   const notifications = (
     <>

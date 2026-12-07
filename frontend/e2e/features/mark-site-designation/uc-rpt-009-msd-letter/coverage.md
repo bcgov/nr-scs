@@ -3,9 +3,11 @@
 > New to these files? See [`coverage-guide.md`](../../../coverage-guide.md) at the e2e root for the column + status-flag legend.
 
 Sources reconciled: `gherkin/UC-RPT-009-S01..S07.feature` + `UC-RPT-009-slices.md` (control/message/field
-catalog), against the new app's MSD Letter Options screen (route `/mark-site-designations/{id}/letter` →
-`pages/Letters/MarkSiteDesignationLetter` → shared `LetterOptionsPage` / `ReportPage` / `ReportOutputOptions`;
-generate = `POST /api/mark-site-designations/{id}/letter` → Jasper).
+catalog), against the new app's MSD letter options screen (route `/mark-site-designations/{id}/letter` →
+`pages/Letters/MarkSiteDesignationLetter` → shared `LetterOptionsPage` + `ReportOutputOptions`;
+generate = `POST /api/mark-site-designations/{id}/letter` → Jasper). The page follows the create-page layout:
+title "Mark Site Designation {id} Letter" with the record's breadcrumb trail, **Cancel** and **Send / View
+Letter** in the title bar (no Back / Reset), and the "Letter Options" and "Output Options" cards.
 
 **Environment note — the Jasper blocker is RESOLVED (2026-08-11), but letter generation is a WRITE.**
 The generation slices were previously `blocked` because every Jasper endpoint returned **HTTP 500**. That is no
@@ -35,7 +37,7 @@ S02 passed on 2026-09-11**, asserting a real PDF (magic bytes + size floor) and,
 `letterExists` back as `true`. Status is `covered`; the JCRS dependency is a known environmental flake, not a
 resting gate — see defects.md #1.
 
-Also covered is the screen's **client-side** validation (S05/S06), which runs in `ReportPage.handleSend`
+Also covered is the screen's **client-side** validation (S05/S06), which runs in `LetterOptionsPage.handleSend`
 BEFORE any generate request — green, each proving `letterMsdCalls === 0`.
 
 **Re-groundings:** legacy ERR-001 "The Email Recipient is not in a valid format." → the new app's
@@ -45,12 +47,12 @@ render the options form — nothing is generated or persisted → read-only, par
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| S05 + ERR-001 invalid email format | S05; slices.md:246 | `ReportPage.handleSend` client email regex → inline error; **no** POST | `validation.feature` `@S05 @p1` (invalid → error + 0 calls) | covered (re-grounded) | — |
-| S06 + ERR-002 email blank when Preview=No | S06; slices.md:289 | `ReportPage.handleSend` client preview/email rule → inline error; **no** POST | `validation.feature` `@S06 @p1` (blank+Preview No → error + 0 calls) | covered | — |
+| S05 + ERR-001 invalid email format | S05; slices.md:246 | `LetterOptionsPage.handleSend` client email check → inline error; **no** POST | `validation.feature` `@S05 @p1` (invalid → error + 0 calls) | covered (re-grounded) | — |
+| S06 + ERR-002 email blank when Preview=No | S06; slices.md:289 | `LetterOptionsPage.handleSend` client preview/email rule → inline error; **no** POST | `validation.feature` `@S06 @p1` (blank+Preview No → error + 0 calls) | covered | — |
 | S01 happy-path generate letter (Jasper `SCS_REP011`) | S01; slices.md:50 | `LetterOptionsPage.handleSend` → `POST /{id}/letter` → JasperServer PDF | `generation.feature @S01 @p0` (seeds a disposable MSD + DCC signatory block; asserts real-PDF bytes + `letterExists` flips true) | covered | — (green 2026-09-11; JCRS flake noted in defects.md #1) |
 | S02 letter already exists → view existing | S02; slices.md:101 | `GET /{id}/letter` (letterExists) → stored PDF via the MSD view's "View Letter" | `generation.feature @S02 @p1` (issues a letter out-of-band, then downloads it from the view) | covered | — (green 2026-09-11; JCRS flake noted in defects.md #1) |
 | S03 change org unit reloads signatures | S03; slices.md:142 | reg/dist `onChange` → `searchLetterSignatureBlocks` reload | — | deferred | Coverage gap #1 (client-side, modest; not authored) |
-| S04 Back from letter options | S04; slices.md:183 | `onBack` → navigate back to MSD view | — | deferred | Coverage gap #1 |
+| S04 Back from letter options (now the title bar's Cancel) | S04; slices.md:183 | `LetterOptionsPage` `onCancel` → the record the breadcrumb trail came from (else `backTo` / history back) | `validation.feature @S04 @p2` (MSD view → Create Letter → Cancel → back on the MSD view) | covered (re-grounded) | — |
 | S07 no `timberMarkSiteDesignationLetterReport` permission | S07; slices.md:328 | route-level `ProtectedRoute` (single mock role) | — | blocked | Coverage gap #2 (mock auth) |
 | Signature-block required (`signatureBlockRequired = !allowEmptySignatory`, so whether or not blocks exist for the reg/dist) | slices.md controls | `LetterOptionsPage.handleSend` "Signature block is required." | — | deferred | Coverage gap #1 (needs a reg/dist known to have blocks) |
 

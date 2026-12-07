@@ -1,10 +1,8 @@
-import { Select, SelectItem } from '@carbon/react';
-import { type FC, type ReactNode, useCallback, useMemo } from 'react';
+import type { FC, ReactNode } from 'react';
 
-import { useAuth } from '@/context/auth/useAuth';
-import { useLovOptions } from '@/hooks/useLovOptions';
-import API from '@/services/APIs';
-import type { RegionDistrictLov } from '@/services/lov.service';
+import FormSelect from '@/components/core/FormSelect';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { DEFAULT_SELECT_PLACEHOLDER, retiredOrgUnitText } from '@/utils/selectOptions';
 
 interface Props {
   id?: string;
@@ -17,17 +15,27 @@ interface Props {
   disabled?: boolean;
   useApi?: boolean;
   /**
-   * Text of the blank option. Search filters pass "Any district" (nr-cbr's wording: a blank filter
-   * means no filter); forms leave it empty, where blank means "not chosen yet".
+   * Text of the blank option. Forms keep the default "Select…" (blank = not chosen yet); search
+   * filters pass "Any district" (nr-cbr's wording: a blank filter means no filter).
    */
+  placeholder?: string;
+  /** @deprecated Use `placeholder`. */
   emptyText?: string;
+  /**
+   * The record's org unit name, for a value no longer in the list: it shows as
+   * "{name} (no longer available)". An "OBSOLETE - " prefix is dropped. The current-districts view
+   * (and the region/district roll-up) omit expired units, so the caller supplies the name — e.g. the
+   * record's own `orgUnitName`. Without it the option shows the org unit number.
+   */
+  retiredText?: string | null;
 }
 
-type DistrictOption = {
-  value: string;
-  text: string;
-};
-
+/**
+ * Reg / Dist: the current districts (`/region-district-lov`, scs_reg_dist_lov_vw — legacy's
+ * ScsRegDistDropList), on `FormSelect`. A record held against a retired org unit (an obsolete region)
+ * shows it as "(no longer available)" with a warning rather than a blank; validate on save with
+ * `useCurrentDistricts()` + `selectFieldError`.
+ */
 const DistrictSelect: FC<Props> = ({
   id = 'district',
   value,
@@ -38,62 +46,27 @@ const DistrictSelect: FC<Props> = ({
   invalidText,
   disabled = false,
   useApi = true,
-  emptyText = '',
+  placeholder,
+  emptyText,
+  retiredText,
 }) => {
-  const { userToken } = useAuth();
-
-  const loadDistricts = useCallback(async () => {
-    const token = await userToken();
-    return API.lov.getRegionDistrictLov(undefined, token);
-  }, [userToken]);
-
-  const { data: apiRegionsDistricts, isLoading: isLoadingApi } = useLovOptions<RegionDistrictLov>(
-    loadDistricts,
-    {
-      enabled: useApi,
-      errorMessage: 'Could not load districts.',
-      cacheKey: 'region-district-lov:no-rollup',
-    },
-  );
-
-  const apiDistricts = useMemo<DistrictOption[]>(() => {
-    if (!useApi || apiRegionsDistricts.length === 0) {
-      return [];
-    }
-
-    return apiRegionsDistricts
-      .filter((opt) => opt.code)
-      .map((opt) => {
-        const code = String(opt.code ?? '').trim();
-        const description = String(opt.description ?? '').trim();
-        const upperCode = code.toUpperCase();
-        return {
-          value: upperCode,
-          text: description,
-        };
-      });
-  }, [apiRegionsDistricts, useApi]);
+  const { options, isLoading, ready } = useCurrentDistricts({ enabled: useApi });
 
   return (
-    <Select
+    <FormSelect
       id={id}
       value={value}
-      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
+      onChange={onChange}
+      options={options}
+      placeholder={placeholder ?? emptyText ?? DEFAULT_SELECT_PLACEHOLDER}
+      retiredText={retiredOrgUnitText(retiredText)}
+      optionsReady={ready}
       labelText={labelText}
       hideLabel={hideLabel}
       invalid={invalid}
       invalidText={invalidText}
-      disabled={disabled || (useApi && isLoadingApi)}
-    >
-      <SelectItem value="" text={emptyText} />
-      {apiDistricts.map((opt) => (
-        <SelectItem
-          key={opt.value}
-          value={opt.value}
-          text={opt.text}
-        />
-      ))}
-    </Select>
+      disabled={disabled || (useApi && isLoading)}
+    />
   );
 };
 

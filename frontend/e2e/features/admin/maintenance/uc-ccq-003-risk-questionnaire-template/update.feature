@@ -44,7 +44,7 @@ Feature: Maintain Templates — Update
     And the saved template should not include the bound condition
 
   # Name was the only one of the three editable fields under test. Type is deliberately immutable after
-  # creation (`tmpl-type` renders disabled when modalMode === 'edit'), so Reg / Dist is the remaining arm.
+  # creation (`tmpl-type` renders read-only when modalMode === 'edit'), so Reg / Dist is the remaining arm.
   @S02 @p2
   Scenario: Administrator changes a template's Reg / Dist
     Given a disposable template exists

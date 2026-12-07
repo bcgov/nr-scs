@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -204,8 +204,8 @@ describe('Create Check Scale — step two', () => {
     const { container } = renderPage();
 
     await toStepTwo(container);
-    expect(controlById(container, 'timber-mark')).toHaveValue('TM1234');
-    expect(controlById(container, 'scale-site')).toHaveValue('SS-1');
+    expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234');
+    expect(controlById(container, 'scale-site')).toHaveTextContent('SS-1');
   });
 
   it('refuses to create while the step two fields are incomplete', async () => {
@@ -290,10 +290,16 @@ describe('Create Check Scale — step two', () => {
     await toStepTwo(container);
 
     expect(screen.getByTestId('check-scale-comparison').querySelector('table')).toBeNull();
-    expect(screen.getByLabelText('Original Date of Scale')).toHaveValue('2026-01-01');
-    expect(screen.getByLabelText('Check Date of Scale')).toHaveValue('2026-01-02');
-    expect(screen.getByLabelText('Original Scale Return #')).toHaveAttribute('id', 'orig-return');
-    expect(screen.getByLabelText('Check Scale Return #')).toHaveAttribute('id', 'check-return');
+    // Read-only values (ReadOnlyField), not read-only inputs: only what can change is an input.
+    const comparison = screen.getByTestId('check-scale-comparison');
+    expect(within(comparison).getByText('Original Date of Scale')).toHaveClass('read-only-field__label');
+    expect(controlById(container, 'orig-date')).toHaveTextContent('2026-01-01');
+    expect(controlById(container, 'check-date')).toHaveTextContent('2026-01-02');
+    expect(controlById(container, 'orig-return').tagName).toBe('SPAN');
+    expect(controlById(container, 'check-return').tagName).toBe('SPAN');
+    expect(comparison.querySelectorAll('input')).toHaveLength(2);
+    expect(controlById(container, 'orig-net').tagName).toBe('INPUT');
+    expect(controlById(container, 'check-net').tagName).toBe('INPUT');
   });
 });
 

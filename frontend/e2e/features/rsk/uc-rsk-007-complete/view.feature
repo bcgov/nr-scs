@@ -2,8 +2,8 @@
 #
 # Re-grounded from UC-RSK-007 S07 (read-only display of an assessment) onto the new React app. Notes:
 #  - The legacy read-only display screen (.scaleSiteAssessmentDisplay P114) is the new app's VIEW surface
-#    (/scale-site-risk-assessments/view/:id, shared form mode="view"): the questionnaire answer selects
-#    and the Comments box are disabled, and the action is Edit. There is no Back button (nr-cbr): the
+#    (/scale-site-risk-assessments/view/:id, shared form mode="view"): each questionnaire answer and the
+#    Comments read as text (no select, no text box), and the action is Edit. There is no Back button (nr-cbr): the
 #    breadcrumb is the way back.
 #  - The PERMISSION mechanics of S07 (Add button hidden / links routed to display-only when the actor
 #    lacks the scaleSiteAssessment permission — STA-002/STA-003) are NOT reproducible: the new app has no

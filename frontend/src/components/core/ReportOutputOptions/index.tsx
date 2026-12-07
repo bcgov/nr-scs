@@ -1,6 +1,4 @@
 import {
-  Select,
-  SelectItem,
   TextInput,
   RadioButtonGroup,
   RadioButton,
@@ -8,7 +6,15 @@ import {
   Column,
 } from '@carbon/react';
 import { type FC } from 'react';
+
+import FormSelect from '@/components/core/FormSelect';
 import './index.scss';
+
+/** Report output formats. The select always holds one (PDF by default), so it has no placeholder. */
+const FILE_FORMAT_OPTIONS = [
+  { value: 'PDF', text: 'PDF' },
+  { value: 'MS Excel', text: 'MS Excel' },
+];
 
 interface Props {
   fileFormat?: string;
@@ -41,16 +47,15 @@ const ReportOutputOptions: FC<Props> = ({
   variant = 'grid',
 }: Props) => {
   const fileFormatSelect = onFileFormatChange ? (
-    <Select
+    <FormSelect
       id="file-format"
-      value={fileFormat}
-      onChange={(e) => onFileFormatChange(e.target.value)}
+      value={fileFormat ?? 'PDF'}
+      onChange={onFileFormatChange}
+      options={FILE_FORMAT_OPTIONS}
+      placeholder={null}
       disabled={disabled}
       labelText="File Format"
-    >
-      <SelectItem value="PDF" text="PDF" />
-      <SelectItem value="MS Excel" text="MS Excel" />
-    </Select>
+    />
   ) : null;
 
   const emailInput = (

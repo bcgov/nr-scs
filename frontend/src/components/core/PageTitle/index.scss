@@ -38,6 +38,22 @@
         margin-inline-start: auto;
       }
 
+      // A record's state beside its title ("Legacy record", as nr-cbr's "Archived"): right after the
+      // heading, the page actions still at the right edge.
+      .page-title-tag {
+        margin-inline: 0.5rem auto;
+      }
+
+      &:has(> .page-title-tag) .page-title-actions {
+        margin-inline-start: 0;
+      }
+
+      // The heading's own width would otherwise fill the row and push the tag over to the actions.
+      &:has(> .page-title-tag) > h1 {
+        flex: 0 1 auto;
+        inline-size: auto;
+      }
+
       h1 {
         @include type.type-style('heading-05');
       }

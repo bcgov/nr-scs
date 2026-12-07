@@ -38,7 +38,7 @@ Feature: Maintain Authorization Clauses — Create
 
     Examples:
       | case                 | field          | message                    |
-      | Scale Method blank   | Scale Method   | Scale method is required.  |
+      | Scale Method blank   | Scale Method   | Scale Method is required.  |
       | Clause blank         | Clause         | Clause is required.        |
       | Effective Date blank | Effective Date | Effective Date is required. |
 

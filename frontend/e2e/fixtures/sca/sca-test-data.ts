@@ -124,7 +124,7 @@ export const buildScalerAuthCreateBody = (
 // A Scale Site Authorization authorizes a SCALE SITE (by number) for an effective/expiry window with an
 // expected annual scale volume and optional conditions. Write path: POST/PUT/DELETE
 // `/api/scale-site-authorizations` (services/scaleSiteAuthorizations.service); create form posts
-// `ScaleSiteAuthorizationCreateRequest`. Two-step create form (Add Conditions → Save Record), mirroring the
+// `ScaleSiteAuthorizationCreateRequest`. One-step create form (basics + conditions → Save), mirroring the
 // scaler-auth form. There is NO licence/district/job-function/SFP here — just scale site # + dates + volume.
 // Verified end-to-end 2026-08-19: POST {scaleSiteIdNmbr:'520', effective daysAgo(1), expiry '2027-08-17',
 // expectedScaleVolume:1000, conditions:[]} -> HTTP 201 (id 239372); GET /{id} -> 200; DELETE /{id} -> 204.

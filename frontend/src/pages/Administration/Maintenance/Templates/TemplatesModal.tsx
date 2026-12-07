@@ -3,14 +3,14 @@ import {
     Column,
     Form,
     Grid,
-    Select,
-    SelectItem,
     SkeletonText,
     TextInput
 } from '@carbon/react';
 import React from 'react';
 import AuditFields from '@/components/core/AuditFields';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import TableResource from '@/components/Form/TableResource';
 import type { PageableResponse, TableHeaderType } from '@/components/Form/TableResource/types';
 import PermissionGate from '@/components/PermissionGate';
@@ -21,13 +21,13 @@ import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthTemplate } from '@/services/scaleAuthTemplates.service';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+import { scrollToError } from '@/utils/scrollToError';
+
+import { lovOptions as toOptions } from '../lovOptions';
+import { type TemplateFieldErrors, type TemplateFormValues, validateTemplateForm } from './validate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-type FormValues = {
-  scaleAuthTemplateName: string;
-  scaleConditionClassCode: string;
-  orgUnitNo: string;
-};
+type FormValues = TemplateFormValues;
 
 /** Row shape for the nested conditions table. `select` is a render-only column (no data). */
 type ConditionRow = {
@@ -54,7 +54,12 @@ type Props = {
   detail?: ScaleAuthTemplate;
   detailQueryLoading: boolean;
   typeCodes: StaticLov[];
+  /** The current districts (`/region-district-lov`): the Reg / Dist dropdown's list. */
   regionDistricts: StaticLov[];
+  /** False while the lists load: a value not yet among them is not called retired, nor refused. */
+  listsReady?: boolean;
+  /** Field errors from the server's 400 (ReferenceDataValidator), shown under their inputs. */
+  serverFieldErrors?: TemplateFieldErrors;
   formValues: FormValues;
   handleFieldChange: (field: keyof FormValues, value: string) => void;
   handleSave: (conditions?: Array<{ scaleConditionClassCode?: string | null; scaleAuthConditionId?: number | null }>) => void;
@@ -68,11 +73,36 @@ const TemplatesModal: React.FC<Props> = ({
   detailQueryLoading,
   typeCodes,
   regionDistricts,
+  listsReady = true,
+  serverFieldErrors,
   formValues,
   handleFieldChange,
   handleSave,
   savePending,
 }) => {
+  const typeOptions = useMemo(() => toOptions(typeCodes), [typeCodes]);
+  const districtOptions = useMemo(() => toOptions(regionDistricts), [regionDistricts]);
+  const typesReady = listsReady && typeOptions.length > 0;
+  const districtsReady = listsReady && districtOptions.length > 0;
+  const [fieldErrors, setFieldErrors] = useState<TemplateFieldErrors>({});
+  // A server refusal lands under its field; a later edit of that field clears it (below).
+  useEffect(() => {
+    setFieldErrors(serverFieldErrors ?? {});
+  }, [serverFieldErrors]);
+  useEffect(() => {
+    setFieldErrors({});
+  }, [modalMode]);
+  const changeField = (field: keyof FormValues, value: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    handleFieldChange(field, value);
+  };
   // helper to slice an array into the paged PageableResponse TableResource expects
   const paginate = <T,>(rows: Array<T & { id: string }>, page: number, size: number): PageableResponse<T> => ({
     content: rows.slice(page * size, page * size + size),
@@ -284,50 +314,33 @@ const TemplatesModal: React.FC<Props> = ({
           {detailQueryLoading && <SkeletonText paragraph lineCount={4} />}
           {!detailQueryLoading && (
             <>
-              {/* Details shown as disabled/readonly inputs for clarity */}
+              {/* The template's values, read-only: label over value, "—" when empty. */}
               {detail ? (
-                <Form className="scs__form">
-                  <Grid className="scs__form__grid">
-                    <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-                      <TextInput
-                        id="view-template-id"
-                        labelText="Template #"
-                        value={String(detail.scaleAuthTemplateId ?? '')}
-                        className="scs__disabled-plain-input"
-                        readOnly
-                        disabled
-                      />
-                    </Column>
-                    <Column lg={8} md={8} sm={4}>
-                      <TextInput
-                        id="view-template-name"
-                        labelText="Template Name"
-                        value={detail.scaleAuthTemplateName ?? ''}
-                        readOnly
-                        disabled
-                      />
-                    </Column>
-                    <Column lg={8} md={8} sm={4}>
-                      <TextInput
-                        id="view-template-type"
-                        labelText="Type"
-                        value={typeCodes.find((l) => l.code === detail.scaleConditionClassCode)?.description ?? detail.scaleConditionClassCode ?? ''}
-                        readOnly
-                        disabled
-                      />
-                    </Column>
-                    <Column lg={8} md={8} sm={4}>
-                      <TextInput
-                        id="view-template-org"
-                        labelText="Reg / Dist"
-                        value={regionDistricts.find((l) => String(l.code) === String(detail.orgUnitNo))?.description ?? ''}
-                        readOnly
-                        disabled
-                      />
-                    </Column>
-                  </Grid>
+                <>
+                  <div className="scs-dialog__fields">
+                    <ReadOnlyField
+                      label="Template #"
+                      valueId="view-template-id"
+                      value={String(detail.scaleAuthTemplateId ?? '')}
+                    />
+                    <ReadOnlyField
+                      label="Template Name"
+                      valueId="view-template-name"
+                      value={detail.scaleAuthTemplateName ?? ''}
+                    />
+                    <ReadOnlyField
+                      label="Type"
+                      valueId="view-template-type"
+                      value={typeCodes.find((l) => l.code === detail.scaleConditionClassCode)?.description ?? detail.scaleConditionClassCode ?? ''}
+                    />
+                    <ReadOnlyField
+                      label="Reg / Dist"
+                      valueId="view-template-org"
+                      value={regionDistricts.find((l) => String(l.code) === String(detail.orgUnitNo))?.description ?? ''}
+                    />
+                  </div>
                   <div className="scs__form__divider" />
-                </Form>
+                </>
               ) : null}
 
               <h4 className="scs__form__section-title">Template Conditions</h4>
@@ -382,7 +395,7 @@ const TemplatesModal: React.FC<Props> = ({
                     }), condPage, condPageSize)}
                   loading={modalMode === 'create' ? loadingConditions : false}
                   error={false}
-                  showEmptyTableWhenNoResults={modalMode === 'view'}
+                  emptyText={modalMode === 'view' ? 'This template has no conditions.' : undefined}
                   onSortChange={toggleCondSort}
                   sortKey={condSortKey}
                   sortDirection={condSortDir}
@@ -420,64 +433,67 @@ const TemplatesModal: React.FC<Props> = ({
         <Form className="scs__form">
           <h4 className="scs__form__section-title">Details</h4>
           <Grid className="scs__form__grid">
-            <Column lg={8} md={8} sm={4} className={modalMode === 'edit' ? 'scs__disabled-plain' : undefined}>
-              <TextInput
-                id="tmpl-id"
-                labelText="Template #"
-                value={modalMode === 'edit' && detail?.scaleAuthTemplateId ? String(detail.scaleAuthTemplateId) : ''}
-                disabled
-              />
-            </Column>
+            {/* The number is assigned on save: shown once the template exists, never entered. */}
+            {modalMode === 'edit' ? (
+              <Column lg={8} md={8} sm={4}>
+                <ReadOnlyField
+                  label="Template #"
+                  valueId="tmpl-id"
+                  value={detail?.scaleAuthTemplateId ? String(detail.scaleAuthTemplateId) : ''}
+                />
+              </Column>
+            ) : null}
 
             <Column lg={8} md={8} sm={4}>
               <TextInput
                 id="tmpl-name"
                 labelText={requiredLabel('Template Name', 'scs__required')}
                 value={formValues.scaleAuthTemplateName}
-                onChange={(e) => handleFieldChange('scaleAuthTemplateName', e.target.value)}
+                onChange={(e) => changeField('scaleAuthTemplateName', e.target.value)}
                 disabled={isSaving}
+                invalid={Boolean(fieldErrors.scaleAuthTemplateName)}
+                invalidText={fieldErrors.scaleAuthTemplateName}
               />
             </Column>
-            <Column lg={8} md={8} sm={4} className={`templates__align-col${modalMode === 'edit' ? ' scs__disabled-plain' : ''}`}>
+            <Column lg={8} md={8} sm={4} className="templates__align-col">
+              {/* The Type is fixed once the template exists. */}
               {modalMode === 'edit' ? (
-                <TextInput
-                  id="tmpl-type"
-                  labelText={requiredLabel('Type', 'scs__required')}
+                <ReadOnlyField
+                  label="Type"
+                  valueId="tmpl-type"
                   value={typeCodes.find((l) => l.code === formValues.scaleConditionClassCode)?.description ?? formValues.scaleConditionClassCode ?? ''}
-                  disabled
                 />
               ) : (
-                <Select
+                <FormSelect
                   id="tmpl-type"
                   labelText={requiredLabel('Type', 'scs__required')}
                   value={formValues.scaleConditionClassCode}
-                  onChange={(e) => handleFieldChange('scaleConditionClassCode', e.target.value)}
+                  onChange={(value) => changeField('scaleConditionClassCode', value)}
+                  options={typeOptions}
+                  optionsReady={typesReady}
                   disabled={isSaving}
-                >
-                  <SelectItem value="" text="" />
-                  {typeCodes.map((lov) => (
-                    <SelectItem key={lov.code ?? ''} value={lov.code ?? ''} text={lov.description ?? lov.code ?? ''} />
-                  ))}
-                </Select>
+                  invalid={Boolean(fieldErrors.scaleConditionClassCode)}
+                  invalidText={fieldErrors.scaleConditionClassCode}
+                />
               )}
             </Column>
             <Column lg={8} md={8} sm={4} className="templates__align-col">
-              <Select
+              {/*
+                The current districts. A template held against an obsolete district (DEV has several, e.g.
+                1830 Arrow Boundary) shows it as "(no longer available)" and must move to a current one.
+                The template carries no org unit name, so the retired option shows its number.
+              */}
+              <FormSelect
                 id="tmpl-reg-dist"
                 labelText={requiredLabel('Reg / Dist', 'scs__required')}
                 value={formValues.orgUnitNo}
-                onChange={(e) => handleFieldChange('orgUnitNo', e.target.value)}
+                onChange={(value) => changeField('orgUnitNo', value)}
+                options={districtOptions}
+                optionsReady={districtsReady}
                 disabled={isSaving}
-              >
-                <SelectItem value="" text="" />
-                {regionDistricts.map((lov) => (
-                  <SelectItem
-                    key={lov.code ?? ''}
-                    value={String(lov.code ?? '')}
-                    text={lov.description ?? String(lov.code ?? '')}
-                  />
-                ))}
-              </Select>
+                invalid={Boolean(fieldErrors.orgUnitNo)}
+                invalidText={fieldErrors.orgUnitNo}
+              />
             </Column>
           </Grid>
 
@@ -543,6 +559,18 @@ const TemplatesModal: React.FC<Props> = ({
               size="md"
               type="button"
               onClick={() => {
+                const errors = validateTemplateForm(
+                  formValues,
+                  modalMode === 'edit' ? 'edit' : 'create',
+                  typesReady ? typeOptions : undefined,
+                  districtsReady ? districtOptions : undefined,
+                );
+                setFieldErrors(errors);
+                if (Object.keys(errors).length > 0) {
+                  // Client-side validation: errors show under their fields, no banner.
+                  scrollToError();
+                  return;
+                }
                 setLocalSubmitting(true);
                 handleSave(selectedConditionsArray);
               }}

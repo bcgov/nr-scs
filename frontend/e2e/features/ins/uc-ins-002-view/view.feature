@@ -20,7 +20,7 @@ Feature: View Site Inspection Details
     When I open the site inspection view
     Then the inspection view shows the recorded header details
     And the inspection view lists the answered questions read-only
-    And the inspection view offers Edit Inspection Report Details and Delete actions, with no Back button
+    And the inspection view offers Edit Site Inspection and Delete actions, with no Back button
 
   # nr-cbr's record pages have no Back button: the breadcrumb is the way back. Opened directly, the
   # crumb before the inspection is its scale site (on the Inspections tab).

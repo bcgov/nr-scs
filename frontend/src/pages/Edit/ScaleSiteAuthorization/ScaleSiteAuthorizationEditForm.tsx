@@ -3,8 +3,8 @@ import { Form, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useState } from 'react';
 
-import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
+import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
@@ -23,7 +23,7 @@ import type {
 } from '@/services/scaleSiteAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabelIf } from '@/utils/requiredLabel';
 import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
@@ -35,8 +35,8 @@ type Props = {
   record: ScaleSiteAuthorizationDetail;
   /** The Scale Site card's read-only values: the site the record names, as the view resolved it. */
   scaleSite: ScaleSiteSearchResult | null;
-  /** Back to the values, dropping what was typed. */
-  onCancel: () => void;
+  /** The page's title-bar Cancel / Save changes: Save changes runs this form's save. */
+  pageEdit: PageEditBinding;
   /** After a successful save: back to the values, fresh. */
   onSaved: (updated: ScaleSiteAuthorizationDetail) => void | Promise<void>;
 };
@@ -47,14 +47,14 @@ const text = (value?: string | number | null) => (value === null || value === un
  * The Scale Site Authorization's edit in place (nr-cbr's pattern), formerly the separate edit page. One
  * PUT saves the whole record, so "Edit Scale Site Authorization" turns every card into its inputs
  * together — the site # where it stood in Scale Site, the authorization's fields and the conditions —
- * with one Cancel / Save changes under the last card. The state, validation and payload are the edit
- * page's, unchanged.
+ * its Cancel / Save changes being the page's, in the title bar (`pageEdit`). The state, validation and
+ * payload are the edit page's, unchanged.
  */
 const ScaleSiteAuthorizationEditForm: FC<Props> = ({
   scaleSiteAuthorizationId,
   record,
   scaleSite,
-  onCancel,
+  pageEdit,
   onSaved,
 }) => {
   const { userToken } = useAuth();
@@ -78,6 +78,9 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const letterExists = Boolean(record.letterExists);
+  // A letter locks the authorization and nothing is validated then, so no asterisks.
+  const label = (text: string) =>
+    requiredLabelIf(!letterExists, text, 'scale-site-authorization-create__required');
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -165,6 +168,8 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
     }
   };
 
+  usePageEditForm(pageEdit, () => void onSaveRecord(), isSubmitting);
+
   const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
 
   return (
@@ -187,20 +192,25 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
 
           <RecordCard title="Scale Site" icon={Location} testId="scale-site-authorization-site">
             <div className="criteria-grid">
-              <div>
-                <ScaleSiteCombo
-                  id="scale-site-number"
-                  titleText={requiredLabel('Scale Site #', 'scale-site-authorization-create__required')}
-                  value={scaleSiteNumber}
-                  onChange={(value) => {
-                    setScaleSiteNumber(value);
-                    clearFieldError('scaleSiteNumber');
-                  }}
-                  invalid={Boolean(fieldErrors.scaleSiteNumber)}
-                  invalidText={fieldErrors.scaleSiteNumber}
-                  disabled={letterExists}
-                />
-              </div>
+              {/* Once a letter exists only the cancellation fields can change: every other value reads as a
+                  ReadOnlyField, its id kept for the E2E suite. */}
+              {letterExists ? (
+                <ReadOnlyField label="Scale Site #" valueId="scale-site-number" value={scaleSiteNumber} />
+              ) : (
+                <div>
+                  <ScaleSiteCombo
+                    id="scale-site-number"
+                    titleText={label('Scale Site #')}
+                    value={scaleSiteNumber}
+                    onChange={(value) => {
+                      setScaleSiteNumber(value);
+                      clearFieldError('scaleSiteNumber');
+                    }}
+                    invalid={Boolean(fieldErrors.scaleSiteNumber)}
+                    invalidText={fieldErrors.scaleSiteNumber}
+                  />
+                </div>
+              )}
               <ReadOnlyField
                 label="Scale Site Name"
                 valueId="scale-site-name"
@@ -237,62 +247,70 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
                 value={record.status ? <StatusTag status={record.status} /> : null}
               />
 
-              <div>
-                <DateInput
-                  id="effective-date"
-                  value={effectiveDate}
-                  onChange={(v: string) => {
-                    setEffectiveDate(v);
-                    clearFieldError('effectiveDate');
-                    clearFieldError('expiryDate');
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  ariaLabel="Effective Date"
-                  labelText={requiredLabel('Effective Date', 'scale-site-authorization-create__required')}
-                  hideLabel={false}
-                  invalid={Boolean(fieldErrors.effectiveDate)}
-                  invalidText={fieldErrors.effectiveDate}
-                  disabled={letterExists}
-                />
-              </div>
+              {letterExists ? (
+                <>
+                  <ReadOnlyField label="Effective Date" valueId="effective-date" value={effectiveDate} />
+                  <ReadOnlyField label="Expiry Date" valueId="expiry-date" value={expiryDate} />
+                  <ReadOnlyField
+                    label="Expected Annual Scale Volume"
+                    valueId="expected-annual-scale-volume"
+                    value={expectedAnnualScaleVolume}
+                  />
+                </>
+              ) : (
+                <>
+                  <div>
+                    <DateInput
+                      id="effective-date"
+                      value={effectiveDate}
+                      onChange={(v: string) => {
+                        setEffectiveDate(v);
+                        clearFieldError('effectiveDate');
+                        clearFieldError('expiryDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Effective Date"
+                      labelText={label('Effective Date')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.effectiveDate)}
+                      invalidText={fieldErrors.effectiveDate}
+                    />
+                  </div>
 
-              <div>
-                <DateInput
-                  id="expiry-date"
-                  value={expiryDate}
-                  onChange={(v: string) => {
-                    setExpiryDate(v);
-                    clearFieldError('expiryDate');
-                    clearFieldError('effectiveDate');
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  ariaLabel="Expiry Date"
-                  labelText={requiredLabel('Expiry Date', 'scale-site-authorization-create__required')}
-                  hideLabel={false}
-                  invalid={Boolean(fieldErrors.expiryDate)}
-                  invalidText={fieldErrors.expiryDate}
-                  disabled={letterExists}
-                />
-              </div>
+                  <div>
+                    <DateInput
+                      id="expiry-date"
+                      value={expiryDate}
+                      onChange={(v: string) => {
+                        setExpiryDate(v);
+                        clearFieldError('expiryDate');
+                        clearFieldError('effectiveDate');
+                      }}
+                      placeholder="YYYY-MM-DD"
+                      ariaLabel="Expiry Date"
+                      labelText={label('Expiry Date')}
+                      hideLabel={false}
+                      invalid={Boolean(fieldErrors.expiryDate)}
+                      invalidText={fieldErrors.expiryDate}
+                    />
+                  </div>
 
-              <div>
-                <TextInput
-                  id="expected-annual-scale-volume"
-                  value={expectedAnnualScaleVolume}
-                  onChange={(e) => {
-                    setExpectedAnnualScaleVolume(e.target.value);
-                    clearFieldError('expectedAnnualScaleVolume');
-                  }}
-                  labelText={requiredLabel(
-                    'Expected Annual Scale Volume',
-                    'scale-site-authorization-create__required',
-                  )}
-                  maxLength={10}
-                  invalid={showError('expectedAnnualScaleVolume')}
-                  invalidText={fieldErrors.expectedAnnualScaleVolume}
-                  disabled={letterExists}
-                />
-              </div>
+                  <div>
+                    <TextInput
+                      id="expected-annual-scale-volume"
+                      value={expectedAnnualScaleVolume}
+                      onChange={(e) => {
+                        setExpectedAnnualScaleVolume(e.target.value);
+                        clearFieldError('expectedAnnualScaleVolume');
+                      }}
+                      labelText={label('Expected Annual Scale Volume')}
+                      maxLength={10}
+                      invalid={showError('expectedAnnualScaleVolume')}
+                      invalidText={fieldErrors.expectedAnnualScaleVolume}
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
                 <DateInput
@@ -333,20 +351,12 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
             conditions={conditions}
             setConditions={setConditions}
             disabled={letterExists}
+            readOnly={letterExists}
+            showControls={!letterExists}
             conditionLinkPath="/maintenance/conditions"
             searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
             getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
           />
-
-          {/* One Cancel / Save changes for the whole record, under its last card. */}
-          <div className="record-edit__actions">
-            <Button kind="tertiary" size="sm" noIcon onClick={onCancel} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button kind="primary" size="sm" noIcon onClick={onSaveRecord} disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : 'Save changes'}
-            </Button>
-          </div>
         </div>
       </fieldset>
     </Form>

@@ -1,6 +1,7 @@
 import { daysAhead } from '../../fixtures/common/dates';
 import { secondSpgRow, summaryCheckScaleHappyPath } from '../../fixtures/chk/chk-test-data';
 import { Given, Then, When, expect } from '../fixtures';
+import { previousCrumb } from '../../pages/common/breadcrumb';
 import { onUpdate } from './checkScaleRoutes';
 
 /**
@@ -41,6 +42,11 @@ async function readBack(page: import('@playwright/test').Page, id: string): Prom
 Given('I am editing an existing summary check scale', async ({ seedCheckScale, updatePage, world }) => {
   world.checkScaleId = await seedCheckScale(1);
   await updatePage.goto(world.checkScaleId);
+});
+
+Given('I am viewing an existing summary check scale', async ({ seedCheckScale, updatePage, world }) => {
+  world.checkScaleId = await seedCheckScale(1);
+  await updatePage.gotoView(world.checkScaleId);
 });
 
 Given('I am editing a summary check scale that has two SPG rows', async ({ seedCheckScale, updatePage, world }) => {
@@ -97,6 +103,10 @@ When('I cancel the update form', async ({ updatePage }) => {
   await updatePage.cancel();
 });
 
+When('I edit the summary check scale', async ({ updatePage }) => {
+  await updatePage.edit();
+});
+
 When('I open the summary check scale update form again', async ({ updatePage, world }) => {
   await updatePage.reopen(world.checkScaleId!);
 });
@@ -109,8 +119,9 @@ When('I delete that summary check scale from its row', async ({ summaryCheckScal
   await summaryCheckScalesTab.deleteRow(world.checkScaleId!);
 });
 
-When('I edit that summary check scale from its row', async ({ summaryCheckScalesTab, world }) => {
-  await summaryCheckScalesTab.editRow(world.checkScaleId!);
+// The row has no Edit: its Check Scale # opens the record read-only, and the record's title bar has Edit.
+When('I open that summary check scale from its Check Scale # link', async ({ summaryCheckScalesTab, world }) => {
+  await summaryCheckScalesTab.openRecord(world.checkScaleId!);
 });
 
 // --- Then: assert ------------------------------------------------------------------------------
@@ -120,7 +131,15 @@ Then('I should remain on the update form', async ({ page }) => {
 });
 
 Then('the update form should be displayed', async ({ updatePage }) => {
-  await expect(updatePage.page.getByRole('heading', { name: 'Summary Check Scale - Update' })).toBeVisible();
+  await expect(updatePage.saveButton).toBeVisible();
+});
+
+Then('the summary check scale should be shown read-only', async ({ updatePage }) => {
+  await updatePage.expectViewMode();
+});
+
+Then('its breadcrumb should lead back to {string}', async ({ page }, backTo) => {
+  await expect(previousCrumb(page)).toHaveAttribute('href', backTo);
 });
 
 Then('no update request should be sent', async ({ updateCalls }) => {
@@ -234,15 +253,31 @@ Then('the {string} row action should be visible for that summary check scale', a
   await expect(button).toBeVisible();
 });
 
-Then('the Return Type options should be disabled', async ({ page }) => {
+Then('the {string} row action should not be offered for that summary check scale', async ({ summaryCheckScalesTab, world }, name) => {
+  const id = world.checkScaleId!;
+  await expect(summaryCheckScalesTab.row(id)).toBeVisible();
+  const button =
+    name === 'Edit' ? summaryCheckScalesTab.rowEditButton(id)
+    : name === 'Delete' ? summaryCheckScalesTab.rowDeleteButton(id)
+    : null;
+  if (!button) throw new Error(`Unknown summary check scale row action: "${name}".`);
+  await expect(button).toHaveCount(0);
+});
+
+// Locked once the record has SPG rows: the edit shows the Return Type as a read-only value (`#return-type`,
+// a ReadOnlyField), not as disabled radios.
+Then('the Return Type should be shown read-only', async ({ page }) => {
+  await expect(page.locator('#return-type')).not.toBeEmpty();
   for (const name of ['Log Tally', 'Sample Log Tally', 'Special Forest Product']) {
-    await expect(page.getByRole('radio', { name, exact: true })).toBeDisabled();
+    await expect(page.getByRole('radio', { name, exact: true })).toHaveCount(0);
   }
 });
 
 // --- update-form action-row visibility (button state) ------------------------------------------
 
 const ACTION_BUTTONS = {
+  'Edit Summary Check Scale': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
+    p.editButton,
   Cancel: (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) => p.cancelButton,
   'Save changes': (p: import('../../pages/chk/SummaryCheckScaleUpdatePage').SummaryCheckScaleUpdatePage) =>
     p.saveButton,

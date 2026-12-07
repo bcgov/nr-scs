@@ -6,8 +6,8 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
 
 /**
  * Page object for the Site Inspection EDIT form. The inspection is edited IN PLACE on its view (nr-cbr's
- * pattern): "Edit Inspection Report Details" in the view's first card header turns both cards into their
- * inputs (one PUT saves the whole record), with Cancel / Save changes under the questions. The old route
+ * pattern): "Edit Site Inspection" in the view's title bar turns both cards into their inputs (one PUT
+ * saves the whole record); while it is open the title bar shows only Cancel / Save changes. The old route
  * `/scale-sites/:id/inspections/edit/:inspectionId` still works: it renders the view with the edit open
  * (nr-scs `pages/Edit/ScaleSiteInspection` → `pages/View/ScaleSiteInspection` `initialEditing`), and
  * leaving the edit there (Save changes or Cancel) moves to the view route.
@@ -15,19 +15,22 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
  * This screen is APP-ONLY — no legacy INS use case drives it (UC-INS-003 reached the legacy edit screen
  * only to capture compliance/enforcement, which was never built). It reuses the SAME two components as
  * create — `ScaleSiteInspectionDetails` (mode="edit") + `ScaleSiteInspectionQuestions` (mode="edit") —
- * so the field ids are identical to the create screen's; only the layout and the actions (Cancel /
- * Save changes, in the form `data-testid="inspection-edit-form"`) differ. Selector strategy therefore matches
+ * so the field ids are identical to the create screen's; only the layout (the form
+ * `data-testid="inspection-edit-form"`) and the actions (Cancel / Save changes, in the title bar's
+ * `.page-title-actions`) differ. Selector strategy therefore matches
  * ScaleSiteInspectionCreatePage deliberately: stable app-rendered ids, no structural CSS.
  *
  * Which fields are editable here (verified in ScaleSiteInspectionDetails/index.tsx):
  *   editable  — site-operator-present (<select>), inspector, inspection-date, inspection-comments
- *   read-only — previous-inspection-id + recipient (both `isCreate ? editable : readOnly`), plus every
- *               site/type display field. So the edit form legitimately exposes FEWER fields than create.
+ *   fixed     — previous-inspection-id + recipient (inputs on create only), the Inspection #, and every
+ *               site/type display field. These render as ReadOnlyField text (a `<span>` carrying the old
+ *               input id), not read-only inputs, so they are read with `toHaveText`, never `inputValue`.
+ *               So the edit form legitimately exposes FEWER inputs than create.
  */
 export class ScaleSiteInspectionEditPage {
   constructor(private readonly page: Page) {}
 
-  /** The in-place form: both cards and their Cancel / Save changes. */
+  /** The in-place form: both cards (its Cancel / Save changes are the title bar's). */
   private get form(): Locator {
     return this.page.getByTestId('inspection-edit-form');
   }
@@ -37,7 +40,7 @@ export class ScaleSiteInspectionEditPage {
     return this.form.locator(`#${id}`);
   }
   private get siteOperatorPresentSelect(): Locator {
-    // A <select> only in edit/create mode; the VIEW screen renders the same id as a readonly TextInput,
+    // A <select> only in edit/create mode; the VIEW screen renders the same id as ReadOnlyField text,
     // so scoping to `select#` is what proves the edit form (not the view) actually painted.
     return this.form.locator('select#site-operator-present');
   }
@@ -73,16 +76,19 @@ export class ScaleSiteInspectionEditPage {
     return this.form.locator('textarea[id^="question-comments-"]');
   }
 
-  // ---- actions ----
+  // ---- actions: in the page's title bar ----
+  private get titleActions(): Locator {
+    return this.page.locator('.page-title-actions');
+  }
   private get saveButton(): Locator {
-    return this.form.getByRole('button', { name: 'Save changes' });
+    return this.titleActions.getByRole('button', { name: 'Save changes', exact: true });
   }
   private get cancelButton(): Locator {
-    return this.form.getByRole('button', { name: 'Cancel' });
+    return this.titleActions.getByRole('button', { name: 'Cancel', exact: true });
   }
-  /** On the view, in the first card's header; hidden while the form is open. */
+  /** On the view, first in the title bar; hidden while the form is open. */
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit Inspection Report Details' });
+    return this.titleActions.getByRole('button', { name: 'Edit Site Inspection' });
   }
 
   // ---- navigation ----------------------------------------------------------------------------
@@ -110,7 +116,8 @@ export class ScaleSiteInspectionEditPage {
     // Data-gated: the page renders a skeleton until the edit-payload query resolves, so this first
     // assertion takes the shared generous bound (see pages/common/readiness.ts). The second is cheap
     // once the first has passed, so it keeps the default timeout.
-    await expect(this.field('inspection-id')).toHaveValue(inspectionId, {
+    // The Inspection # is ReadOnlyField text in the edit, as on the view: read as text, not a value.
+    await expect(this.field('inspection-id')).toHaveText(inspectionId, {
       timeout: SCREEN_READY_TIMEOUT_MS,
     });
     await expect(this.siteOperatorPresentSelect).toBeVisible();
@@ -154,7 +161,11 @@ export class ScaleSiteInspectionEditPage {
     await this.commentsTextArea.fill(value);
   }
 
-  /** Current value of any field by its element id — the re-opened form's comparand reader. */
+  /**
+   * Current value of an editable field by its element id — the re-opened form's comparand reader. Only
+   * for inputs (site-operator-present, inspector, inspection-date, inspection-comments); the fixed values
+   * are ReadOnlyField text.
+   */
   async fieldValueById(id: string): Promise<string> {
     return this.form.locator(`#${id}`).inputValue();
   }
@@ -166,10 +177,10 @@ export class ScaleSiteInspectionEditPage {
   }
 
   /**
-   * Clear a question's answer. This IS a real user gesture, not a DOM force: the Answer `<Select>`
-   * renders a blank `<SelectItem value="" text="Select" />` above the question's answer options
-   * (`ScaleSiteInspectionQuestions/index.tsx:248`), so "no answer" is selectable even on the edit form
-   * where every row loads pre-answered.
+   * Clear a question's answer. This IS a real user gesture, not a DOM force: the Answer `FormSelect`
+   * renders a blank "Select…" placeholder option above the question's answer options
+   * (`components/Form/ScaleSiteInspectionQuestions`), so "no answer" is selectable even on the edit
+   * form where every row loads pre-answered.
    */
   async clearQuestionAnswer(index: number): Promise<void> {
     await this.answerSelects.nth(index).selectOption('');
@@ -255,9 +266,12 @@ export class ScaleSiteInspectionEditPage {
     await expect(this.siteOperatorPresentSelect).toBeVisible();
   }
 
-  /** The client-side validation banner ("Please fix the highlighted fields"). */
-  async expectValidationBanner(): Promise<void> {
-    await expect(this.page.getByText('Please fix the highlighted fields')).toBeVisible();
+  /**
+   * A client-side validation failure raises no banner: each message is under its field. (The banner is
+   * the API failure's, "Inspection update failed".)
+   */
+  async expectNoValidationBanner(): Promise<void> {
+    await expect(this.page.locator('.cds--inline-notification--error')).toHaveCount(0);
   }
 
   /** The server-rejection banner ("Inspection update failed") — bannerMode="api". */

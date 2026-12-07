@@ -1,19 +1,31 @@
 import { RuleCancelled, Tag, Tree } from '@carbon/icons-react';
-import { Form, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Form, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { type Dispatch, type FC, type ReactNode, type SetStateAction, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import FormSelect from '@/components/core/FormSelect';
+import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import StatusTag from '@/components/core/StatusTag';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import ScaleSitesSection, { type SelectedScaleSite } from '@/components/Form/ScaleSitesSection';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import {
+  DISTRICT_WIDE_OPTIONS,
+  MARK_SITE_DESIGNATION_SERVER_FIELDS,
+  regDistFieldError,
+  resolveServerFieldErrors,
+} from '@/pages/authorizations/authorizationValidation';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
 import type { MarkSiteDesignationDetail } from '@/services/markSiteDesignation.service';
 import RecordCard from '@/components/core/RecordCard';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabel, requiredLabelIf } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
@@ -41,6 +53,8 @@ type FieldSetter = Dispatch<SetStateAction<Record<string, string>>>;
 
 const WHOLE_NUMBER_RE = /^-?\d+$/;
 const NON_NEGATIVE_WHOLE_NUMBER_RE = /^\d+$/;
+
+const yesNoText = (value: string): string => (value === 'Y' ? 'Yes' : value === 'N' ? 'No' : '');
 
 const formatSpeciesLabel = (option: StaticLov): string => option.description ?? option.code ?? '';
 
@@ -112,6 +126,8 @@ const validateSave = (
   values: EditFormState,
   letterExists: boolean,
   scaleSiteCount: number,
+  /** The current districts once loaded; undefined skips the currency check (the server still runs it). */
+  currentDistricts?: readonly SelectOption[],
 ): Record<string, string> => {
   const errors: Record<string, string> = {};
 
@@ -137,8 +153,9 @@ const validateSave = (
   if (!values.effectiveDate.trim()) {
     errors.effectiveDate = 'Effective Date is required.';
   }
-  if (!values.regDist.trim()) {
-    errors.regDist = 'Reg / Dist is required.';
+  const regDistError = regDistFieldError(values.regDist, currentDistricts);
+  if (regDistError) {
+    errors.regDist = regDistError;
   }
   if (values.districtWideInd !== 'Y' && values.districtWideInd !== 'N') {
     errors.districtWideInd = 'District Wide is required.';
@@ -228,28 +245,21 @@ const SpeciesContentSection: FC<{
           <div className="criteria-grid__wide">
             <div className="mark-site-designation-create__species-input-row">
               <div className="mark-site-designation-create__species-input-field mark-site-designation-create__species-input-field--species">
-                <Select
+                {/* The add row's draft: it only ever holds a listed species, so no retired handling. */}
+                <FormSelect
                   id="species-input"
                   value={speciesDraft.speciesCode}
-                  onChange={(e) => {
-                    setSpeciesDraft((prev) => ({ ...prev, speciesCode: e.target.value }));
+                  options={speciesOptions
+                    .filter((o) => !selectedCodes.has(String(o.code ?? '')))
+                    .map((o) => ({ value: String(o.code ?? ''), text: formatSpeciesLabel(o) }))}
+                  onChange={(value) => {
+                    setSpeciesDraft((prev) => ({ ...prev, speciesCode: value }));
                     clearFieldError('speciesCode');
                   }}
                   labelText="Species"
                   invalid={Boolean(fieldErrors.speciesCode)}
                   invalidText={fieldErrors.speciesCode}
-                >
-                  <SelectItem value="" text="" />
-                  {speciesOptions
-                    .filter((o) => !selectedCodes.has(String(o.code ?? '')))
-                    .map((o) => (
-                      <SelectItem
-                        key={String(o.code ?? '')}
-                        value={String(o.code ?? '')}
-                        text={formatSpeciesLabel(o)}
-                      />
-                    ))}
-                </Select>
+                />
               </div>
               <div className="mark-site-designation-create__species-input-field mark-site-designation-create__species-input-field--content">
                 <TextInput
@@ -373,8 +383,8 @@ type Props = {
   exemptionOptions: StaticLov[];
   /** The first card's header actions, kept while the card is edited. */
   authorizationAction?: ReactNode;
-  /** Back to the record's values; what was typed is dropped. */
-  onCancel: () => void;
+  /** The page's title-bar Cancel / Save changes: Save changes runs this form's save. */
+  pageEdit: PageEditBinding;
   /** After a successful save: back to the record's values, reloaded. */
   onSaved: () => void;
 };
@@ -382,15 +392,15 @@ type Props = {
 /**
  * The Mark Site Designation's edit in place (UC-MSD-002), as nr-cbr edits a record: "Edit MSD
  * Authorization" turns every card of the record into its inputs together, because the record saves in
- * one PUT, with one Cancel / Save changes under the last card. Cancel drops what was typed; opening the
- * editor again re-seeds it from the record.
+ * one PUT. Its Cancel / Save changes are the page's, in the title bar (`pageEdit`). Cancel drops what was
+ * typed; opening the editor again re-seeds it from the record.
  */
 const MarkSiteDesignationEditForm: FC<Props> = ({
   record,
   speciesOptions,
   exemptionOptions: exemptionLov,
   authorizationAction,
-  onCancel,
+  pageEdit,
   onSaved,
 }) => {
   const { userToken } = useAuth();
@@ -432,6 +442,12 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const letterExists = Boolean(record.letterExists);
+  // Once a letter exists only the Expiry Date is editable and validated: the other fields lose their
+  // asterisks (validateSave returns before checking them).
+  const lockedLabel = (text: string) => requiredLabelIf(!letterExists, text, 'scs__required');
+  // Loaded even when a letter locks Reg / Dist: its value then shows as the district's name. The list
+  // is the cached one DistrictSelect reads; validateSave still skips it once a letter exists.
+  const districts = useCurrentDistricts();
 
   const set = (field: keyof EditFormState) => (value: string) =>
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -496,7 +512,12 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
 
   const onSaveRecord = () => {
     setSubmitAttempted(true);
-    const errors = validateSave(values, letterExists, scaleSites.length);
+    const errors = validateSave(
+      values,
+      letterExists,
+      scaleSites.length,
+      districts.ready ? districts.options : undefined,
+    );
     setFieldErrors(errors);
     setFormError(null);
     if (Object.keys(errors).length > 0) {
@@ -548,14 +569,50 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
         setIsSubmitting(false);
         onSaved();
       } catch (e: unknown) {
-        setFormError(extractApiError(e, 'Could not update mark site designation.'));
+        const resolved = resolveServerFieldErrors(
+          e,
+          'Could not update mark site designation.',
+          MARK_SITE_DESIGNATION_SERVER_FIELDS,
+        );
+        setFieldErrors(resolved.fieldErrors);
+        setFormError(resolved.formError);
         setIsSubmitting(false);
       }
     })();
   };
 
+  usePageEditForm(pageEdit, onSaveRecord, isSubmitting);
+
   const locked = letterExists;
   const markHolderClientLoc = markHolderClient || markHolderLoc ? `${markHolderClient}/${markHolderLoc}` : '';
+  const regDistText =
+    districts.options.find((option) => option.value === values.regDist.trim().toUpperCase())?.text ??
+    values.regDist;
+
+  /** A free-text value a letter locks: the card's full width, its line breaks kept. */
+  const wideReadOnly = (id: string, label: string, value: string) => (
+    <div className="record-card__field--wide record-card__comment">
+      <ReadOnlyField label={label} valueId={id} value={value} />
+    </div>
+  );
+
+  const wideTextArea = (
+    id: string,
+    label: string,
+    field: 'geographicLocation' | 'timberDescription' | 'transportationDateDesc' | 'otherRequirements',
+  ) => (
+    <div className="criteria-grid__wide">
+      <TextArea
+        id={id}
+        labelText={label}
+        value={values[field]}
+        onChange={(e) => set(field)(e.target.value)}
+        rows={4}
+        invalid={showError(field)}
+        invalidText={fieldErrors[field]}
+      />
+    </div>
+  );
 
   return (
     // nr-cbr's edit in place: every card of the record turned into its inputs where the values stood,
@@ -566,13 +623,9 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
         className="record-edit mark-site-designation-edit-form"
         data-testid="msd-edit-form"
       >
-        {submitAttempted && (formError || Object.keys(fieldErrors).length > 0) ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Please fix the errors below."
-            subtitle={formError ?? 'Some required fields are missing.'}
-          />
+        {/* A failed save only: client-side validation shows under the fields. */}
+        {formError ? (
+          <InlineNotification kind="error" lowContrast title="Save failed" subtitle={formError} />
         ) : null}
 
         {locked ? (
@@ -590,41 +643,39 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
           testId="msd-authorization"
           action={authorizationAction}
         >
+          {/* Only what can change is an input: the mark's values always, and once a letter is issued
+              every field but Expiry Date, read as ReadOnlyFields (their ids kept for the E2E suite). */}
           <div className="criteria-grid">
-            <div>
-              <TextInput id="msd-number" labelText="MSD #" value={msdNumber} readOnly />
-            </div>
-            <div>
-              <TextInput id="timber-mark" labelText="Timber Mark" value={timberMark} readOnly />
-            </div>
-            <div>
-              <TextInput
-                id="mark-holder-client-loc"
-                labelText="Mark Holder (Client / Loc)"
-                value={markHolderClientLoc}
-                readOnly
-              />
-            </div>
-            <div>
-              <TextInput id="mark-holder-name" labelText="Mark Holder Name" value={markHolderName} readOnly />
-            </div>
-            <div>
-              <TextInput id="mark-status" labelText="Mark Status" value={markStatus} readOnly />
-            </div>
-            <div>
-              <DateInput
-                id="effective-date"
-                value={values.effectiveDate}
-                onChange={set('effectiveDate')}
-                placeholder="YYYY-MM-DD"
-                ariaLabel="Effective Date"
-                labelText={requiredLabel('Effective Date', 'scs__required')}
-                hideLabel={false}
-                disabled={locked}
-                invalid={showError('effectiveDate')}
-                invalidText={fieldErrors.effectiveDate}
-              />
-            </div>
+            <ReadOnlyField label="MSD #" valueId="msd-number" value={msdNumber} />
+            <ReadOnlyField label="Timber Mark" valueId="timber-mark" value={timberMark} />
+            <ReadOnlyField
+              label="Mark Holder (Client / Loc)"
+              valueId="mark-holder-client-loc"
+              value={markHolderClientLoc}
+            />
+            <ReadOnlyField label="Mark Holder Name" valueId="mark-holder-name" value={markHolderName} />
+            <ReadOnlyField
+              label="Mark Status"
+              valueId="mark-status"
+              value={markStatus ? <StatusTag status={markStatus} /> : ''}
+            />
+            {locked ? (
+              <ReadOnlyField label="Effective Date" valueId="effective-date" value={values.effectiveDate} />
+            ) : (
+              <div>
+                <DateInput
+                  id="effective-date"
+                  value={values.effectiveDate}
+                  onChange={set('effectiveDate')}
+                  placeholder="YYYY-MM-DD"
+                  ariaLabel="Effective Date"
+                  labelText={lockedLabel('Effective Date')}
+                  hideLabel={false}
+                  invalid={showError('effectiveDate')}
+                  invalidText={fieldErrors.effectiveDate}
+                />
+              </div>
+            )}
             <div>
               <DateInput
                 id="expiry-date"
@@ -638,120 +689,104 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
                 invalidText={fieldErrors.expiryDate}
               />
             </div>
-            <div>
-              <DistrictSelect
-                value={values.regDist}
-                onChange={set('regDist')}
-                hideLabel={false}
-                labelText={requiredLabel('Reg / Dist', 'scs__required')}
-                disabled={locked}
-                invalid={showError('regDist')}
-                invalidText={fieldErrors.regDist}
-              />
-            </div>
-            <div>
-              <Select
-                id="district-wide"
-                value={values.districtWideInd}
-                onChange={(e) => {
-                  set('districtWideInd')(e.target.value);
-                  if (e.target.value === 'Y') {
-                    setScaleSites([]);
-                    clearFieldError('scaleSites');
-                  }
-                }}
-                labelText={requiredLabel('District Wide?', 'scs__required')}
-                disabled={locked}
-                invalid={showError('districtWideInd')}
-                invalidText={fieldErrors.districtWideInd}
-              >
-                <SelectItem value="" text="" />
-                <SelectItem value="Y" text="Yes" />
-                <SelectItem value="N" text="No" />
-              </Select>
-            </div>
-            <div>
-              <TextInput
-                id="population"
-                labelText="Population"
-                value={values.population}
-                onChange={(e) => set('population')(e.target.value)}
-                disabled={locked}
-                maxLength={4}
-              />
-            </div>
-            <div>
-              <TextInput
-                id="estimated-volume"
-                labelText="Est. Volume"
-                value={values.estimatedVolume}
-                onChange={(e) => set('estimatedVolume')(e.target.value)}
-                disabled={locked}
-                maxLength={6}
-                invalid={showError('estimatedVolume')}
-                invalidText={fieldErrors.estimatedVolume}
-              />
-            </div>
-            <div>
-              <TextInput
-                id="estimated-truck-loads"
-                labelText="Est. Truck Loads"
-                value={values.estimatedTruckLoads}
-                onChange={(e) => set('estimatedTruckLoads')(e.target.value)}
-                disabled={locked}
-                maxLength={6}
-                invalid={showError('estimatedTruckLoads')}
-                invalidText={fieldErrors.estimatedTruckLoads}
-              />
-            </div>
-            <div className="criteria-grid__wide">
-              <TextArea
-                id="geographic-location"
-                labelText="Geographic Location"
-                value={values.geographicLocation}
-                onChange={(e) => set('geographicLocation')(e.target.value)}
-                disabled={locked}
-                rows={4}
-                invalid={showError('geographicLocation')}
-                invalidText={fieldErrors.geographicLocation}
-              />
-            </div>
-            <div className="criteria-grid__wide">
-              <TextArea
-                id="timber-description"
-                labelText="Timber Description"
-                value={values.timberDescription}
-                onChange={(e) => set('timberDescription')(e.target.value)}
-                disabled={locked}
-                rows={4}
-                invalid={showError('timberDescription')}
-                invalidText={fieldErrors.timberDescription}
-              />
-            </div>
-            <div className="criteria-grid__wide">
-              <TextArea
-                id="transportation-date-desc"
-                labelText="Transportation Date Desc"
-                value={values.transportationDateDesc}
-                onChange={(e) => set('transportationDateDesc')(e.target.value)}
-                disabled={locked}
-                rows={4}
-                invalid={showError('transportationDateDesc')}
-                invalidText={fieldErrors.transportationDateDesc}
-              />
-            </div>
-            <div className="criteria-grid__wide">
-              <TextArea
-                id="other-requirements"
-                labelText="Other Requirements"
-                value={values.otherRequirements}
-                onChange={(e) => set('otherRequirements')(e.target.value)}
-                disabled={locked}
-                rows={4}
-                invalid={showError('otherRequirements')}
-                invalidText={fieldErrors.otherRequirements}
-              />
-            </div>
+            {locked ? (
+              <>
+                <ReadOnlyField label="Reg / Dist" valueId="district" value={regDistText} />
+                <ReadOnlyField
+                  label="District Wide?"
+                  valueId="district-wide"
+                  value={yesNoText(values.districtWideInd)}
+                />
+                <ReadOnlyField label="Population" valueId="population" value={values.population} />
+                <ReadOnlyField
+                  label="Est. Volume"
+                  valueId="estimated-volume"
+                  value={values.estimatedVolume}
+                />
+                <ReadOnlyField
+                  label="Est. Truck Loads"
+                  valueId="estimated-truck-loads"
+                  value={values.estimatedTruckLoads}
+                />
+                {wideReadOnly('geographic-location', 'Geographic Location', values.geographicLocation)}
+                {wideReadOnly('timber-description', 'Timber Description', values.timberDescription)}
+                {wideReadOnly(
+                  'transportation-date-desc',
+                  'Transportation Date Desc',
+                  values.transportationDateDesc,
+                )}
+                {wideReadOnly('other-requirements', 'Other Requirements', values.otherRequirements)}
+              </>
+            ) : (
+              <>
+                <div>
+                  <DistrictSelect
+                    value={values.regDist}
+                    onChange={set('regDist')}
+                    hideLabel={false}
+                    labelText={lockedLabel('Reg / Dist')}
+                    invalid={showError('regDist')}
+                    invalidText={fieldErrors.regDist}
+                  />
+                </div>
+                <div>
+                  <FormSelect
+                    id="district-wide"
+                    value={values.districtWideInd}
+                    options={DISTRICT_WIDE_OPTIONS}
+                    onChange={(value) => {
+                      set('districtWideInd')(value);
+                      if (value === 'Y') {
+                        setScaleSites([]);
+                        clearFieldError('scaleSites');
+                      }
+                    }}
+                    labelText={lockedLabel('District Wide?')}
+                    invalid={showError('districtWideInd')}
+                    invalidText={fieldErrors.districtWideInd}
+                  />
+                </div>
+                <div>
+                  <TextInput
+                    id="population"
+                    labelText="Population"
+                    value={values.population}
+                    onChange={(e) => set('population')(e.target.value)}
+                    maxLength={4}
+                  />
+                </div>
+                <div>
+                  <TextInput
+                    id="estimated-volume"
+                    labelText="Est. Volume"
+                    value={values.estimatedVolume}
+                    onChange={(e) => set('estimatedVolume')(e.target.value)}
+                    maxLength={6}
+                    invalid={showError('estimatedVolume')}
+                    invalidText={fieldErrors.estimatedVolume}
+                  />
+                </div>
+                <div>
+                  <TextInput
+                    id="estimated-truck-loads"
+                    labelText="Est. Truck Loads"
+                    value={values.estimatedTruckLoads}
+                    onChange={(e) => set('estimatedTruckLoads')(e.target.value)}
+                    maxLength={6}
+                    invalid={showError('estimatedTruckLoads')}
+                    invalidText={fieldErrors.estimatedTruckLoads}
+                  />
+                </div>
+                {wideTextArea('geographic-location', 'Geographic Location', 'geographicLocation')}
+                {wideTextArea('timber-description', 'Timber Description', 'timberDescription')}
+                {wideTextArea(
+                  'transportation-date-desc',
+                  'Transportation Date Desc',
+                  'transportationDateDesc',
+                )}
+                {wideTextArea('other-requirements', 'Other Requirements', 'otherRequirements')}
+              </>
+            )}
           </div>
         </RecordCard>
 
@@ -770,9 +805,10 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
           }}
           onRemoveScaleSite={(id) => setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id))}
           isAddingScaleSite={isAddingScaleSite}
-          addDisabled={locked || isAddingScaleSite}
-          pickDisabled={locked}
-          labelText="Site #"
+          addDisabled={isAddingScaleSite}
+          readOnly={locked}
+          // Shown only while District Wide is No, when save requires a site (unless a letter locks it).
+          labelText={lockedLabel('Site #')}
           // NOT submit-gated (unlike the record-level fields below/above, which use showError). The
           // Add button raises its errors at add time, so gating them behind submitAttempted hid them
           // until a save — and validateSave then overwrote fieldErrors, clearing them unseen. That was
@@ -794,19 +830,36 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
         />
 
         <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
-          <div className="criteria-grid">
-            <div className="criteria-grid__wide">
-              <ActiveMultiSelect<StaticLov>
-                id="exceptions"
-                items={exemptionOptions}
-                itemToString={(item) => (item?.description ? String(item.description) : '')}
-                titleText="Exemptions"
-                selectedItems={selectedExceptions}
-                onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
-                disabled={locked}
-              />
+          {locked ? (
+            selectedExceptions.length > 0 ? (
+              <div className="criteria-grid">
+                <div className="criteria-grid__wide">
+                  <ReadOnlyField
+                    label="Exemptions"
+                    valueId="exceptions"
+                    value={selectedExceptions
+                      .map((item) => String(item.description ?? item.code ?? ''))
+                      .join(', ')}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="record-card__empty">No exemptions recorded.</p>
+            )
+          ) : (
+            <div className="criteria-grid">
+              <div className="criteria-grid__wide">
+                <ActiveMultiSelect<StaticLov>
+                  id="exceptions"
+                  items={exemptionOptions}
+                  itemToString={(item) => (item?.description ? String(item.description) : '')}
+                  titleText="Exemptions"
+                  selectedItems={selectedExceptions}
+                  onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </RecordCard>
 
         <AuthorizationConditionsSection
@@ -819,22 +872,14 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
           // type and takes no id — not the `scaleSiteAuthorization.duplicateCondition` default.
           duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
           disabled={locked || isSubmitting}
+          readOnly={locked}
+          showControls={!locked}
           loadDefaults={false}
           conditionLinkPath="/maintenance/conditions"
           searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
           getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
         />
-
-        <div className="record-edit__actions">
-          <Button kind="tertiary" size="sm" noIcon onClick={onCancel} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button kind="primary" size="sm" noIcon onClick={onSaveRecord} disabled={isSubmitting}>
-            {isSubmitting ? 'Saving…' : 'Save changes'}
-          </Button>
-        </div>
       </Form>
-
     </>
   );
 };

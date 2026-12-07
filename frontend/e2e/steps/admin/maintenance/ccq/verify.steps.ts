@@ -120,10 +120,10 @@ Then('the question should not have been created', async ({ request, world }) => 
 Then('the view should show the question\'s saved values', async ({ questionsPage, world }) => {
   const body = world.questionBody;
   if (!body) throw new Error('[verify] no questionBody in world');
-  await expect(questionsPage.page.locator('#view-sort-order')).toHaveValue(String(body.sortOrderNo));
-  await expect(questionsPage.page.locator('#view-question-text')).toHaveValue(body.questionText);
-  await expect(questionsPage.page.locator('#view-effective-date')).toHaveValue(body.effectiveDate);
-  await expect(questionsPage.page.locator('#view-expiry-date')).toHaveValue(body.expiryDate);
+  await questionsPage.expectViewValue('#view-sort-order', String(body.sortOrderNo));
+  await questionsPage.expectViewValue('#view-question-text', body.questionText);
+  await questionsPage.expectViewValue('#view-effective-date', body.effectiveDate);
+  await questionsPage.expectViewValue('#view-expiry-date', body.expiryDate);
 });
 
 // The view offers Edit Record only; Delete (and a second Edit) sit on the question's list row.
@@ -140,8 +140,8 @@ Then('an info banner should explain only Sort Order and Expiry Date can be updat
   await expect(questionsPage.usedQuestionInfoBanner()).toBeVisible();
 });
 
-Then('the {string} field should be disabled', async ({ questionsPage }, label: string) => {
-  await questionsPage.expectFieldDisabledWhenUsed(label);
+Then('the {string} field should be read-only', async ({ questionsPage }, label: string) => {
+  await questionsPage.expectFieldReadOnlyWhenUsed(label);
 });
 
 Then('only the Sort Order and Expiry Date should have changed', async ({ request, world }) => {
@@ -222,8 +222,8 @@ Then('the question detail request should be refused as not found', async ({ worl
 Then('the view should show the question\'s values from before the edit', async ({ questionsPage, world }) => {
   const original = world.originalQuestionBody;
   if (!original) throw new Error('[verify] no originalQuestionBody in world — seed a question first');
-  await expect(questionsPage.page.locator('#view-sort-order')).toHaveValue(String(original.sortOrderNo));
-  await expect(questionsPage.page.locator('#view-question-text')).toHaveValue(original.questionText);
-  await expect(questionsPage.page.locator('#view-effective-date')).toHaveValue(original.effectiveDate);
-  await expect(questionsPage.page.locator('#view-expiry-date')).toHaveValue(original.expiryDate);
+  await questionsPage.expectViewValue('#view-sort-order', String(original.sortOrderNo));
+  await questionsPage.expectViewValue('#view-question-text', original.questionText);
+  await questionsPage.expectViewValue('#view-effective-date', original.effectiveDate);
+  await questionsPage.expectViewValue('#view-expiry-date', original.expiryDate);
 });

@@ -6,12 +6,12 @@ import Button from '@/components/core/Button';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ScaleSiteContact } from '@/services/scaleSiteContacts.types';
-import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import ScaleSiteContactForm from './ScaleSiteContactForm';
 import {
   buildUpdateRequest,
+  mapContactSaveError,
   toContactFormValues,
   validateContactForm,
   type ContactFormErrors,
@@ -60,7 +60,15 @@ const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
       ]);
       onDone();
     },
-    onError: (error: unknown) => setBannerMessage(extractApiError(error, 'Could not update contact.')),
+    onError: (error: unknown) => {
+      // API field errors go under their inputs; only what has no input here goes in the banner.
+      const { errors, banner } = mapContactSaveError(error, 'Could not update contact.');
+      if (Object.keys(errors).length > 0) {
+        setFormErrors((prev) => ({ ...prev, ...errors }));
+        scrollToError();
+      }
+      setBannerMessage(banner);
+    },
   });
 
   const isSubmitting = updateMutation.isPending;

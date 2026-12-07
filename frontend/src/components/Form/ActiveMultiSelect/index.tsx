@@ -4,53 +4,59 @@ import {
   type FilterableMultiSelectProps,
 } from '@carbon/react';
 
+import './index.scss';
+
 /**
  * Props for the ActiveMultiSelect component.
  *
  * @template ItemType The type of the items in the multi-select.
- * @extends FilterableMultiSelectProps<ItemType>
- * @property {boolean} [showSkeleton=false] - If true, displays a skeleton loader instead of the multi-select component.
+ * @property {boolean} [showSkeleton=false] - If true, displays a skeleton loader instead of the multi-select.
  */
 interface ActiveMultiSelectProps<ItemType> extends FilterableMultiSelectProps<ItemType> {
   showSkeleton?: boolean;
 }
 
-/**
- * Renders the skeleton loader for the ActiveMultiSelect component.
- *
- * @returns {React.ReactElement} The skeleton loader component.
- */
-const renderSkeleton = (): React.ReactElement => {
-  return <TextInputSkeleton hideLabel />;
-};
+const renderSkeleton = (): React.ReactElement => <TextInputSkeleton hideLabel />;
+
+/** The list's own order (the code table's) rather than Carbon's alphabetical, selected-first. */
+const keepOrder = <ItemType,>(items: ItemType[]): ItemType[] => items;
 
 /**
- * Renders the FilterableMultiSelect component with default selection feedback.
- *
- * @template ItemType The type of the items in the multi-select.
- * @param {ActiveMultiSelectProps<ItemType>} props - The component props.
- * @returns {React.ReactElement} The multi-select component.
- */
-const renderMultiSelect = <ItemType,>({
-  selectionFeedback = 'top-after-reopen',
-  ...props
-}: ActiveMultiSelectProps<ItemType>): React.ReactElement => {
-  return <FilterableMultiSelect {...props} selectionFeedback={selectionFeedback} />;
-};
-
-/**
- * ActiveMultiSelect is a custom multi-select component based on Carbon's `FilterableMultiSelect`.
- * It conditionally renders a skeleton loader (`TextInputSkeleton`) if `showSkeleton` is true.
- *
- * @template ItemType The type of the items in the multi-select.
- * @param {ActiveMultiSelectProps<ItemType>} props - The component props.
- * @returns {React.ReactElement} The rendered component.
+ * A form field that takes several values, as nr-cbr's MultiCodeSelect: Carbon's `FilterableMultiSelect`,
+ * with the picks' names shown in the box rather than only a count ("1 ×"), cut off with an ellipsis
+ * when they do not fit. The placeholder shows only while nothing is picked. Ticking does not move an
+ * item (`selectionFeedback="fixed"`), so the list keeps the code table's order while the user works
+ * through it. Renders a skeleton while `showSkeleton`.
  */
 const ActiveMultiSelect = <ItemType,>({
   showSkeleton = false,
+  selectionFeedback = 'fixed',
+  sortItems = keepOrder,
+  className,
   ...props
 }: ActiveMultiSelectProps<ItemType>): React.ReactElement => {
-  return showSkeleton ? renderSkeleton() : renderMultiSelect(props);
+  if (showSkeleton) {
+    return renderSkeleton();
+  }
+  const picked = (props.selectedItems ?? props.initialSelectedItems ?? []) as ItemType[];
+  const toText = (item: ItemType): string => {
+    if (props.itemToString) {
+      return props.itemToString(item);
+    }
+    return item == null ? '' : String((item as { text?: unknown; label?: unknown }).text ?? (item as { label?: unknown }).label ?? item);
+  };
+  const names = picked.map(toText).filter(Boolean).join(', ');
+  return (
+    <FilterableMultiSelect
+      {...props}
+      className={['active-multi-select', names ? 'active-multi-select--picked' : '', className]
+        .filter(Boolean)
+        .join(' ')}
+      placeholder={names || props.placeholder}
+      selectionFeedback={selectionFeedback}
+      sortItems={sortItems as FilterableMultiSelectProps<ItemType>['sortItems']}
+    />
+  );
 };
 
 export default ActiveMultiSelect;

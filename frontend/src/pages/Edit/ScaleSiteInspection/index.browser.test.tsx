@@ -185,9 +185,9 @@ describe('ScaleSiteInspectionEditPage', () => {
 
     expect(await screen.findByText('Site Inspection - Compliance')).toBeTruthy();
     expect(screen.getByText('Inspection Report Details')).toBeTruthy();
-    expect((screen.getByLabelText('Scale Site #') as HTMLInputElement).value).toBe('SITE001');
-    expect((screen.getByLabelText('Inspection Type') as HTMLInputElement).value).toBe('Compliance');
-    expect((screen.getByLabelText('Inspection #') as HTMLInputElement).value).toBe('12345');
+    expect(document.getElementById('inspection-scale-site-number')?.textContent).toBe('SITE001');
+    expect(document.getElementById('inspection-type-description')?.textContent).toBe('Compliance');
+    expect(document.getElementById('inspection-id')?.textContent).toBe('12345');
     expect(screen.getByLabelText(/Inspector #/i)).toBeTruthy();
     expect(screen.getByDisplayValue('General comments')).toBeTruthy();
     expect(screen.getByText(/Was the scale head sealed\?/i)).toBeTruthy();
@@ -291,8 +291,10 @@ describe('ScaleSiteInspectionEditPage', () => {
     fireEvent.change(inspectorInput, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findByText('Please fix the highlighted fields')).toBeTruthy();
-    expect(screen.getAllByText(/Inspector # is required\./i)).toHaveLength(2);
+    // Under the field only: no banner repeating it.
+    expect(await screen.findAllByText(/Inspector # is required\./i)).toHaveLength(1);
+    expect(screen.queryByText('Please fix the highlighted fields')).toBeNull();
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
     await waitFor(() => {
       expect(document.activeElement).toBe(inspectorInput);
     });
@@ -314,7 +316,8 @@ describe('ScaleSiteInspectionEditPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findAllByText(/Due Date is required when follow-up is required\./i)).toHaveLength(2);
+    expect(await screen.findAllByText(/Due Date is required when follow-up is required\./i)).toHaveLength(1);
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
     expect(screen.getByLabelText(/Due Date/i).getAttribute('aria-invalid')).toBe('true');
     expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
   });
@@ -375,7 +378,9 @@ describe('ScaleSiteInspectionEditPage', () => {
     renderPage('/scale-sites/SITE001/inspections/edit/12345');
 
     const form = await screen.findByTestId('inspection-edit-form');
-    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(within(form).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    fireEvent.click(within(titleActions).getByRole('button', { name: 'Cancel' }));
 
     expect(mockNavigate).toHaveBeenCalledWith('/scale-sites/SITE001/inspections/view/12345', {
       replace: true,

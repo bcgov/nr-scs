@@ -3,10 +3,13 @@ import { Form, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, type FormEvent, useEffect, useState } from 'react';
 
-import Button from '@/components/core/Button';
+import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import RecordCard from '@/components/core/RecordCard';
 import ScaleSiteInspectionDetails from '@/components/Form/ScaleSiteInspectionDetails';
-import { mapInspectionServerFieldErrors } from '@/components/Form/ScaleSiteInspectionDetails/fieldErrors';
+import {
+  mapInspectionServerFieldErrors,
+  mergeQuestionAnswerErrors,
+} from '@/components/Form/ScaleSiteInspectionDetails/fieldErrors';
 import ScaleSiteInspectionQuestions from '@/components/Form/ScaleSiteInspectionQuestions';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
@@ -15,10 +18,8 @@ import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import {
-  type BannerMode,
   buildUpdateRequest,
   firstInvalidFieldId,
-  firstValidationError,
   hasValidationErrors,
   type QuestionFieldKey,
   type ScaleSiteInspectionFormErrors,
@@ -33,7 +34,9 @@ import '../../Edit/ScaleSiteInspection/index.scss';
 
 type Props = {
   inspectionId: number;
-  /** Back to the record's values: after a save, or on Cancel (what was typed is dropped). */
+  /** The page's title-bar Cancel / Save changes: Save changes runs this form's save. */
+  pageEdit: PageEditBinding;
+  /** Back to the record's values after a save. */
   onDone: () => void;
 };
 
@@ -42,17 +45,16 @@ const REQUIRED_CLASS = 'scale-site-inspection-edit__required';
 /**
  * The Site Inspection's edit in place (nr-cbr's pattern): one PUT saves the whole record, so "Edit
  * Inspection Report Details" turns both cards — the report details and the questions — into their
- * inputs together, with one Cancel / Save changes under the questions. The state, validation and
- * payload are the old edit page's, unchanged; it reads the same edit payload the page read.
+ * inputs together. Its Cancel / Save changes are the page's, in the title bar (`pageEdit`). The state,
+ * validation and payload are the old edit page's, unchanged; it reads the same edit payload the page read.
  */
-const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
+const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone }) => {
   const queryClient = useQueryClient();
   const { userToken } = useAuth();
 
   const [formValues, setFormValues] = useState<ScaleSiteInspectionFormValues | null>(null);
   const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>({});
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [bannerMode, setBannerMode] = useState<BannerMode | null>(null);
 
   const inspectionQuery = useQuery<ScaleSiteInspectionEditView, Error>({
     queryKey: ['scale-site-inspection-edit', inspectionId],
@@ -72,7 +74,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
     setFormValues(toFormValues(inspectionQuery.data));
     setFormErrors({});
     setBannerMessage(null);
-    setBannerMode(null);
   }, [inspectionQuery.data]);
 
   const updateMutation = useMutation({
@@ -108,13 +109,30 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
 
       if (mapped.firstFieldId) {
         setFormErrors((previous) => ({ ...previous, ...mapped.errors }));
-        setBannerMode('validation');
-        setBannerMessage(mapped.firstMessage ?? 'Please fix the highlighted fields.');
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
         scrollToError(mapped.firstFieldId);
         return;
       }
 
-      setBannerMode('api');
+      // A retired answer kept from an earlier save: inline under that question's Answer.
+      const firstAnswerIndex = Object.keys(mapped.questionAnswerErrors).map(Number)[0];
+      if (firstAnswerIndex !== undefined && formValues) {
+        setFormErrors((previous) => ({
+          ...previous,
+          questionResponses: mergeQuestionAnswerErrors(
+            previous.questionResponses,
+            mapped.questionAnswerErrors,
+            formValues.questionResponses.length,
+          ),
+        }));
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
+        const question = formValues.questionResponses[firstAnswerIndex];
+        scrollToError(question ? `question-answer-${question.inspectionQuestionId}` : undefined);
+        return;
+      }
+
       setBannerMessage(
         mapped.unmapped.length > 0
           ? mapped.unmapped.join(' ')
@@ -160,7 +178,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
     });
 
     setBannerMessage(null);
-    setBannerMode(null);
     setFormErrors((previous) => ({
       ...previous,
       [field]: undefined,
@@ -199,7 +216,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
     });
 
     setBannerMessage(null);
-    setBannerMode(null);
 
     if (field === 'inspectionAnswerCode') {
       clearQuestionError(index, 'inspectionAnswerCode');
@@ -240,14 +256,13 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
     setFormErrors(nextErrors);
 
     if (hasValidationErrors(nextErrors)) {
-      setBannerMode('validation');
-      setBannerMessage(firstValidationError(nextErrors));
+      // Under the fields only: the banner is for a failed save.
+      setBannerMessage(null);
       scrollToError(firstInvalidFieldId(nextErrors, formValues));
       return;
     }
 
     setBannerMessage(null);
-    setBannerMode(null);
     updateMutation.mutate();
   };
 
@@ -256,10 +271,12 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
     submitForm();
   };
 
-  const cancelButton = (
-    <Button kind="tertiary" size="sm" noIcon onClick={onDone} disabled={isSubmitting}>
-      Cancel
-    </Button>
+  // Save changes waits for the edit payload, and has nothing to save on an inspection without questions.
+  usePageEditForm(
+    pageEdit,
+    submitForm,
+    isSubmitting,
+    Boolean(inspectionQuery.data && formValues && formValues.questionResponses.length > 0),
   );
 
   if (inspectionQuery.isError) {
@@ -272,7 +289,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
           title="Could not load inspection"
           subtitle={inspectionQuery.error?.message ?? 'The inspection edit payload could not be retrieved.'}
         />
-        <div className="record-edit__actions">{cancelButton}</div>
       </div>
     );
   }
@@ -294,7 +310,7 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
         <InlineNotification
           kind="error"
           lowContrast
-          title={bannerMode === 'api' ? 'Inspection update failed' : 'Please fix the highlighted fields'}
+          title="Inspection update failed"
           subtitle={bannerMessage}
           className="scale-site-inspection-edit__notification"
         />
@@ -339,20 +355,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, onDone }) => {
         requiredIndicatorClassName={REQUIRED_CLASS}
         emptyStateDescription="This inspection does not have any editable question responses."
         onFieldChange={handleQuestionFieldChange}
-        footer={
-          <div className="record-edit__actions">
-            {cancelButton}
-            <Button
-              kind="primary"
-              size="sm"
-              noIcon
-              onClick={submitForm}
-              disabled={isSubmitting || formValues.questionResponses.length === 0}
-            >
-              {isSubmitting ? 'Saving…' : 'Save changes'}
-            </Button>
-          </div>
-        }
       />
     </Form>
   );

@@ -27,6 +27,8 @@ import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import MaintenanceFilterSelect from '@/components/Form/MaintenanceFilterSelect';
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { type SelectOption, selectFieldError } from '@/utils/selectOptions';
+import { lovOptions } from '../lovOptions';
 import {
   type ExamUpgradeFormState,
   ExamUpgradesFormFields,
@@ -42,10 +44,24 @@ const emptyExamUpgradeForm: ExamUpgradeFormState = {
   expiryDate: '',
 };
 
-const validate = (form: ExamUpgradeFormState): FormErrors => {
+/**
+ * `currentTypes` is the Type dropdown's list once loaded (undefined while loading: the currency check
+ * is then left to the server). The Type is chosen on create only — it is part of the key — so only a
+ * create checks that it is still current.
+ */
+const validate = (
+  form: ExamUpgradeFormState,
+  mode: 'create' | 'edit' = 'create',
+  currentTypes?: readonly SelectOption[],
+): FormErrors => {
   const errors: FormErrors = {};
-  if (!form.scalerTrainingClassCode.trim()) {
-    errors.scalerTrainingClassCode = 'Type is required.';
+  const typeError = selectFieldError(
+    form.scalerTrainingClassCode,
+    mode === 'create' ? currentTypes : undefined,
+    { label: 'Type' },
+  );
+  if (typeError) {
+    errors.scalerTrainingClassCode = typeError;
   }
   if (!form.licenceAccreditInd.trim()) {
     errors.licenceAccreditInd = 'Licence Accredit? is required.';
@@ -147,9 +163,16 @@ const ExamUpgradesAdminPage: FC = () => {
     [queryClient],
   );
 
-  const crud = useMaintenanceCrud({ ...crudConfig, onMutationSuccess });
-
   const [classCodeTypes, setClassCodeTypes] = useState<StaticLov[]>([]);
+  const [classCodesReady, setClassCodesReady] = useState(false);
+  const typeOptions = classCodesReady ? lovOptions(classCodeTypes) : undefined;
+
+  const crud = useMaintenanceCrud({
+    ...crudConfig,
+    onMutationSuccess,
+    validate: (form, mode) => validate(form, mode, typeOptions),
+  });
+
   const [filterValue, setFilterValue] = useState('ALL');
 
   useEffect(() => {
@@ -158,8 +181,10 @@ const ExamUpgradesAdminPage: FC = () => {
         const token = await userToken();
         const types = await API.lov.getStaticLov({ tableKey: 'SCALER_TRAINING_CLASS_CODE' }, token);
         setClassCodeTypes(types ?? []);
+        setClassCodesReady((types ?? []).length > 0);
       } catch {
         setClassCodeTypes([]);
+        setClassCodesReady(false);
       }
     };
     void loadLov();
@@ -259,6 +284,7 @@ const ExamUpgradesAdminPage: FC = () => {
           <ExamUpgradesFormFields
             selected={crud.selected}
             classCodeTypes={classCodeTypes}
+            classCodesReady={classCodesReady}
             formState={crud.formState}
             formErrors={crud.formErrors}
             onFieldChange={crud.updateForm}

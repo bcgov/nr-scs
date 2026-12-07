@@ -73,6 +73,11 @@ describe('Scaler Appointments tab — add flow', () => {
     await waitFor(() =>
       expect(apiMock.scalerAppointments.createScalerAppointment).not.toHaveBeenCalled(),
     );
+    // Each error under its field; a client-side validation failure raises no banner.
+    expect(await screen.findByText('Effective Date is required.')).toBeInTheDocument();
+    expect(screen.getByText('Province Wide is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Could not save appointment.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Please fix/)).not.toBeInTheDocument();
   });
 
   // The appointment-code select is populated from a filtered grading-code LOV that does not
@@ -151,6 +156,35 @@ describe('Scaler Exam / Upgrades tab — add flow', () => {
     await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
   });
 
+  it('shows the server\'s "no longer available" refusal of the training type', async () => {
+    apiMock.scalerExams.createScalerExam.mockRejectedValue({
+      response: {
+        data: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed for one or more fields.',
+          fieldErrors: [
+            {
+              field: 'scalerTrainingTypeId',
+              message: 'Exam / Upgrade is no longer available. Choose a current exam / upgrade.',
+            },
+          ],
+        },
+      },
+    });
+    const { container } = renderWithProviders(<ExamUpgradesTab isActive scalerLicenceNo={LICENCE} />);
+
+    await open(container);
+    await waitForOptions(container, 'exam-training-type');
+    set(container, 'exam-training-type', 'T');
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('Exam / Upgrade is no longer available. Choose a current exam / upgrade.').length,
+      ).toBeGreaterThan(0),
+    );
+  });
+
   it('deletes nothing without an explicit confirmation', async () => {
     const { container } = renderWithProviders(
       <ExamUpgradesTab isActive scalerLicenceNo={LICENCE} />,
@@ -193,6 +227,29 @@ describe('Scaler Appointments tab — editing and deleting a row', () => {
     await waitFor(() => expect(container.querySelector('#appointment-issued-date')).not.toBeNull());
     expect(controlById(container, 'appointment-issued-date')).toHaveValue('2026-01-01');
     expect(controlById(container, 'appointment-expiry-date')).toHaveValue('2026-12-31');
+  });
+
+  it('shows the row\'s appointment as "(no longer available)" when it is no longer offered, and will not save it', async () => {
+    apiMock.lov.getGradingCodeAppointmentTypeLov.mockResolvedValue([
+      { code: '2', description: 'Acting - BC', scalerAppointmentType: 'A', scaleGradingSystemCode: 'BC' },
+    ]);
+    const { container } = renderWithProviders(<AppointmentsTab isActive scalerLicenceNo={LICENCE} />);
+
+    const row = await rowFor();
+    await userEvent.click(within(row).getByRole('button', { name: /^Edit$/i }));
+    await waitFor(() => expect(container.querySelector('#appointment-code')).not.toBeNull());
+
+    const select = controlById<HTMLSelectElement>(container, 'appointment-code');
+    expect(select).toHaveValue('O~BC');
+    expect(Array.from(select.options).some((o) => /\(no longer available\)$/.test(o.textContent ?? ''))).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('Appointment is no longer available. Choose a current appointment.').length,
+      ).toBeGreaterThan(0),
+    );
+    expect(apiMock.scalerAppointments.updateScalerAppointment).not.toHaveBeenCalled();
   });
 
   it('saves an edited appointment through the update endpoint', async () => {

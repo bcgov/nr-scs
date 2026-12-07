@@ -3,6 +3,8 @@ package ca.bc.gov.nrs.scs.backend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -10,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
+import ca.bc.gov.nrs.scs.backend.model.RegionDistrictRollupLov;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSignatoryBlock;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSignatoryBlockCreateRequest;
@@ -32,8 +38,19 @@ class ScaleSignatoryBlockServiceTest {
   @Mock
   private ScaleSignatoryBlockRepository repository;
 
+  @Mock
+  private LovService lovService;
+
   @InjectMocks
   private ScaleSignatoryBlockService service;
+
+  /** The signatory Reg / Dist list (scs_reg_dist_all_lov_vw): district 12 and region 1904 are current. */
+  @BeforeEach
+  void currentOrgUnits() {
+    lenient().when(lovService.getRegionDistrictRollupLov(null, null, null)).thenReturn(List.of(
+        new RegionDistrictRollupLov().code(12L).orgUnitCode("DXX").rollupRegionNo(1904L),
+        new RegionDistrictRollupLov().code(1904L).orgUnitCode("RKB").rollupRegionNo(1904L)));
+  }
 
   private ScaleSignatoryBlockCreateRequest validCreateRequest() {
     return new ScaleSignatoryBlockCreateRequest()
@@ -175,12 +192,37 @@ class ScaleSignatoryBlockServiceTest {
           .lastName("Doe")
           .signatureTitle("Manager");
 
-      BadRequestException ex = assertThrows(
-          BadRequestException.class,
+      FieldValidationException ex = assertThrows(
+          FieldValidationException.class,
           () -> service.createSignatureBlock(request));
 
-      assertEquals("Reg / Dist is required.", ex.getMessage());
+      assertThat(ex.getFieldErrors()).containsExactly(new FieldErrorDetail("orgUnitNo", "Reg / Dist is required."));
       verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("refuses a retired org unit (not in the current region / district list) with a field error")
+    void createSignatureBlock_rejectsRetiredOrgUnit() {
+      // 17: DEV's "OBSOLETE - Clearwater Forest District", expired 2003, which signatory blocks still hold.
+      ScaleSignatoryBlockCreateRequest request = validCreateRequest().orgUnitNo(17L);
+
+      FieldValidationException ex = assertThrows(
+          FieldValidationException.class,
+          () -> service.createSignatureBlock(request));
+
+      assertThat(ex.getFieldErrors()).containsExactly(new FieldErrorDetail(
+          "orgUnitNo", "Reg / Dist is no longer available. Choose a current region or district."));
+      verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("accepts a current region, which the roll-up list offers alongside districts")
+    void createSignatureBlock_acceptsCurrentRegion() {
+      ScaleSignatoryBlockCreateRequest request = validCreateRequest().orgUnitNo(1904L);
+      when(repository.createSignatureBlock(1904L, "Jane", "Q", "Doe", "Manager")).thenReturn(block(5L));
+
+      assertNotNull(service.createSignatureBlock(request));
+      verify(repository).createSignatureBlock(1904L, "Jane", "Q", "Doe", "Manager");
     }
 
     @Test
@@ -217,6 +259,17 @@ class ScaleSignatoryBlockServiceTest {
   @Nested
   @DisplayName("updateSignatureBlock")
   class UpdateSignatureBlock {
+
+    @Test
+    @DisplayName("refuses to keep a retired org unit: the block must move to a current one")
+    void rejectsRetiredOrgUnit() {
+      FieldValidationException ex = assertThrows(
+          FieldValidationException.class,
+          () -> service.updateSignatureBlock(22L, validUpdateRequest().orgUnitNo(17L)));
+
+      assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field).containsExactly("orgUnitNo");
+      verifyNoInteractions(repository);
+    }
 
     @Test
     @DisplayName("throws not found when the block does not exist")

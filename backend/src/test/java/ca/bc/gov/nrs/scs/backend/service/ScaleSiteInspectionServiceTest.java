@@ -13,6 +13,7 @@ import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ConflictException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
@@ -20,6 +21,7 @@ import ca.bc.gov.nrs.scs.backend.service.inspection.InspectionQuestionAssembler;
 import ca.bc.gov.nrs.scs.backend.service.inspection.InspectionValidator;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScaleSiteInspectionApiMapper;
 import ca.bc.gov.nrs.scs.backend.model.ScaleMethodTypeLov;
+import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteInspectionCreateInitView;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteInspectionCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteInspectionDetail;
@@ -75,6 +77,10 @@ class ScaleSiteInspectionServiceTest {
   @Mock
   private ClientScopeGuard clientScopeGuard;
 
+  /** Mocked (every code current) for the suite; the retired-type test wires the real one. */
+  @Mock
+  private ReferenceDataValidator referenceData;
+
   private ScaleSiteInspectionService service;
 
   @BeforeEach
@@ -87,7 +93,8 @@ class ScaleSiteInspectionServiceTest {
         lovService,
         new InspectionValidator(),
         new InspectionQuestionAssembler(scaleSiteInspectionRepository),
-        clientScopeGuard);
+        clientScopeGuard,
+        referenceData);
   }
 
   @AfterEach
@@ -1284,12 +1291,14 @@ class ScaleSiteInspectionServiceTest {
         .thenReturn(List.of("Y", "N"));
 
     InspectionUpdateCommand command = ScaleSiteInspectionApiMapper.toUpdateCommand(12345L, request);
-    BadRequestException ex = assertThrows(BadRequestException.class,
+    FieldValidationException ex = assertThrows(FieldValidationException.class,
         () -> service.updateScaleSiteInspection(command));
 
+    // A retired answer kept from an earlier save: refused inline under that question's Answer.
     assertEquals(
-        "inspectionAnswerCode NA is not valid for inspectionQuestionId 777",
-        ex.getMessage());
+        List.of(new FieldErrorDetail(
+            "questionResponses[0].inspectionAnswerCode", "Answer is no longer available. Choose a current answer.")),
+        ex.getFieldErrors());
     verify(scaleSiteInspectionRepository, never()).updateScaleSiteInspectionBase(any(InspectionUpdateParams.class));
   }
 
@@ -1451,5 +1460,38 @@ class ScaleSiteInspectionServiceTest {
         ex.getMessage());
     verify(scaleSiteInspectionRepository, never()).deleteScaleSiteInspection(any());
   }
-}
 
+  @Test
+  void createScaleSiteInspection_refusesRetiredInspectionType_withFieldError() {
+    ScaleSiteInspectionService withRealValidator = new ScaleSiteInspectionService(
+        scaleSiteInspectionRepository,
+        scaleSiteRepository,
+        lovService,
+        new InspectionValidator(),
+        new InspectionQuestionAssembler(scaleSiteInspectionRepository),
+        clientScopeGuard,
+        new ReferenceDataValidator(lovService));
+    when(scaleSiteRepository.getScaleSiteSummaryCore("SITE001")).thenReturn(
+        new ScaleSiteSummaryCore(
+            "SITE001", 100L, "12345678", "00", "MAIN YARD", "Nanaimo", "TB-123",
+            49, 10, 22, 123, 56, 31, null, null, null, null, null));
+    when(lovService.getStaticLov("SCALE_SITE_INSPCTN_TYPE_CODE"))
+        .thenReturn(List.of(new StaticLov().code("COM").description("Compliance")));
+    ScaleSiteInspectionCreateRequest request = new ScaleSiteInspectionCreateRequest()
+        .inspectionTypeCode("OLD")
+        .siteTypeCodes(List.of("W"))
+        .inspectionDate(LocalDate.of(2026, 3, 11))
+        .inspector("22222222-2222-2222-2222-222222222222")
+        .siteOperatorPresentInd(ScaleSiteInspectionCreateRequest.SiteOperatorPresentIndEnum.Y);
+
+    FieldValidationException ex = assertThrows(FieldValidationException.class,
+        () -> withRealValidator.createScaleSiteInspection(
+            ScaleSiteInspectionApiMapper.toCreateCommand("SITE001", request)));
+
+    assertEquals(
+        List.of(new FieldErrorDetail(
+            "inspectionTypeCode", "Inspection Type is no longer available. Choose a current inspection type.")),
+        ex.getFieldErrors());
+    verify(scaleSiteInspectionRepository, never()).createScaleSiteInspectionBase(any(InspectionCreateParams.class));
+  }
+}

@@ -1,6 +1,7 @@
 import { type FC, type ReactNode } from 'react';
 import { Link as RouterLink, useInRouterContext } from 'react-router-dom';
 
+import ExternalLink from '@/components/core/ExternalLink';
 import { type PERMISSION_TYPE } from '@/context/auth/permissions';
 import { useCurrentTrail, withTrail } from '@/context/breadcrumbTrail';
 import { usePermissions } from '@/context/auth/usePermissions';
@@ -15,6 +16,8 @@ type PermissionLinkProps = {
   id?: string;
   title?: string;
   state?: unknown;
+  /** Opens the destination in a new tab, with nr-cbr's launch icon (`ExternalLink`). */
+  newTab?: boolean;
   children: ReactNode;
 };
 
@@ -32,6 +35,7 @@ const PermissionLink: FC<PermissionLinkProps> = ({
   id,
   title,
   state,
+  newTab = false,
   children,
 }) => {
   const { can } = usePermissions();
@@ -43,6 +47,14 @@ const PermissionLink: FC<PermissionLinkProps> = ({
 
   if (!can(permission)) {
     return <span id={id}>{children}</span>;
+  }
+
+  if (newTab) {
+    return (
+      <ExternalLink className={className} id={id} title={title} to={to}>
+        {children}
+      </ExternalLink>
+    );
   }
 
   if (!hasRouter) {

@@ -56,7 +56,7 @@ Then('the inspection view lists the answered questions read-only', async ({ insp
 });
 
 Then(
-  'the inspection view offers Edit Inspection Report Details and Delete actions, with no Back button',
+  'the inspection view offers Edit Site Inspection and Delete actions, with no Back button',
   async ({ inspectionViewPage }) => {
     await inspectionViewPage.expectActionsVisible();
   },

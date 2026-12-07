@@ -111,7 +111,11 @@ describe('SummaryCheckScalesTab', () => {
     // Check Scale Type renders via the LOV description.
     expect(table.getByText('First')).toBeInTheDocument();
     // Licence columns link to the scaler view.
-    expect(table.getByRole('link', { name: '5678' })).toHaveAttribute('href', '/scalers/view/5678');
+    // The licence # opens the scaler in a new tab, with nr-cbr's launch icon (ExternalLink).
+    const licence = table.getByRole('link', { name: '5678 (opens in a new tab)' });
+    expect(licence).toHaveAttribute('href', '/scalers/view/5678');
+    expect(licence).toHaveAttribute('target', '_blank');
+    expect(licence).toHaveAttribute('rel', 'noopener noreferrer');
 
     // AC #5: no statistics table (only the list table) and no filter dropdown.
     expect(screen.getAllByRole('table')).toHaveLength(1);
@@ -184,28 +188,14 @@ describe('SummaryCheckScalesTab', () => {
       return within(row);
     };
 
-    it('gives each row Edit and Delete under an "Actions" column', async () => {
+    it('gives each row Delete under an "Actions" column, and no Edit (the record has Edit in its title bar)', async () => {
       mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
       renderTab();
 
       const row = await rowActions();
       expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
-      expect(row.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
       expect(row.getByRole('button', { name: /Delete/ })).toBeInTheDocument();
-    });
-
-    it('Edit opens the update page with the same state as the Check Scale # link', async () => {
-      mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
-      renderTab();
-
-      await userEvent.click((await rowActions()).getByRole('button', { name: /Edit/ }));
-
-      await waitFor(() => {
-        const loc = screen.getByTestId('loc').textContent ?? '';
-        expect(loc).toContain('/summary-check-scales/146943/edit');
-        expect(loc).toContain(`"backTo":"${TAB_URL}"`);
-        expect(loc).toContain('"scalerName":"1234"');
-      });
+      expect(row.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
     });
 
     it('Delete asks first, and Cancel deletes nothing', async () => {
@@ -256,14 +246,14 @@ describe('SummaryCheckScalesTab', () => {
       expect(screen.getByRole('link', { name: '146943' })).toBeInTheDocument();
     });
 
-    it('gives a Check Scaler Edit but not Delete (the D is the administrator\'s)', async () => {
+    it('gives a Check Scaler no Actions column: Delete is the administrator\'s, and there is no row Edit', async () => {
       mockUseAuth.mockReturnValue(createAuthContextValue(['SCS_CHECK_SCALER']));
       mockGetScalerSummaryCheckScales.mockResolvedValue({ summaryCheckScales: [sampleRow] });
       renderTab();
 
-      const row = await rowActions();
-      expect(row.getByRole('button', { name: /Edit/ })).toBeInTheDocument();
-      expect(row.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+      await screen.findByRole('table');
+      expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Edit|Delete/ })).not.toBeInTheDocument();
     });
 
     it('drops the Actions column for a role holding neither verb', async () => {

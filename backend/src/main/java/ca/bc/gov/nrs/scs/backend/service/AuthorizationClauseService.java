@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.domain.authorizationclause.AuthorizationClause;
 import ca.bc.gov.nrs.scs.backend.dto.ScaleMethodAuthClauseRow;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.model.ScaleMethodAuthClauseCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ScaleMethodAuthClause;
 import ca.bc.gov.nrs.scs.backend.model.ScaleMethodAuthClauseUpdateRequest;
@@ -22,9 +23,12 @@ import org.springframework.stereotype.Service;
 public class AuthorizationClauseService {
 
   private final AuthorizationClauseRepository repository;
+  private final ReferenceDataValidator referenceData;
 
-  public AuthorizationClauseService(AuthorizationClauseRepository repository) {
+  public AuthorizationClauseService(
+      AuthorizationClauseRepository repository, ReferenceDataValidator referenceData) {
     this.repository = repository;
+    this.referenceData = referenceData;
   }
 
   /**
@@ -165,5 +169,10 @@ public class AuthorizationClauseService {
     }
     SCSUtils.requireDateOrder(
         effectiveDate, expiryDate, "Expiry date must be on or after Effective date.");
+    // The Scale Method is editable on create and update, and is stored from the request either way: it
+    // must be a method type still in effect, as the dropdown offers (a clause held against a retired
+    // method has to move to a current one before it can be saved).
+    referenceData.requireCurrentCode(
+        CodeTable.SCALE_METHOD_TYPE_CODE, scaleMethodTypeCode, "scaleMethodTypeCode", "Scale Method");
   }
 }

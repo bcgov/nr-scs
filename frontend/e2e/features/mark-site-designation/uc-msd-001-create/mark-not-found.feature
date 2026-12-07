@@ -27,7 +27,6 @@ Feature: Create Mark Site Designation — Timber Mark Not Found
   Scenario: Saving with an unknown timber mark is rejected by the server and persists nothing
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics
-    And I click Add Conditions
     And I click Save
     Then I should see the error "No mark holder found for timber mark ZZZQ999"
     And I should remain on the mark site designation create form

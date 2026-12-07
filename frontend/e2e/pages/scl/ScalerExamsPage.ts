@@ -6,7 +6,7 @@ import { loginAsMockScsUser, clientSideNavigate, setModalDateField } from '../co
  * Page object for the Scaler → Exams / Upgrades tab and its create/edit dialog (UC-SCL-007 / UC-SCL-008).
  * The tab (ExamUpgradesTab.tsx) lists a scaler's training rows; "Add Exam / Upgrade" opens the "Add Exam /
  * Upgrade" dialog (Cancel / Add → POST /api/scalers/{no}/exams), and a row's "Edit" opens the SAME dialog as
- * "Edit Exam / Upgrade" (type Select disabled, only the completion date editable; Cancel / Save → PUT
+ * "Edit Exam / Upgrade" (type a read-only value, only the completion date editable; Cancel / Save → PUT
  * .../exams/{typeId}). The dialogs are nr-cbr's: no Back / Reset (Cancel then Edit again re-seeds the form).
  * They are mounted only while open.
  *
@@ -30,7 +30,7 @@ export class ScalerExamsPage {
   readonly confirmDeleteButton: Locator;
   readonly cancelDeleteButton: Locator;
   // Edit-mode (UC-SCL-008): the SAME dialog is headed "Edit Exam / Upgrade", so these scope to that heading
-  // — never "Add …" (substring filters don't cross). The type Select is disabled; only the date is editable.
+  // — never "Add …" (substring filters don't cross). The type is a read-only value; only the date is editable.
   readonly editModal: Locator;
   readonly editCompletionDateInput: Locator;
   readonly editSaveButton: Locator;
@@ -188,8 +188,20 @@ export class ScalerExamsPage {
   }
 
   /** The create-modal error text (exact) — used for both the client required error and a surfaced server error. */
+  /** The save-failure banner's text (an API rejection, e.g. the duplicate-key 400). */
   errorText(message: string): Locator {
     return this.modal.getByText(message, { exact: true }).first();
+  }
+
+  /**
+   * A client-side validation failure: the message under its field (Carbon's `.cds--form-requirement`), and
+   * no error banner in the dialog — the banner is kept for a failed save from the API.
+   */
+  async expectFieldError(message: string): Promise<void> {
+    await expect(
+      this.modal.locator('.cds--form-requirement').filter({ hasText: message }).first(),
+    ).toBeVisible();
+    await expect(this.modal.locator('.cds--inline-notification--error')).toHaveCount(0);
   }
 
   async expectModalOpen(): Promise<void> {

@@ -215,6 +215,20 @@ public class GlobalApiExceptionHandler {
         .body(new Error().code("TOO_MANY_REQUESTS").message(ex.getMessage()));
   }
 
+  @ExceptionHandler(ReportGenerationException.class)
+  public ResponseEntity<Error> handleReportGeneration(
+      ReportGenerationException ex, HttpServletRequest request) {
+    // The Jasper report server could not be reached, refused the login, or failed to render (reports and
+    // letters). Its details stay in the log; the caller is told which service failed, rather than the
+    // generic "unexpected error", so a failed letter or report says why. 502: an upstream failure.
+    log.error("Report generation failed on {} {}: {}",
+        sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex.getMessage(), ex);
+    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+        .body(new Error()
+            .code("REPORT_GENERATION_FAILED")
+            .message("The report server could not produce the document. Please try again later."));
+  }
+
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<Error> handleNotFound(ResourceNotFoundException ex) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND)

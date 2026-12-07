@@ -4,6 +4,7 @@ import DateInput from '@/components/core/DateInput';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { type ReportSubmitResult, useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
+import { requiredLabelIf } from '@/utils/requiredLabel';
 import {
   hasReportDateErrors,
   noReportDateErrors,
@@ -43,15 +44,6 @@ type Props = {
     token: string | undefined,
   ) => Promise<ReportSubmitResult>;
 };
-
-const requiredLabel = (text: string) => (
-  <>
-    {text}{' '}
-    <span style={{ color: 'var(--cds-support-error, #da1e28)' }} aria-hidden="true">
-      *
-    </span>
-  </>
-);
 
 /**
  * The shared Reg/Dist + From/To report screen. District Check Scale Performance, District Site
@@ -156,7 +148,7 @@ const RegDistDateRangeReport: FC<Props> = ({
           onChange={(v: string) => setFromDate(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="From Date"
-          labelText={datesRequired ? requiredLabel('From Date') : 'From Date'}
+          labelText={requiredLabelIf(datesRequired, 'From Date')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(dateErrors.fromError)}
@@ -169,7 +161,7 @@ const RegDistDateRangeReport: FC<Props> = ({
           onChange={(v: string) => setToDate(v)}
           placeholder="YYYY-MM-DD"
           ariaLabel="To Date"
-          labelText={datesRequired ? requiredLabel('To Date') : 'To Date'}
+          labelText={requiredLabelIf(datesRequired, 'To Date')}
           hideLabel={false}
           disabled={isLoading}
           invalid={Boolean(dateErrors.toError)}

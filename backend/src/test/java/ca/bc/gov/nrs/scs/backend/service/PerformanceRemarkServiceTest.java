@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,15 +17,16 @@ import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScalerPerformanceRemarkDetail;
+import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import ca.bc.gov.nrs.scs.backend.repository.PerformanceRemarkRepository;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -46,8 +48,19 @@ class PerformanceRemarkServiceTest {
   @Mock
   private CheckScaleService checkScaleService;
 
-  @InjectMocks
   private PerformanceRemarkService service;
+
+  /** The real validator over the mocked LOV: Action W and Outcome R are in effect. */
+  @BeforeEach
+  void setUp() {
+    service = new PerformanceRemarkService(
+        performanceRemarkRepository, scalerService, lovService, checkScaleService,
+        new ReferenceDataValidator(lovService));
+    lenient().when(lovService.getStaticLov("SCALER_PERFORMANCE_ACTN_CODE"))
+        .thenReturn(List.of(new StaticLov().code("W").description("Warning")));
+    lenient().when(lovService.getStaticLov("SCALER_PERFORMANCE_OUTCM_CODE"))
+        .thenReturn(List.of(new StaticLov().code("R").description("Resolved")));
+  }
 
   private PerformanceRemarkRecord remark(String actnCode, String outcmCode) {
     return new PerformanceRemarkRecord(
@@ -418,5 +431,35 @@ class PerformanceRemarkServiceTest {
         ResourceNotFoundException.class,
         () -> service.deleteScalerPerformanceRemark("   ", 1001L));
     verify(performanceRemarkRepository, never()).delete(any());
+  }
+
+  @Test
+  @DisplayName("create refuses an Action code no longer in effect, inline on scalerPerformanceActnCode")
+  void create_rejectsRetiredActionCode() {
+    when(scalerService.scalerExists("1234")).thenReturn(true);
+
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class,
+        () -> service.createScalerPerformanceRemark("1234", createCommand("OLD", null)));
+
+    assertEquals(
+        new FieldErrorDetail("scalerPerformanceActnCode", "Action is no longer available. Choose a current action."),
+        onlyFieldError(ex));
+    verify(performanceRemarkRepository, never()).insert(any(), any());
+  }
+
+  @Test
+  @DisplayName("update refuses an Outcome code no longer in effect, inline on scalerPerformanceOutcmCode")
+  void update_rejectsRetiredOutcomeCode() {
+    when(performanceRemarkRepository.findById(1001L)).thenReturn(remark(null, "OLD"));
+
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class,
+        () -> service.updateScalerPerformanceRemark("1234", 1001L, updateCommand(null, "OLD")));
+
+    assertEquals(
+        new FieldErrorDetail("scalerPerformanceOutcmCode", "Outcome is no longer available. Choose a current outcome."),
+        onlyFieldError(ex));
+    verify(performanceRemarkRepository, never()).update(any(), any(), any());
   }
 }

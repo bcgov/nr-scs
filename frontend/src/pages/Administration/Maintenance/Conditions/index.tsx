@@ -26,6 +26,8 @@ import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import MaintenanceFilterSelect from '@/components/Form/MaintenanceFilterSelect';
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { type SelectOption, selectFieldError } from '@/utils/selectOptions';
+import { lovOptions } from '../lovOptions';
 import {
   type ConditionFormState,
   ConditionsFormFields,
@@ -52,10 +54,23 @@ const emptyConditionForm: ConditionFormState = {
 // Scaler Authorization (SCA) must NOT carry a Site Type — the backend rejects one on either.
 const isSia = (classCode: string) => classCode.trim().toUpperCase() === 'SIA';
 
-const validate = (form: ConditionFormState): FormErrors => {
+/**
+ * `currentTypes` is the Type dropdown's list once loaded (undefined while loading: the server still
+ * checks). The Type is part of the key, chosen on create only, so only a create checks it is current.
+ */
+const validate = (
+  form: ConditionFormState,
+  mode: 'create' | 'edit' = 'create',
+  currentTypes?: readonly SelectOption[],
+): FormErrors => {
   const errors: FormErrors = {};
-  if (!form.scaleConditionClassCode.trim()) {
-    errors.scaleConditionClassCode = 'Type is required.';
+  const typeError = selectFieldError(
+    form.scaleConditionClassCode,
+    mode === 'create' ? currentTypes : undefined,
+    { label: 'Type' },
+  );
+  if (typeError) {
+    errors.scaleConditionClassCode = typeError;
   }
   if (!form.scaleAuthConditionTitle.trim()) {
     errors.scaleAuthConditionTitle = 'Title is required.';
@@ -159,10 +174,14 @@ const crudConfig: MaintenanceCrudConfig<
 
 const ConditionsAdminPage: FC = () => {
   const { userToken } = useAuth();
-  const crud = useMaintenanceCrud(crudConfig);
-
   const [conditionTypes, setConditionTypes] = useState<StaticLov[]>([]);
+  const [conditionTypesReady, setConditionTypesReady] = useState(false);
   const [methodTypes, setMethodTypes] = useState<ScaleMethodTypeLov[]>([]);
+  const currentTypes = conditionTypesReady ? lovOptions(conditionTypes) : undefined;
+  const crud = useMaintenanceCrud({
+    ...crudConfig,
+    validate: (form, mode) => validate(form, mode, currentTypes),
+  });
   const [filterValue, setFilterValue] = useState('ALL');
 
   useEffect(() => {
@@ -174,9 +193,11 @@ const ConditionsAdminPage: FC = () => {
           API.lov.getScaleMethodTypeLov(undefined, token),
         ]);
         setConditionTypes(types ?? []);
+        setConditionTypesReady((types ?? []).length > 0);
         setMethodTypes(methods ?? []);
       } catch {
         setConditionTypes([]);
+        setConditionTypesReady(false);
         setMethodTypes([]);
       }
     };
@@ -288,6 +309,7 @@ const ConditionsAdminPage: FC = () => {
           <ConditionsFormFields
             selected={crud.selected}
             conditionTypes={conditionTypes}
+            conditionTypesReady={conditionTypesReady}
             methodTypes={methodTypes}
             formState={crud.formState}
             formErrors={crud.formErrors}

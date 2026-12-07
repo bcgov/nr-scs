@@ -63,6 +63,9 @@ class ScaleSiteServiceTest {
   @Mock
   private ClientScopeGuard clientScopeGuard;
 
+  @Mock
+  private ReferenceDataValidator referenceData;
+
   @InjectMocks
   private ScaleSiteService service;
 

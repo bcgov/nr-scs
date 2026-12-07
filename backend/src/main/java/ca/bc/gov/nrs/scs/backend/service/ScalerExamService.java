@@ -6,6 +6,8 @@ import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 import ca.bc.gov.nrs.scs.backend.domain.examupgrade.ScalerExamCommand;
 import ca.bc.gov.nrs.scs.backend.domain.examupgrade.ScalerExamRecord;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScalerExamDetail;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerExamRepository;
@@ -13,6 +15,7 @@ import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerExamApiMapper;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,11 +49,13 @@ public class ScalerExamService {
 
     String typeId = trimToNull(command.scalerTrainingTypeId());
     if (typeId == null) {
-      throw new BadRequestException("scalerTrainingTypeId is required.");
+      throw fieldError(EXAM_LABEL + " is required.");
     }
     // The class code is derived from the training type LOV, never trusted from the client
-    // (mirrors legacy TrainingTypeDelegate.readTrainingTypeCode).
-    String classCode = resolveClassCode(typeId);
+    // (mirrors legacy TrainingTypeDelegate.readTrainingTypeCode). The LOV lists only types in
+    // effect, so a retired type is refused as ReferenceDataValidator refuses a retired code.
+    String classCode = currentClassCode(typeId).orElseThrow(() -> fieldError(
+        EXAM_LABEL + " is no longer available. Choose a current exam / upgrade."));
 
     ScalerExamRecord created =
         scalerExamRepository.insert(scalerLicenceNo, classCode, typeId, command.completionDate());
@@ -75,7 +80,7 @@ public class ScalerExamService {
       throw new BadRequestException("The training type cannot be changed on update.");
     }
 
-    String classCode = resolveClassCode(pathTypeId);
+    String classCode = resolveClassCode(scalerLicenceNo, pathTypeId);
     assertExamExists(scalerLicenceNo, classCode, pathTypeId);
 
     ScalerExamRecord updated =
@@ -91,7 +96,7 @@ public class ScalerExamService {
     if (typeId == null) {
       throw new BadRequestException("scalerTrainingTypeId is required.");
     }
-    String classCode = resolveClassCode(typeId);
+    String classCode = resolveClassCode(scalerLicenceNo, typeId);
     assertExamExists(scalerLicenceNo, classCode, typeId);
 
     scalerExamRepository.delete(scalerLicenceNo, classCode, typeId);
@@ -114,14 +119,35 @@ public class ScalerExamService {
             exam.scalerLicenceNo(), exam.scalerTrainingClassCode(), exam.scalerTrainingTypeId()));
   }
 
-  private String resolveClassCode(String typeId) {
+  private static final String EXAM_LABEL = "Exam / Upgrade";
+
+  /** The class code of a training type in effect (the Exam / Upgrade dropdown's rows). */
+  private Optional<String> currentClassCode(String typeId) {
     return lovService.getScalerTrainingTypeLov().stream()
         .filter(lov -> typeId.equals(getNullable(lov.getCode())))
         .map(lov -> getNullable(lov.getScalerTrainingClassCode()))
         .filter(Objects::nonNull)
-        .findFirst()
+        .findFirst();
+  }
+
+  /**
+   * The class code of an existing exam's type, for update / delete: from the LOV, or — the type
+   * since retired, which the edit form keeps (it is the row's key and cannot be changed) — from the
+   * scaler's stored row, so a historical exam stays editable and deletable.
+   */
+  private String resolveClassCode(String scalerLicenceNo, String typeId) {
+    return currentClassCode(typeId)
+        .or(() -> scalerExamRepository.findByScalerLicenceNo(scalerLicenceNo).stream()
+            .filter(exam -> typeId.equals(exam.scalerTrainingTypeId()))
+            .map(ScalerExamRecord::scalerTrainingClassCode)
+            .filter(Objects::nonNull)
+            .findFirst())
         .orElseThrow(() -> new BadRequestException(
             "Unknown exam / upgrade training type: " + typeId));
+  }
+
+  private static FieldValidationException fieldError(String message) {
+    return new FieldValidationException(List.of(new FieldErrorDetail("scalerTrainingTypeId", message)));
   }
 
   private void assertScalerExists(String scalerLicenceNo) {

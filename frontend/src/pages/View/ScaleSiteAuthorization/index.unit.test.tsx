@@ -210,6 +210,87 @@ describe('View Scale Site Authorization — delete and letter', () => {
   });
 });
 
+const titleActions = () => document.querySelector('.page-title-actions') as HTMLElement;
+const findTitleActions = () =>
+  waitFor(() => {
+    const actions = titleActions();
+    expect(actions).not.toBeNull();
+    return actions;
+  });
+// Carbon's danger buttons carry a visually-hidden "danger" prefix, so read the label without it.
+const titleButtonNames = () =>
+  within(titleActions())
+    .getAllByRole('button')
+    .map((button) => button.textContent?.replace(/^danger/, '').trim());
+
+describe('View Scale Site Authorization — title bar edit', () => {
+  it('puts Edit first in the title bar in view mode, not in the card', async () => {
+    renderPage();
+
+    const edit = await within(await findTitleActions()).findByRole('button', {
+      name: /^Edit Scale Site Authorization$/,
+    });
+    expect(edit).toHaveClass('cds--btn--tertiary');
+    expect(titleActions().firstElementChild).toBe(edit);
+    expect(titleButtonNames()).toEqual(['Edit Scale Site Authorization', 'Create Letter', 'Delete']);
+    expect(
+      within(screen.getByTestId('scale-site-authorization-details')).queryByRole('button', { name: /Edit/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows only Cancel and Save changes in the title while editing, hiding Letter and Delete', async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit Scale Site Authorization$/ }));
+
+    expect(titleButtonNames()).toEqual(['Cancel', 'Save changes']);
+    expect(within(titleActions()).getByRole('button', { name: 'Cancel' })).toHaveClass('cds--btn--secondary');
+    expect(within(titleActions()).getByRole('button', { name: 'Save changes' })).toHaveClass('cds--btn--primary');
+    expect(screen.queryByRole('button', { name: /Create Letter/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete$/ })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('scale-site-authorization-edit-form')).queryByRole('button', {
+        name: /Save changes/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('validates on the title-bar Save changes, keeping the form open without saving', async () => {
+    const { container } = renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit Scale Site Authorization$/ }));
+    await userEvent.clear(controlById(container, 'expected-annual-scale-volume'));
+    await userEvent.click(within(titleActions()).getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Expected Annual Scale Volume is required.')).toBeInTheDocument();
+    expect(screen.getByTestId('scale-site-authorization-edit-form')).toBeInTheDocument();
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('restores the view and the record actions on the title-bar Cancel', async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit Scale Site Authorization$/ }));
+    await userEvent.click(within(titleActions()).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByTestId('scale-site-authorization-edit-form')).not.toBeInTheDocument();
+    expect(titleButtonNames()).toEqual(['Edit Scale Site Authorization', 'Create Letter', 'Delete']);
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('opens in the title-bar edit state from the old edit route', async () => {
+    renderWithProviders(<ViewScaleSiteAuthorization initialEditing />, {
+      route: '/scale-site-authorizations/edit/5',
+      path: '/scale-site-authorizations/edit/:scaleSiteAuthorizationId',
+    });
+
+    expect(await screen.findByTestId('scale-site-authorization-edit-form')).toBeInTheDocument();
+    expect(titleButtonNames()).toEqual(['Cancel', 'Save changes']);
+    await userEvent.click(within(titleActions()).getByRole('button', { name: 'Cancel' }));
+    expect(navigate).toHaveBeenCalledWith('/scale-site-authorizations/view/5');
+  });
+});
+
 describe('View Scale Site Authorization — edit in place', () => {
   const openEdit = async () => {
     await userEvent.click(await screen.findByRole('button', { name: /Edit Scale Site Authorization/i }));
@@ -237,8 +318,8 @@ describe('View Scale Site Authorization — edit in place', () => {
     apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization.mockResolvedValue({ scaleSiteAuthorizationId: 5 });
     renderPage();
 
-    const form = await openEdit();
-    await userEvent.click(within(form).getByRole('button', { name: /^Save changes$/ }));
+    await openEdit();
+    await userEvent.click(within(titleActions()).getByRole('button', { name: /^Save changes$/ }));
 
     await waitFor(() =>
       expect(screen.queryByTestId('scale-site-authorization-edit-form')).not.toBeInTheDocument(),

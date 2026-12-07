@@ -53,6 +53,21 @@ class GlobalApiExceptionHandlerTest {
   }
 
   @Test
+  void reportGenerationFailure_is502WithAMessageNamingTheReportServer_andNoInternals() {
+    org.springframework.mock.web.MockHttpServletRequest request =
+        new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/scaler-authorizations/1/letter");
+
+    ResponseEntity<Error> response = handler.handleReportGeneration(
+        new ReportGenerationException("Failed to login to Jasper server", new java.io.IOException("refused")), request);
+
+    assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+    assertEquals("REPORT_GENERATION_FAILED", response.getBody().getCode());
+    assertEquals(
+        "The report server could not produce the document. Please try again later.",
+        response.getBody().getMessage());
+  }
+
+  @Test
   void databaseProcedureException_returnsGenericBodyWithoutRawMessage() {
     DatabaseProcedureException ex =
         new DatabaseProcedureException("ORA-20001", LEAKY_ORACLE_MESSAGE);

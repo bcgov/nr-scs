@@ -62,7 +62,7 @@ const renderPage = () =>
 
 const loaded = async (container: HTMLElement) =>
   waitFor(() =>
-    expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1'),
+    expect(controlById(container, 'inspection-scale-site-number')).toHaveTextContent('SS-1'),
   );
 
 describe('Edit Scale Site Inspection', () => {
@@ -78,8 +78,41 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1');
-    expect(controlById(container, 'inspection-scale-site-name')).toBeInTheDocument();
+    expect(controlById(container, 'inspection-scale-site-number')).toHaveTextContent('SS-1');
+    expect(controlById(container, 'inspection-scale-site-name')).toHaveTextContent('North Yard');
+  });
+
+  it('shows the values the edit cannot change as ReadOnlyFields, with an em dash when empty', async () => {
+    const { container } = renderPage();
+
+    await loaded(container);
+    const card = screen.getByTestId('inspection-report-details');
+    // Plain text in the card's field grid, not read-only inputs.
+    for (const id of [
+      'inspection-id',
+      'inspection-scale-site-number',
+      'inspection-scale-site-name',
+      'inspection-scale-site-location',
+      'inspection-scale-site-owner',
+      'inspection-type-description',
+      'inspection-site-type-display',
+      'previous-inspection-id',
+      'recipient',
+    ]) {
+      const value = controlById(card, id);
+      expect(value.tagName).toBe('SPAN');
+      expect(value).toHaveClass('read-only-field__value');
+    }
+    expect(within(card).queryAllByRole('textbox', { name: /Scale Site|Inspection Type|Site Type/ })).toHaveLength(0);
+    expect(controlById(card, 'inspection-id')).toHaveTextContent('7');
+    expect(controlById(card, 'recipient')).toHaveTextContent('R');
+    // No follow-up inspection and no owner on this record: each reads as an em dash, not an empty box.
+    expect(controlById(card, 'previous-inspection-id')).toHaveTextContent('—');
+    expect(controlById(card, 'inspection-scale-site-owner')).toHaveTextContent('—');
+    // What the edit can change stays an input.
+    expect(controlById(card, 'inspector').tagName).toBe('INPUT');
+    expect(controlById(card, 'site-operator-present').tagName).toBe('SELECT');
+    expect(controlById(card, 'inspection-comments').tagName).toBe('TEXTAREA');
   });
 
   it('shows the site location and owner', async () => {
@@ -107,13 +140,19 @@ describe('Edit Scale Site Inspection', () => {
     expect(controlById(container, 'site-operator-present')).toBeInTheDocument();
   });
 
-  it('offers Cancel and Save changes in place of Reset and Save Record', async () => {
+  it('offers Cancel and Save changes in the title bar in place of Reset and Save Record', async () => {
     const { container } = renderPage();
 
     await loaded(container);
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getByRole('button', { name: /Save changes/i })).toBeInTheDocument();
+    expect(within(titleActions).getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    // The old edit route opens in the title-bar edit state: only Cancel / Save changes there.
+    expect(within(titleActions).getAllByRole('button')).toHaveLength(2);
+    // None under the form any more.
     const form = screen.getByTestId('inspection-edit-form');
-    expect(within(form).getByRole('button', { name: /Save changes/i })).toBeInTheDocument();
-    expect(within(form).getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: /Save changes/i })).not.toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: /^Cancel$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
   });
@@ -238,12 +277,8 @@ describe('Edit Scale Site Inspection', () => {
     await loaded(container);
     const inspector = controlById(container, 'inspector');
     fireEvent.change(inspector, { target: { value: 'Someone Else' } });
-    await userEvent.click(
-      within(screen.getByTestId('inspection-edit-form')).getByRole('button', { name: /^Cancel$/i }),
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Edit Inspection Report Details' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Site Inspection' }));
 
     await loaded(container);
     expect(controlById(container, 'inspector')).toHaveValue('F5E59074276C40558FF6A17CF1AB3EC2');

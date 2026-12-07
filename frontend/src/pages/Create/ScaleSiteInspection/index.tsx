@@ -5,19 +5,21 @@ import {
   Form,
   Grid,
   InlineNotification,
-  Select,
-  SelectItem,
   SkeletonText,
 } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Button from "@/components/core/Button";
+import FormSelect from "@/components/core/FormSelect";
 import PageTitle from "@/components/core/PageTitle";
 import RecordCard from "@/components/core/RecordCard";
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
-import { mapInspectionServerFieldErrors } from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
+import {
+  mapInspectionServerFieldErrors,
+  mergeQuestionAnswerErrors,
+} from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
 import {
   FOLLOW_UP_ACTION_MAX_LENGTH,
   INSPECTION_COMMENTS_MAX_LENGTH,
@@ -25,6 +27,10 @@ import {
   QUESTION_COMMENTS_MAX_LENGTH,
 } from "@/components/Form/ScaleSiteInspectionDetails/limits";
 import ScaleSiteInspectionQuestions from "@/components/Form/ScaleSiteInspectionQuestions";
+import {
+  answerFieldError,
+  normalizeAnswerOptions,
+} from "@/components/Form/ScaleSiteInspectionQuestions/answers";
 import { useAuth } from "@/context/auth/useAuth";
 import API from "@/services/APIs";
 import type { ScaleMethodTypeLov, StaticLov } from "@/services/lov.service";
@@ -40,6 +46,7 @@ import { extractApiError } from "@/utils/extractApiError";
 import { isInspectorGuid } from "@/utils/inspectorGuid";
 import { requiredLabel } from "@/utils/requiredLabel";
 import { scrollToError } from "@/utils/scrollToError";
+import { selectFieldError } from "@/utils/selectOptions";
 
 import "../../Edit/ScaleSiteInspection/index.scss";
 import "./index.scss";
@@ -73,6 +80,8 @@ type ScaleSiteInspectionFormQuestionResponse = {
   questionText: string;
   answerOptions: ScaleSiteInspectionAnswerOption[];
   inspectionAnswerCode: string;
+  /** The stored answer's name, shown as "(no longer available)" when the question no longer offers it. */
+  inspectionAnswerDescription?: string;
   commentsText: string;
   followUpRequiredInd: YesNoValue;
   followUpActionText: string;
@@ -116,7 +125,6 @@ type QuestionFieldKey =
   | "followUpDueDate"
   | "followUpCompletedInd";
 
-type BannerMode = "validation" | "api";
 
 const INSPECTION_TYPE_TABLE_KEY = "SCALE_SITE_INSPCTN_TYPE_CODE";
 const AUTOMATED_INSPECTION_TYPE_CODE = "AUT";
@@ -137,31 +145,6 @@ const isYesNoValue = (value: string): value is "Y" | "N" => {
 const toYesNoValue = (value: DisplayFieldValue): YesNoValue => {
   const normalized = textValue(value);
   return isYesNoValue(normalized) ? normalized : "";
-};
-
-const normalizeAnswerOptions = (
-  options: ScaleSiteInspectionAnswerOption[] | undefined,
-  selectedCode: string,
-  selectedDescription?: string | null,
-): ScaleSiteInspectionAnswerOption[] => {
-  const normalized = (options ?? [])
-    .filter((option) => textValue(option.code).length > 0)
-    .map((option) => ({
-      code: textValue(option.code),
-      description: textValue(option.description) || textValue(option.code),
-    }));
-
-  if (
-    selectedCode &&
-    !normalized.some((option) => option.code === selectedCode)
-  ) {
-    normalized.unshift({
-      code: selectedCode,
-      description: textValue(selectedDescription) || selectedCode,
-    });
-  }
-
-  return normalized;
 };
 
 const trimToNull = (value: string): string | null => {
@@ -220,12 +203,9 @@ const toFormQuestionResponse = (
   return {
     inspectionQuestionId: question.inspectionQuestionId,
     questionText: textValue(question.questionText),
-    answerOptions: normalizeAnswerOptions(
-      question.answerOptions,
-      selectedAnswerCode,
-      question.inspectionAnswerDescription,
-    ),
+    answerOptions: normalizeAnswerOptions(question.answerOptions),
     inspectionAnswerCode: selectedAnswerCode,
+    inspectionAnswerDescription: textValue(question.inspectionAnswerDescription),
     commentsText: textValue(question.commentsText),
     followUpRequiredInd: toYesNoValue(question.followUpRequiredInd),
     followUpActionText: textValue(question.followUpActionText),
@@ -282,11 +262,19 @@ const buildCreateRequest = (
   })),
 });
 
-const validateStageOneValues = (values: StageOneValues): StageOneErrors => {
+const validateStageOneValues = (
+  values: StageOneValues,
+  inspectionTypeOptions: InspectionTypeOption[] | undefined,
+): StageOneErrors => {
   const errors: StageOneErrors = {};
 
-  if (!values.inspectionTypeCode.trim()) {
-    errors.inspectionTypeCode = "Inspection Type is required.";
+  const inspectionTypeError = selectFieldError(
+    values.inspectionTypeCode,
+    inspectionTypeOptions?.map((option) => ({ value: option.code })),
+    { label: "Inspection Type" },
+  );
+  if (inspectionTypeError) {
+    errors.inspectionTypeCode = inspectionTypeError;
   }
 
   if (values.siteTypeCodes.length === 0) {
@@ -351,8 +339,9 @@ const validateFormValues = (
       (question) => {
         const rowErrors: ScaleSiteInspectionQuestionErrors = {};
 
-        if (!question.inspectionAnswerCode.trim()) {
-          rowErrors.inspectionAnswerCode = "Answer is required.";
+        const answerError = answerFieldError(question);
+        if (answerError) {
+          rowErrors.inspectionAnswerCode = answerError;
         }
 
         const commentsTextError = maxLengthError(
@@ -417,22 +406,6 @@ const hasValidationErrors = (
     errors.questionResponses?.some(
       (question) => Object.keys(question).length > 0,
     ),
-  );
-};
-
-const firstValidationError = (
-  errors: ScaleSiteInspectionFormErrors,
-): string => {
-  return (
-    errors.previousInspectionId ||
-    errors.siteOperatorPresentInd ||
-    errors.inspector ||
-    errors.inspectionDate ||
-    errors.comments ||
-    errors.questionResponses
-      ?.flatMap((question) => Object.values(question))
-      .find(Boolean) ||
-    "Please fix the errors below."
   );
 };
 
@@ -531,7 +504,6 @@ const ScaleSiteInspectionCreatePage = () => {
     {},
   );
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [bannerMode, setBannerMode] = useState<BannerMode | null>(null);
 
   const clearCreateInitCache = () => {
     queryClient.removeQueries({
@@ -614,7 +586,6 @@ const ScaleSiteInspectionCreatePage = () => {
     setFormValues(cloneFormValues(nextFormValues));
     setFormErrors({});
     setBannerMessage(null);
-    setBannerMode(null);
   }, [createInitQuery.data]);
 
   const createMutation = useMutation({
@@ -641,7 +612,6 @@ const ScaleSiteInspectionCreatePage = () => {
       });
 
       if (inspectionId == null) {
-        setBannerMode("api");
         setBannerMessage(
           "Inspection was created but no inspection id was returned.",
         );
@@ -660,13 +630,30 @@ const ScaleSiteInspectionCreatePage = () => {
 
       if (mapped.firstFieldId) {
         setFormErrors((previous) => ({ ...previous, ...mapped.errors }));
-        setBannerMode("validation");
-        setBannerMessage(mapped.firstMessage ?? "Please fix the highlighted fields.");
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
         scrollToError(mapped.firstFieldId);
         return;
       }
 
-      setBannerMode("api");
+      // An answer the question no longer offers: inline under that question's Answer.
+      const firstAnswerIndex = Object.keys(mapped.questionAnswerErrors).map(Number)[0];
+      if (firstAnswerIndex !== undefined && formValues) {
+        setFormErrors((previous) => ({
+          ...previous,
+          questionResponses: mergeQuestionAnswerErrors(
+            previous.questionResponses,
+            mapped.questionAnswerErrors,
+            formValues.questionResponses.length,
+          ),
+        }));
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
+        const question = formValues.questionResponses[firstAnswerIndex];
+        scrollToError(question ? `question-answer-${question.inspectionQuestionId}` : undefined);
+        return;
+      }
+
       setBannerMessage(
         mapped.unmapped.length > 0
           ? mapped.unmapped.join(" ")
@@ -702,7 +689,6 @@ const ScaleSiteInspectionCreatePage = () => {
     setFormValues(null);
     setFormErrors({});
     setBannerMessage(null);
-    setBannerMode(null);
   };
 
   const handleInspectionTypeChange = (value: string) => {
@@ -764,7 +750,6 @@ const ScaleSiteInspectionCreatePage = () => {
       };
     });
     setBannerMessage(null);
-    setBannerMode(null);
     setFormErrors((previous) => ({
       ...previous,
       [field]: undefined,
@@ -809,7 +794,6 @@ const ScaleSiteInspectionCreatePage = () => {
     });
 
     setBannerMessage(null);
-    setBannerMode(null);
 
     if (field === "inspectionAnswerCode") {
       clearQuestionError(index, "inspectionAnswerCode");
@@ -842,7 +826,10 @@ const ScaleSiteInspectionCreatePage = () => {
   };
 
   const handleStageOneNext = () => {
-    const nextErrors = validateStageOneValues(stageOneValues);
+    const nextErrors = validateStageOneValues(
+      stageOneValues,
+      inspectionTypesQuery.isSuccess ? inspectionTypeOptions : undefined,
+    );
     setStageOneErrors(nextErrors);
 
     if (nextErrors.inspectionTypeCode || nextErrors.siteTypeCodes) {
@@ -854,7 +841,6 @@ const ScaleSiteInspectionCreatePage = () => {
       siteTypeCodes: [...stageOneValues.siteTypeCodes],
     });
     setBannerMessage(null);
-    setBannerMode(null);
   };
 
   // Cancel leaves the page from either step, the way the user came: the caller's `backTo`, else the
@@ -872,14 +858,13 @@ const ScaleSiteInspectionCreatePage = () => {
     setFormErrors(nextErrors);
 
     if (hasValidationErrors(nextErrors)) {
-      setBannerMode("validation");
-      setBannerMessage(firstValidationError(nextErrors));
+      // Under the fields only: the banner is for a failed save.
+      setBannerMessage(null);
       scrollToError(firstInvalidFieldId(nextErrors, formValues));
       return;
     }
 
     setBannerMessage(null);
-    setBannerMode(null);
     createMutation.mutate();
   };
 
@@ -1014,29 +999,23 @@ const ScaleSiteInspectionCreatePage = () => {
             >
               <div className="criteria-grid">
                 <div>
-                  <Select
+                  <FormSelect
                     id="inspection-type-code"
                     labelText={requiredLabel(
                       "Inspection Type",
                       "scale-site-inspection-edit__required",
                     )}
                     value={stageOneValues.inspectionTypeCode}
-                    onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                      handleInspectionTypeChange(event.target.value)
-                    }
+                    options={inspectionTypeOptions.map((option) => ({
+                      value: option.code,
+                      text: option.description,
+                    }))}
+                    optionsReady={inspectionTypesQuery.isSuccess}
+                    onChange={handleInspectionTypeChange}
                     invalid={Boolean(stageOneErrors.inspectionTypeCode)}
                     invalidText={stageOneErrors.inspectionTypeCode}
                     disabled={isInitializingStageTwo}
-                  >
-                    <SelectItem value="" text="Select" />
-                    {inspectionTypeOptions.map((option) => (
-                      <SelectItem
-                        key={option.code}
-                        value={option.code}
-                        text={option.description}
-                      />
-                    ))}
-                  </Select>
+                  />
                 </div>
 
                 <div className="criteria-grid__wide scale-site-inspection-create__stage-one-site-type">
@@ -1110,11 +1089,7 @@ const ScaleSiteInspectionCreatePage = () => {
               <InlineNotification
                 kind="error"
                 lowContrast
-                title={
-                  bannerMode === "api"
-                    ? "Inspection create failed"
-                    : "Please fix the highlighted fields"
-                }
+                title="Inspection create failed"
                 subtitle={bannerMessage}
                 className="scale-site-inspection-edit__notification"
               />

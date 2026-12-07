@@ -38,11 +38,37 @@ describe('Create Mark Site Designation', () => {
     expect(controlById(container, 'timber-mark')).toBeInTheDocument();
   });
 
-  it('shows Add Conditions rather than Save before the conditions section is open', () => {
+  it('is one step: titled Add Mark Site Designation, with Save and no Add Conditions', () => {
     renderPage();
 
-    expect(screen.getByRole('button', { name: /Add Conditions/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add Mark Site Designation' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add Conditions/i })).not.toBeInTheDocument();
+  });
+
+  it('shows every section at once, loading their lists with the page', async () => {
+    const { container } = renderPage();
+
+    expect(screen.getByTestId('msd-authorization')).toBeInTheDocument();
+    expect(screen.getByTestId('msd-species-content')).toBeInTheDocument();
+    expect(screen.getByTestId('msd-exemptions')).toBeInTheDocument();
+    expect(screen.getByTestId('authorization-conditions')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(controlById<HTMLSelectElement>(container, 'species-input').options.length).toBeGreaterThan(1),
+    );
+    await waitFor(() =>
+      expect(apiMock.scalerAuthorizations.searchActiveScaleAuthConditions).toHaveBeenCalled(),
+    );
+  });
+
+  it('shows Scale Sites only while District Wide is No, following the select', () => {
+    const { container } = renderPage();
+
+    expect(screen.queryByTestId('scale-sites-section')).not.toBeInTheDocument();
+    fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'N' } });
+    expect(screen.getByTestId('scale-sites-section')).toBeInTheDocument();
+    fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'Y' } });
+    expect(screen.queryByTestId('scale-sites-section')).not.toBeInTheDocument();
   });
 
   it('renders the mark holder as read-only', () => {
@@ -121,23 +147,30 @@ describe('Create Mark Site Designation — timber mark lookup', () => {
 });
 
 describe('Create Mark Site Designation — validation', () => {
-  it('reports the required fields when opening conditions on an empty form', async () => {
+  it('reports the required fields on Save of an empty form', async () => {
     renderPage();
 
-    await clickButton(/Add Conditions/i);
+    await clickButton(/^Save$/i);
 
     expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
     expect(screen.getByText('Effective Date is required.')).toBeInTheDocument();
     expect(screen.getByText('Expiry Date is required.')).toBeInTheDocument();
   });
 
-  it('does not open the conditions section while the form is invalid', async () => {
-    renderPage();
+  it('reports every rule in one Save, inline with no banner, and creates nothing', async () => {
+    const { container } = renderPage();
+    fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'N' } });
+    fireEvent.change(controlById(container, 'estimated-volume'), { target: { value: 'lots' } });
 
-    await clickButton(/Add Conditions/i);
+    await clickButton(/^Save$/i);
 
     await screen.findByText('Timber Mark is required.');
-    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Est. Volume must be an integer.')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('At least one Scale Site is required when District Wide is No.').length,
+    ).toBeGreaterThan(0);
+    expect(container.querySelector('.cds--inline-notification--error')).toBeNull();
+    expect(apiMock.markSiteDesignation.createMarkSiteDesignation).not.toHaveBeenCalled();
   });
 });
 
@@ -175,7 +208,7 @@ describe('Create Mark Site Designation — through to save', () => {
   const districtSelect = (container: HTMLElement) =>
     container.querySelector('select[id*="district"], select[id*="dist"]') as HTMLSelectElement | null;
 
-  /** Fills the fields that gate the Conditions section, waiting for the district LOV first. */
+  /** Fills the required fields, waiting for the district LOV first. */
   const fillBasics = async (container: HTMLElement) => {
     await waitFor(() => {
       const select = districtSelect(container);
@@ -189,17 +222,6 @@ describe('Create Mark Site Designation — through to save', () => {
     fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'Y' } });
   };
 
-  it('opens the conditions section once the basics are valid', async () => {
-    const { container } = renderPage();
-
-    await fillBasics(container);
-    await clickButton(/Add Conditions/i);
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
-    );
-  });
-
   it('creates the designation from a valid form', async () => {
     apiMock.markSiteDesignation.createMarkSiteDesignation.mockResolvedValue({
       haulingMarkAuthorizationId: 9,
@@ -207,14 +229,13 @@ describe('Create Mark Site Designation — through to save', () => {
     const { container } = renderPage();
 
     await fillBasics(container);
-    await clickButton(/Add Conditions/i);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
-    );
     await clickButton(/^Save$/i);
 
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.createMarkSiteDesignation).toHaveBeenCalled(),
+    );
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/mark-site-designations/view?haulingMarkAuthorizationId=9'),
     );
   });
 
@@ -225,13 +246,11 @@ describe('Create Mark Site Designation — through to save', () => {
     const { container } = renderPage();
 
     await fillBasics(container);
-    await clickButton(/Add Conditions/i);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /^Save$/i })).toBeInTheDocument(),
-    );
     await clickButton(/^Save$/i);
 
     expect(await screen.findByText(/Create refused\./i)).toBeInTheDocument();
+    // An API failure is the banner's.
+    expect(screen.getByText('Request failed')).toBeInTheDocument();
     expect(controlById(container, 'timber-mark')).toHaveValue('TM1234');
   });
 
@@ -270,8 +289,9 @@ describe('Create Mark Site Designation — through to save', () => {
 
     await fillBasics(container);
     fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '2025-01-01' } });
-    await clickButton(/Add Conditions/i);
+    await clickButton(/^Save$/i);
 
+    expect(await screen.findByText('Expiry Date must be on or after Effective Date.')).toBeInTheDocument();
     await waitFor(() =>
       expect(apiMock.markSiteDesignation.createMarkSiteDesignation).not.toHaveBeenCalled(),
     );
@@ -286,19 +306,8 @@ describe('Create Mark Site Designation — species content rows', () => {
     }
     return within(scope as HTMLElement).getByRole('button', { name: /^Add$/i });
   };
-  /** The species LOV is only fetched once the Conditions section opens, so get there first. */
+  /** The species LOV loads with the page. */
   const speciesReady = async (container: HTMLElement) => {
-    await waitFor(() => {
-      const select = container.querySelector('select[id*="dist"]') as HTMLSelectElement | null;
-      expect((select?.options.length ?? 0) > 1).toBe(true);
-    });
-    fireEvent.change(controlById(container, 'timber-mark'), { target: { value: 'TM1234' } });
-    fireEvent.change(controlById(container, 'effective-date'), { target: { value: '2026-01-01' } });
-    fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '2026-12-31' } });
-    const district = container.querySelector('select[id*="dist"]');
-    if (district) {fireEvent.change(district, { target: { value: '43' } });}
-    fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'Y' } });
-    await clickButton(/Add Conditions/i);
     await waitFor(() =>
       expect(controlById<HTMLSelectElement>(container, 'species-input').options.length).toBeGreaterThan(1),
     );
@@ -346,20 +355,8 @@ describe('Create Mark Site Designation — species content rows', () => {
 
 describe('Create Mark Site Designation — scale sites', () => {
   // The scale-site list only renders when the designation is NOT district wide.
-  // On the create screen the scale-site list sits inside the Conditions section, so the basics
-  // must be valid (with District Wide = No) and the section opened before the input exists.
   const toSiteScoped = async (container: HTMLElement) => {
-    await waitFor(() => {
-      const select = container.querySelector('select[id*="dist"]') as HTMLSelectElement | null;
-      expect((select?.options.length ?? 0) > 1).toBe(true);
-    });
-    fireEvent.change(controlById(container, 'timber-mark'), { target: { value: 'TM1234' } });
-    fireEvent.change(controlById(container, 'effective-date'), { target: { value: '2026-01-01' } });
-    fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '2026-12-31' } });
-    const district = container.querySelector('select[id*="dist"]');
-    if (district) {fireEvent.change(district, { target: { value: '43' } });}
     fireEvent.change(controlById(container, 'district-wide'), { target: { value: 'N' } });
-    await clickButton(/Add Conditions/i);
     await waitFor(() => expect(container.querySelector('#scale-site-number')).not.toBeNull());
   };
   const siteAdd = (container: HTMLElement) => {

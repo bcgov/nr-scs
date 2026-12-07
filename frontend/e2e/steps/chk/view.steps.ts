@@ -13,7 +13,7 @@ import {
  * display, so nothing mutates and the records are safe to share in parallel.
  *
  * Reuses (do NOT redefine here): `Given I am viewing the legacy check scale` +
- * `Then the Edit Check Scale Details button should be disabled` (steps/chk/detail-update.steps.ts),
+ * `Then the Edit Check Scale button should be hidden` (steps/chk/detail-update.steps.ts),
  * `Then I should see the error {string}` (steps/common/assertions.steps.ts).
  */
 
@@ -67,22 +67,27 @@ Then("the listed check scale's header fields are displayed read-only", async ({ 
   // Check Scale # tombstone line.
   await expect(checkScaleViewPage.checkScaleIdText).toContainText(d.id);
   // Scaler licences render as links to the scaler summary (view-mode affordance).
-  const checkLink = checkScaleViewPage.field('Check Scaler Licence #');
+  // The link sits inside the ReadOnlyField's value.
+  const checkLink = checkScaleViewPage.fieldLink('Check Scaler Licence #');
   await expect(checkLink).toHaveText(d.checkScalerLicenceNo);
   await expect(checkLink).toHaveAttribute('href', checkScaleLicenceLinkHref(d.checkScalerLicenceNo));
-  const origLink = checkScaleViewPage.field('Original Scaler Licence #');
+  const origLink = checkScaleViewPage.fieldLink('Original Scaler Licence #');
   await expect(origLink).toHaveText(d.originalScalerLicenceNo);
   await expect(origLink).toHaveAttribute('href', checkScaleLicenceLinkHref(d.originalScalerLicenceNo));
-  // Site + comment render read-only.
-  await expect(checkScaleViewPage.field('Scale Site #')).toHaveValue(d.scaleSiteIdNmbr);
-  await expect(checkScaleViewPage.field('Check Scaler Comment')).toHaveValue(d.comment);
+  // Site + comment render as read-only values (ReadOnlyField text, not inputs).
+  await expect(checkScaleViewPage.field('Scale Site #')).toHaveText(d.scaleSiteIdNmbr);
+  await expect(checkScaleViewPage.field('Check Scaler Comment')).toHaveText(d.comment);
 });
 
 Then('the check scale data fields are still displayed read-only', async ({ checkScaleViewPage }) => {
-  // Record-agnostic: proves the data still renders read-only (used by the legacy-record scenario).
+  // Record-agnostic: proves the data still renders as read-only values (used by the legacy-record
+  // scenario) — ReadOnlyField text with something in it, and no input anywhere in the details card.
   await expect(checkScaleViewPage.field('Check Scale Type')).toBeVisible();
-  await expect(checkScaleViewPage.field('Check Scale Type')).toHaveJSProperty('readOnly', true);
-  await expect(checkScaleViewPage.field('Scale Site #')).toHaveJSProperty('readOnly', true);
+  await expect(checkScaleViewPage.field('Check Scale Type')).toHaveClass(/read-only-field__value/);
+  await expect(checkScaleViewPage.field('Scale Site #')).toHaveText(/\S/);
+  await expect(
+    checkScaleViewPage.page.getByTestId('check-scale-details').locator('input, select, textarea'),
+  ).toHaveCount(0);
 });
 
 Then(
@@ -105,33 +110,44 @@ Then("the Species Product Grade Summary lists the check scale's species rows", a
   await expect(checkScaleViewPage.speciesRows().first()).toBeVisible();
 });
 
-Then('the Edit Check Scale Details button is present, with no Back button', async ({ checkScaleViewPage }) => {
+Then('the Edit Check Scale button is present, with no Back button', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeVisible();
   // nr-cbr: no Back button; the breadcrumb is the way back.
   await expect(checkScaleViewPage.backButton).toHaveCount(0);
   await expect(checkScaleViewPage.previousCrumb).toBeVisible();
 });
 
-Then('the Edit Check Scale Details button should be enabled', async ({ checkScaleViewPage }) => {
+Then('the Edit Check Scale button should be enabled', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.editButton).toBeEnabled();
 });
 
-Then('the Delete button should be disabled', async ({ checkScaleViewPage }) => {
-  await expect(checkScaleViewPage.deleteButton).toBeDisabled();
+Then('the Delete button should be hidden', async ({ checkScaleViewPage }) => {
+  // Once the record has loaded (goto waits for it), so absence is not just "not rendered yet".
+  await expect(checkScaleViewPage.checkScaleIdText).toBeVisible();
+  await expect(checkScaleViewPage.deleteButton).toHaveCount(0);
+});
+
+Then('the check scale is marked as a legacy record', async ({ checkScaleViewPage }) => {
+  await expect(checkScaleViewPage.legacyTag).toHaveText('Legacy record');
+  await expect(checkScaleViewPage.legacyNotice).toContainText(
+    "This check scale was imported from the previous system and can't be edited or deleted.",
+  );
 });
 
 Then('the Delete button should be enabled', async ({ checkScaleViewPage }) => {
   await expect(checkScaleViewPage.deleteButton).toBeEnabled();
 });
 
-Then('all check scale action buttons are present', async ({ checkScaleViewPage }) => {
-  // The mock user holds every permission, so every action renders: the page actions beside the title and
-  // the details card's Edit. There is no Back button (the breadcrumb is the way back, as nr-cbr).
+Then('every check scale record action is present, with no Add Check Scale', async ({ checkScaleViewPage }) => {
+  // The mock user holds every permission, so every record action renders: the page actions beside the
+  // title, Edit first. There is no Back button (the breadcrumb is the way back, as nr-cbr), and no Add
+  // Check Scale (that is the Scaler's Check Scales tab's and the Create menu's). Not legacy: no tag.
   await expect(checkScaleViewPage.backButton).toHaveCount(0);
   await expect(checkScaleViewPage.editButton).toBeVisible();
   await expect(checkScaleViewPage.createLetterButton).toBeVisible();
-  await expect(checkScaleViewPage.addCheckScaleButton).toBeVisible();
   await expect(checkScaleViewPage.deleteButton).toBeVisible();
+  await expect(checkScaleViewPage.addCheckScaleButton).toHaveCount(0);
+  await expect(checkScaleViewPage.legacyTag).toHaveCount(0);
 });
 
 Then('I should be on scaler {string} record', async ({ page }, scalerLicenceNo) => {

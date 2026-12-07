@@ -90,6 +90,54 @@ describe('ScaleSiteInspectionDetails', () => {
     expect(screen.getAllByLabelText(/Inspection Date/i).length).toBeGreaterThan(0);
   });
 
+  it('shows the values edit cannot change as ReadOnlyFields, with an em dash when empty', () => {
+    render(
+      <ScaleSiteInspectionDetails
+        {...baseProps}
+        mode="edit"
+        displayValues={{ ...baseProps.displayValues, previousInspectionId: null, siteLocation: '' }}
+      />,
+    );
+
+    const fixed = [
+      'inspection-id',
+      'inspection-scale-site-number',
+      'inspection-scale-site-name',
+      'inspection-scale-site-location',
+      'inspection-scale-site-owner',
+      'inspection-type-description',
+      'inspection-site-type-display',
+      'previous-inspection-id',
+      'recipient',
+    ];
+    for (const id of fixed) {
+      expect(document.getElementById(id)?.className).toBe('read-only-field__value');
+    }
+    expect(document.getElementById('recipient')?.textContent).toBe('Jordan Smith');
+    expect(document.getElementById('previous-inspection-id')?.textContent).toBe('—');
+    expect(document.getElementById('inspection-scale-site-location')?.textContent).toBe('—');
+    // Only what the edit can change is a control.
+    expect(document.getElementById('inspector')?.tagName).toBe('INPUT');
+    expect(document.getElementById('site-operator-present')?.tagName).toBe('SELECT');
+    expect(document.getElementById('inspection-comments')?.tagName).toBe('TEXTAREA');
+  });
+
+  it('keeps the follow-up and operator as inputs in create mode, the site values as ReadOnlyFields', () => {
+    render(
+      <ScaleSiteInspectionDetails
+        {...baseProps}
+        mode="create"
+        displayValues={{ ...baseProps.displayValues, inspectionId: '' }}
+      />,
+    );
+
+    expect(document.getElementById('previous-inspection-id')?.tagName).toBe('INPUT');
+    expect(document.getElementById('recipient')?.tagName).toBe('SELECT');
+    expect(document.getElementById('inspection-scale-site-name')?.textContent).toBe('MAIN YARD');
+    // No Inspection # before the record is saved.
+    expect(document.getElementById('inspection-id')).toBeNull();
+  });
+
   it('renders read-only detail fields in view mode', () => {
     render(
       <ScaleSiteInspectionDetails

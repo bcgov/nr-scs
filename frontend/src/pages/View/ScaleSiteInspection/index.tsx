@@ -6,8 +6,9 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
 import ScaleSiteInspectionQuestions from "@/components/Form/ScaleSiteInspectionQuestions";
-import Button from "@/components/core/Button";
 import Dialog, { DialogActions } from "@/components/core/Dialog";
+import PageEditActions from "@/components/core/PageEditActions";
+import { usePageEdit } from "@/components/core/PageEditActions/usePageEdit";
 import PageTitle from "@/components/core/PageTitle";
 import PermissionGate from "@/components/PermissionGate";
 import { PERMISSIONS } from "@/context/auth/permissions";
@@ -49,7 +50,10 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   // nr-cbr's edit in place: one PUT saves the whole inspection, so both cards turn into inputs together.
+  // It edits the whole page, so Edit — and, while editing, Cancel / Save changes in place of the record
+  // actions — sit in the title bar.
   const [editing, setEditing] = useState(initialEditing);
+  const pageEdit = usePageEdit();
   const returnToScaleSitePath = scaleSiteIdNmbr
     ? `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections`
     : '/scale-sites';
@@ -181,32 +185,54 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
         ]}
       >
         <div className="page-title-actions">
-          {/* nr-cbr's title actions: tertiary record actions, then Delete last as danger--tertiary.
-              No Back button — the breadcrumb is the way back. */}
-          <PermissionGate permission={PERMISSIONS.REPORT_READ}>
-            <CarbonButton
-              kind="tertiary"
-              size="md"
-              renderIcon={Report}
-              onClick={() =>
-                navigate(
-                  `/reports/scale-site-compliance/${encodeURIComponent(String(numericInspectionId))}`,
-                )
-              }
-            >
-              Send / View Report
-            </CarbonButton>
-          </PermissionGate>
-          <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_DELETE}>
-            <CarbonButton
-              kind="danger--tertiary"
-              size="md"
-              renderIcon={TrashCan}
-              onClick={() => setDeleteConfirmOpen(true)}
-            >
-              Delete
-            </CarbonButton>
-          </PermissionGate>
+          {editing ? (
+            <PageEditActions
+              onCancel={finishEditing}
+              onSave={pageEdit.save}
+              saving={pageEdit.saving}
+              canSave={pageEdit.canSave}
+            />
+          ) : (
+            <>
+              {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+                  then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+              <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_UPDATE}>
+                <CarbonButton
+                  kind="tertiary"
+                  size="md"
+                  type="button"
+                  renderIcon={Edit}
+                  onClick={() => setEditing(true)}
+                >
+                  Edit Site Inspection
+                </CarbonButton>
+              </PermissionGate>
+              <PermissionGate permission={PERMISSIONS.REPORT_READ}>
+                <CarbonButton
+                  kind="tertiary"
+                  size="md"
+                  renderIcon={Report}
+                  onClick={() =>
+                    navigate(
+                      `/reports/scale-site-compliance/${encodeURIComponent(String(numericInspectionId))}`,
+                    )
+                  }
+                >
+                  Send / View Report
+                </CarbonButton>
+              </PermissionGate>
+              <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_DELETE}>
+                <CarbonButton
+                  kind="danger--tertiary"
+                  size="md"
+                  renderIcon={TrashCan}
+                  onClick={() => setDeleteConfirmOpen(true)}
+                >
+                  Delete
+                </CarbonButton>
+              </PermissionGate>
+            </>
+          )}
         </div>
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
@@ -220,24 +246,15 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
             />
           )}
           {editing ? (
-            <ScaleSiteInspectionEditForm inspectionId={numericInspectionId} onDone={finishEditing} />
+            <ScaleSiteInspectionEditForm
+              inspectionId={numericInspectionId}
+              pageEdit={pageEdit.binding}
+              onDone={finishEditing}
+            />
           ) : (
             <>
               <ScaleSiteInspectionDetails
                 mode="view"
-                action={
-                  <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_UPDATE}>
-                    <Button
-                      kind="tertiary"
-                      type="button"
-                      size="sm"
-                      renderIcon={Edit}
-                      onClick={() => setEditing(true)}
-                    >
-                      Edit Inspection Report Details
-                    </Button>
-                  </PermissionGate>
-                }
                 displayValues={{
                   scaleSiteIdNmbr: inspectionQuery.data.scaleSiteIdNmbr,
                   siteName: inspectionQuery.data.siteName,

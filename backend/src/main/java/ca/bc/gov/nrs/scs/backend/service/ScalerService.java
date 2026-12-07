@@ -30,6 +30,7 @@ import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerAddressApiMapper;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerApiMapper;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public class ScalerService {
   private final ScalerAppointmentService scalerAppointmentService;
   private final ClientScopeGuard clientScopeGuard;
   private final ScalerSearchRepository scalerSearchRepository;
+  private final ReferenceDataValidator referenceData;
 
   public ScalerService(
       ScalerRepository scalerRepository,
@@ -57,13 +59,15 @@ public class ScalerService {
       ScalerExamService scalerExamService,
       ScalerAppointmentService scalerAppointmentService,
       ClientScopeGuard clientScopeGuard,
-      ScalerSearchRepository scalerSearchRepository) {
+      ScalerSearchRepository scalerSearchRepository,
+      ReferenceDataValidator referenceData) {
     this.scalerRepository = scalerRepository;
     this.clientRepository = clientRepository;
     this.scalerExamService = scalerExamService;
     this.scalerAppointmentService = scalerAppointmentService;
     this.clientScopeGuard = clientScopeGuard;
     this.scalerSearchRepository = scalerSearchRepository;
+    this.referenceData = referenceData;
   }
 
   @Transactional
@@ -72,6 +76,7 @@ public class ScalerService {
         cmd.issuedDate(), cmd.expiryDate(),
         cmd.licenceTypes(), cmd.appointment(), cmd.exam(),
         true); // new scaler — appointment/exam XOR always applies
+    validateReferenceData(cmd.orgUnitNo(), cmd.appointment());
 
     if (!clientExists(cmd.clientNumber())) {
       throw new BadRequestException(
@@ -122,6 +127,9 @@ public class ScalerService {
         cmd.issuedDate(), cmd.expiryDate(),
         cmd.licenceTypes(), cmd.appointment(), cmd.exam(),
         !existing.hasAppointmentOrExam()); // XOR only when no prior appointment/exam (legacy gate)
+    // Also refuses keeping a retired org unit (e.g. an obsolete region): legacy's Reg / Dist list had
+    // no option for it, so its form posted a blank and failed "required".
+    validateReferenceData(cmd.orgUnitNo(), cmd.appointment());
 
     if (!Objects.equals(cmd.clientNumber(), existing.clientNumber())) {
       throw new BadRequestException(
@@ -294,6 +302,24 @@ public class ScalerService {
 
     // Appointment-internal rules (province-wide/district, date order, duration) are owned by
     // ScalerAppointmentService and run when persistAppointmentOrExam delegates to it.
+  }
+
+  /**
+   * The scaler's Reg / Dist must be a current district, and so must the appointment's district when it
+   * carries one of its own (on this form it is the scaler's, applied when not province-wide). Field
+   * errors are keyed to the request ({@code orgUnitNo}), which the form maps onto its Reg / Dist select.
+   */
+  private void validateReferenceData(Long orgUnitNo, ScalerAppointmentCommand appointment) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    referenceData.checkCurrentDistrict(orgUnitNo, "orgUnitNo", "Reg / Dist").ifPresent(errors::add);
+    if (appointment != null
+        && appointment.orgUnitNo() != null
+        && !appointment.orgUnitNo().equals(orgUnitNo)) {
+      referenceData
+          .checkCurrentDistrict(appointment.orgUnitNo(), "appointment.orgUnitNo", "Appointment District")
+          .ifPresent(errors::add);
+    }
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   /** Mirrors SCLR_UK, matched by the exact value the insert would store. */

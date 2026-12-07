@@ -25,7 +25,17 @@ vi.mock('@/context/auth/useAuth', () => ({
 
 vi.mock('@/hooks/useLovOptions', () => ({
   useLovOptions: (_loader: unknown, opts?: { cacheKey?: string }) =>
-    opts?.cacheKey === 'grading-code-appointment-type-lov'
+    // The current districts (useCurrentDistricts): 1234 / 5678 are current, a retired 1834 is not.
+    opts?.cacheKey === 'region-district-lov:no-rollup'
+      ? {
+          data: [
+            { code: '1234', description: 'District 1234' },
+            { code: '5678', description: 'District 5678' },
+          ],
+          error: null,
+          isLoading: false,
+        }
+      : opts?.cacheKey === 'grading-code-appointment-type-lov'
       ? {
           data: [
             {
@@ -372,5 +382,62 @@ describe('ScalerEditForm', () => {
     await waitFor(() =>
       expect(screen.getByText('Could not load the scaler record.')).toBeInTheDocument(),
     );
+  });
+
+  it('refuses a retired Reg / Dist (an obsolete region) until a current district is chosen', async () => {
+    mockGetScaler.mockResolvedValue(
+      scalerDetail({ orgUnitNo: 1834, appointment: { scalerLicenceAttributeId: 5001 }, licenceTypes: ['SCS'] }),
+    );
+    mockUpdateScaler.mockResolvedValue(scalerDetail());
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
+
+    fireEvent.click(screen.getByText('Save changes'));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('Reg / Dist is no longer available. Choose a current district.').length,
+      ).toBeGreaterThan(0),
+    );
+    expect(mockUpdateScaler).not.toHaveBeenCalled();
+
+    fireEvent.change(document.getElementById('district') as HTMLSelectElement, { target: { value: '5678' } });
+    fireEvent.click(screen.getByText('Save changes'));
+    await waitFor(() => expect(mockUpdateScaler).toHaveBeenCalledTimes(1));
+    expect(mockUpdateScaler.mock.calls[0][1]).toMatchObject({ orgUnitNo: 5678 });
+  });
+
+  it('marks the appointment / exam section optional, without asterisks, when a prior appointment exists', async () => {
+    mockGetScaler.mockResolvedValue(
+      scalerDetail({ appointment: { scalerLicenceAttributeId: 5001 }, licenceTypes: ['SCS'] }),
+    );
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
+
+    expect(screen.getByTestId('scaler-edit-appt-exam-title')).toHaveTextContent(
+      'Add an appointment or an exam / upgrade (optional)',
+    );
+    const appointmentLabel = document.querySelector('label[for="appointment"]') as HTMLElement;
+    expect(appointmentLabel.querySelector('.required-asterisk')).toBeNull();
+    // Reg / Dist stays required.
+    const districtLabel = document.querySelector('label[for="district"]') as HTMLElement;
+    expect(districtLabel.querySelector('.required-asterisk')).not.toBeNull();
+    // The selects' blank option reads "Select…".
+    expect((document.getElementById('appointment') as HTMLSelectElement).options[0].textContent).toBe('Select…');
+
+    // Starting the appointment section makes its own fields required.
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: 'FORS-BC' } });
+    await waitFor(() => expect(appointmentLabel.querySelector('.required-asterisk')).not.toBeNull());
+  });
+
+  it('stars the appointment / exam section when the scaler has neither yet', async () => {
+    mockGetScaler.mockResolvedValue(scalerDetail());
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('scaler-edit-licence-no')).toHaveTextContent('1234'));
+
+    expect(screen.getByTestId('scaler-edit-appt-exam-title')).toHaveTextContent(
+      /^Add an appointment or an exam \/ upgrade$/,
+    );
+    const appointmentLabel = document.querySelector('label[for="appointment"]') as HTMLElement;
+    expect(appointmentLabel.querySelector('.required-asterisk')).not.toBeNull();
   });
 });

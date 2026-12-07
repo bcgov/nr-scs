@@ -4,6 +4,10 @@ import {
   maxLengthError,
   QUESTION_COMMENTS_MAX_LENGTH,
 } from "@/components/Form/ScaleSiteInspectionDetails/limits";
+import {
+  answerFieldError,
+  normalizeAnswerOptions,
+} from "@/components/Form/ScaleSiteInspectionQuestions/answers";
 import type {
   ScaleSiteInspectionAnswerOption,
   ScaleSiteInspectionEditView,
@@ -24,6 +28,8 @@ export type ScaleSiteInspectionFormQuestionResponse = {
   questionText: string;
   answerOptions: ScaleSiteInspectionAnswerOption[];
   inspectionAnswerCode: string;
+  /** The stored answer's name, shown as "(no longer available)" when the question no longer offers it. */
+  inspectionAnswerDescription?: string;
   commentsText: string;
   followUpRequiredInd: YesNoValue;
   followUpActionText: string;
@@ -64,8 +70,6 @@ export type QuestionFieldKey =
   | "followUpDueDate"
   | "followUpCompletedInd";
 
-export type BannerMode = "validation" | "api";
-
 const textValue = (value: DisplayFieldValue): string => {
   if (value == null) {
     return "";
@@ -81,31 +85,6 @@ const isYesNoValue = (value: string): value is "Y" | "N" => {
 const toYesNoValue = (value: DisplayFieldValue): YesNoValue => {
   const normalized = textValue(value);
   return isYesNoValue(normalized) ? normalized : "";
-};
-
-const normalizeAnswerOptions = (
-  options: ScaleSiteInspectionAnswerOption[] | undefined,
-  selectedCode: string,
-  selectedDescription?: string | null,
-): ScaleSiteInspectionAnswerOption[] => {
-  const normalized = (options ?? [])
-    .filter((option) => textValue(option.code).length > 0)
-    .map((option) => ({
-      code: textValue(option.code),
-      description: textValue(option.description) || textValue(option.code),
-    }));
-
-  if (
-    selectedCode &&
-    !normalized.some((option) => option.code === selectedCode)
-  ) {
-    normalized.unshift({
-      code: selectedCode,
-      description: textValue(selectedDescription) || selectedCode,
-    });
-  }
-
-  return normalized;
 };
 
 export const cloneFormValues = (
@@ -131,12 +110,9 @@ export const toFormValues = (
     return {
       inspectionQuestionId: question.inspectionQuestionId,
       questionText: textValue(question.questionText),
-      answerOptions: normalizeAnswerOptions(
-        question.answerOptions,
-        selectedAnswerCode,
-        question.inspectionAnswerDescription,
-      ),
+      answerOptions: normalizeAnswerOptions(question.answerOptions),
       inspectionAnswerCode: selectedAnswerCode,
+      inspectionAnswerDescription: textValue(question.inspectionAnswerDescription),
       commentsText: textValue(question.commentsText),
       followUpRequiredInd: toYesNoValue(question.followUpRequiredInd),
       followUpActionText: textValue(question.followUpActionText),
@@ -215,8 +191,9 @@ export const validateFormValues = (
       (question) => {
         const rowErrors: ScaleSiteInspectionQuestionErrors = {};
 
-        if (!question.inspectionAnswerCode.trim()) {
-          rowErrors.inspectionAnswerCode = "Answer is required.";
+        const answerError = answerFieldError(question);
+        if (answerError) {
+          rowErrors.inspectionAnswerCode = answerError;
         }
 
         const commentsTextError = maxLengthError(
@@ -280,21 +257,6 @@ export const hasValidationErrors = (
     errors.questionResponses?.some(
       (question) => Object.keys(question).length > 0,
     ),
-  );
-};
-
-export const firstValidationError = (
-  errors: ScaleSiteInspectionFormErrors,
-): string => {
-  return (
-    errors.inspectionDate ||
-    errors.inspector ||
-    errors.siteOperatorPresentInd ||
-    errors.comments ||
-    errors.questionResponses
-      ?.flatMap((question) => Object.values(question))
-      .find(Boolean) ||
-    "Please fix the errors below."
   );
 };
 

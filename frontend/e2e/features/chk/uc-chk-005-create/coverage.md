@@ -11,6 +11,7 @@ Sources reconciled: `UC-CHK-005-S01..S08.feature` + `UC-CHK-005-slices.md` (cont
 | Valid create → forward to update | S01 | create service + `scs_check_scale_pkg` | `@S01 @p0` (create.feature) | covered | — |
 | Species required | S02 / ERR-001 | `validateSpgRow` speciesCode | `@S02 @p1` (validation.feature) | covered | — |
 | SPG numeric required (6 fields) | S02 / ERR-002..007 | `validateSpgRow` int/numField | `@S02 @p1` (validation.feature) | covered | — |
+| Client-side failure raises no banner (messages under their fields; banner is the API failure's) | — | `SummaryCheckScaleCreatePage.onSaveRecord` | `@S02 @p1` (validation.feature, "no error banner should be shown") | covered | — |
 | Original Pieces non-integer | S03 / ERR-011 | `validateSpgRow` intField | `@S03 @p1` (validation.feature) | covered | — |
 | Original Net Volume non-number | S03 / ERR-012 | `validateSpgRow` numField | `@S03 @p1` | covered | — |
 | Check Scale Pieces non-integer | S03 / ERR-014 | `validateSpgRow` intField | `@S03 @p1` | covered | — |

@@ -15,10 +15,14 @@ Feature: Update Summary Check Scale — Delete Whole Record
     Then it should no longer be listed on the Summary Check Scales tab
     And the summary check scale record should no longer exist
 
+  # The row offers Delete only. Its Check Scale # link opens the record read-only, and the record's own
+  # title-bar Edit opens the form (there is no row Edit since 2026-12-07).
   @S04 @p2
-  Scenario: The row's Edit opens the record's update form
+  Scenario: The row offers Delete; the record is edited from its own page
     Given a summary check scale is listed on its scaler's Summary Check Scales tab
-    Then the "Edit" row action should be visible for that summary check scale
-    And the "Delete" row action should be visible for that summary check scale
-    When I edit that summary check scale from its row
+    Then the "Delete" row action should be visible for that summary check scale
+    And the "Edit" row action should not be offered for that summary check scale
+    When I open that summary check scale from its Check Scale # link
+    Then the summary check scale should be shown read-only
+    When I edit the summary check scale
     Then the update form for that summary check scale should be displayed

@@ -33,3 +33,8 @@ UC-SCA-005 validation `@S07`.
 **Role / permission coverage:** blocked by mock auth (single `SCS_SYS_ADMIN`; no per-element gate) — see CG#3.
 
 **Status values:** `covered` · `covered elsewhere` (tested by another UC's suite) · `deferred` (see Coverage gaps) · `blocked` (env/auth).
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Scale Site Authorization — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/sca/ScaleSiteAuthorizationEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

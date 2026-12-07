@@ -75,16 +75,44 @@ describe('View Check Scale', () => {
   it('renders the scaler licence fields', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    expect(controlById(container, 'check-scaler-licence')).toBeInTheDocument();
-    expect(controlById(container, 'original-scaler-licence')).toBeInTheDocument();
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    // Links to the scaler, inside the read-only value.
+    const checkLicence = within(controlById(container, 'check-scaler-licence'));
+    expect(checkLicence.getByRole('link', { name: 'C1234' })).toHaveAttribute('href', '/scalers/view/C1234');
+    const originalLicence = within(controlById(container, 'original-scaler-licence'));
+    expect(originalLicence.getByRole('link', { name: 'O1234' })).toBeInTheDocument();
+  });
+
+  it('shows every value as a read-only field, not a read-only input, with "—" for an empty one', async () => {
+    const { container } = renderPage();
+
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    const details = screen.getByTestId('check-scale-details');
+    const comparison = screen.getByTestId('check-scale-comparison');
+    expect(details.querySelectorAll('input, select, textarea')).toHaveLength(0);
+    expect(comparison.querySelectorAll('input, select, textarea')).toHaveLength(0);
+    expect(details.querySelector('.record-card__fields')).not.toBeNull();
+    expect(comparison.querySelector('.record-card__fields')).not.toBeNull();
+    // Decoded and in order, each a ReadOnlyField.
+    expect(controlById(container, 'followed-good-practices')).toHaveTextContent('Yes');
+    expect(controlById(container, 'original-within-standard')).toHaveTextContent('No');
+    expect(controlById(container, 'orig-date')).toHaveTextContent('2026-01-01');
+    expect(controlById(container, 'check-date')).toHaveTextContent('2026-01-02');
+    // No value: an em dash, as every ReadOnlyField shows one.
+    for (const id of ['load-arrival', 'weigh-slip', 'population', 'stratum', 'year', 'second-scaler-licence']) {
+      expect(controlById(container, id)).toHaveClass('read-only-field__value');
+      expect(controlById(container, id)).toHaveTextContent('—');
+    }
+    // The comment reads across the card.
+    const comment = controlById(container, 'check-scaler-comment');
+    expect(comment.closest('.record-card__field--wide')).toHaveClass('record-card__comment');
   });
 
   it('shows the timber mark and scale site', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    expect(controlById(container, 'scale-site')).toHaveValue('SS-1');
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    expect(controlById(container, 'scale-site')).toHaveTextContent('SS-1');
   });
 
   it('renders the summary sections', async () => {
@@ -94,11 +122,16 @@ describe('View Check Scale', () => {
     expect(screen.getByText('Species Product Grade Summary')).toBeInTheDocument();
   });
 
-  it('offers the record actions, Edit in the details card', async () => {
+  it('offers the record actions, Edit first in the title bar', async () => {
     renderPage();
 
-    const edit = await screen.findByRole('button', { name: 'Edit Check Scale Details' });
-    expect(within(screen.getByTestId('check-scale-details')).getByRole('button', { name: 'Edit Check Scale Details' })).toBe(edit);
+    // The edit covers the whole page, so Edit is the title bar's first action, not the details card's.
+    const edit = await screen.findByRole('button', { name: 'Edit Check Scale' });
+    expect(edit).toHaveClass('cds--btn--tertiary');
+    expect(edit.closest('.page-title-actions')?.firstElementChild).toBe(edit);
+    expect(
+      within(screen.getByTestId('check-scale-details')).queryByRole('button', { name: 'Edit Check Scale' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit Record/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create Letter/i })).toHaveClass('cds--btn--tertiary');
@@ -107,12 +140,46 @@ describe('View Check Scale', () => {
     const del = screen.getByRole('button', { name: /Delete$/ });
     expect(del).toHaveClass('cds--btn--danger--tertiary');
     expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
+    expect(del).toBeEnabled();
+    expect(edit).toBeEnabled();
+    // Add Check Scale belongs on the scaler's Check Scales tab and the Create menu, not on a check scale.
+    expect(screen.queryByRole('button', { name: 'Add Check Scale' })).not.toBeInTheDocument();
+    // Not a legacy record: no tag, no notice.
+    expect(screen.queryByTestId('check-scale-legacy-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('check-scale-legacy-notice')).not.toBeInTheDocument();
+  });
+
+  it('says a legacy (LGCS) record is read-only, rather than offering Edit and Delete', async () => {
+    apiMock.checkScale.getCheckScale.mockResolvedValue(checkScale({ ckscType: 'LGCS' }));
+    renderPage();
+
+    const tag = await screen.findByTestId('check-scale-legacy-tag');
+    expect(tag).toHaveTextContent('Legacy record');
+    expect(tag).toHaveClass('cds--tag--gray');
+    expect(tag.closest('.title-container')).not.toBeNull();
+    expect(screen.getByTestId('check-scale-legacy-notice')).toHaveTextContent(
+      "This check scale was imported from the previous system and can't be edited or deleted.",
+    );
+    expect(screen.queryByRole('button', { name: 'Edit Check Scale' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete$/ })).not.toBeInTheDocument();
+    // The other record action stays.
+    expect(screen.getByRole('button', { name: /Create Letter/i })).toBeInTheDocument();
+  });
+
+  it('says so in a sentence when there are no species rows', async () => {
+    renderPage();
+
+    const species = await screen.findByTestId('check-scale-species');
+    expect(within(species).getByText('This check scale has no species product grade rows.')).toHaveClass(
+      'record-card__empty',
+    );
+    expect(species.querySelector('table')).toBeNull();
   });
 
   it('edits in place rather than navigating to an edit screen', async () => {
     renderPage();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale Details' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Check Scale' }));
 
     expect(screen.getByTestId('check-scale-edit-form')).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
@@ -121,7 +188,7 @@ describe('View Check Scale', () => {
   it('asks for confirmation before deleting, and deletes nothing until then', async () => {
     renderPage();
 
-    await screen.findByRole('button', { name: 'Edit Check Scale Details' });
+    await screen.findByRole('button', { name: 'Edit Check Scale' });
     // The confirm dialog is mounted only once Delete is pressed.
     expect(screen.queryByText('Are you sure you want to delete this record?')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
@@ -149,7 +216,7 @@ describe('View Check Scale', () => {
   it('leaves Net Value unmarked — the read-only view has nothing to require', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     // Two matches — the comparison row header and the Check Scale Summary column header.
     const netValueLabels = screen.getAllByText('Net Value');
     expect(netValueLabels.length).toBeGreaterThan(0);
@@ -162,8 +229,8 @@ describe('View Check Scale', () => {
     );
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'orig-net-volume')).toHaveValue('20.845'));
-    expect(controlById(container, 'check-net-volume')).toHaveValue('20.4');
+    await waitFor(() => expect(controlById(container, 'orig-net-volume')).toHaveTextContent('20.845'));
+    expect(controlById(container, 'check-net-volume')).toHaveTextContent('20.4');
   });
 
   it('renders the species summary rows it is given', async () => {

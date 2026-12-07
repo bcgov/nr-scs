@@ -43,7 +43,7 @@ export class CheckScaleCreatePage {
   readonly nextButton: Locator;
   readonly saveButton: Locator;
   readonly cancelButton: Locator;
-  /** The form-level "Please fix the errors below." / "Request failed" notification. */
+  /** The "Request failed" notification: an API failure only (client-side validation shows under the fields). */
   readonly errorBanner: Locator;
 
   constructor(page: Page) {

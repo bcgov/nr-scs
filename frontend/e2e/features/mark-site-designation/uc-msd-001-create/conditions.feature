@@ -17,7 +17,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Mandatory conditions auto-load and cannot be removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     Then the conditions table lists condition titled "DIRECT TRANSPORTATION"
     And the remove button for condition "185" is disabled
     And no mark site designation should be created
@@ -26,7 +26,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: A valid condition can be added by number and then removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I add a condition numbered "190"
     Then the conditions table lists condition titled "TRANSPORTATION CUT-OFF"
     When I remove the condition titled "TRANSPORTATION CUT-OFF"
@@ -37,7 +37,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Adding an unknown condition number reports it was not found
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I add a condition numbered "999999"
     Then I should see the conditions error "Condition 999999 was not found."
     And no mark site designation should be created
@@ -54,7 +54,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Adding a condition that is already listed reports the duplicate
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     Then the conditions table lists condition titled "DIRECT TRANSPORTATION"
     When I add a condition numbered "185"
     Then I should see the conditions error "Condition already exists for Mark Site Designation."
@@ -65,7 +65,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Applying a condition template appends its conditions
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I apply the condition template "443"
     Then the conditions table lists condition titled "TRANSPORTATION CUT-OFF"
     And the conditions table lists condition titled "PRE-TRANSPORT LETTER DISTRIBUTION"
@@ -75,7 +75,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: A condition can be added by picking it from the condition suggestions
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I pick condition "194" from the condition suggestions for "additional"
     Then the conditions table lists condition titled "ADDITIONAL CONDITIONS"
     And no mark site designation should be created

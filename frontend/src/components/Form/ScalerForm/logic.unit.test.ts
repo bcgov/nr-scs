@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { type ScalerAppointmentOption, type ScalerFormValues } from './index';
-import { buildCreateRequest, buildUpdateRequest, computeActiveBranchKeys, createEmptyScalerFormValues, toScalerFormValues, validateScalerForm } from './logic';
+import {
+  buildCreateRequest,
+  buildUpdateRequest,
+  computeActiveBranchKeys,
+  computeRequiredKeys,
+  createEmptyScalerFormValues,
+  isApptExamSectionRequired,
+  toScalerFormValues,
+  validateScalerForm,
+} from './logic';
 
 const values = (overrides: Partial<ScalerFormValues> = {}): ScalerFormValues => ({
   ...createEmptyScalerFormValues(),
@@ -224,5 +233,74 @@ describe('buildCreateRequest / buildUpdateRequest', () => {
     const none = buildUpdateRequest(values({ licenceScaling: false, licenceWaste: false }), options);
     expect(none.licenceTypes).toEqual([]);
     expect(none.expiryDate).toBeUndefined();
+  });
+});
+
+describe('validateScalerForm — Reg / Dist must be a current district', () => {
+  const districts = [
+    { value: '43', text: 'DCK - Chilliwack' },
+    { value: '1826', text: 'DCC - Cariboo-Chilcotin' },
+  ];
+
+  it('refuses a retired org unit (scaler 0001 on 1834) as no longer available', () => {
+    const result = validateScalerForm(values({ regDist: '1834' }), 'edit', {
+      enforceApptExamXor: false,
+      currentDistricts: districts,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.nextErrors.district).toBe('Reg / Dist is no longer available. Choose a current district.');
+  });
+
+  it('names the create label, and still says "required" for a blank', () => {
+    expect(
+      validateScalerForm(values({ regDist: '1834' }), 'create', { currentDistricts: districts }).nextErrors.district,
+    ).toBe('District is no longer available. Choose a current district.');
+    expect(validateScalerForm(values({ regDist: '' }), 'edit', { currentDistricts: districts }).nextErrors.district).toBe(
+      'Reg / Dist is required.',
+    );
+  });
+
+  it('passes a current district, and skips the currency check while the list is not loaded', () => {
+    expect(
+      validateScalerForm(values({ regDist: '1826' }), 'edit', { enforceApptExamXor: false, currentDistricts: districts })
+        .nextErrors.district,
+    ).toBeUndefined();
+    expect(
+      validateScalerForm(values({ regDist: '1834' }), 'edit', { enforceApptExamXor: false }).nextErrors.district,
+    ).toBeUndefined();
+  });
+});
+
+describe('computeRequiredKeys / isApptExamSectionRequired — asterisks follow the rule', () => {
+  const apptKeys = ['appointment', 'provinceWide', 'appointmentEffectiveDate'];
+  const examKeys = ['examUpgrade', 'completedBy'];
+
+  it('edit with a prior appointment or exam: the section is optional, no section asterisks', () => {
+    const keys = computeRequiredKeys(values(), 'edit', { enforceApptExamXor: false });
+    expect(isApptExamSectionRequired(values(), 'edit', { enforceApptExamXor: false })).toBe(false);
+    [...apptKeys, ...examKeys].forEach((key) => expect(keys.has(key)).toBe(false));
+    expect(keys.has('district')).toBe(true);
+    expect(keys.has('expiryDate')).toBe(false);
+  });
+
+  it('edit with neither yet: both sections starred until one is started', () => {
+    const empty = computeRequiredKeys(values(), 'edit', { enforceApptExamXor: true });
+    [...apptKeys, ...examKeys].forEach((key) => expect(empty.has(key)).toBe(true));
+
+    const started = computeRequiredKeys(appointment(), 'edit', { enforceApptExamXor: true });
+    apptKeys.forEach((key) => expect(started.has(key)).toBe(true));
+    examKeys.forEach((key) => expect(started.has(key)).toBe(false));
+  });
+
+  it('an optional section once started requires its own fields; Waste requires Expiry Date', () => {
+    const keys = computeRequiredKeys(exam({ licenceWaste: true }), 'edit', { enforceApptExamXor: false });
+    examKeys.forEach((key) => expect(keys.has(key)).toBe(true));
+    apptKeys.forEach((key) => expect(keys.has(key)).toBe(false));
+    expect(keys.has('expiryDate')).toBe(true);
+  });
+
+  it('no Scaling licence: the section is not required', () => {
+    expect(isApptExamSectionRequired(values({ licenceScaling: false }), 'edit', { enforceApptExamXor: true })).toBe(false);
+    expect(isApptExamSectionRequired(values(), 'create')).toBe(true);
   });
 });

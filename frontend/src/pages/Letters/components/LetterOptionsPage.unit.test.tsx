@@ -21,7 +21,8 @@ beforeEach(() => {
 const setup = (overrides: Record<string, unknown> = {}) =>
   renderWithProviders(
     <LetterOptionsPage
-      title="Scaler Authorization Letter"
+      recordLabel="Scaler Authorization 5"
+      recordPath="/scaler-authorizations/view/5"
       reportBaseName="R001"
       letterId={5}
       onBack={onBack}
@@ -34,7 +35,7 @@ describe('Letter options page', () => {
   it('renders the title and the option fields', () => {
     const { container } = setup();
 
-    expect(screen.getAllByText('Scaler Authorization Letter').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Scaler Authorization 5 Letter' })).toBeInTheDocument();
     expect(controlById(container, 'reg-dist')).toBeInTheDocument();
     expect(controlById(container, 'signature-blocks-select')).toBeInTheDocument();
     expect(controlById(container, 'cc-field')).toBeInTheDocument();
@@ -48,20 +49,27 @@ describe('Letter options page', () => {
     expect(controlById(container, 'preview-no')).toBeInTheDocument();
   });
 
-  it('offers Back, Send / View Report and Reset', () => {
+  it('offers Cancel and Send / View Letter, and no Back or Reset', () => {
     setup();
 
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Send \/ View Report/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Send \/ View Letter/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
   });
 
-  it('calls back to the host page', async () => {
-    setup();
+  it('lays the options out as two cards, CC Text across the first card', () => {
+    const { container } = setup();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
-
-    expect(onBack).toHaveBeenCalled();
+    const options = screen.getByTestId('letter-options');
+    const output = screen.getByTestId('letter-output-options');
+    expect(options).toHaveTextContent('Letter Options');
+    expect(output).toHaveTextContent('Output Options');
+    expect(options.querySelector('#cc-field')).not.toBeNull();
+    expect(output.querySelector('#email-recipient')).not.toBeNull();
+    const ccCell = controlById(container, 'cc-field').closest('.criteria-grid__wide') as HTMLElement;
+    expect(ccCell.style.gridColumn).toBe('1 / -1');
+    expect(container.querySelector('hr, .scs__form__divider')).toBeNull();
   });
 
   it('labels the signature toggle with the wording the host supplies', () => {
@@ -83,15 +91,6 @@ describe('Letter options page', () => {
     expect(cc).toHaveValue('someone@gov.bc.ca');
   });
 
-  it('clears entered values on reset', async () => {
-    const { container } = setup();
-
-    fireEvent.change(controlById(container, 'cc-field'), { target: { value: 'x@gov.bc.ca' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
-
-    await waitFor(() => expect(controlById(container, 'cc-field')).toHaveValue(''));
-  });
-
   it('generates the letter through the host-supplied creator', async () => {
     apiMock.signatureBlocks.searchLetterSignatureBlocks.mockResolvedValue([
       { scaleSignatoryBlockId: 9, fullName: 'Ann Able' },
@@ -99,7 +98,7 @@ describe('Letter options page', () => {
     const { container } = setup();
     await waitFor(() => expect(controlById(container, 'signature-blocks-select')).toHaveValue('9'));
 
-    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
 
     await waitFor(() => expect(createLetter).toHaveBeenCalled());
     // The host owns the endpoint; this page only supplies the id and the chosen options.
@@ -110,9 +109,25 @@ describe('Letter options page', () => {
     createLetter.mockRejectedValue(new Error('Letter service unavailable.'));
     const { container } = setup({ allowEmptySignatory: true });
 
-    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
 
     await waitFor(() => expect(container.textContent ?? '').not.toBe(''));
+  });
+
+  it("shows the API's own message when the letter request fails, though its body arrives as a Blob", async () => {
+    const body = new Blob(
+      [JSON.stringify({ code: 'REPORT_GENERATION_FAILED', message: 'The report server could not produce the document.' })],
+      { type: 'application/json' },
+    );
+    createLetter.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 502'), { response: { status: 502, data: body } }),
+    );
+    setup({ allowEmptySignatory: true });
+
+    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
+
+    expect(await screen.findByText('The report server could not produce the document.')).toBeInTheDocument();
+    expect(screen.queryByText(/status code 502/)).not.toBeInTheDocument();
   });
 
   // Nr-scs #286 follow-up: an empty picker used to skip the "required" check and send
@@ -122,7 +137,7 @@ describe('Letter options page', () => {
     setup();
     await waitFor(() => expect(apiMock.signatureBlocks.searchLetterSignatureBlocks).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
 
     expect((await screen.findAllByText('Signature block is required.')).length).toBeGreaterThan(0);
     expect(createLetter).not.toHaveBeenCalled();

@@ -12,14 +12,14 @@
 @ins @UC-INS-003 @edit @app-only
 Feature: Edit Site Inspection — navigation (app-only)
 
-  # The entry point a real user takes: the "Edit Inspection Report Details" button in the view's first
-  # card header. UC-INS-002 asserts the button RENDERS; this asserts it actually opens the edit form, in
+  # The entry point a real user takes: the "Edit Site Inspection" button in the view's title bar
+  # (first of its actions). UC-INS-002 asserts the button RENDERS; this asserts it actually opens the edit form, in
   # place, for the same inspection.
   @S02 @p1
-  Scenario: Edit Inspection Report Details on the inspection view opens the edit form for that inspection
+  Scenario: Edit Site Inspection on the inspection view opens the edit form for that inspection
     Given I have a recorded site inspection on scale site "520"
     When I open the site inspection view
-    And I click Edit Inspection Report Details on the inspection view
+    And I click Edit Site Inspection on the inspection view
     Then the inspection edit form opens for that inspection
 
   @S02 @p1

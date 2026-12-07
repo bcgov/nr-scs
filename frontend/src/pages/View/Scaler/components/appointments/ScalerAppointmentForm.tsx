@@ -1,16 +1,23 @@
-import { Select, SelectItem, TextArea } from '@carbon/react';
+import { TextArea } from '@carbon/react';
 import type { ChangeEvent, FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
-import { requiredLabel } from '@/utils/requiredLabel';
+import FormSelect from '@/components/core/FormSelect';
+import { requiredLabel, requiredLabelIf } from '@/utils/requiredLabel';
 
-import type {
-  AppointmentOption,
-  AppointmentFormMode,
-  AppointmentFormErrors,
-  ScalerAppointmentFormValues,
+import {
+  isAppointmentDistrictRequired,
+  type AppointmentOption,
+  type AppointmentFormMode,
+  type AppointmentFormErrors,
+  type ScalerAppointmentFormValues,
 } from './appointmentFormUtils';
+
+const YES_NO_OPTIONS = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
+];
 
 interface Props {
   appointmentOptions: AppointmentOption[];
@@ -18,6 +25,10 @@ interface Props {
   isSubmitting?: boolean;
   mode: AppointmentFormMode;
   values: ScalerAppointmentFormValues;
+  /** The stored appointment's name ("Ordinary - BC Metric"), shown when it is no longer offered. */
+  appointmentRetiredText?: string | null;
+  /** False while the appointment list is loading (no "(no longer available)" flash). */
+  appointmentOptionsReady?: boolean;
   onChange: <K extends keyof ScalerAppointmentFormValues>(field: K, value: ScalerAppointmentFormValues[K]) => void;
 }
 
@@ -27,6 +38,8 @@ const ScalerAppointmentForm: FC<Props> = ({
   isSubmitting = false,
   mode,
   values,
+  appointmentRetiredText,
+  appointmentOptionsReady = true,
   onChange,
 }) => {
   return (
@@ -36,42 +49,35 @@ const ScalerAppointmentForm: FC<Props> = ({
         value={values.orgUnitNo}
         onChange={(value) => onChange('orgUnitNo', value)}
         hideLabel={false}
-        labelText="Reg / Dist"
+        labelText={requiredLabelIf(isAppointmentDistrictRequired(values), 'Reg / Dist', 'view-scaler__required')}
         invalid={Boolean(errors.orgUnitNo)}
         invalidText={errors.orgUnitNo}
         disabled={isSubmitting || values.provinceWideInd === 'Y'}
       />
 
-      <Select
+      <FormSelect
         id="appointment-code"
         value={values.appointmentCode}
-        onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange('appointmentCode', event.target.value)}
+        onChange={(value) => onChange('appointmentCode', value)}
+        options={appointmentOptions}
+        retiredText={appointmentRetiredText}
+        optionsReady={appointmentOptionsReady}
         labelText={requiredLabel('Appointment', 'view-scaler__required')}
         invalid={Boolean(errors.appointmentCode)}
         invalidText={errors.appointmentCode}
         disabled={isSubmitting}
-      >
-        <SelectItem value="" text="Select" />
-        {appointmentOptions.map((option) => (
-          <SelectItem key={option.value} value={option.value} text={option.text} />
-        ))}
-      </Select>
+      />
 
-      <Select
+      <FormSelect
         id="appointment-province-wide"
         value={values.provinceWideInd}
-        onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-          onChange('provinceWideInd', event.target.value as ScalerAppointmentFormValues['provinceWideInd'])
-        }
+        onChange={(value) => onChange('provinceWideInd', value as ScalerAppointmentFormValues['provinceWideInd'])}
+        options={YES_NO_OPTIONS}
         labelText={requiredLabel('Province Wide?', 'view-scaler__required')}
         invalid={Boolean(errors.provinceWideInd)}
         invalidText={errors.provinceWideInd}
         disabled={isSubmitting}
-      >
-        <SelectItem value="" text="Select" />
-        <SelectItem value="Y" text="Yes" />
-        <SelectItem value="N" text="No" />
-      </Select>
+      />
 
       <DateInput
         id="appointment-issued-date"

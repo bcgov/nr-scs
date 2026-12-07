@@ -1,7 +1,8 @@
-import { Select, SelectItem, TextInput } from '@carbon/react';
+import { TextInput } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
@@ -30,6 +31,14 @@ const primarySortMap: Record<string, number> = {
 // onReset said 'Scale Site Name', so pressing Reset silently changed the report's ordering (primarySort 1 → 2)
 // instead of restoring the form. Both now read this constant.
 const DEFAULT_PRIMARY_SORT = 'Scale Site Number';
+
+// "All" is a real Auth Status choice (its own value), so the select renders no blank option.
+const AUTH_STATUS_OPTIONS = [
+  { value: 'ALL', text: 'All' },
+  { value: 'CANCELLED', text: 'Cancelled' },
+  { value: 'EXPIRED', text: 'Expired' },
+  { value: 'VALID', text: 'Valid' },
+];
 
 // The number is trimmed and uppercased once, here: it is both what the existence check looks up and what
 // the report filters on, and legacy uppercased the field server-side. P_SCALE_SITE_NMBR reaches the report
@@ -198,18 +207,17 @@ const ScaleSiteRegisterPage: FC = () => {
       <div className="criteria-grid">
         <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Select
+        {/* A filter: blank is "All" (no filter), not "Select…". */}
+        <FormSelect
           id="scale-type"
           value={scaleType}
-          onChange={(e) => setScaleType(e.target.value)}
+          onChange={setScaleType}
+          options={scaleTypeOptions}
+          placeholder="All"
+          optionsReady={!isLoadingScaleTypes}
           labelText="Scale Type"
           disabled={isLoading || isLoadingScaleTypes}
-        >
-          <SelectItem value="" text="All" />
-          {scaleTypeOptions.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value} text={opt.text} />
-          ))}
-        </Select>
+        />
 
         <TextInput
           id="site-number"
@@ -230,18 +238,15 @@ const ScaleSiteRegisterPage: FC = () => {
           invalidText={siteNumberError ?? undefined}
         />
 
-        <Select
+        <FormSelect
           id="authorization-status"
           value={authorizationStatus}
-          onChange={(e) => setAuthorizationStatus(e.target.value)}
+          onChange={setAuthorizationStatus}
+          options={AUTH_STATUS_OPTIONS}
+          placeholder={null}
           labelText="Auth Status"
           disabled={isLoading}
-        >
-          <SelectItem value="ALL" text="All" />
-          <SelectItem value="CANCELLED" text="Cancelled" />
-          <SelectItem value="EXPIRED" text="Expired" />
-          <SelectItem value="VALID" text="Valid" />
-        </Select>
+        />
 
         <DateInput
           id="from-date"

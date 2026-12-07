@@ -1,7 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
-import { AddAuthorizationDialog } from './AddAuthorizationDialog';
+import { ScalerAuthorizationCreatePage } from './ScalerAuthorizationCreatePage';
 
 /**
  * Page object for the Scaler view's "Authorizations" tab (UC-SCA tabs, Tier 3).
@@ -11,8 +11,9 @@ import { AddAuthorizationDialog } from './AddAuthorizationDialog';
  * fires once the tab is active).
  *
  * DISPLAY + NAVIGATION only (no writes). It renders (when the scaler loads):
- *  - an "Add Authorization" button -> opens the "Add Scaler Authorization" dialog on the record
- *    (data-testid add-scaler-authorization-dialog; the create form, the licence PREFILLED),
+ *  - an "Add Authorization" button -> navigates to the "Add Scaler Authorization" page
+ *    (/scaler-authorizations/create?scalerLicenceNo={lic}, the licence PREFILLED, carrying the breadcrumb
+ *    trail back to this scaler),
  *  - a #scaler-authorizations-status-filter (All/Active/Cancelled/Expired; default All),
  *  - a table (aria-label "Scaler authorizations") whose Authorization # cell is a RouterLink to
  *    /scaler-authorizations/view/{id}, OR an EmptySection when the status filter excludes every row.
@@ -24,7 +25,7 @@ export class ScalerAuthorizationsTabPage {
   readonly statusFilter: Locator;
   readonly table: Locator;
   readonly emptyForStatus: Locator;
-  readonly addDialog: AddAuthorizationDialog;
+  readonly createPage: ScalerAuthorizationCreatePage;
 
   constructor(page: Page) {
     this.page = page;
@@ -34,7 +35,7 @@ export class ScalerAuthorizationsTabPage {
     // The status-filtered empty section — its description is unambiguous (the "no scaler licence" guard uses
     // the same title but a different description).
     this.emptyForStatus = page.getByText('This scaler has no authorizations with the selected status.');
-    this.addDialog = new AddAuthorizationDialog(page, 'scaler');
+    this.createPage = new ScalerAuthorizationCreatePage(page);
   }
 
   /** Log in (mock IDIR) then client-side navigate straight to the scaler's Authorizations tab. */
