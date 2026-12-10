@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP005_SR1" pageWidth="792" pageHeight="612" orientation="Landscape" columnWidth="792" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_SCALER_LICENCE_NO" class="java.lang.String"/>
+	<parameter name="P_SITE_AUTH_STATUS" class="java.lang.String"/>
+	<parameter name="P_SCALER_AUTH_FROM_DATE" class="java.lang.String"/>
+	<parameter name="P_SCALER_AUTH_TO_DATE" class="java.lang.String"/>
+	<parameter name="P_OrgUnitDifference" class="java.lang.String"/>
+	<field name="SCALER_LICENCE_NO" class="java.lang.String"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="SCALER_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="ORG_UNIT_NO" class="java.math.BigDecimal"/>
+	<field name="ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="AUTHORIZATION_EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="SCALE_SITE_AUTH_STATUS" class="java.lang.String"/>
+	<field name="SCALER_AUTHORIZATION_STATUS" class="java.lang.String"/>
+	<variable name="CCF0_SiteAuthStatus_Abbrev" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_SITE_AUTH_STATUS}.substring(0,3)]]></variableExpression>
+	</variable>
+	<variable name="CCF1_v_scale_site_id_nmbr" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_SITE_ID_NMBR}]]></variableExpression>
+	</variable>
+	<variable name="CCF2_v_auth_expiry_dt" class="java.sql.Timestamp" resetType="None">
+		<variableExpression><![CDATA[$F{AUTHORIZATION_EXPIRY_DATE}]]></variableExpression>
+	</variable>
+	<variable name="CCF3_v_site_name" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SITE_NAME}]]></variableExpression>
+	</variable>
+	<variable name="CCF4_v_org_unit_cd" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{ORG_UNIT_CODE}]]></variableExpression>
+	</variable>
+	<variable name="CCF5_v_scaler_auth_id" class="java.math.BigDecimal" resetType="None">
+		<variableExpression><![CDATA[$F{SCALER_AUTHORIZATION_ID}]]></variableExpression>
+	</variable>
+	<variable name="CCF6_ScalerAuthStatus_Abbrev" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALER_AUTHORIZATION_STATUS}.substring(0,3)]]></variableExpression>
+	</variable>
+	<filterExpression><![CDATA[$P{P_OrgUnitDifference} != null ? $P{P_OrgUnitDifference}.equals($F{ORG_UNIT_CODE}) : "1".equals("1")]]></filterExpression>
+	<title>
+		<band height="58">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<detail>
+		<band height="14" isSplitAllowed="false">
+			<textField isBlankWhenNull="true">
+				<reportElement x="237" y="0" width="21" height="11" forecolor="#000000">
+					<printWhenExpression><![CDATA[false]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF0_SiteAuthStatus_Abbrev}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="213" y="0" width="24" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF1_v_scale_site_id_nmbr}]]></textFieldExpression>
+			</textField>
+			<textField pattern="yyyy-MM-dd" isBlankWhenNull="true">
+				<reportElement x="267" y="0" width="50" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF2_v_auth_expiry_dt}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="96" y="0" width="120" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF3_v_site_name}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="55" y="0" width="37" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF4_v_org_unit_cd}]]></textFieldExpression>
+			</textField>
+			<textField pattern="0;-0" isBlankWhenNull="true">
+				<reportElement x="18" y="0" width="33" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF5_v_scaler_auth_id}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="0" y="0" width="21" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF6_ScalerAuthStatus_Abbrev}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="76">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</summary>
+</jasperReport>

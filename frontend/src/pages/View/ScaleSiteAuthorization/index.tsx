@@ -24,6 +24,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import './index.scss';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { closePendingTab, openPendingTab, showPdfInTab } from '@/utils/openPdfInTab';
 
 /** Why Delete is refused on an authorization with a letter (it was the legacy browser alert). */
 const DELETE_BLOCKED_MESSAGE =
@@ -239,7 +240,9 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
     }
 
     setError(null);
-    setStatusMessage('Please wait while the letter is downloaded.');
+    setStatusMessage('Please wait while the letter opens.');
+    // Opened now, inside the click, so a popup blocker allows it (see utils/openPdfInTab).
+    const tab = openPendingTab();
 
     try {
       const token = await userToken();
@@ -247,9 +250,10 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
         record.scaleSiteAuthorizationId,
         token,
       );
-      downloadLetter(blob, filename);
+      showPdfInTab(tab, blob, () => downloadLetter(blob, filename));
     } catch (e) {
-      setError(extractApiError(e, 'Could not download letter.'));
+      closePendingTab(tab);
+      setError(extractApiError(e, 'Could not open the letter.'));
     } finally {
       setStatusMessage(null);
     }

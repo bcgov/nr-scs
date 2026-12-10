@@ -4,6 +4,7 @@ import { useReportDownload } from '@/components/core/ReportPage/useReportDownloa
 import { useAuth } from '@/context/auth/useAuth';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
 import { extractApiErrorAsync } from '@/utils/extractApiError';
+import { closePendingTab, openPendingTab, showPdfInTab } from '@/utils/openPdfInTab';
 
 interface LetterDownload {
   blob: Blob;
@@ -21,7 +22,8 @@ interface Options {
 
 /**
  * Encapsulates the "View Letter" behavior shared by the authorization tabs: when a letter already
- * exists, download the stored PDF; otherwise navigate to the letter page to create one. Tracks the
+ * exists, show the stored PDF in a new tab (downloaded only if the browser refuses the tab); otherwise
+ * navigate to the letter page to create one. Tracks the
  * in-flight row (`busyId`) and any download error (`error`) for the caller to render.
  */
 export function useAuthorizationLetterDownload({ fetchLetter, letterRoute, fallbackBaseName }: Options) {
@@ -45,12 +47,15 @@ export function useAuthorizationLetterDownload({ fetchLetter, letterRoute, fallb
 
       setError(null);
       setBusyId(id);
+      // Opened now, inside the click, so a popup blocker allows it (see utils/openPdfInTab).
+      const tab = openPendingTab();
       try {
         const token = await userToken();
         const { blob, filename } = await fetchLetter(id, token);
-        downloadLetter(blob, filename);
+        showPdfInTab(tab, blob, () => downloadLetter(blob, filename));
       } catch (e: unknown) {
-        setError(await extractApiErrorAsync(e, 'Could not download the authorization letter.'));
+        closePendingTab(tab);
+        setError(await extractApiErrorAsync(e, 'Could not open the authorization letter.'));
       } finally {
         setBusyId(null);
       }

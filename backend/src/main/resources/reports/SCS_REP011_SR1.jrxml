@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP011_SR1" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_LETTER_ID" class="java.lang.String"/>
+	<field name="HAULING_MARK_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="TIMBER_MARK" class="java.lang.String"/>
+	<field name="ORG_UNIT_NO" class="java.math.BigDecimal"/>
+	<field name="EFFECTIVE_DATE" class="java.sql.Timestamp"/>
+	<field name="EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="EXPIRY_NOTIFICATION_IND" class="java.lang.String"/>
+	<field name="DISTRICT_WIDE_IND" class="java.lang.String"/>
+	<field name="TIMBER_DESCRIPTION_TXT" class="java.lang.String"/>
+	<field name="TIMBER_GEOGRAPHIC_LOCATION" class="java.lang.String"/>
+	<field name="POPULATION_NUMBER" class="java.lang.String"/>
+	<field name="ESTIMATED_VOLUME" class="java.math.BigDecimal"/>
+	<field name="ESTIMATED_TRUCK_LOAD_NO" class="java.math.BigDecimal"/>
+	<field name="TRANSPORTATION_DATE_DESC" class="java.lang.String"/>
+	<field name="OTHER_REQUIREMENTS_TXT" class="java.lang.String"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="SITE_LOCATION" class="java.lang.String"/>
+	<field name="CLIENT_NAME" class="java.lang.String"/>
+	<field name="LEGAL_FIRST_NAME" class="java.lang.String"/>
+	<field name="ADDRESS_1" class="java.lang.String"/>
+	<field name="ADDRESS_2" class="java.lang.String"/>
+	<field name="ADDRESS_3" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="POSTAL_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<variable name="CCF0_Sites_SiteName" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_SITE_ID_NMBR} + " (" + $F{SITE_NAME} + ") - " + $F{SITE_LOCATION}]]></variableExpression>
+	</variable>
+	<variable name="CCF1_allSitesInDistrict" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) ? "at all sites within " + $F{ORG_UNIT_NAME} : ""]]></variableExpression>
+	</variable>
+	<detail>
+		<band height="13">
+			<staticText>
+				<reportElement x="3" y="1" width="33" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) || $V{REPORT_COUNT} != 1 ? false : true]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[at site(s)]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement x="37" y="1" width="333" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) ? false : true]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF0_Sites_SiteName}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="3" y="1" width="301" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["N".equals($F{DISTRICT_WIDE_IND}) ? false : true]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF1_allSitesInDistrict}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+</jasperReport>

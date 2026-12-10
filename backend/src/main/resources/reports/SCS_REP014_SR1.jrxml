@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP014_SR1" pageWidth="792" pageHeight="612" orientation="Landscape" columnWidth="790" leftMargin="2" rightMargin="0" topMargin="0" bottomMargin="0" uuid="a91e5584-c382-4cf0-acda-c67054d1177e">
+	<parameter name="P_INSPECTION_ID" class="java.lang.String"/>
+	<field name="INSPECTION_ID" class="java.math.BigDecimal"/>
+	<field name="INSPECTION_TYPE_DSC" class="java.lang.String"/>
+	<field name="QUESTION_TEXT" class="java.lang.String"/>
+	<field name="ANSWER_CODE_DSC" class="java.lang.String"/>
+	<field name="FOLLOW_UP_REQUIRED_YN" class="java.lang.String"/>
+	<field name="COMMENTS_TEXT" class="java.lang.String"/>
+	<field name="FOLLOW_UP_COMPLETED_IND" class="java.lang.String"/>
+	<field name="FOLLOW_UP_DUE_DATE" class="java.sql.Timestamp"/>
+	<field name="FOLLOW_UP_ACTION_TXT" class="java.lang.String"/>
+	<field name="QUESTION_NUM" class="java.math.BigDecimal"/>
+	<variable name="CCF0_v_question_num" class="java.math.BigDecimal" resetType="None">
+		<variableExpression><![CDATA[$F{QUESTION_NUM}]]></variableExpression>
+	</variable>
+	<variable name="CCF1_v_question_txt" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{QUESTION_TEXT}]]></variableExpression>
+	</variable>
+	<variable name="CCF2_v_answer_code_dsc" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{ANSWER_CODE_DSC}]]></variableExpression>
+	</variable>
+	<variable name="CCF3_v_follow_up_required" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{FOLLOW_UP_REQUIRED_YN}]]></variableExpression>
+	</variable>
+	<variable name="CCF4_v_comments_txt" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{COMMENTS_TEXT}]]></variableExpression>
+	</variable>
+	<variable name="CCF5_v_follow_up_completed_ind" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{FOLLOW_UP_COMPLETED_IND}]]></variableExpression>
+	</variable>
+	<variable name="CCF6_v_follow_up_due_date" class="java.sql.Timestamp" resetType="None">
+		<variableExpression><![CDATA[$F{FOLLOW_UP_DUE_DATE}]]></variableExpression>
+	</variable>
+	<variable name="CCF7_v_follow_up_action_txt" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{FOLLOW_UP_ACTION_TXT}]]></variableExpression>
+	</variable>
+	<variable name="CCF8_v_inspection_type_dsc" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{INSPECTION_TYPE_DSC}]]></variableExpression>
+	</variable>
+	<variable name="CCF9_group_header_txt" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["Questions (" + $F{INSPECTION_TYPE_DSC} + ")"]]></variableExpression>
+	</variable>
+	<group name="Group 0">
+		<groupExpression><![CDATA[$V{CCF8_v_inspection_type_dsc}]]></groupExpression>
+		<groupHeader>
+			<band height="21" splitType="Prevent">
+				<textField>
+					<reportElement uuid="8023648c-2e56-4fd8-93e3-361d0505b019" x="1" y="3" width="277" height="18" forecolor="#000000"/>
+					<textElement>
+						<font fontName="Arial" size="10" isBold="true" isItalic="true" isUnderline="false" isStrikeThrough="false"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$V{CCF9_group_header_txt}]]></textFieldExpression>
+				</textField>
+			</band>
+		</groupHeader>
+		<groupFooter>
+			<band height="11" splitType="Prevent">
+				<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			</band>
+		</groupFooter>
+	</group>
+	<title>
+		<band height="11" splitType="Prevent">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<detail>
+		<band height="43" splitType="Prevent">
+			<rectangle>
+				<reportElement uuid="8a38262c-89d1-4e21-ae6d-584e29625057" x="0" y="0" width="736" height="29" backcolor="#DBDBDB"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</rectangle>
+			<line>
+				<reportElement uuid="f299feb3-1ef6-4ad3-bb90-db0d6f64a930" x="276" y="17" width="459" height="1"/>
+				<graphicElement>
+					<pen lineStyle="Dashed"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" stretchType="RelativeToBandHeight" x="22" y="0" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="0006f99a-6d56-4d09-89b1-ccf75e652936" stretchType="RelativeToBandHeight" x="385" y="18" width="1" height="25"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="9a1ce9b1-adf2-4cff-afa5-b3922b6dc454" stretchType="RelativeToBandHeight" x="498" y="18" width="1" height="25"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="a5958798-d9bb-4fbb-8b4f-6f5e63e3f6a8" stretchType="RelativeToBandHeight" x="276" y="0" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="46325752-1013-47f8-8cbd-17c06551c5aa" stretchType="RelativeToBandHeight" x="0" y="0" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="d9b598e7-7cdf-4efc-8774-fcbaa677e3f2" stretchType="RelativeToBandHeight" x="735" y="27" width="1" height="15"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="6c34d491-f65d-4779-b16c-a8e2488de5f4" x="8" y="4" width="10" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[#]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="96e2427b-7a31-4417-8851-88533be96697" x="25" y="4" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Question]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="a4396a0d-3143-4c21-94c5-a32d3e442933" x="279" y="7" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Response]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="563a3371-6b4b-4be7-b9ac-c6a9d9dbc256" x="279" y="19" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Answer]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="44d3a9db-3e42-47ad-b9a9-fb03ad24e06a" x="396" y="19" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Follow-up Required]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="ba73eae8-0bdb-4b14-8025-a0aef1fa172e" x="508" y="19" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Comment]]></text>
+			</staticText>
+			<textField pattern="0;-0">
+				<reportElement uuid="98ae776a-d312-4634-b829-1095d4f05ef1" x="1" y="33" width="19" height="10" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_v_question_num}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement uuid="88f9fb04-1a97-4516-9a6e-149e11b8d453" x="25" y="30" width="245" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF1_v_question_txt}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="9d4f8223-39a5-4771-9f95-dacd5d3d5daa" x="279" y="31" width="95" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF2_v_answer_code_dsc}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement uuid="fcd3d08d-d28c-401a-b19f-75168a721da8" x="508" y="31" width="217" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF4_v_comments_txt}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="899c6ef6-0a61-4317-8a3a-0555eff754c7" x="396" y="31" width="16" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF3_v_follow_up_required}]]></textFieldExpression>
+			</textField>
+		</band>
+		<band height="45" splitType="Prevent">
+			<rectangle>
+				<reportElement uuid="789a634c-a410-4dd4-8af3-4de95f5ff81a" x="276" y="0" width="460" height="27" backcolor="#DBDBDB"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</rectangle>
+			<line>
+				<reportElement uuid="0b5d7e4a-df2e-48c2-bdae-b9187d7f6326" x="276" y="13" width="456" height="1"/>
+				<graphicElement>
+					<pen lineStyle="Dashed"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="b1d94ec1-b6ea-4d8a-a4c0-3eddef679f28" x="0" y="41" width="735" height="1"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="33032d80-591e-4687-acc3-17def2727c16" x="282" y="0" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Follow-up]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="0c81e042-e4ca-4b6e-a13d-974c9b5efa5c" x="281" y="17" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Complete ?]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="c2d923a9-ef87-47ad-8f61-96da968e213e" x="395" y="17" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Due Date]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="9b23f577-d037-4697-9613-b590fbcf6e9a" x="508" y="17" width="95" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Action]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="0d8c1900-c6a2-42c2-8838-f52f8e1eb183" x="282" y="30" width="95" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF5_v_follow_up_completed_ind}]]></textFieldExpression>
+			</textField>
+			<textField pattern="yyyy-MM-dd" isBlankWhenNull="true">
+				<reportElement uuid="3768a9c5-a397-4b46-afc8-beec1f3f7289" x="402" y="30" width="77" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF6_v_follow_up_due_date}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="115be3e9-7fbb-43a5-b439-cf828c9b5b09" x="510" y="30" width="217" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF7_v_follow_up_action_txt}]]></textFieldExpression>
+			</textField>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="0" y="-1" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="22" y="-2" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="385" y="-2" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="498" y="-2" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="735" y="-2" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement uuid="152bc8cc-e00e-487f-93e3-4f12b1c91470" x="276" y="-2" width="1" height="43"/>
+				<graphicElement>
+					<pen lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+		</band>
+	</detail>
+	<summary>
+		<band height="11" splitType="Prevent">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</summary>
+</jasperReport>

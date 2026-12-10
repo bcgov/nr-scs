@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP007_SR1" pageWidth="792" pageHeight="612" orientation="Landscape" whenNoDataType="AllSectionsNoDetail" columnWidth="792" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_ORG_UNIT_CODE" class="java.lang.String"/>
+	<parameter name="P_SCALE_TYPE" class="java.lang.String"/>
+	<parameter name="P_SCALE_SITE_NMBR" class="java.lang.String"/>
+	<parameter name="P_SCALE_SITE_STATUS" class="java.lang.String"/>
+	<parameter name="P_SCALE_SITE_FROM_DATE" class="java.lang.String"/>
+	<parameter name="P_SCALE_SITE_TO_DATE" class="java.lang.String"/>
+	<parameter name="P_AUTH_SCALER_ONLY" class="java.lang.String"/>
+	<parameter name="P_PRIMARY_SORT" class="java.lang.String"/>
+	<parameter name="P_SECONDARY_SORT" class="java.lang.String"/>
+	<parameter name="CCF23_v_scale_site_id" class="java.lang.String"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="ADDRESS_1" class="java.lang.String"/>
+	<field name="S_METHOD" class="java.lang.String"/>
+	<field name="EMAIL_ADDRESS" class="java.lang.String"/>
+	<field name="ORG_UNIT_NO" class="java.math.BigDecimal"/>
+	<field name="W_METHOD" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="FAX_NUMBER" class="java.lang.String"/>
+	<field name="ADDRESS_2" class="java.lang.String"/>
+	<field name="OWNER_CLIENT_LOCN_CODE" class="java.lang.String"/>
+	<field name="AUTHORIZATION_STATUS" class="java.lang.String"/>
+	<field name="POSTAL_CODE" class="java.lang.String"/>
+	<field name="SITE_LOCATION" class="java.lang.String"/>
+	<field name="OWNER_CLIENT_NUMBER" class="java.lang.String"/>
+	<field name="SCALE_SITE_AUTHORIZATION_ID" class="java.lang.String"/>
+	<field name="SCALE_TYPE" class="java.lang.String"/>
+	<field name="LAST_EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="ROLLUP_REGION_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="CLIENT_CONTACT_ID" class="java.math.BigDecimal"/>
+	<field name="CLIENT_NAME" class="java.lang.String"/>
+	<field name="CURRENT_SITE_STATUS" class="java.lang.String"/>
+	<field name="ADDRESS_3" class="java.lang.String"/>
+	<field name="CONTACT_NAME" class="java.lang.String"/>
+	<field name="P_METHOD" class="java.lang.String"/>
+	<field name="AUTHORIZATION_EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="BUSINESS_PHONE" class="java.lang.String"/>
+	<field name="CELL_PHONE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<sortField name="ROLLUP_REGION_CODE"/>
+	<sortField name="ORG_UNIT_CODE"/>
+	<sortField name="SCALE_SITE_ID_NMBR"/>
+	<variable name="CCF22_v_expiry_dt" class="java.sql.Timestamp" resetType="None">
+		<variableExpression><![CDATA[$F{AUTHORIZATION_EXPIRY_DATE}]]></variableExpression>
+	</variable>
+	<variable name="CCF25_v_site_status" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{AUTHORIZATION_STATUS}.substring(0,3)]]></variableExpression>
+	</variable>
+	<filterExpression><![CDATA[$P{CCF23_v_scale_site_id}.equals($F{SCALE_SITE_ID_NMBR})]]></filterExpression>
+	<title>
+		<band height="58">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<detail>
+		<band height="12" isSplitAllowed="false">
+			<textField>
+				<reportElement x="16" y="0" width="39" height="12"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF25_v_site_status}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="75" y="0" width="81" height="12"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{SCALE_SITE_AUTHORIZATION_ID}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="175" y="0" width="58" height="12"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{ORG_UNIT_CODE}]]></textFieldExpression>
+			</textField>
+			<textField pattern="yyyy-MM-dd">
+				<reportElement x="277" y="0" width="87" height="12"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF22_v_expiry_dt}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="20"/>
+	</summary>
+</jasperReport>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP011_SR4" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" uuid="f844f00d-b2d9-4d61-a775-86452d8fdbd7">
+	<parameter name="P_SCALE_SIGNATORY_BLOCK_ID" class="java.lang.String"/>
+	<field name="SCALE_SIGNATORY_BLOCK_ID" class="java.math.BigDecimal"/>
+	<field name="FIRST_NAME" class="java.lang.String"/>
+	<field name="MIDDLE_NAME" class="java.lang.String"/>
+	<field name="LAST_NAME" class="java.lang.String"/>
+	<field name="SIGNATURE_TITLE" class="java.lang.String"/>
+	<field name="ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<field name="STREET" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="PCODE" class="java.lang.String"/>
+	<variable name="CCF0_LetterSignedBy" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{MIDDLE_NAME} != null ? $F{FIRST_NAME} + " " + $F{MIDDLE_NAME} + " " + $F{LAST_NAME} + "\n" + $F{SIGNATURE_TITLE} + "\n" + $F{ORG_UNIT_NAME} :
+  $F{FIRST_NAME} + " " + $F{LAST_NAME} + "\n" + $F{SIGNATURE_TITLE} + "\n" + $F{ORG_UNIT_NAME}]]></variableExpression>
+	</variable>
+	<title>
+		<band height="30">
+			<textField isStretchWithOverflow="true">
+				<reportElement uuid="7c35dbc0-3202-4fc4-b7f5-c20886768ccb" x="1" y="2" width="175" height="19" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_LetterSignedBy}]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<detail>
+		<band height="11" splitType="Prevent">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<textField>
+				<reportElement uuid="92d8c6dd-35ad-4853-b717-6d5731076371" x="31" y="0" width="99" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{FIRST_NAME}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="1ff4abc3-d2e4-421a-a84a-1bca1bc8c3a5" x="135" y="0" width="99" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{MIDDLE_NAME}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="e27f26f8-3821-43cf-bfca-3e207ea8b190" x="239" y="0" width="99" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{LAST_NAME}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="33e59485-b7fe-442a-95a8-d2988d9901b1" x="343" y="0" width="99" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{SIGNATURE_TITLE}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="e2b72f89-b520-46ac-93f2-101e6e468341" x="448" y="0" width="99" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{ORG_UNIT_NAME}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="42">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<textField>
+				<reportElement uuid="b7f85c74-bf0a-4985-8853-dacc64e97df4" x="507" y="33" width="39" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+				<patternExpression><![CDATA[((DecimalFormat) NumberFormat.getNumberInstance()).toPattern()]]></patternExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

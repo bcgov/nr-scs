@@ -218,15 +218,16 @@ public class GlobalApiExceptionHandler {
   @ExceptionHandler(ReportGenerationException.class)
   public ResponseEntity<Error> handleReportGeneration(
       ReportGenerationException ex, HttpServletRequest request) {
-    // The Jasper report server could not be reached, refused the login, or failed to render (reports and
-    // letters). Its details stay in the log; the caller is told which service failed, rather than the
-    // generic "unexpected error", so a failed letter or report says why. 502: an upstream failure.
+    // A report or letter could not be produced: the Jasper report server could not be reached, refused
+    // the login or failed to render, or an embedded template (ReportRenderer) failed to fill. Details
+    // stay in the log; the caller is told the document failed, rather than the generic "unexpected
+    // error". 502: a failure of the rendering step, not of the request.
     log.error("Report generation failed on {} {}: {}",
         sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex.getMessage(), ex);
     return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(new Error()
             .code("REPORT_GENERATION_FAILED")
-            .message("The report server could not produce the document. Please try again later."));
+            .message("The document could not be produced. Please try again later."));
   }
 
   @ExceptionHandler(ResourceNotFoundException.class)

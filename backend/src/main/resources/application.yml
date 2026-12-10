@@ -85,6 +85,13 @@ jasper:
     username: ${JASPER_SERVER_USERNAME:}
     password: ${JASPER_SERVER_PASSWORD:}
 
+# --- Embedded reports (ReportRenderer) -----------------------------------------------------------
+# ReportDefinition names rendered in-process (PDF and XLS) from classpath:reports/*.jrxml rather than by
+# the report server (jasper.server.* above). Default: all thirteen, the four letters and the nine
+# reports. Remove a name (or set REPORTS_EMBEDDED to blank) to send that one back to the server.
+reports:
+  embedded: ${REPORTS_EMBEDDED:SCALER_AUTHORIZATION_LETTER,SCALE_SITE_AUTHORIZATION_LETTER,MARK_SITE_DESIGNATION_LETTER,CHECK_SCALE_ADVISORY_LETTER,SCALER_REGISTER,SCALE_SITE_REGISTER,MARK_SITE_DESIGNATION,DESIGNATED_MARKS_EXCEPTION,SCALING_ADMINISTRATION,SCALING_EXCEPTION,DISTRICT_CHECK_SCALE_PERFORMANCE,DISTRICT_SITE_INSPECTION_PERFORMANCE,SCALE_SITE_COMPLIANCE}
+
 # --- Email delivery (CHES) ------------------------------------------------------------------------
 mail:
   enabled: ${MAIL_ENABLED:false}

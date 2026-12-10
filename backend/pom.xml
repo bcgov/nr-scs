@@ -172,11 +172,28 @@
             <artifactId>jakarta.mail</artifactId>
             <version>2.0.2</version>
         </dependency>
+        <!--
+          JasperReports renders the letters in-process from classpath:reports/*.jrxml (ReportRenderer).
+          6.21.x, as nr-cbr: the templates are the legacy JRXML format, which 7.x no longer reads, and
+          6.x carries its PDF exporter in the same jar.
+        -->
         <dependency>
             <groupId>net.sf.jasperreports</groupId>
             <artifactId>jasperreports</artifactId>
-            <version>7.0.8</version>
+            <version>6.21.5</version>
             <exclusions>
+                <!--
+                  Jasper drags in jackson-dataformat-xml (for its XML data adapters,
+                  which we don't use — we compile JRXML and fill from rows as maps). On the
+                  classpath it makes Spring auto-register the XML message converter, which
+                  flips REST content negotiation to XML and breaks the JSON controllers.
+                  Exclude it so responses stay JSON-only.
+                -->
+                <exclusion>
+                    <groupId>com.fasterxml.jackson.dataformat</groupId>
+                    <artifactId>jackson-dataformat-xml</artifactId>
+                </exclusion>
+                <!-- Pinned below as security overrides; spring-jcl provides commons-logging's API. -->
                 <exclusion>
                     <groupId>commons-collections</groupId>
                     <artifactId>commons-collections</artifactId>
@@ -189,15 +206,14 @@
                     <groupId>commons-logging</groupId>
                     <artifactId>commons-logging</artifactId>
                 </exclusion>
-                <!--
-                  On the classpath, jackson-dataformat-xml makes Spring register the XML message
-                  converter, which can flip REST content negotiation to XML. The API is JSON-only.
-                -->
-                <exclusion>
-                    <groupId>com.fasterxml.jackson.dataformat</groupId>
-                    <artifactId>jackson-dataformat-xml</artifactId>
-                </exclusion>
             </exclusions>
+        </dependency>
+
+        <!-- Jasper's XLS exporter (JRXlsExporter) for reports asked for as XLS; Jasper 6.21.5's own version. -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi</artifactId>
+            <version>5.4.1</version>
         </dependency>
 
         <!-- Security Overrides for Transitive Dependencies -->
@@ -299,6 +315,13 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Reads the text back out of rendered letters in the report tests. -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>2.0.22</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
@@ -357,8 +380,10 @@
                          JVM no longer allows the agent to self-attach at runtime; without this the
                          forked test VM crashes while instrumenting a mock and poisons class loading,
                          cascading into dozens of unrelated "ClassNotFoundException" test errors.
-                         @{argLine} preserves the JaCoCo agent argLine set by jacoco:prepare-agent. -->
-                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                         @{argLine} preserves the JaCoCo agent argLine set by jacoco:prepare-agent.
+                         Headless: the report tests render PDFs (fonts through AWT); without it macOS
+                         shows a Java icon in the Dock, and the container has no display either. -->
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off -Djava.awt.headless=true</argLine>
                 </configuration>
             </plugin>
 

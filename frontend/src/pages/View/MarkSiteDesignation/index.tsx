@@ -31,6 +31,7 @@ import { extractApiError } from '@/utils/extractApiError';
 
 import MarkSiteDesignationEditForm from './components/MarkSiteDesignationEditForm';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { closePendingTab, openPendingTab, showPdfInTab } from '@/utils/openPdfInTab';
 
 type ScaleSiteRow = MarkSiteDesignationScaleSite & { id: string };
 type SpeciesContentRow = MarkSiteDesignationSpeciesContent & { id: string };
@@ -331,14 +332,17 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
     }
 
     setError(null);
-    setStatusMessage('Please wait while the letter is downloaded.');
+    setStatusMessage('Please wait while the letter opens.');
+    // Opened now, inside the click, so a popup blocker allows it (see utils/openPdfInTab).
+    const tab = openPendingTab();
 
     try {
       const token = await userToken();
       const { blob, filename } = await API.markSiteDesignation.getMarkSiteDesignationLetter(record.haulingMarkAuthorizationId, token);
-      downloadLetter(blob, filename);
+      showPdfInTab(tab, blob, () => downloadLetter(blob, filename));
     } catch (e) {
-      setError(extractApiError(e, 'Could not download letter.'));
+      closePendingTab(tab);
+      setError(extractApiError(e, 'Could not open the letter.'));
     } finally {
       setStatusMessage(null);
     }

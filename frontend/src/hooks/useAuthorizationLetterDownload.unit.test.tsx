@@ -28,6 +28,11 @@ const setup = (fetchLetter: ReturnType<typeof vi.fn>) =>
 
 describe('useAuthorizationLetterDownload', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+  });
+
+  beforeEach(() => {
     navigateSpy.mockReset();
     downloadSpy.mockReset();
     mockUserToken.mockClear();
@@ -57,7 +62,10 @@ describe('useAuthorizationLetterDownload', () => {
     expect(fetchLetter).not.toHaveBeenCalled();
   });
 
-  it('downloads the stored letter (with token) when one exists', async () => {
+  it('shows the stored letter (fetched with the token) in a new tab when one exists', async () => {
+    const tab = { closed: false, opener: {}, location: { href: '' }, document: { title: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:letter');
     const blob = new Blob(['pdf']);
     const fetchLetter = vi.fn().mockResolvedValue({ blob, filename: 'letter.pdf' });
     const { result } = setup(fetchLetter);
@@ -67,10 +75,24 @@ describe('useAuthorizationLetterDownload', () => {
     });
 
     expect(fetchLetter).toHaveBeenCalledWith(5, 'token');
-    expect(downloadSpy).toHaveBeenCalledWith(blob, 'letter.pdf');
+    expect(tab.location.href).toBe('blob:letter');
+    expect(downloadSpy).not.toHaveBeenCalled();
     expect(navigateSpy).not.toHaveBeenCalled();
     expect(result.current.busyId).toBeNull();
     expect(result.current.error).toBeNull();
+  });
+
+  it('downloads the stored letter instead when the browser refuses the new tab', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const blob = new Blob(['pdf']);
+    const fetchLetter = vi.fn().mockResolvedValue({ blob, filename: 'letter.pdf' });
+    const { result } = setup(fetchLetter);
+
+    await act(async () => {
+      await result.current.open(5, true);
+    });
+
+    expect(downloadSpy).toHaveBeenCalledWith(blob, 'letter.pdf');
   });
 
   it('tracks busyId while the download is in flight and clears it after', async () => {

@@ -63,7 +63,7 @@ class GlobalApiExceptionHandlerTest {
     assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
     assertEquals("REPORT_GENERATION_FAILED", response.getBody().getCode());
     assertEquals(
-        "The report server could not produce the document. Please try again later.",
+        "The document could not be produced. Please try again later.",
         response.getBody().getMessage());
   }
 

@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP006" pageWidth="612" pageHeight="792" whenNoDataType="AllSectionsNoDetail" columnWidth="504" leftMargin="54" rightMargin="54" topMargin="54" bottomMargin="54">
+	<parameter name="P_CC_Field" class="java.lang.String"/>
+	<parameter name="P_SHOW_SIGNATURE_BLOCK" class="java.lang.String"/>
+	<parameter name="P_LETTER_ID" class="java.lang.String"/>
+	<parameter name="P_SCALE_SIGNATORY_BLOCK_ID" class="java.lang.String"/>
+	<parameter name="SR1_REPORT" class="net.sf.jasperreports.engine.JasperReport" isForPrompting="false"/>
+	<parameter name="SR1_ROWS" class="java.util.Collection" isForPrompting="false"/>
+	<parameter name="SR2_REPORT" class="net.sf.jasperreports.engine.JasperReport" isForPrompting="false"/>
+	<parameter name="SR2_ROWS" class="java.util.Collection" isForPrompting="false"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="SCALE_SITE_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="OWNER_CLIENT_NUMBER" class="java.lang.String"/>
+	<field name="OWNER_CLIENT_LOCN_CODE" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="SITE_LOCATION" class="java.lang.String"/>
+	<field name="TIMBER_BRAND" class="java.lang.String"/>
+	<field name="AUTHORIZATION_EFFECTIVE_DATE" class="java.sql.Timestamp"/>
+	<field name="AUTHORIZATION_EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="LATITUDE_DEGREES" class="java.math.BigDecimal"/>
+	<field name="LATITUDE_MINUTES" class="java.math.BigDecimal"/>
+	<field name="LATITUDE_SECONDS" class="java.math.BigDecimal"/>
+	<field name="LONGITUDE_DEGREES" class="java.math.BigDecimal"/>
+	<field name="LONGITUDE_MINUTES" class="java.math.BigDecimal"/>
+	<field name="LONGITUDE_SECONDS" class="java.math.BigDecimal"/>
+	<field name="ADDRESS_1" class="java.lang.String"/>
+	<field name="ADDRESS_2" class="java.lang.String"/>
+	<field name="ADDRESS_3" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="POSTAL_CODE" class="java.lang.String"/>
+	<field name="S_METHOD" class="java.lang.String"/>
+	<field name="P_METHOD" class="java.lang.String"/>
+	<field name="W_METHOD" class="java.lang.String"/>
+	<field name="SCALE_TYPE" class="java.lang.String"/>
+	<variable name="CCF0_ScaleSiteName_of" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["<u>" + $F{SITE_NAME} + "</u>, of"]]></variableExpression>
+	</variable>
+	<variable name="CCF1_ADDRESS123" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{ADDRESS_1} != null ? ($F{ADDRESS_2} != null ?
+    ($F{ADDRESS_3} != null ? $F{ADDRESS_1} + "\n" + $F{ADDRESS_2} + "\n" + $F{ADDRESS_3} : $F{ADDRESS_1} + "\n" + $F{ADDRESS_2}) : (
+    $F{ADDRESS_3} != null ? $F{ADDRESS_1} + "\n" + $F{ADDRESS_3} : $F{ADDRESS_1}))
+    : ($F{ADDRESS_2} != null ? ($F{ADDRESS_3} != null ? $F{ADDRESS_2} + "\n" + $F{ADDRESS_3} : $F{ADDRESS_2}) : ($F{ADDRESS_3}))]]></variableExpression>
+	</variable>
+	<variable name="CCF2_CityProvPostal" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{CITY} != null ? ($F{PROVINCE} != null ?
+    ($F{POSTAL_CODE} != null ? $F{CITY} + ", " + $F{PROVINCE} + " " + $F{POSTAL_CODE} : $F{CITY} + ", " + $F{PROVINCE}) : (
+        $F{POSTAL_CODE} != null ? $F{CITY} + " " + $F{POSTAL_CODE} : $F{CITY})) : (
+    $F{PROVINCE} != null ? ($F{POSTAL_CODE} != null ? $F{PROVINCE} + " " + $F{POSTAL_CODE} : $F{PROVINCE}) : ($F{POSTAL_CODE}))]]></variableExpression>
+	</variable>
+	<variable name="CCF3_ScaleSite_Address_CityProv_Postal" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$V{CCF1_ADDRESS123} != null ? ($V{CCF2_CityProvPostal} != null ? ($V{CCF1_ADDRESS123} + "\n" + $V{CCF2_CityProvPostal}) : ($V{CCF1_ADDRESS123})) : ($V{CCF2_CityProvPostal})]]></variableExpression>
+	</variable>
+	<variable name="CCF4_DayNum" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[new SimpleDateFormat("d").format(new Date())]]></variableExpression>
+	</variable>
+	<variable name="CCF7_for_a_period_DateRange" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["Is herein authorized to operate a <u><b>" + $F{SCALE_TYPE} + "</b></u> site, located at <u><b>" + $F{SITE_LOCATION} + "</b></u>.<br>" +
+"The authorization is in effect from the authorization date and expires (<u><b>" + new SimpleDateFormat("MMMM dd, yyyy").format($F{AUTHORIZATION_EXPIRY_DATE})  + "</b></u>).<br>&nbsp;<br>" +
+"Written application for extension must be received by the issuing district or region before the expiry date.<br>&nbsp;<br>" +
+"This authorization cancels and replaces all previous site authorizations issued to this site."]]></variableExpression>
+	</variable>
+	<variable name="CCF8_SignedDate" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$V{CCF4_DayNum}.equals("1") || $V{CCF4_DayNum}.equals("21") || $V{CCF4_DayNum}.equals("31") ?
+"On This " + new SimpleDateFormat("d").format(new Date()) + "st Day of " + new SimpleDateFormat("MMMMM").format(new Date()) + ", " + new SimpleDateFormat("yyyy").format(new Date()) :
+($V{CCF4_DayNum}.equals("2") || $V{CCF4_DayNum}.equals("22") ? (
+"On This " + new SimpleDateFormat("d").format(new Date()) + "nd Day of " + new SimpleDateFormat("MMMMM").format(new Date()) + ", " + new SimpleDateFormat("yyyy").format(new Date())) : (
+($V{CCF4_DayNum}.equals("3") || $V{CCF4_DayNum}.equals("23") ? (
+"On This " + new SimpleDateFormat("d").format(new Date()) + "rd Day of " + new SimpleDateFormat("MMMMM").format(new Date()) + ", " + new SimpleDateFormat("yyyy").format(new Date())) : (
+"On This " + new SimpleDateFormat("d").format(new Date()) + "th Day of " + new SimpleDateFormat("MMMMM").format(new Date()) + ", " + new SimpleDateFormat("yyyy").format(new Date())))))]]></variableExpression>
+	</variable>
+	<variable name="CCF9_ClientNum_LocNum" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["<u>" + $F{OWNER_CLIENT_NUMBER} + "-" + $F{OWNER_CLIENT_LOCN_CODE} + "</U>"]]></variableExpression>
+	</variable>
+	<variable name="CCF10_Latitude" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{LATITUDE_DEGREES} != null ? ($F{LATITUDE_MINUTES} != null ? ($F{LATITUDE_SECONDS} != null ? (
+ $F{LATITUDE_DEGREES} + "\u00B0" + $F{LATITUDE_MINUTES} + "\u2032" + $F{LATITUDE_SECONDS} + "\u2033") : (
+  $F{LATITUDE_DEGREES} + "\u00B0" + $F{LATITUDE_MINUTES} + "\u2032")) : ($F{LATITUDE_SECONDS} != null ? (
+   $F{LATITUDE_DEGREES} + "\u00B0" + $F{LATITUDE_SECONDS} + "\u2033") : (
+    $F{LATITUDE_DEGREES} + "\u00B0"))) : (
+ $F{LATITUDE_MINUTES} != null ? ($F{LATITUDE_SECONDS} != null ? (
+  $F{LATITUDE_MINUTES} + "\u2032" + $F{LATITUDE_SECONDS} + "\u2033") : (
+   $F{LATITUDE_MINUTES} + "\u2032")) : ($F{LATITUDE_SECONDS} != null ? (
+    $F{LATITUDE_SECONDS} + "\u2033") : ("")))]]></variableExpression>
+	</variable>
+	<variable name="CCF11_Longitude" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{LONGITUDE_DEGREES} != null ? ($F{LONGITUDE_MINUTES} != null ? ($F{LONGITUDE_SECONDS} != null ? (
+ $F{LONGITUDE_DEGREES} + "\u00B0" + $F{LONGITUDE_MINUTES} + "\u2032" + $F{LONGITUDE_SECONDS} + "\u2033") : (
+  $F{LONGITUDE_DEGREES} + "\u00B0" + $F{LONGITUDE_MINUTES} + "\u2032")) : ($F{LONGITUDE_SECONDS} != null ? (
+   $F{LONGITUDE_DEGREES} + "\u00B0" + $F{LONGITUDE_SECONDS} + "\u2033") : (
+    $F{LONGITUDE_DEGREES} + "\u00B0"))) : (
+ $F{LONGITUDE_MINUTES} != null ? ($F{LONGITUDE_SECONDS} != null ? (
+  $F{LONGITUDE_MINUTES} + "\u2032" + $F{LONGITUDE_SECONDS} + "\u2033") : (
+   $F{LONGITUDE_MINUTES} + "\u2032")) : ($F{LONGITUDE_SECONDS} != null ? (
+    $F{LONGITUDE_SECONDS} + "\u2033") : ("")))]]></variableExpression>
+	</variable>
+	<title>
+		<band height="5" isSplitAllowed="false">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<pageHeader>
+		<band height="240">
+			<line>
+				<reportElement x="1" y="42" width="502" height="1"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="88" y="8" width="336" height="33" forecolor="#000000"/>
+				<textElement textAlignment="Center" lineSpacing="Single">
+					<font fontName="Arial" size="10" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[
+Province of British Columbia]]></text>
+			</staticText>
+			<image scaleImage="FillFrame">
+				<reportElement x="4" y="6" width="109" height="35"/>
+				<imageExpression class="java.lang.String"><![CDATA["reports/images/bc-logo.png"]]></imageExpression>
+			</image>
+			<line>
+				<reportElement x="1" y="74" width="502" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement x="1" y="121" width="502" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="88" y="53" width="336" height="18" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Center" lineSpacing="Single">
+					<font fontName="Arial" size="12" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[SCALE SITE AUTHORIZATION]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="85" width="86" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Authorization Num........]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="96" width="87" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Authorization Date ........]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="107" width="86" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Scale Site Num......................................]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="134" width="216" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[In accordance with the requirements of the Forest Act,]]></text>
+			</staticText>
+			<textField>
+				<reportElement isPrintRepeatedValues="false" x="59" y="156" width="314" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single" markup="html">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF0_ScaleSiteName_of}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true">
+				<reportElement isPrintRepeatedValues="false" x="59" y="167" width="314" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF3_ScaleSite_Address_CityProv_Postal}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="302" y="85" width="83" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Client Number]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="302" y="96" width="83" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Geographic Location]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="302" y="107" width="66" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[GPS Coordinates]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="386" y="85" width="57" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single" markup="html">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF9_ClientNum_LocNum}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="387" y="107" width="45" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF10_Latitude}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="435" y="107" width="40" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF11_Longitude}]]></textFieldExpression>
+			</textField>
+			<textField pattern="0;-0">
+				<reportElement x="92" y="85" width="76" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{SCALE_SITE_AUTHORIZATION_ID}]]></textFieldExpression>
+			</textField>
+			<textField pattern="MMMM dd, yyyy">
+				<reportElement x="92" y="96" width="76" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{AUTHORIZATION_EFFECTIVE_DATE}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="107" y="107" width="60" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{SCALE_SITE_ID_NMBR}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="387" y="96" width="99" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{SITE_LOCATION}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement x="4" y="219" width="485" height="10" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single" markup="html">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF7_for_a_period_DateRange}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="457" y="28" width="17" height="12"/>
+				<textElement textAlignment="Right" lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{PAGE_NUMBER} + " of "]]></textFieldExpression>
+			</textField>
+			<textField evaluationTime="Report">
+				<reportElement x="479" y="28" width="25" height="12"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="435" y="28" width="22" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Page]]></text>
+			</staticText>
+		</band>
+	</pageHeader>
+	<detail>
+		<band height="30">
+			<subreport>
+				<reportElement x="4" y="14" width="491" height="16"/>
+				<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRMapCollectionDataSource($P{SR1_ROWS})]]></dataSourceExpression>
+				<subreportExpression><![CDATA[$P{SR1_REPORT}]]></subreportExpression>
+			</subreport>
+			<staticText>
+				<reportElement x="4" y="4" width="119" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[The following conditions apply:]]></text>
+			</staticText>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="11" isSplitAllowed="false">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</pageFooter>
+	<summary>
+		<band height="240" isSplitAllowed="false">
+			<subreport>
+				<reportElement x="4" y="0" width="491" height="16" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[false]]></printWhenExpression>
+				</reportElement>
+				<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRMapCollectionDataSource($P{SR1_ROWS})]]></dataSourceExpression>
+				<subreportExpression><![CDATA[$P{SR1_REPORT}]]></subreportExpression>
+			</subreport>
+			<line>
+				<reportElement x="198" y="54" width="139" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement x="4" y="97" width="139" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<line>
+				<reportElement x="4" y="54" width="139" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="4" y="26" width="362" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[This is to signify that I have read and understand the conditions of this authorization.]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="198" y="62" width="140" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Print name in full]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="62" width="140" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Operator's Signature]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="4" y="104" width="140" height="11" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($P{P_SHOW_SIGNATURE_BLOCK})]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Date (yy/mm/dd)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="4" y="134" width="404" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF8_SignedDate}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement x="4" y="171" width="49" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[By]]></text>
+			</staticText>
+			<subreport>
+				<reportElement x="53" y="171" width="436" height="36" isRemoveLineWhenBlank="true"/>
+				<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRMapCollectionDataSource($P{SR2_ROWS})]]></dataSourceExpression>
+				<subreportExpression><![CDATA[$P{SR2_REPORT}]]></subreportExpression>
+			</subreport>
+			<staticText>
+				<reportElement x="4" y="217" width="140" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[cc:]]></text>
+			</staticText>
+			<textField isStretchWithOverflow="true">
+				<reportElement x="56" y="217" width="271" height="11" forecolor="#000000"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$P{P_CC_Field}]]></textFieldExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

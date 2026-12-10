@@ -7,7 +7,11 @@ import ca.bc.gov.nrs.scs.backend.security.JWTService;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import ca.bc.gov.nrs.scs.backend.service.report.EmbeddedReportRenderer;
+import ca.bc.gov.nrs.scs.backend.service.report.EmbeddedReports;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
@@ -28,7 +33,7 @@ public class ReportService {
 
   private static final Logger log = LogManager.getLogger(ReportService.class);
 
-  // Bound concurrent JasperServer renders independently of the executor's thread count, so a burst
+  // Bound concurrent renders (JasperServer or embedded) independently of the executor's thread count, so a burst
   // of report requests (sync previews + async jobs) cannot overwhelm JasperServer or hold scarce
   // DB connections for the duration of a render. A render that cannot get a slot within the timeout
   // is rejected (503) rather than queued indefinitely.
@@ -41,18 +46,47 @@ public class ReportService {
   private final JWTService jwtService;
   private final Executor reportExecutor;
   private final ReportReferenceValidator referenceValidator;
+  private final EmbeddedReportRenderer embeddedRenderer;
+  private final Set<ReportDefinition> embedded;
 
+  /** Every report rendered by the report server (no embedded rendering). */
+  public ReportService(
+      JasperServerClient client,
+      ReportEmailService service,
+      JWTService jwtService,
+      Executor reportExecutor,
+      ReportReferenceValidator referenceValidator) {
+    this(client, service, jwtService, reportExecutor, referenceValidator, null, "");
+  }
+
+  /**
+   * @param embeddedReports {@code reports.embedded} ({@code REPORTS_EMBEDDED}): the definitions
+   *     rendered in-process by {@link EmbeddedReportRenderer}, PDF and XLS alike; the rest go to the
+   *     report server ({@link EmbeddedReports#parse})
+   */
+  @Autowired
   public ReportService(
       JasperServerClient client,
       ReportEmailService service,
       JWTService jwtService,
       @Qualifier("reportExecutor") Executor reportExecutor,
-      ReportReferenceValidator referenceValidator) {
+      ReportReferenceValidator referenceValidator,
+      EmbeddedReportRenderer embeddedRenderer,
+      @Value("${reports.embedded:}") String embeddedReports) {
     this.client = client;
     this.emailService = service;
     this.jwtService = jwtService;
     this.reportExecutor = reportExecutor;
     this.referenceValidator = referenceValidator;
+    this.embeddedRenderer = embeddedRenderer;
+    Set<ReportDefinition> parsed = EmbeddedReports.parse(embeddedReports);
+    parsed.retainAll(EmbeddedReportRenderer.supported()); // the letters are LetterService's
+    this.embedded = embeddedRenderer == null ? Set.of() : parsed;
+  }
+
+  /** Whether a report is rendered in-process rather than by the report server. */
+  boolean rendersEmbedded(ReportDefinition definition) {
+    return embedded.contains(definition);
   }
 
   // ---------------------------------------------------------------- one entry point per report endpoint
@@ -188,6 +222,15 @@ public class ReportService {
           "Report generation is at capacity; please retry shortly.");
     }
     try {
+      if (rendersEmbedded(reportDefinition)) {
+        // The parameters the report server is sent, criteria and sorts included.
+        OutputFormatEnum format = request.getOutputFormat();
+        long started = System.nanoTime();
+        byte[] content = embeddedRenderer.render(reportDefinition, request.buildParameters(username), format);
+        log.info("Rendered report={} format={} bytes={} in {} ms requestId={}", reportDefinition, format,
+            content.length, (System.nanoTime() - started) / 1_000_000, requestId);
+        return new ReportDocument(content, EmbeddedReports.mediaType(format));
+      }
       JasperServerClient.ReportPayload payload =
         client.fetchReport(requestId, reportDefinition.getReportName(), request, username);
       return new ReportDocument(payload.content(), payload.mediaType());
