@@ -66,19 +66,28 @@ jobs:
     steps:
       - uses: bcgov/action-test-and-analyse@8f699e3fd3fadd9a6adf6f4b1f2638ef7ecfefb9 # v2.0.0
         env:
-          sonar_token: ${{ secrets.sonar_token_frontend }}
+          # As nr-cbr: the composite action skips its Sonar step when the token is empty, and there is no
+          # step-level `if:` inside it. So blank the token when the project key isn't configured; a
+          # missing SONAR_PROJECT_KEY_FRONTEND then skips the scan (as for fork PRs) rather than failing
+          # the job on a project that doesn't exist. Lint and tests decide the result either way; only
+          # the Sonar upload is gated.
+          sonar_token: ${{ vars.SONAR_PROJECT_KEY_FRONTEND != '' && secrets.sonar_token_frontend || '' }}
         with:
           # test:ci = the node (unit) Vitest project with coverage, lcov paths normalised for Sonar.
+          #
+          # --ignore-scripts skips dependency install hooks only (as nr-cbr); our own npm-run lifecycle
+          # hooks still run.
           commands: |
-            npm ci
+            npm ci --ignore-scripts
             npm run lint
             npm run test:ci
           dir: frontend
-          node_version: "24"
+          node_version: "22"
           sonar_args: >
             -Dsonar.exclusions=**/coverage/**,**/node_modules/**,e2e/**,**/*.test.ts,**/*.test.tsx
             -Dsonar.organization=bcgov-sonarcloud
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY_FRONTEND || 'nr-scs_frontend' }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY_FRONTEND }}
+            -Dsonar.projectName=nr-scs-frontend
             -Dsonar.sources=src
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx
             -Dsonar.javascript.lcov.reportPaths=./coverage/lcov.info
