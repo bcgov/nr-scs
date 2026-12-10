@@ -36,6 +36,7 @@ public class ScalerSearchCriterionEntity {
 
   /** Attribute names, for the Specification. */
   public static final String KIND_ATTRIBUTE = "kind";
+  public static final String SCALER_LICENCE_NO_ATTRIBUTE = "scalerLicenceNo";
 
   @Id
   @Column(name = "SCALER_LICENCE_NO")

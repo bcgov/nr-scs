@@ -47,7 +47,7 @@ public final class ScalerSearchSpecifications {
     return (Root<ScalerSearchEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) -> {
       List<Predicate> where = new ArrayList<>();
 
-      like(where, cb, root.get("scalerLicenceNo"), criteria.scalerLicenceNo());
+      like(where, cb, root.get(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE), criteria.scalerLicenceNo());
       like(where, cb, root.get("clientNumber"), criteria.clientNumber());
       like(where, cb, root.get("clientName"), criteria.clientName());
       like(where, cb, root.get("legalFirstName"), criteria.legalFirstName());
@@ -73,7 +73,8 @@ public final class ScalerSearchSpecifications {
       String startsWith = escapeLike(term.trim().toUpperCase(Locale.ROOT)) + "%";
       List<Predicate> where = new ArrayList<>();
       where.add(cb.or(
-          cb.like(cb.upper(root.get("scalerLicenceNo")), startsWith, LIKE_ESCAPE),
+          cb.like(
+              cb.upper(root.get(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE)), startsWith, LIKE_ESCAPE),
           cb.like(cb.upper(root.get("clientName")), startsWith, LIKE_ESCAPE),
           cb.like(cb.upper(root.get("legalFirstName")), startsWith, LIKE_ESCAPE)));
       if (restrictedClientNumber != null && !restrictedClientNumber.isBlank()) {
@@ -111,7 +112,9 @@ public final class ScalerSearchSpecifications {
     Subquery<Integer> exists = query.subquery(Integer.class);
     Root<ScalerSearchCriterionEntity> criterion = exists.from(ScalerSearchCriterionEntity.class);
     exists.select(cb.literal(1)).where(
-        cb.equal(criterion.get("scalerLicenceNo"), root.get("scalerLicenceNo")),
+        cb.equal(
+            criterion.get(ScalerSearchCriterionEntity.SCALER_LICENCE_NO_ATTRIBUTE),
+            root.get(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE)),
         cb.equal(criterion.get(ScalerSearchCriterionEntity.KIND_ATTRIBUTE), kind),
         cb.equal(criterion.get("code"), code.trim()));
     where.add(cb.exists(exists));
