@@ -24,8 +24,10 @@ jobs:
     permissions:
       contents: read
     # Job-level so the Sonar step's `if:` can read them (a step's own env isn't in scope for its if).
+    # As nr-cbr: the token is the SONAR_TOKEN_BACKEND repository secret, the project key the
+    # SONAR_PROJECT_KEY_BACKEND repository variable.
     env:
-      SONAR_TOKEN: ${{ secrets.sonar_token_backend }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_BACKEND }}
       SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY_BACKEND }}
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +48,8 @@ jobs:
         working-directory: backend
         run: mvn -B verify
 
-      # Skipped (not failed) until the SonarCloud project and its token exist.
+      # Runs when the token and the project key are both set (skipped, not failed, without them, e.g.
+      # fork PRs).
       - name: SonarCloud scan
         if: env.SONAR_TOKEN != '' && env.SONAR_PROJECT_KEY != ''
         working-directory: backend
@@ -66,12 +69,11 @@ jobs:
     steps:
       - uses: bcgov/action-test-and-analyse@8f699e3fd3fadd9a6adf6f4b1f2638ef7ecfefb9 # v2.0.0
         env:
-          # As nr-cbr: the composite action skips its Sonar step when the token is empty, and there is no
-          # step-level `if:` inside it. So blank the token when the project key isn't configured; a
-          # missing SONAR_PROJECT_KEY_FRONTEND then skips the scan (as for fork PRs) rather than failing
-          # the job on a project that doesn't exist. Lint and tests decide the result either way; only
-          # the Sonar upload is gated.
-          sonar_token: ${{ vars.SONAR_PROJECT_KEY_FRONTEND != '' && secrets.sonar_token_frontend || '' }}
+          # As nr-cbr: the SONAR_TOKEN_FRONTEND repository secret, and the SONAR_PROJECT_KEY_FRONTEND
+          # repository variable. The composite action skips its Sonar step when the token is empty and has
+          # no step-level `if:`, so the token is blanked when the project key isn't set: lint and tests
+          # still decide the result then, and only the Sonar upload is skipped.
+          sonar_token: ${{ vars.SONAR_PROJECT_KEY_FRONTEND != '' && secrets.SONAR_TOKEN_FRONTEND || '' }}
         with:
           # test:ci = the node (unit) Vitest project with coverage, lcov paths normalised for Sonar.
           #

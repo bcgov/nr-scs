@@ -452,6 +452,12 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Pinned as nr-cbr pins it, so CI's `mvn sonar:sonar` uses a known scanner version. -->
+            <plugin>
+                <groupId>org.sonarsource.scanner.maven</groupId>
+                <artifactId>sonar-maven-plugin</artifactId>
+                <version>5.9.0.7382</version>
+            </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
