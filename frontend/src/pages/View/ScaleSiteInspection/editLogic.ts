@@ -260,56 +260,54 @@ export const hasValidationErrors = (
   );
 };
 
+/** The form's own fields, in scroll order, with the id of the input each error shows under. */
+const ROOT_FIELD_IDS: ReadonlyArray<
+  [Exclude<keyof ScaleSiteInspectionFormErrors, "questionResponses">, string]
+> = [
+  ["inspectionDate", "inspection-date"],
+  ["inspector", "inspector"],
+  ["siteOperatorPresentInd", "site-operator-present"],
+  ["comments", "inspection-comments"],
+];
+
+/** A question's fields, in scroll order, with the prefix of the input id (then the question's id). */
+const QUESTION_FIELD_ID_PREFIXES: ReadonlyArray<
+  [keyof ScaleSiteInspectionQuestionErrors, string]
+> = [
+  ["inspectionAnswerCode", "question-answer-"],
+  ["commentsText", "question-comments-"],
+  ["followUpRequiredInd", "question-follow-up-required-"],
+  ["followUpActionText", "question-follow-up-action-"],
+  ["followUpDueDate", "question-follow-up-due-date-"],
+  ["followUpCompletedInd", "question-follow-up-completed-"],
+];
+
+const firstInvalidQuestionFieldId = (
+  question: ScaleSiteInspectionFormQuestionResponse,
+  questionErrors: ScaleSiteInspectionQuestionErrors,
+): string | null => {
+  const match = QUESTION_FIELD_ID_PREFIXES.find(([key]) => questionErrors[key]);
+  return match ? `${match[1]}${question.inspectionQuestionId}` : null;
+};
+
 export const firstInvalidFieldId = (
   errors: ScaleSiteInspectionFormErrors,
   values: ScaleSiteInspectionFormValues,
 ): string | null => {
-  if (errors.inspectionDate) {
-    return "inspection-date";
-  }
-
-  if (errors.inspector) {
-    return "inspector";
-  }
-
-  if (errors.siteOperatorPresentInd) {
-    return "site-operator-present";
-  }
-
-  if (errors.comments) {
-    return "inspection-comments";
+  const rootMatch = ROOT_FIELD_IDS.find(([key]) => errors[key]);
+  if (rootMatch) {
+    return rootMatch[1];
   }
 
   for (let index = 0; index < values.questionResponses.length; index += 1) {
     const question = values.questionResponses[index];
     const questionErrors = errors.questionResponses?.[index];
 
-    if (!question || !questionErrors) {
-      continue;
-    }
-
-    if (questionErrors.inspectionAnswerCode) {
-      return `question-answer-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.commentsText) {
-      return `question-comments-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpRequiredInd) {
-      return `question-follow-up-required-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpActionText) {
-      return `question-follow-up-action-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpDueDate) {
-      return `question-follow-up-due-date-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpCompletedInd) {
-      return `question-follow-up-completed-${question.inspectionQuestionId}`;
+    if (question && questionErrors) {
+      const fieldId = firstInvalidQuestionFieldId(question, questionErrors);
+      if (fieldId) {
+        return fieldId;
+      }
     }
   }
 

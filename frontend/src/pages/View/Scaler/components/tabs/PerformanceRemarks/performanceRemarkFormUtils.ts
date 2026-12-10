@@ -57,18 +57,48 @@ export interface ValidatePerformanceRemarkOptions {
   outcomeOptions?: readonly IssueTypeOption[];
 }
 
+function validateLoggedTimestamp(loggedTimestamp: string): string | null {
+  if (!loggedTimestamp) {
+    return 'Date of Incident is required.';
+  }
+  if (!isValidDateOnly(loggedTimestamp)) {
+    return 'Date of Incident must be a valid date (YYYY-MM-DD).';
+  }
+  if (isFutureDate(loggedTimestamp)) {
+    return 'Date of Incident cannot be in the future.';
+  }
+  return null;
+}
+
+function applySuspensionValidation(errors: PerformanceRemarkFormErrors, values: PerformanceRemarkFormValues) {
+  if (values.suspendStartDate && !isValidDateOnly(values.suspendStartDate)) {
+    errors.suspendStartDate = 'Suspension Start Date must be a valid date (YYYY-MM-DD).';
+  }
+  if (values.suspendEndDate && !isValidDateOnly(values.suspendEndDate)) {
+    errors.suspendEndDate = 'Suspension End Date must be a valid date (YYYY-MM-DD).';
+  }
+
+  if (
+    !errors.suspendStartDate &&
+    !errors.suspendEndDate &&
+    values.suspendStartDate &&
+    values.suspendEndDate &&
+    compareDateOnly(values.suspendStartDate, values.suspendEndDate) > 0
+  ) {
+    errors.suspendEndDate =
+      'Suspension start date must be on or before the suspension end date.';
+  }
+}
+
 export function validatePerformanceRemarkForm(
   values: PerformanceRemarkFormValues,
   { actionOptions, outcomeOptions }: ValidatePerformanceRemarkOptions = {},
 ): PerformanceRemarkFormErrors {
   const errors: PerformanceRemarkFormErrors = {};
 
-  if (!values.loggedTimestamp) {
-    errors.loggedTimestamp = 'Date of Incident is required.';
-  } else if (!isValidDateOnly(values.loggedTimestamp)) {
-    errors.loggedTimestamp = 'Date of Incident must be a valid date (YYYY-MM-DD).';
-  } else if (isFutureDate(values.loggedTimestamp)) {
-    errors.loggedTimestamp = 'Date of Incident cannot be in the future.';
+  const loggedTimestampError = validateLoggedTimestamp(values.loggedTimestamp);
+  if (loggedTimestampError) {
+    errors.loggedTimestamp = loggedTimestampError;
   }
 
   // Only the code matching the selected Issue Type is required (and the only one submitted).
@@ -90,23 +120,7 @@ export function validatePerformanceRemarkForm(
     errors.performanceRemarkDesc = 'Description is required.';
   }
 
-  if (values.suspendStartDate && !isValidDateOnly(values.suspendStartDate)) {
-    errors.suspendStartDate = 'Suspension Start Date must be a valid date (YYYY-MM-DD).';
-  }
-  if (values.suspendEndDate && !isValidDateOnly(values.suspendEndDate)) {
-    errors.suspendEndDate = 'Suspension End Date must be a valid date (YYYY-MM-DD).';
-  }
-
-  if (
-    !errors.suspendStartDate &&
-    !errors.suspendEndDate &&
-    values.suspendStartDate &&
-    values.suspendEndDate &&
-    compareDateOnly(values.suspendStartDate, values.suspendEndDate) > 0
-  ) {
-    errors.suspendEndDate =
-      'Suspension start date must be on or before the suspension end date.';
-  }
+  applySuspensionValidation(errors, values);
 
   if (values.checkScaleId.trim() && !isPositiveInteger(values.checkScaleId)) {
     errors.checkScaleId = 'Associated Check Scale # must be a positive number.';

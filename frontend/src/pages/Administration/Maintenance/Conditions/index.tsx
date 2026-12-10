@@ -26,6 +26,7 @@ import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import MaintenanceFilterSelect from '@/components/Form/MaintenanceFilterSelect';
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { detached } from '@/utils/detached';
 import { type SelectOption, selectFieldError } from '@/utils/selectOptions';
 import { lovOptions } from '../lovOptions';
 import {
@@ -54,6 +55,45 @@ const emptyConditionForm: ConditionFormState = {
 // Scaler Authorization (SCA) must NOT carry a Site Type — the backend rejects one on either.
 const isSia = (classCode: string) => classCode.trim().toUpperCase() === 'SIA';
 
+/** Sort Order: required, a number, 0 to 9999. */
+const sortOrderFieldError = (sortOrderNo: string): string | undefined => {
+  if (!sortOrderNo.trim()) {
+    return 'Sort Order is required.';
+  }
+  const parsed = Number(sortOrderNo);
+  if (!Number.isFinite(parsed)) {
+    return 'Sort Order must be a number.';
+  }
+  if (parsed < 0 || parsed > 9999) {
+    return 'Sort Order must be between 0 and 9999.';
+  }
+  return undefined;
+};
+
+/** The Effective / Expiry Date format and ordering rules, over any "required" errors already set. */
+const applyDateErrors = (form: ConditionFormState, errors: FormErrors) => {
+  // A calendar-invalid entry (e.g. 2026-02-30) used to produce NO error here: `new Date` returned
+  // Invalid Date, the NaN guards below skipped the comparison, and the value went to the API.
+  const effectiveDateError = dateOnlyFieldError(form.effectiveDate, 'Effective Date');
+  if (effectiveDateError) {
+    errors.effectiveDate = effectiveDateError;
+  }
+  const expiryDateError = dateOnlyFieldError(form.expiryDate, 'Expiry Date');
+  if (expiryDateError) {
+    errors.expiryDate = expiryDateError;
+  }
+  // compareDateOnly parses strictly, so the ordering rule can no longer be skipped silently.
+  if (
+    form.effectiveDate &&
+    form.expiryDate &&
+    !effectiveDateError &&
+    !expiryDateError &&
+    compareDateOnly(form.expiryDate, form.effectiveDate) < 0
+  ) {
+    errors.expiryDate = 'Expiry Date must be on or after Effective Date.';
+  }
+};
+
 /**
  * `currentTypes` is the Type dropdown's list once loaded (undefined while loading: the server still
  * checks). The Type is part of the key, chosen on create only, so only a create checks it is current.
@@ -78,8 +118,9 @@ const validate = (
   if (!form.ministryStandardInd.trim()) {
     errors.ministryStandardInd = 'Mandatory? is required.';
   }
-  if (!form.sortOrderNo.trim()) {
-    errors.sortOrderNo = 'Sort Order is required.';
+  const sortOrderError = sortOrderFieldError(form.sortOrderNo);
+  if (sortOrderError) {
+    errors.sortOrderNo = sortOrderError;
   }
   if (!form.effectiveDate.trim()) {
     errors.effectiveDate = 'Effective Date is required.';
@@ -90,30 +131,7 @@ const validate = (
   if (isSia(form.scaleConditionClassCode) && form.siteMethodTypeCodes.length === 0) {
     errors.siteMethodTypeCodes = 'Site Type is required.';
   }
-  if (form.sortOrderNo.trim().length > 0) {
-    const parsed = Number(form.sortOrderNo);
-    if (!Number.isFinite(parsed)) {
-      errors.sortOrderNo = 'Sort Order must be a number.';
-    } else if (parsed < 0 || parsed > 9999) {
-      errors.sortOrderNo = 'Sort Order must be between 0 and 9999.';
-    }
-  }
-  // A calendar-invalid entry (e.g. 2026-02-30) used to produce NO error here: `new Date` returned
-  // Invalid Date, the NaN guards below skipped the comparison, and the value went to the API.
-  const effectiveDateError = dateOnlyFieldError(form.effectiveDate, 'Effective Date');
-  if (effectiveDateError) {
-    errors.effectiveDate = effectiveDateError;
-  }
-  const expiryDateError = dateOnlyFieldError(form.expiryDate, 'Expiry Date');
-  if (expiryDateError) {
-    errors.expiryDate = expiryDateError;
-  }
-  if (form.effectiveDate && form.expiryDate && !effectiveDateError && !expiryDateError) {
-    // compareDateOnly parses strictly, so the ordering rule can no longer be skipped silently.
-    if (compareDateOnly(form.expiryDate, form.effectiveDate) < 0) {
-      errors.expiryDate = 'Expiry Date must be on or after Effective Date.';
-    }
-  }
+  applyDateErrors(form, errors);
   return errors;
 };
 
@@ -201,12 +219,12 @@ const ConditionsAdminPage: FC = () => {
         setMethodTypes([]);
       }
     };
-    void loadLovs();
+    detached(loadLovs());
   }, [userToken]);
 
   const handleFilterChange = (value: string) => {
     setFilterValue(value);
-    void crud.reload(value !== 'ALL' ? { scaleConditionClassCode: value } : {});
+    detached(crud.reload(value !== 'ALL' ? { scaleConditionClassCode: value } : {}));
   };
 
   // Site Type applies only to SIA; selecting any non-SIA type (MSD/SCA) clears chosen site types.
@@ -226,8 +244,8 @@ const ConditionsAdminPage: FC = () => {
   // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
   // not offered inside the record's dialog (nr-cbr's monitoring items table).
   const rowActions = useRowActionsHeader<(typeof rows)[number]>({
-    onEdit: (row) => void crud.openEditRow(row),
-    onDelete: (row) => void crud.requestDeleteRow(row),
+    onEdit: (row) => detached(crud.openEditRow(row)),
+    onDelete: (row) => detached(crud.requestDeleteRow(row)),
     editPermission: PERMISSIONS.MAINTAIN_CONDITIONS_UPDATE,
     deletePermission: PERMISSIONS.MAINTAIN_CONDITIONS_DELETE,
   });

@@ -25,6 +25,7 @@ import type {
   ScaleSiteSearchResult,
   ScaleSiteSortColumn,
 } from '@/services/scaleSites.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import { sortParams, type SortOrder } from '@/utils/headerSort';
 import { trimToUndefined } from '@/utils/queryUtils';
@@ -198,8 +199,10 @@ const ScaleSitesSearchPage: React.FC = () => {
         setClientError('Inspection search did not return a scale site number.');
         return;
       }
-      navigate(
-        `/scale-sites/${encodeURIComponent(data.scaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(data.inspectionId))}`,
+      detached(
+        navigate(
+          `/scale-sites/${encodeURIComponent(data.scaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(data.inspectionId))}`,
+        ),
       );
     },
   });
@@ -210,14 +213,12 @@ const ScaleSitesSearchPage: React.FC = () => {
     if (clientError) {
       return clientError;
     }
-    const activeError =
-      searchMode === 'inspection'
-        ? inspectionMutation.isError
-          ? inspectionMutation.error
-          : null
-        : searchFailed
-          ? query.error
-          : null;
+    let activeError: unknown = null;
+    if (searchMode === 'inspection') {
+      activeError = inspectionMutation.isError ? inspectionMutation.error : null;
+    } else if (searchFailed) {
+      activeError = query.error;
+    }
     if (!activeError) {
       return null;
     }

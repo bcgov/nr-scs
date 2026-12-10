@@ -21,6 +21,32 @@ const renderSkeleton = (): React.ReactElement => <TextInputSkeleton hideLabel />
 /** The list's own order (the code table's) rather than Carbon's alphabetical, selected-first. */
 const keepOrder = <ItemType,>(items: ItemType[]): ItemType[] => items;
 
+/** A primitive's text; anything else (an object, a function) has none. */
+const primitiveText = (value: unknown): string | null => {
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+      return String(value);
+    default:
+      return null;
+  }
+};
+
+/** An item's name without `itemToString`: its `text`, else its `label`, else the item itself if a primitive. */
+const defaultItemText = (item: unknown): string => {
+  if (item == null) {
+    return '';
+  }
+  if (typeof item !== 'object') {
+    return primitiveText(item) ?? '';
+  }
+  const { text, label } = item as { text?: unknown; label?: unknown };
+  return primitiveText(text ?? label) ?? '';
+};
+
 /**
  * A form field that takes several values, as nr-cbr's MultiCodeSelect: Carbon's `FilterableMultiSelect`,
  * with the picks' names shown in the box rather than only a count ("1 ×"), cut off with an ellipsis
@@ -43,7 +69,7 @@ const ActiveMultiSelect = <ItemType,>({
     if (props.itemToString) {
       return props.itemToString(item);
     }
-    return item == null ? '' : String((item as { text?: unknown; label?: unknown }).text ?? (item as { label?: unknown }).label ?? item);
+    return defaultItemText(item);
   };
   const names = picked.map(toText).filter(Boolean).join(', ');
   return (

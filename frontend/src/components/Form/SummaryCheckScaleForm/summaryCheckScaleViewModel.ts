@@ -386,6 +386,60 @@ export interface ValidateHeaderOptions {
   checkScaleTypeOptions?: readonly StaticLov[];
 }
 
+/**
+ * Load Arrival # / Weigh Slip #: exactly one is required (legacy XOR). Adds the field errors to `errors`
+ * and returns the form-level message, or null.
+ */
+const validateLoadArrivalOrWeighSlip = (
+  h: SummaryCheckScaleHeaderValues,
+  errors: Record<string, string>,
+): string | null => {
+  const hasLoadArrival = h.loadArrivalNumber.trim().length > 0;
+  const hasWeighSlip = h.weighSlipNumber.trim().length > 0;
+  let formError: string | null = null;
+  if (hasLoadArrival === hasWeighSlip) {
+    // Exactly one is required (legacy XOR): error when both or neither are filled.
+    formError = hasLoadArrival
+      ? 'Enter only one of Load Arrival # or Weigh Slip #.'
+      : 'Either Load Arrival # or Weigh Slip # is required.';
+    const fieldMessage = hasLoadArrival ? 'Enter only one.' : 'Required.';
+    errors.loadArrivalNumber = fieldMessage;
+    errors.weighSlipNumber = fieldMessage;
+  }
+  // Guard against a non-numeric weigh slip coercing to NaN -> null (misleading "exactly one" 400).
+  if (hasWeighSlip && !hasLoadArrival && !isInt(h.weighSlipNumber)) {
+    errors.weighSlipNumber = 'Weigh Slip # must be a number.';
+  }
+  return formError;
+};
+
+/**
+ * A scale date's calendar validity, then the legacy "not in the future" rule, unless the field already
+ * has an error (required). Calendar validity first: `isFutureDate` parses with `new Date(...T00:00:00)`,
+ * which rolls a day overflow over instead of rejecting it, so `2026-02-30` was read as 2 March and
+ * compared against today without ever being questioned. Checking validity before the future rule lets
+ * the more specific message win. The future rule shows inline on the field (the backend enforces it too).
+ */
+const validateScaleDate = (errors: Record<string, string>, key: string, value: string, label: string) => {
+  const dateError = dateOnlyFieldError(value, label);
+  if (!errors[key] && dateError) {
+    errors[key] = dateError;
+  }
+  if (!errors[key] && isFutureDate(value)) {
+    errors[key] = 'Scale dates cannot be in the future.';
+  }
+};
+
+/**
+ * Legacy rejected a non-numeric return number outright; the rebuild only checked presence, so "test"
+ * sailed through to the DB. Message wording is legacy's.
+ */
+const validateScaleReturnNumber = (errors: Record<string, string>, key: string, value: string) => {
+  if (!errors[key] && !isInt(value)) {
+    errors[key] = 'Scale Return # must be an integer.';
+  }
+};
+
 /** Validates the editable header fields (shared by create + update header save). */
 export const validateHeader = (
   h: SummaryCheckScaleHeaderValues,
@@ -413,53 +467,16 @@ export const validateHeader = (
     required('partialLoad', h.partialLoad === 'Yes' || h.partialLoad === 'No', 'Partial Load is required.');
   }
 
-  const hasLoadArrival = h.loadArrivalNumber.trim().length > 0;
-  const hasWeighSlip = h.weighSlipNumber.trim().length > 0;
-  let formError: string | null = null;
-  if (hasLoadArrival === hasWeighSlip) {
-    // Exactly one is required (legacy XOR): error when both or neither are filled.
-    formError = hasLoadArrival
-      ? 'Enter only one of Load Arrival # or Weigh Slip #.'
-      : 'Either Load Arrival # or Weigh Slip # is required.';
-    const fieldMessage = hasLoadArrival ? 'Enter only one.' : 'Required.';
-    errors.loadArrivalNumber = fieldMessage;
-    errors.weighSlipNumber = fieldMessage;
-  }
-  // Guard against a non-numeric weigh slip coercing to NaN -> null (misleading "exactly one" 400).
-  if (hasWeighSlip && !hasLoadArrival && !isInt(h.weighSlipNumber)) {
-    errors.weighSlipNumber = 'Weigh Slip # must be a number.';
-  }
+  const formError = validateLoadArrivalOrWeighSlip(h, errors);
 
   required('originalDateOfScale', h.originalDateOfScale.trim().length > 0, 'Original Date of Scale is required.');
   required('checkDateOfScale', h.checkDateOfScale.trim().length > 0, 'Check Date of Scale is required.');
-  // Calendar validity first: `isFutureDate` parses with `new Date(...T00:00:00)`, which rolls a day
-  // overflow over instead of rejecting it, so `2026-02-30` was read as 2 March and compared against today
-  // without ever being questioned. Check validity before the future rule so the more specific message wins.
-  const originalDateError = dateOnlyFieldError(h.originalDateOfScale, 'Original Date of Scale');
-  if (!errors.originalDateOfScale && originalDateError) {
-    errors.originalDateOfScale = originalDateError;
-  }
-  const checkDateError = dateOnlyFieldError(h.checkDateOfScale, 'Check Date of Scale');
-  if (!errors.checkDateOfScale && checkDateError) {
-    errors.checkDateOfScale = checkDateError;
-  }
-  // Surface the legacy "not in the future" rule inline on the date field (backend enforces it too).
-  if (!errors.originalDateOfScale && isFutureDate(h.originalDateOfScale)) {
-    errors.originalDateOfScale = 'Scale dates cannot be in the future.';
-  }
-  if (!errors.checkDateOfScale && isFutureDate(h.checkDateOfScale)) {
-    errors.checkDateOfScale = 'Scale dates cannot be in the future.';
-  }
+  validateScaleDate(errors, 'originalDateOfScale', h.originalDateOfScale, 'Original Date of Scale');
+  validateScaleDate(errors, 'checkDateOfScale', h.checkDateOfScale, 'Check Date of Scale');
   required('originalScaleReturn', h.originalScaleReturn.trim().length > 0, 'Original Scale Return is required.');
   required('checkScaleReturn', h.checkScaleReturn.trim().length > 0, 'Check Scale Return is required.');
-  // Legacy rejected a non-numeric return number outright; the rebuild only checked presence, so "test"
-  // sailed through to the DB. Message wording is legacy's.
-  if (!errors.originalScaleReturn && !isInt(h.originalScaleReturn)) {
-    errors.originalScaleReturn = 'Scale Return # must be an integer.';
-  }
-  if (!errors.checkScaleReturn && !isInt(h.checkScaleReturn)) {
-    errors.checkScaleReturn = 'Scale Return # must be an integer.';
-  }
+  validateScaleReturnNumber(errors, 'originalScaleReturn', h.originalScaleReturn);
+  validateScaleReturnNumber(errors, 'checkScaleReturn', h.checkScaleReturn);
   // Checked here as well as server-side so an over-long comment is caught before the round trip; the
   // textarea also caps typing at the same length.
   if (h.checkScalerComment.length > COMMENT_MAX_LENGTH) {

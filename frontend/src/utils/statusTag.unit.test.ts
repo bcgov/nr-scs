@@ -17,6 +17,10 @@ describe('statusTagType', () => {
   it('keeps suspended apart from red, and reads a "CODE - Description" status by its code', () => {
     expect(statusTagType('SUSPENDED')).toBe('magenta');
     expect(statusTagType('ACT - Active')).toBe('green');
+    expect(statusTagType('ACT   -   Active')).toBe('green');
+    expect(statusTagType('ACT\t-\tActive - Today')).toBe('green');
+    // A dash without whitespace on both sides does not separate the code.
+    expect(statusTagType('ACT -Active')).toBe('gray');
   });
 
   it('greys a status it does not know, rather than guessing', () => {

@@ -18,6 +18,7 @@ import type {
   RiskAssessmentSaveRequest,
   RiskAssessmentSection,
 } from '@/services/riskAssessment.types';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -144,6 +145,110 @@ function toResponses(sections: RiskAssessmentSection[], selections: Selections) 
   );
 }
 
+type Crumb = { name: string; path?: string };
+
+/** Create's record trail (or a bare "Create"); view/edit's assessment search trail. */
+function riskAssessmentBreadcrumbs<D extends RiskAssessmentDetailBase>(
+  config: RiskAssessmentFormConfig<D>,
+  isCreate: boolean,
+  entityId: string | undefined,
+  resolvedId: number,
+): Crumb[] {
+  if (!isCreate) {
+    return [
+      { name: config.listLabel, path: config.listPath },
+      { name: resolvedId > 0 ? String(resolvedId) : '' },
+    ];
+  }
+  if (entityId && config.createBreadcrumbs) {
+    return config.createBreadcrumbs(entityId);
+  }
+  return [{ name: 'Create' }];
+}
+
+function riskAssessmentFormClassName(readOnly: boolean, editingInPlace: boolean): string {
+  let className = 'risk-assessment-form scs__form';
+  if (readOnly) {
+    className += ' risk-assessment-form--view';
+  }
+  if (editingInPlace) {
+    className += ' record-edit';
+  }
+  return className;
+}
+
+/**
+ * The title bar's actions. Create has its two page actions. An existing assessment is edited in place,
+ * and the edit covers the whole page, so its Edit — and, while editing, Cancel / Save changes — sit here.
+ * No Back button — the breadcrumb is the way back, as nr-cbr.
+ */
+function RiskAssessmentTitleActions({
+  isCreate,
+  editingInPlace,
+  isSubmitting,
+  isLoading,
+  hasDetail,
+  updatePermission,
+  onCancelCreate,
+  onCancelEdit,
+  onSave,
+  onStartEdit,
+}: {
+  isCreate: boolean;
+  editingInPlace: boolean;
+  isSubmitting: boolean;
+  isLoading: boolean;
+  hasDetail: boolean;
+  updatePermission: PERMISSION_TYPE;
+  onCancelCreate: () => void;
+  onCancelEdit: () => void;
+  onSave: () => void;
+  onStartEdit: () => void;
+}) {
+  if (isCreate) {
+    return (
+      <div className="page-title-actions">
+        <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
+          Cancel
+        </Button>
+        <Button
+          kind="primary"
+          renderIcon={SaveIcon}
+          onClick={onSave}
+          disabled={isSubmitting || isLoading || !hasDetail}
+        >
+          {isSubmitting ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="page-title-actions">
+      {editingInPlace ? (
+        <PageEditActions
+          onCancel={onCancelEdit}
+          onSave={onSave}
+          saving={isSubmitting}
+          canSave={!isLoading && hasDetail}
+        />
+      ) : (
+        <PermissionGate permission={updatePermission}>
+          <CarbonButton
+            kind="tertiary"
+            size="md"
+            type="button"
+            renderIcon={Edit}
+            onClick={onStartEdit}
+            disabled={isLoading || !hasDetail}
+          >
+            Edit Risk Assessment
+          </CarbonButton>
+        </PermissionGate>
+      )}
+    </div>
+  );
+}
+
 /**
  * The data-driven risk assessment form shared by the scaler and scale-site features across all three
  * surfaces — view (read-only), edit (update an existing assessment), and create (add a new one). View
@@ -243,7 +348,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
       }
     };
 
-    load();
+    detached(load());
     return () => {
       mounted = false;
     };
@@ -272,7 +377,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const leaveEditInPlace = () => {
     setEditingInPlace(false);
     if (mode === 'edit' && resolvedId > 0) {
-      navigate(`${config.listPath}/view/${resolvedId}`, { replace: true });
+      detached(navigate(`${config.listPath}/view/${resolvedId}`, { replace: true }));
     }
   };
 
@@ -293,6 +398,42 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
   };
 
+  /** Create: persist the new assessment, then land on the record's Risk Rating tab. */
+  const saveNew = async (owningEntityId: string, payload: RiskAssessmentSaveRequest) => {
+    if (!config.create) {
+      return;
+    }
+    setIsSubmitting(true);
+    const token = await userToken();
+    const created = await config.create(owningEntityId, payload, token);
+    dropCachedRiskRatings(owningEntityId);
+    detached(navigate(config.successRedirect(created)));
+  };
+
+  /** Edit: persist the changes, then go back to the view with the saved assessment. */
+  const saveExisting = async (current: D, payload: RiskAssessmentSaveRequest) => {
+    setIsSubmitting(true);
+    const token = await userToken();
+    const updated = await config.updateAssessment(resolvedId, payload, token);
+    // An update can move the assessment into a different Risk Level band, so the tab's cached row
+    // is stale exactly as it is after a create. Keyed off the *saved* record; the owning entity
+    // cannot change on an edit, so `detail` is the fallback when the response omits the id.
+    dropCachedRiskRatings(config.entityIdFromDetail(updated) ?? config.entityIdFromDetail(current));
+    // Back to the view with the saved assessment: the update's response when it carries the
+    // questionnaire, else what was just saved.
+    if (updated?.sections) {
+      const savedSelections = buildSelections(updated.sections);
+      const savedComments = updated.comments ?? '';
+      setDetail(updated);
+      setSelections(savedSelections);
+      setComments(savedComments);
+      setSnapshot({ selections: savedSelections, comments: savedComments });
+    } else {
+      setSnapshot({ selections, comments });
+    }
+    leaveEditInPlace();
+  };
+
   const onSave = async () => {
     if (!detail) {
       return;
@@ -308,24 +449,9 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
         responses: toResponses(sections, selections),
       };
 
-      if (isCreate) {
-        if (!entityId || !config.create) {
-          return;
-        }
-        if (!allQuestionsAnswered(sections, selections)) {
-          setUnansweredError(UNANSWERED_MESSAGE);
-          scrollToError();
-          return;
-        }
-        setIsSubmitting(true);
-        const token = await userToken();
-        const created = await config.create(entityId, payload, token);
-        dropCachedRiskRatings(entityId);
-        navigate(config.successRedirect(created));
-        return;
-      }
-
-      if (resolvedId <= 0) {
+      // Create needs the owning entity and a create call; edit needs the assessment's id.
+      const canSave = isCreate ? Boolean(entityId && config.create) : resolvedId > 0;
+      if (!canSave) {
         return;
       }
       // Edit mirrors create: every question must be answered (see RiskQuestionnaireService.save ->
@@ -339,28 +465,11 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
         scrollToError();
         return;
       }
-      setIsSubmitting(true);
-      const token = await userToken();
-      const updated = await config.updateAssessment(resolvedId, payload, token);
-      // An update can move the assessment into a different Risk Level band, so the tab's cached row
-      // is stale exactly as it is after a create. Keyed off the *saved* record; the owning entity
-      // cannot change on an edit, so `detail` is the fallback when the response omits the id.
-      dropCachedRiskRatings(
-        config.entityIdFromDetail(updated) ?? config.entityIdFromDetail(detail),
-      );
-      // Back to the view with the saved assessment: the update's response when it carries the
-      // questionnaire, else what was just saved.
-      if (updated?.sections) {
-        const savedSelections = buildSelections(updated.sections);
-        const savedComments = updated.comments ?? '';
-        setDetail(updated);
-        setSelections(savedSelections);
-        setComments(savedComments);
-        setSnapshot({ selections: savedSelections, comments: savedComments });
+      if (isCreate) {
+        await saveNew(entityId as string, payload);
       } else {
-        setSnapshot({ selections, comments });
+        await saveExisting(detail, payload);
       }
-      leaveEditInPlace();
     } catch (e) {
       setFormError(extractApiError(e, 'Could not save record.'));
     } finally {
@@ -375,11 +484,11 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const onCancelCreate = () => {
     const backTo = (location.state as { backTo?: string } | null)?.backTo;
     if (backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
     } else if (entityId && config.createReturnPath) {
-      navigate(config.createReturnPath(entityId));
+      detached(navigate(config.createReturnPath(entityId)));
     } else {
-      navigate(-1);
+      detached(navigate(-1));
     }
   };
 
@@ -393,66 +502,25 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     <Grid fullWidth className="default-grid risk-assessment-page">
       <PageTitle
         title={title}
-        breadCrumbs={
-          isCreate
-            ? entityId && config.createBreadcrumbs
-              ? config.createBreadcrumbs(entityId)
-              : [{ name: 'Create' }]
-            : [
-                { name: config.listLabel, path: config.listPath },
-                { name: resolvedId > 0 ? String(resolvedId) : '' },
-              ]
-        }
+        breadCrumbs={riskAssessmentBreadcrumbs(config, isCreate, entityId, resolvedId)}
       >
-        {/* Create has its two page actions. An existing assessment is edited in place, and the edit covers
-            the whole page, so its Edit — and, while editing, Cancel / Save changes — sit here. No Back
-            button — the breadcrumb is the way back, as nr-cbr. */}
-        {isCreate ? (
-          <div className="page-title-actions">
-            <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
-              Cancel
-            </Button>
-            <Button
-              kind="primary"
-              renderIcon={SaveIcon}
-              onClick={onSave}
-              disabled={isSubmitting || isLoading || !detail}
-            >
-              {isSubmitting ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
-        ) : (
-          <div className="page-title-actions">
-            {editingInPlace ? (
-              <PageEditActions
-                onCancel={cancelEditInPlace}
-                onSave={onSave}
-                saving={isSubmitting}
-                canSave={!isLoading && Boolean(detail)}
-              />
-            ) : (
-              <PermissionGate permission={config.updatePermission}>
-                <CarbonButton
-                  kind="tertiary"
-                  size="md"
-                  type="button"
-                  renderIcon={Edit}
-                  onClick={() => setEditingInPlace(true)}
-                  disabled={isLoading || !detail}
-                >
-                  Edit Risk Assessment
-                </CarbonButton>
-              </PermissionGate>
-            )}
-          </div>
-        )}
+        <RiskAssessmentTitleActions
+          isCreate={isCreate}
+          editingInPlace={editingInPlace}
+          isSubmitting={isSubmitting}
+          isLoading={isLoading}
+          hasDetail={Boolean(detail)}
+          updatePermission={config.updatePermission}
+          onCancelCreate={onCancelCreate}
+          onCancelEdit={cancelEditInPlace}
+          onSave={() => detached(onSave())}
+          onStartEdit={() => setEditingInPlace(true)}
+        />
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
         <Form
           onSubmit={(e) => e.preventDefault()}
-          className={`risk-assessment-form scs__form${
-            readOnly ? ' risk-assessment-form--view' : ''
-          }${editingInPlace ? ' record-edit' : ''}`}
+          className={riskAssessmentFormClassName(readOnly, editingInPlace)}
           data-testid={editingInPlace ? 'risk-assessment-edit-form' : undefined}
         >
           <div className="risk-assessment__fieldset scs__disabled-plain record-page__pane">

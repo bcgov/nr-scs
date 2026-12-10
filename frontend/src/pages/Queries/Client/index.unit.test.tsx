@@ -141,6 +141,47 @@ describe('Queries — Clients', () => {
     expect(client).toHaveValue('00012345');
   });
 
+  it.each([
+    ['00012345', '00012345', undefined],
+    ['00012345-01', '00012345', '01'],
+    ['00012345 / 01', '00012345', '01'],
+    ['00012345 01', '00012345', '01'],
+    ['00012345  -  1', '00012345', '1'],
+  ])('searches by a client typed in full (%s)', async (typed, clientNumber, clientLocnCode) => {
+    apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
+    const { container } = renderPage();
+
+    fireEvent.change(controlById(container, 'clientNumber'), { target: { value: typed } });
+    search();
+
+    await waitFor(() =>
+      expect(apiMock.client.searchClients).toHaveBeenCalledWith(
+        expect.objectContaining({ clientNumber, clientLocnCode }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it.each([['00012345-'], ['00012345 x 01'], ['00012345\t01'], ['1234567890'], [`1${' '.repeat(50000)}x`]])(
+    'filters nothing by client for other text (%#)',
+    async (typed) => {
+      apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
+      const { container } = renderPage();
+
+      fireEvent.change(controlById(container, 'clientNumber'), { target: { value: typed } });
+      search();
+
+      await waitFor(() =>
+        expect(apiMock.client.searchClients).toHaveBeenCalledWith(
+          expect.objectContaining({ clientNumber: undefined, clientLocnCode: undefined }),
+          expect.anything(),
+          expect.anything(),
+        ),
+      );
+    },
+  );
+
   it('keeps a typed company name', () => {
     const { container } = renderPage();
 

@@ -6,6 +6,7 @@ import Subtitle from '@/components/core/Subtitle';
 import UnderConstructionTag from '@/components/core/Tags/UnderConstructionTag';
 import { publishTrail, resolveTrail, trailFromState } from '@/context/breadcrumbTrail';
 import { usePageTitle } from '@/context/pageTitle/usePageTitle';
+import { detached } from '@/utils/detached';
 
 import { type BreadCrumbType } from './types';
 
@@ -98,7 +99,7 @@ const PageTitle: FC<PageTitleProps> = ({
                       }
                       e.preventDefault();
                       // Back with the trail as it stood there, so that page leads back the same way.
-                      navigate(crumb.path, i > 0 ? { state: { trail: shownCrumbs.slice(0, i) } } : undefined);
+                      detached(navigate(crumb.path, i > 0 ? { state: { trail: shownCrumbs.slice(0, i) } } : undefined));
                     }}
                 >
                   {crumb.name}

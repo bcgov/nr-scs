@@ -13,6 +13,7 @@ import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { CheckScaleApiModel, CheckScaleUpdateRequest } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
+import { detached } from '@/utils/detached';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { validateNetValue } from '@/utils/netValue';
 import { scrollToError } from '@/utils/scrollToError';
@@ -95,12 +96,12 @@ const CheckScaleEditForm: FC<Props> = ({
       followedGoodPracticeInd: values.followedGoodPractices === 'Yes' ? 'Y' : 'N',
       originalWithinStandardInd: values.originalWithinStandard === 'Yes' ? 'Y' : 'N',
       chkScalerCommentTxt: values.comment || undefined,
-      originalScaleNetValue: parseFloat(values.originalNetValue),
-      checkScaleNetValue: parseFloat(values.checkNetValue),
+      originalScaleNetValue: Number.parseFloat(values.originalNetValue),
+      checkScaleNetValue: Number.parseFloat(values.checkNetValue),
     };
 
     setIsSaving(true);
-    (async () => {
+    const save = async () => {
       try {
         const token = await userToken();
         await API.checkScale.updateCheckScale(checkScaleId, payload, token);
@@ -122,7 +123,8 @@ const CheckScaleEditForm: FC<Props> = ({
         }
         setIsSaving(false);
       }
-    })();
+    };
+    detached(save());
   };
 
   usePageEditForm(pageEdit, onSave, isSaving);

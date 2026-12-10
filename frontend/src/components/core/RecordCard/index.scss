@@ -95,6 +95,15 @@
   }
 }
 
+// The grid drawn as a <fieldset> (a labelled group of read-only values): drop the browser's border,
+// padding, margin and min-content width so it lays out exactly as the <div> form does.
+fieldset.record-card__fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 // A field that needs the grid's full width — a free-text comment.
 .record-card__field--wide {
   grid-column: 1 / -1;

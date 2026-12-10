@@ -61,15 +61,13 @@ const Layout: FC = () => {
   }
 
   return (
-    <>
-      <LayoutProvider>
-        {isLoggedIn && <HeaderContainer render={LayoutHeader} />}
-        <LayoutContent isLoggedIn={isLoggedIn}>
-          {/* The Outlet component renders the matched child route's element */}
-          <Outlet />
-        </LayoutContent>
-      </LayoutProvider>
-    </>
+    <LayoutProvider>
+      {isLoggedIn && <HeaderContainer render={LayoutHeader} />}
+      <LayoutContent isLoggedIn={isLoggedIn}>
+        {/* The Outlet component renders the matched child route's element */}
+        <Outlet />
+      </LayoutContent>
+    </LayoutProvider>
   );
 };
 

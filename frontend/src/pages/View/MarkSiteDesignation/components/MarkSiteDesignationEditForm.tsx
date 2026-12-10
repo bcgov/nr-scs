@@ -31,6 +31,7 @@ import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type TableHeaderType } from '@/components/Form/TableResource/types';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import { validateMarkSiteDesignationTextLengths } from '@/utils/markSiteDesignationLengths';
 import { scrollToError } from '@/utils/scrollToError';
@@ -54,7 +55,15 @@ type FieldSetter = Dispatch<SetStateAction<Record<string, string>>>;
 const WHOLE_NUMBER_RE = /^-?\d+$/;
 const NON_NEGATIVE_WHOLE_NUMBER_RE = /^\d+$/;
 
-const yesNoText = (value: string): string => (value === 'Y' ? 'Yes' : value === 'N' ? 'No' : '');
+const yesNoText = (value: string): string => {
+  if (value === 'Y') {
+    return 'Yes';
+  }
+  if (value === 'N') {
+    return 'No';
+  }
+  return '';
+};
 
 const formatSpeciesLabel = (option: StaticLov): string => option.description ?? option.code ?? '';
 
@@ -343,7 +352,8 @@ const SpeciesContentSection: FC<{
             error={false}
           />
         </div>
-      ) : disabled ? (
+      ) : null}
+      {speciesRows.length === 0 && disabled ? (
         <p className="record-card__empty">No species content recorded.</p>
       ) : null}
     </RecordCard>
@@ -365,7 +375,7 @@ const toExceptionSelection = (
   detail: MarkSiteDesignationDetail,
   exemptionsLov: StaticLov[],
 ): { options: StaticLov[]; selected: StaticLov[] } => {
-  const savedExceptionCodes = (detail.exceptions ?? []).map((code) => String(code));
+  const savedExceptionCodes = (detail.exceptions ?? []).map(String);
   const exemptionByCode = new Map(exemptionsLov.map((option) => [String(option.code ?? ''), option]));
   const selected = savedExceptionCodes.map(
     (code) => exemptionByCode.get(code) ?? { code, description: code },
@@ -473,7 +483,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
       setFieldErrors((prev) => ({ ...prev, scaleSites: 'Site # is required.' }));
       return;
     }
-    void (async () => {
+    const run = async () => {
       try {
         setIsAddingScaleSite(true);
         const token = await userToken();
@@ -507,7 +517,8 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
       } finally {
         setIsAddingScaleSite(false);
       }
-    })();
+    };
+    detached(run());
   };
 
   const onSaveRecord = () => {
@@ -525,7 +536,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
       return;
     }
 
-    void (async () => {
+    const run = async () => {
       try {
         setIsSubmitting(true);
         const token = await userToken();
@@ -578,7 +589,8 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
         setFormError(resolved.formError);
         setIsSubmitting(false);
       }
-    })();
+    };
+    detached(run());
   };
 
   usePageEditForm(pageEdit, onSaveRecord, isSubmitting);
@@ -614,273 +626,265 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
     </div>
   );
 
+  // Locked (a letter exists): the saved exemptions as a value, or a sentence when there are none.
+  const lockedExemptions =
+    selectedExceptions.length > 0 ? (
+      <div className="criteria-grid">
+        <div className="criteria-grid__wide">
+          <ReadOnlyField
+            label="Exemptions"
+            valueId="exceptions"
+            value={selectedExceptions.map((item) => String(item.description ?? item.code ?? '')).join(', ')}
+          />
+        </div>
+      </div>
+    ) : (
+      <p className="record-card__empty">No exemptions recorded.</p>
+    );
+
   return (
     // nr-cbr's edit in place: every card of the record turned into its inputs where the values stood,
     // then the form's actions small at the right under the last card.
-    <>
-      <Form
-        onSubmit={(e) => e.preventDefault()}
-        className="record-edit mark-site-designation-edit-form"
-        data-testid="msd-edit-form"
+    <Form
+      onSubmit={(e) => e.preventDefault()}
+      className="record-edit mark-site-designation-edit-form"
+      data-testid="msd-edit-form"
+    >
+      {/* A failed save only: client-side validation shows under the fields. */}
+      {formError ? (
+        <InlineNotification kind="error" lowContrast title="Save failed" subtitle={formError} />
+      ) : null}
+
+      {locked ? (
+        <InlineNotification
+          kind="info"
+          lowContrast
+          title="Letter issued"
+          subtitle="A letter has been issued for this authorization. Only the Expiry Date may be changed."
+        />
+      ) : null}
+
+      <RecordCard
+        title="MSD Authorization"
+        icon={Tag}
+        testId="msd-authorization"
+        action={authorizationAction}
       >
-        {/* A failed save only: client-side validation shows under the fields. */}
-        {formError ? (
-          <InlineNotification kind="error" lowContrast title="Save failed" subtitle={formError} />
-        ) : null}
-
-        {locked ? (
-          <InlineNotification
-            kind="info"
-            lowContrast
-            title="Letter issued"
-            subtitle="A letter has been issued for this authorization. Only the Expiry Date may be changed."
+        {/* Only what can change is an input: the mark's values always, and once a letter is issued
+            every field but Expiry Date, read as ReadOnlyFields (their ids kept for the E2E suite). */}
+        <div className="criteria-grid">
+          <ReadOnlyField label="MSD #" valueId="msd-number" value={msdNumber} />
+          <ReadOnlyField label="Timber Mark" valueId="timber-mark" value={timberMark} />
+          <ReadOnlyField
+            label="Mark Holder (Client / Loc)"
+            valueId="mark-holder-client-loc"
+            value={markHolderClientLoc}
           />
-        ) : null}
-
-        <RecordCard
-          title="MSD Authorization"
-          icon={Tag}
-          testId="msd-authorization"
-          action={authorizationAction}
-        >
-          {/* Only what can change is an input: the mark's values always, and once a letter is issued
-              every field but Expiry Date, read as ReadOnlyFields (their ids kept for the E2E suite). */}
-          <div className="criteria-grid">
-            <ReadOnlyField label="MSD #" valueId="msd-number" value={msdNumber} />
-            <ReadOnlyField label="Timber Mark" valueId="timber-mark" value={timberMark} />
-            <ReadOnlyField
-              label="Mark Holder (Client / Loc)"
-              valueId="mark-holder-client-loc"
-              value={markHolderClientLoc}
-            />
-            <ReadOnlyField label="Mark Holder Name" valueId="mark-holder-name" value={markHolderName} />
-            <ReadOnlyField
-              label="Mark Status"
-              valueId="mark-status"
-              value={markStatus ? <StatusTag status={markStatus} /> : ''}
-            />
-            {locked ? (
-              <ReadOnlyField label="Effective Date" valueId="effective-date" value={values.effectiveDate} />
-            ) : (
-              <div>
-                <DateInput
-                  id="effective-date"
-                  value={values.effectiveDate}
-                  onChange={set('effectiveDate')}
-                  placeholder="YYYY-MM-DD"
-                  ariaLabel="Effective Date"
-                  labelText={lockedLabel('Effective Date')}
-                  hideLabel={false}
-                  invalid={showError('effectiveDate')}
-                  invalidText={fieldErrors.effectiveDate}
-                />
-              </div>
-            )}
+          <ReadOnlyField label="Mark Holder Name" valueId="mark-holder-name" value={markHolderName} />
+          <ReadOnlyField
+            label="Mark Status"
+            valueId="mark-status"
+            value={markStatus ? <StatusTag status={markStatus} /> : ''}
+          />
+          {locked ? (
+            <ReadOnlyField label="Effective Date" valueId="effective-date" value={values.effectiveDate} />
+          ) : (
             <div>
               <DateInput
-                id="expiry-date"
-                value={values.expiryDate}
-                onChange={set('expiryDate')}
+                id="effective-date"
+                value={values.effectiveDate}
+                onChange={set('effectiveDate')}
                 placeholder="YYYY-MM-DD"
-                ariaLabel="Expiry Date"
-                labelText={requiredLabel('Expiry Date', 'scs__required')}
+                ariaLabel="Effective Date"
+                labelText={lockedLabel('Effective Date')}
                 hideLabel={false}
-                invalid={showError('expiryDate')}
-                invalidText={fieldErrors.expiryDate}
+                invalid={showError('effectiveDate')}
+                invalidText={fieldErrors.effectiveDate}
               />
             </div>
-            {locked ? (
-              <>
-                <ReadOnlyField label="Reg / Dist" valueId="district" value={regDistText} />
-                <ReadOnlyField
-                  label="District Wide?"
-                  valueId="district-wide"
-                  value={yesNoText(values.districtWideInd)}
-                />
-                <ReadOnlyField label="Population" valueId="population" value={values.population} />
-                <ReadOnlyField
-                  label="Est. Volume"
-                  valueId="estimated-volume"
-                  value={values.estimatedVolume}
-                />
-                <ReadOnlyField
-                  label="Est. Truck Loads"
-                  valueId="estimated-truck-loads"
-                  value={values.estimatedTruckLoads}
-                />
-                {wideReadOnly('geographic-location', 'Geographic Location', values.geographicLocation)}
-                {wideReadOnly('timber-description', 'Timber Description', values.timberDescription)}
-                {wideReadOnly(
-                  'transportation-date-desc',
-                  'Transportation Date Desc',
-                  values.transportationDateDesc,
-                )}
-                {wideReadOnly('other-requirements', 'Other Requirements', values.otherRequirements)}
-              </>
-            ) : (
-              <>
-                <div>
-                  <DistrictSelect
-                    value={values.regDist}
-                    onChange={set('regDist')}
-                    hideLabel={false}
-                    labelText={lockedLabel('Reg / Dist')}
-                    invalid={showError('regDist')}
-                    invalidText={fieldErrors.regDist}
-                  />
-                </div>
-                <div>
-                  <FormSelect
-                    id="district-wide"
-                    value={values.districtWideInd}
-                    options={DISTRICT_WIDE_OPTIONS}
-                    onChange={(value) => {
-                      set('districtWideInd')(value);
-                      if (value === 'Y') {
-                        setScaleSites([]);
-                        clearFieldError('scaleSites');
-                      }
-                    }}
-                    labelText={lockedLabel('District Wide?')}
-                    invalid={showError('districtWideInd')}
-                    invalidText={fieldErrors.districtWideInd}
-                  />
-                </div>
-                <div>
-                  <TextInput
-                    id="population"
-                    labelText="Population"
-                    value={values.population}
-                    onChange={(e) => set('population')(e.target.value)}
-                    maxLength={4}
-                  />
-                </div>
-                <div>
-                  <TextInput
-                    id="estimated-volume"
-                    labelText="Est. Volume"
-                    value={values.estimatedVolume}
-                    onChange={(e) => set('estimatedVolume')(e.target.value)}
-                    maxLength={6}
-                    invalid={showError('estimatedVolume')}
-                    invalidText={fieldErrors.estimatedVolume}
-                  />
-                </div>
-                <div>
-                  <TextInput
-                    id="estimated-truck-loads"
-                    labelText="Est. Truck Loads"
-                    value={values.estimatedTruckLoads}
-                    onChange={(e) => set('estimatedTruckLoads')(e.target.value)}
-                    maxLength={6}
-                    invalid={showError('estimatedTruckLoads')}
-                    invalidText={fieldErrors.estimatedTruckLoads}
-                  />
-                </div>
-                {wideTextArea('geographic-location', 'Geographic Location', 'geographicLocation')}
-                {wideTextArea('timber-description', 'Timber Description', 'timberDescription')}
-                {wideTextArea(
-                  'transportation-date-desc',
-                  'Transportation Date Desc',
-                  'transportationDateDesc',
-                )}
-                {wideTextArea('other-requirements', 'Other Requirements', 'otherRequirements')}
-              </>
-            )}
-          </div>
-        </RecordCard>
-
-        <ScaleSitesSection
-          asCard
-          districtWideInd={values.districtWideInd}
-          scaleSiteInput={scaleSiteInput}
-          scaleSites={scaleSites}
-          onScaleSiteInputChange={setScaleSiteInput}
-          onAddScaleSite={() => onAddScaleSite()}
-          onPickScaleSite={(site: ScaleSiteSearchResult) => {
-            if (site?.scaleSiteIdNmbr) {
-              clearFieldError('scaleSites');
-              onAddScaleSite(String(site.scaleSiteIdNmbr));
-            }
-          }}
-          onRemoveScaleSite={(id) => setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id))}
-          isAddingScaleSite={isAddingScaleSite}
-          addDisabled={isAddingScaleSite}
-          readOnly={locked}
-          // Shown only while District Wide is No, when save requires a site (unless a letter locks it).
-          labelText={lockedLabel('Site #')}
-          // NOT submit-gated (unlike the record-level fields below/above, which use showError). The
-          // Add button raises its errors at add time, so gating them behind submitAttempted hid them
-          // until a save — and validateSave then overwrote fieldErrors, clearing them unseen. That was
-          // UC-MSD-002 Divergence #2; QA's ticket is the decision to surface them at add time.
-          invalid={Boolean(fieldErrors.scaleSites)}
-          invalidText={fieldErrors.scaleSites}
-        />
-
-        <SpeciesContentSection
-          speciesRows={speciesRows}
-          setSpeciesRows={setSpeciesRows}
-          speciesOptions={speciesOptions}
-          speciesDraft={speciesDraft}
-          setSpeciesDraft={setSpeciesDraft}
-          fieldErrors={fieldErrors}
-          setFieldErrors={setFieldErrors}
-          clearFieldError={clearFieldError}
-          disabled={locked}
-        />
-
-        <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
-          {locked ? (
-            selectedExceptions.length > 0 ? (
-              <div className="criteria-grid">
-                <div className="criteria-grid__wide">
-                  <ReadOnlyField
-                    label="Exemptions"
-                    valueId="exceptions"
-                    value={selectedExceptions
-                      .map((item) => String(item.description ?? item.code ?? ''))
-                      .join(', ')}
-                  />
-                </div>
-              </div>
-            ) : (
-              <p className="record-card__empty">No exemptions recorded.</p>
-            )
-          ) : (
-            <div className="criteria-grid">
-              <div className="criteria-grid__wide">
-                <ActiveMultiSelect<StaticLov>
-                  id="exceptions"
-                  items={exemptionOptions}
-                  itemToString={(item) => (item?.description ? String(item.description) : '')}
-                  titleText="Exemptions"
-                  selectedItems={selectedExceptions}
-                  onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
-                />
-              </div>
-            </div>
           )}
-        </RecordCard>
+          <div>
+            <DateInput
+              id="expiry-date"
+              value={values.expiryDate}
+              onChange={set('expiryDate')}
+              placeholder="YYYY-MM-DD"
+              ariaLabel="Expiry Date"
+              labelText={requiredLabel('Expiry Date', 'scs__required')}
+              hideLabel={false}
+              invalid={showError('expiryDate')}
+              invalidText={fieldErrors.expiryDate}
+            />
+          </div>
+          {locked ? (
+            <>
+              <ReadOnlyField label="Reg / Dist" valueId="district" value={regDistText} />
+              <ReadOnlyField
+                label="District Wide?"
+                valueId="district-wide"
+                value={yesNoText(values.districtWideInd)}
+              />
+              <ReadOnlyField label="Population" valueId="population" value={values.population} />
+              <ReadOnlyField label="Est. Volume" valueId="estimated-volume" value={values.estimatedVolume} />
+              <ReadOnlyField
+                label="Est. Truck Loads"
+                valueId="estimated-truck-loads"
+                value={values.estimatedTruckLoads}
+              />
+              {wideReadOnly('geographic-location', 'Geographic Location', values.geographicLocation)}
+              {wideReadOnly('timber-description', 'Timber Description', values.timberDescription)}
+              {wideReadOnly(
+                'transportation-date-desc',
+                'Transportation Date Desc',
+                values.transportationDateDesc,
+              )}
+              {wideReadOnly('other-requirements', 'Other Requirements', values.otherRequirements)}
+            </>
+          ) : (
+            <>
+              <div>
+                <DistrictSelect
+                  value={values.regDist}
+                  onChange={set('regDist')}
+                  hideLabel={false}
+                  labelText={lockedLabel('Reg / Dist')}
+                  invalid={showError('regDist')}
+                  invalidText={fieldErrors.regDist}
+                />
+              </div>
+              <div>
+                <FormSelect
+                  id="district-wide"
+                  value={values.districtWideInd}
+                  options={DISTRICT_WIDE_OPTIONS}
+                  onChange={(value) => {
+                    set('districtWideInd')(value);
+                    if (value === 'Y') {
+                      setScaleSites([]);
+                      clearFieldError('scaleSites');
+                    }
+                  }}
+                  labelText={lockedLabel('District Wide?')}
+                  invalid={showError('districtWideInd')}
+                  invalidText={fieldErrors.districtWideInd}
+                />
+              </div>
+              <div>
+                <TextInput
+                  id="population"
+                  labelText="Population"
+                  value={values.population}
+                  onChange={(e) => set('population')(e.target.value)}
+                  maxLength={4}
+                />
+              </div>
+              <div>
+                <TextInput
+                  id="estimated-volume"
+                  labelText="Est. Volume"
+                  value={values.estimatedVolume}
+                  onChange={(e) => set('estimatedVolume')(e.target.value)}
+                  maxLength={6}
+                  invalid={showError('estimatedVolume')}
+                  invalidText={fieldErrors.estimatedVolume}
+                />
+              </div>
+              <div>
+                <TextInput
+                  id="estimated-truck-loads"
+                  labelText="Est. Truck Loads"
+                  value={values.estimatedTruckLoads}
+                  onChange={(e) => set('estimatedTruckLoads')(e.target.value)}
+                  maxLength={6}
+                  invalid={showError('estimatedTruckLoads')}
+                  invalidText={fieldErrors.estimatedTruckLoads}
+                />
+              </div>
+              {wideTextArea('geographic-location', 'Geographic Location', 'geographicLocation')}
+              {wideTextArea('timber-description', 'Timber Description', 'timberDescription')}
+              {wideTextArea('transportation-date-desc', 'Transportation Date Desc', 'transportationDateDesc')}
+              {wideTextArea('other-requirements', 'Other Requirements', 'otherRequirements')}
+            </>
+          )}
+        </div>
+      </RecordCard>
 
-        <AuthorizationConditionsSection
-          asCard
-          conditionClassCode="MSD"
-          templateFilterField="MSD"
-          conditions={conditions}
-          setConditions={setConditions}
-          // MSD has its own legacy duplicate wording (`errors.dup_condition`), which names the record
-          // type and takes no id — not the `scaleSiteAuthorization.duplicateCondition` default.
-          duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
-          disabled={locked || isSubmitting}
-          readOnly={locked}
-          showControls={!locked}
-          loadDefaults={false}
-          conditionLinkPath="/maintenance/conditions"
-          searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-          getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-        />
-      </Form>
-    </>
+      <ScaleSitesSection
+        asCard
+        districtWideInd={values.districtWideInd}
+        scaleSiteInput={scaleSiteInput}
+        scaleSites={scaleSites}
+        onScaleSiteInputChange={setScaleSiteInput}
+        onAddScaleSite={() => onAddScaleSite()}
+        onPickScaleSite={(site: ScaleSiteSearchResult) => {
+          if (site?.scaleSiteIdNmbr) {
+            clearFieldError('scaleSites');
+            onAddScaleSite(String(site.scaleSiteIdNmbr));
+          }
+        }}
+        onRemoveScaleSite={(id) => setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id))}
+        isAddingScaleSite={isAddingScaleSite}
+        addDisabled={isAddingScaleSite}
+        readOnly={locked}
+        // Shown only while District Wide is No, when save requires a site (unless a letter locks it).
+        labelText={lockedLabel('Site #')}
+        // NOT submit-gated (unlike the record-level fields below/above, which use showError). The
+        // Add button raises its errors at add time, so gating them behind submitAttempted hid them
+        // until a save — and validateSave then overwrote fieldErrors, clearing them unseen. That was
+        // UC-MSD-002 Divergence #2; QA's ticket is the decision to surface them at add time.
+        invalid={Boolean(fieldErrors.scaleSites)}
+        invalidText={fieldErrors.scaleSites}
+      />
+
+      <SpeciesContentSection
+        speciesRows={speciesRows}
+        setSpeciesRows={setSpeciesRows}
+        speciesOptions={speciesOptions}
+        speciesDraft={speciesDraft}
+        setSpeciesDraft={setSpeciesDraft}
+        fieldErrors={fieldErrors}
+        setFieldErrors={setFieldErrors}
+        clearFieldError={clearFieldError}
+        disabled={locked}
+      />
+
+      <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
+        {locked ? (
+          lockedExemptions
+        ) : (
+          <div className="criteria-grid">
+            <div className="criteria-grid__wide">
+              <ActiveMultiSelect<StaticLov>
+                id="exceptions"
+                items={exemptionOptions}
+                itemToString={(item) => (item?.description ? String(item.description) : '')}
+                titleText="Exemptions"
+                selectedItems={selectedExceptions}
+                onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
+              />
+            </div>
+          </div>
+        )}
+      </RecordCard>
+
+      <AuthorizationConditionsSection
+        asCard
+        conditionClassCode="MSD"
+        templateFilterField="MSD"
+        conditions={conditions}
+        setConditions={setConditions}
+        // MSD has its own legacy duplicate wording (`errors.dup_condition`), which names the record
+        // type and takes no id — not the `scaleSiteAuthorization.duplicateCondition` default.
+        duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
+        disabled={locked || isSubmitting}
+        readOnly={locked}
+        showControls={!locked}
+        loadDefaults={false}
+        conditionLinkPath="/maintenance/conditions"
+        searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+        getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
+      />
+    </Form>
   );
 };
 

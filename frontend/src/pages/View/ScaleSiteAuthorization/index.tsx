@@ -9,6 +9,7 @@ import ScaleSiteAuthorizationEditForm from '@/pages/Edit/ScaleSiteAuthorization/
 import API from '@/services/APIs';
 import type { ScaleSiteAuthCondition, ScaleSiteAuthorizationDetail } from '@/services/scaleSiteAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import { Certificate, Document, Edit, Location, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
@@ -30,6 +31,148 @@ import { closePendingTab, openPendingTab, showPdfInTab } from '@/utils/openPdfIn
 const DELETE_BLOCKED_MESSAGE =
   'The current record has a Scale Site Authorization Designation Letter associated to it and cannot be deleted. ' +
   'You can cancel this Authorization by setting a cancellation date and reason for this Scale Site Authorization.';
+
+const textValue = (value?: string | number | null) => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return String(value);
+};
+
+/** The conditions card is read-only on the view: its setter does nothing. */
+const noopSetConditions: React.Dispatch<React.SetStateAction<ScaleSiteAuthCondition[]>> = () => undefined;
+
+/** The record's cards, read-only (the view when not editing). */
+const ScaleSiteAuthorizationDetails: React.FC<{
+  record: ScaleSiteAuthorizationDetail;
+  scaleSite: ScaleSiteSearchResult | null;
+}> = ({ record, scaleSite }) => (
+  <div className="record-page__pane">
+    {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
+    <RecordCard title="Scale Site" icon={Location} testId="scale-site-authorization-site">
+      <div className="record-card__fields">
+        <ReadOnlyField
+          label="Scale Site #"
+          valueId="scale-site-number"
+          value={textValue(record.scaleSiteIdNmbr)}
+        />
+        <ReadOnlyField label="Scale Site Name" valueId="scale-site-name" value={textValue(scaleSite?.siteName)} />
+        <ReadOnlyField label="Region" valueId="scale-site-region" value={textValue(scaleSite?.region)} />
+        <ReadOnlyField label="District" valueId="scale-site-district" value={textValue(scaleSite?.district)} />
+        <ReadOnlyField
+          label="Site Type"
+          valueId="scale-site-type"
+          value={textValue(scaleSite?.methodTypeCodeName)}
+        />
+      </div>
+    </RecordCard>
+
+    <RecordCard
+      title="Scale Site Authorization"
+      icon={Certificate}
+      testId="scale-site-authorization-details"
+    >
+      <div className="record-card__fields">
+        <ReadOnlyField
+          label="Authorization #"
+          valueId="authorization-number"
+          value={textValue(record.scaleSiteAuthorizationId)}
+        />
+        <ReadOnlyField
+          label="Status"
+          valueId="status"
+          value={record.status ? <StatusTag status={record.status} /> : null}
+        />
+        <ReadOnlyField
+          label="Effective Date"
+          valueId="effective-date"
+          value={textValue(record.authorizationEffectiveDate)}
+        />
+        <ReadOnlyField
+          label="Expiry Date"
+          valueId="expiry-date"
+          value={textValue(record.authorizationExpiryDate)}
+        />
+        <ReadOnlyField
+          label="Expected Annual Scale Volume"
+          valueId="expected-volume"
+          value={textValue(record.expectedScaleVolume)}
+        />
+        <ReadOnlyField
+          label="Cancellation Date"
+          valueId="cancellation-date"
+          value={textValue(record.cancellationDate)}
+        />
+        <AuditFields audit={record} />
+        <div className="record-card__field--wide record-card__comment">
+          <ReadOnlyField
+            label="Cancellation Reason"
+            valueId="cancellation-reason"
+            value={textValue(record.cancellationReasonTxt)}
+          />
+        </div>
+      </div>
+    </RecordCard>
+
+    <AuthorizationConditionsSection
+      asCard
+      conditionClassCode="SIA"
+      templateFilterField="SIA"
+      conditions={record.conditions ?? []}
+      setConditions={noopSetConditions}
+      disabled
+      readOnly
+      showControls={false}
+      loadDefaults={false}
+      conditionLinkPath="/maintenance/conditions"
+      searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
+      getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
+    />
+  </div>
+);
+
+/** The title bar's record actions while not editing. */
+const RecordActions: React.FC<{
+  letterExists: boolean;
+  disabled: boolean;
+  onEdit: () => void;
+  onLetter: () => void;
+  onDelete: () => void;
+}> = ({ letterExists, disabled, onEdit, onLetter, onDelete }) => (
+  <>
+    {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+        then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+    {/* Gated as the old "Edit Record" page action was. */}
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
+      <CarbonButton kind="tertiary" size="md" renderIcon={Edit} onClick={onEdit} disabled={disabled}>
+        Edit Scale Site Authorization
+      </CarbonButton>
+    </PermissionGate>
+    {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
+    <PermissionGate
+      permission={
+        letterExists
+          ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
+          : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
+      }
+    >
+      <CarbonButton kind="tertiary" size="md" renderIcon={Document} onClick={onLetter} disabled={disabled}>
+        {letterExists ? 'View Letter' : 'Create Letter'}
+      </CarbonButton>
+    </PermissionGate>
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
+      <CarbonButton
+        kind="danger--tertiary"
+        size="md"
+        renderIcon={TrashCan}
+        onClick={onDelete}
+        disabled={disabled}
+      >
+        Delete
+      </CarbonButton>
+    </PermissionGate>
+  </>
+);
 
 type Props = {
   /**
@@ -138,7 +281,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
 
   const cancelEdit = useCallback(() => {
     if (initialEditing) {
-      navigate(viewPath);
+      detached(navigate(viewPath));
       return;
     }
     setEditing(false);
@@ -147,33 +290,12 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
   const onSaved = useCallback(async () => {
     if (initialEditing) {
       // The old edit route: the view's own route loads the saved record.
-      navigate(viewPath);
+      detached(navigate(viewPath));
       return;
     }
     await reloadRecord();
     setEditing(false);
   }, [initialEditing, navigate, reloadRecord, viewPath]);
-
-  const textValue = useCallback((value?: string | number | null) => {
-    if (value === null || value === undefined) {
-      return '';
-    }
-    return String(value);
-  }, []);
-
-  const expectedVolume = useMemo(() => {
-    if (record?.expectedScaleVolume === null || record?.expectedScaleVolume === undefined) {
-      return '';
-    }
-    return String(record.expectedScaleVolume);
-  }, [record?.expectedScaleVolume]);
-
-  const conditionSetNoop = useCallback<React.Dispatch<React.SetStateAction<ScaleSiteAuthCondition[]>>>(
-    () => undefined,
-    [],
-  );
-
-  const letterLabel = record?.letterExists ? 'View Letter' : 'Create Letter';
 
   /**
    * Where leaving this page lands: the owning site's Site Authorizations tab, or the previous history
@@ -286,51 +408,13 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
                 canSave={pageEdit.canSave}
               />
             ) : (
-              <>
-                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
-                    then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
-                {/* Gated as the old "Edit Record" page action was. */}
-                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_UPDATE}>
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    renderIcon={Edit}
-                    onClick={() => setEditing(true)}
-                    disabled={isGeneratingReport}
-                  >
-                    Edit Scale Site Authorization
-                  </CarbonButton>
-                </PermissionGate>
-                {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
-                <PermissionGate
-                  permission={
-                    record?.letterExists
-                      ? PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_VIEW
-                      : PERMISSIONS.SCALE_SITE_AUTHORIZATION_LETTER_CREATE
-                  }
-                >
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    renderIcon={Document}
-                    onClick={handleLetterClick}
-                    disabled={isGeneratingReport}
-                  >
-                    {letterLabel}
-                  </CarbonButton>
-                </PermissionGate>
-                <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_DELETE}>
-                  <CarbonButton
-                    kind="danger--tertiary"
-                    size="md"
-                    renderIcon={TrashCan}
-                    onClick={requestDelete}
-                    disabled={isGeneratingReport}
-                  >
-                    Delete
-                  </CarbonButton>
-                </PermissionGate>
-              </>
+              <RecordActions
+                letterExists={Boolean(record?.letterExists)}
+                disabled={isGeneratingReport}
+                onEdit={() => setEditing(true)}
+                onLetter={handleLetterClick}
+                onDelete={requestDelete}
+              />
             )}
           </div>
         ) : null}
@@ -375,84 +459,7 @@ const ScaleSiteAuthorizationViewPage: React.FC<Props> = ({ initialEditing = fals
           />
         ) : null}
         {record && !loading && !editing ? (
-          <div className="record-page__pane">
-            {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
-            <RecordCard title="Scale Site" icon={Location} testId="scale-site-authorization-site">
-              <div className="record-card__fields">
-                <ReadOnlyField
-                  label="Scale Site #"
-                  valueId="scale-site-number"
-                  value={textValue(record.scaleSiteIdNmbr)}
-                />
-                <ReadOnlyField label="Scale Site Name" valueId="scale-site-name" value={textValue(scaleSite?.siteName)} />
-                <ReadOnlyField label="Region" valueId="scale-site-region" value={textValue(scaleSite?.region)} />
-                <ReadOnlyField label="District" valueId="scale-site-district" value={textValue(scaleSite?.district)} />
-                <ReadOnlyField
-                  label="Site Type"
-                  valueId="scale-site-type"
-                  value={textValue(scaleSite?.methodTypeCodeName)}
-                />
-              </div>
-            </RecordCard>
-
-            <RecordCard
-              title="Scale Site Authorization"
-              icon={Certificate}
-              testId="scale-site-authorization-details"
-            >
-              <div className="record-card__fields">
-                <ReadOnlyField
-                  label="Authorization #"
-                  valueId="authorization-number"
-                  value={textValue(record.scaleSiteAuthorizationId)}
-                />
-                <ReadOnlyField
-                  label="Status"
-                  valueId="status"
-                  value={record.status ? <StatusTag status={record.status} /> : null}
-                />
-                <ReadOnlyField
-                  label="Effective Date"
-                  valueId="effective-date"
-                  value={textValue(record.authorizationEffectiveDate)}
-                />
-                <ReadOnlyField
-                  label="Expiry Date"
-                  valueId="expiry-date"
-                  value={textValue(record.authorizationExpiryDate)}
-                />
-                <ReadOnlyField label="Expected Annual Scale Volume" valueId="expected-volume" value={expectedVolume} />
-                <ReadOnlyField
-                  label="Cancellation Date"
-                  valueId="cancellation-date"
-                  value={textValue(record.cancellationDate)}
-                />
-                <AuditFields audit={record} />
-                <div className="record-card__field--wide record-card__comment">
-                  <ReadOnlyField
-                    label="Cancellation Reason"
-                    valueId="cancellation-reason"
-                    value={textValue(record.cancellationReasonTxt)}
-                  />
-                </div>
-              </div>
-            </RecordCard>
-
-            <AuthorizationConditionsSection
-              asCard
-              conditionClassCode="SIA"
-              templateFilterField="SIA"
-              conditions={record.conditions ?? []}
-              setConditions={conditionSetNoop}
-              disabled
-              readOnly
-              showControls={false}
-              loadDefaults={false}
-              conditionLinkPath="/maintenance/conditions"
-              searchConditions={API.scaleSiteAuthorizations.searchActiveScaleSiteAuthConditions}
-              getTemplateConditions={API.scaleSiteAuthorizations.getScaleSiteAuthTemplateConditions}
-            />
-          </div>
+          <ScaleSiteAuthorizationDetails record={record} scaleSite={scaleSite} />
         ) : null}
       </Column>
 

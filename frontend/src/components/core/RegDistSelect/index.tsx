@@ -18,8 +18,6 @@ interface Props {
    * means "no filter". A form where Reg / Dist must be chosen passes "Select…".
    */
   placeholder?: string;
-  /** @deprecated Use `placeholder`. */
-  emptyText?: string;
   /**
    * The record's org unit name, for a value no longer in the list (an obsolete org unit): it shows as a
    * disabled "{name} (no longer available)" option with a warning (FormSelect). An "OBSOLETE - " prefix
@@ -65,7 +63,6 @@ const RegDistSelect: FC<Props> = ({
   hideLabel = true,
   labelText = '',
   placeholder,
-  emptyText,
   retiredText,
   invalid,
   invalidText,
@@ -276,7 +273,7 @@ const RegDistSelect: FC<Props> = ({
       value={value}
       onChange={handleChange}
       options={apiOptions}
-      placeholder={placeholder ?? emptyText ?? 'All'}
+      placeholder={placeholder ?? 'All'}
       retiredText={retiredOrgUnitText(retiredText)}
       // A value outside the list is only "no longer available" once the list has actually loaded.
       optionsReady={!useApi || (!isLoadingApi && apiOptions.length > 0)}

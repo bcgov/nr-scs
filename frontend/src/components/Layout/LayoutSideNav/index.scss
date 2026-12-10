@@ -176,6 +176,30 @@
     block-size: vars.$layout-side-nav-row-height;
     min-block-size: vars.$layout-side-nav-row-height;
   }
+
+  // Carbon draws top-level entries in `heading-compact-01`, which is 600 — the same weight it uses to
+  // mark the *current* page. That leaves the selected row distinguishable only by its grey fill. The
+  // design separates the two: everything is regular, and weight means "you are here".
+  //
+  // Scoped away from the current link rather than reset afterwards, because
+  // `a.cds--side-nav__link--current` is the less specific of the two selectors and would lose.
+  a.#{vars.$bcgov-prefix}--side-nav__link:not(.#{vars.$bcgov-prefix}--side-nav__link--current):not(
+      [aria-current='page']
+    ),
+  .#{vars.$bcgov-prefix}--side-nav__submenu {
+    font-weight: 400;
+  }
+
+  // An OPEN section is not itself the current page — one of the children on show is, and that child
+  // is already bold. Carbon bolds the section title whenever the section is active, which put two
+  // bold rows on screen at once and made the section look like the selection.
+  //
+  // Only while open: closed and active, in the rail or with the section collapsed, the title is the
+  // only thing left that can say "you are here", and there it keeps Carbon's weight.
+  .#{vars.$bcgov-prefix}--side-nav__submenu[aria-expanded='true']
+    .#{vars.$bcgov-prefix}--side-nav__submenu-title {
+    font-weight: 400;
+  }
 }
 
 // A child's label wraps rather than truncating: legacy's report names ("Inspections Conducted –
@@ -197,32 +221,6 @@
     overflow: visible;
     text-overflow: clip;
     white-space: normal;
-  }
-}
-
-// Carbon draws top-level entries in `heading-compact-01`, which is 600 — the same weight it uses to
-// mark the *current* page. That leaves the selected row distinguishable only by its grey fill. The
-// design separates the two: everything is regular, and weight means "you are here".
-//
-// Scoped away from the current link rather than reset afterwards, because
-// `a.cds--side-nav__link--current` is the less specific of the two selectors and would lose.
-.side-nav-drawer {
-  a.#{vars.$bcgov-prefix}--side-nav__link:not(.#{vars.$bcgov-prefix}--side-nav__link--current):not(
-      [aria-current='page']
-    ),
-  .#{vars.$bcgov-prefix}--side-nav__submenu {
-    font-weight: 400;
-  }
-
-  // An OPEN section is not itself the current page — one of the children on show is, and that child
-  // is already bold. Carbon bolds the section title whenever the section is active, which put two
-  // bold rows on screen at once and made the section look like the selection.
-  //
-  // Only while open: closed and active, in the rail or with the section collapsed, the title is the
-  // only thing left that can say "you are here", and there it keeps Carbon's weight.
-  .#{vars.$bcgov-prefix}--side-nav__submenu[aria-expanded='true']
-    .#{vars.$bcgov-prefix}--side-nav__submenu-title {
-    font-weight: 400;
   }
 }
 

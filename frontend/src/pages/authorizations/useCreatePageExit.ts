@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { trailFromState } from '@/context/breadcrumbTrail';
+import { detached } from '@/utils/detached';
 
 type Options = {
   /** With no `backTo` and no history to go back to (the page was opened directly), Cancel goes here. */
@@ -26,20 +27,20 @@ export const useCreatePageExit = ({ noHistoryFallback }: Options = {}) => {
 
   const onCancel = useCallback(() => {
     if (backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
     } else if (noHistoryFallback && globalThis.history.length <= 1) {
-      navigate(noHistoryFallback);
+      detached(navigate(noHistoryFallback));
     } else {
-      navigate(-1);
+      detached(navigate(-1));
     }
   }, [backTo, navigate, noHistoryFallback]);
 
   const goToCreated = useCallback(
     (path: string) => {
       if (incomingTrail && incomingTrail.length > 0) {
-        navigate(path, { state: { trail: incomingTrail } });
+        detached(navigate(path, { state: { trail: incomingTrail } }));
       } else {
-        navigate(path);
+        detached(navigate(path));
       }
     },
     [incomingTrail, navigate],

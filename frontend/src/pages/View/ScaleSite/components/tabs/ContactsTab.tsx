@@ -11,7 +11,7 @@ import {
   TableRow,
 } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FC } from 'react';
+import { useState, type FC, type ReactNode } from 'react';
 
 import Button from '@/components/core/Button';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
@@ -40,6 +40,24 @@ interface Props {
 }
 
 const CONTACT_COLUMNS = ['Contact Name', 'Contact Role', 'Phone #', 'Fax #', 'Email Address', 'Access to Site Info?'];
+
+const OWNER_INFORMATION_FIELDS: ReadonlyArray<{ label: string; key: keyof ScaleSiteOwner }> = [
+  { label: 'Company Name', key: 'companyName' },
+  { label: 'Last Name', key: 'lastName' },
+  { label: 'First Name', key: 'firstName' },
+  { label: 'Email', key: 'email' },
+  { label: 'Bus. Phone #', key: 'businessPhone' },
+  { label: 'Res. Phone #', key: 'residentPhone' },
+  { label: 'Cell Phone #', key: 'cellPhone' },
+  { label: 'Fax #', key: 'fax' },
+  { label: 'Address Line 1', key: 'address1' },
+  { label: 'Address Line 2', key: 'address2' },
+  { label: 'Address Line 3', key: 'address3' },
+  { label: 'City', key: 'city' },
+  { label: 'Province', key: 'province' },
+  { label: 'Country', key: 'country' },
+  { label: 'Postal Code', key: 'postalCode' },
+];
 
 const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
   const { userToken } = useAuth();
@@ -103,6 +121,7 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
   });
 
   const allContacts: ScaleSiteContact[] = contactsQuery.data ?? [];
+  const rowHandlers = { showActions: showRowActions, onView: viewContact, onEdit: editContact, onDelete: setDeleteCandidate };
   const primaryContacts = allContacts.filter((c) => c.primaryContactInd === 'Y');
   const additionalContacts = allContacts.filter((c) => c.primaryContactInd !== 'Y');
   const hasPrimary = primaryContacts.length > 0;
@@ -138,26 +157,15 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 
   // The contact lists' Add buttons, in their cards' headers as nr-cbr's "Add …" buttons. Shown once the
   // list has loaded, as before: "Add Primary Contact" is disabled while the site has a primary contact.
-  const addPrimaryContact = contactsLoading ? null : (
-    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
-      <Button
-        kind="tertiary" size="sm" type="button"
-        onClick={() => setCreatePrimaryInd('Y')}
-        disabled={hasPrimary}
-      >
-        Add Primary Contact
-      </Button>
-    </PermissionGate>
+  const addPrimaryContact = (
+    <AddContactButton hidden={contactsLoading} disabled={hasPrimary} onClick={() => setCreatePrimaryInd('Y')}>
+      Add Primary Contact
+    </AddContactButton>
   );
-  const addSiteContact = contactsLoading ? null : (
-    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
-      <Button
-        kind="tertiary" size="sm" type="button"
-        onClick={() => setCreatePrimaryInd('N')}
-      >
-        Add Site Contact
-      </Button>
-    </PermissionGate>
+  const addSiteContact = (
+    <AddContactButton hidden={contactsLoading} onClick={() => setCreatePrimaryInd('N')}>
+      Add Site Contact
+    </AddContactButton>
   );
 
   return (
@@ -166,33 +174,21 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
       {/* ── Site Owner ──────────────────────────────────────────── */}
       <RecordCard title="Site Owner" icon={Enterprise} testId="scale-site-section-site-owner">
         {ownerQuery.isLoading ? <SkeletonText paragraph lineCount={2} /> : (
-          <div className="record-card__fields" role="group" aria-label="Site owner">
+          <fieldset className="record-card__fields" aria-label="Site owner">
             <ReadOnlyField label="Client #" value={asText(owner?.clientNumber)} />
             <ReadOnlyField label="Client Location Code" value={asText(owner?.clientLocnCode)} />
-          </div>
+          </fieldset>
         )}
       </RecordCard>
 
       {/* ── Site Owner Information ──────────────────────────────── */}
       <RecordCard title="Site Owner Information" icon={Identification} testId="scale-site-section-site-owner-information">
         {ownerQuery.isLoading ? <SkeletonText paragraph lineCount={8} /> : (
-          <div className="record-card__fields" role="group" aria-label="Site owner information">
-            <ReadOnlyField label="Company Name" value={asText(owner?.companyName)} />
-            <ReadOnlyField label="Last Name" value={asText(owner?.lastName)} />
-            <ReadOnlyField label="First Name" value={asText(owner?.firstName)} />
-            <ReadOnlyField label="Email" value={asText(owner?.email)} />
-            <ReadOnlyField label="Bus. Phone #" value={asText(owner?.businessPhone)} />
-            <ReadOnlyField label="Res. Phone #" value={asText(owner?.residentPhone)} />
-            <ReadOnlyField label="Cell Phone #" value={asText(owner?.cellPhone)} />
-            <ReadOnlyField label="Fax #" value={asText(owner?.fax)} />
-            <ReadOnlyField label="Address Line 1" value={asText(owner?.address1)} />
-            <ReadOnlyField label="Address Line 2" value={asText(owner?.address2)} />
-            <ReadOnlyField label="Address Line 3" value={asText(owner?.address3)} />
-            <ReadOnlyField label="City" value={asText(owner?.city)} />
-            <ReadOnlyField label="Province" value={asText(owner?.province)} />
-            <ReadOnlyField label="Country" value={asText(owner?.country)} />
-            <ReadOnlyField label="Postal Code" value={asText(owner?.postalCode)} />
-          </div>
+          <fieldset className="record-card__fields" aria-label="Site owner information">
+            {OWNER_INFORMATION_FIELDS.map(({ label, key }) => (
+              <ReadOnlyField key={key} label={label} value={asText(owner?.[key])} />
+            ))}
+          </fieldset>
         )}
       </RecordCard>
 
@@ -226,13 +222,12 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
           </>
         }
       >
-        {contactsLoading ? <SkeletonText paragraph lineCount={3} /> : (
-          primaryContacts.length === 0 ? (
-            <p className="record-card__empty">No primary contact for this scale site.</p>
-          ) : (
-            <ContactTable contacts={primaryContacts} showActions={showRowActions} onView={viewContact} onEdit={editContact} onDelete={setDeleteCandidate} />
-          )
-        )}
+        <ContactListBody
+          loading={contactsLoading}
+          contacts={primaryContacts}
+          emptyText="No primary contact for this scale site."
+          {...rowHandlers}
+        />
       </RecordCard>
 
       {/* ── Additional Site Contacts ────────────────────────────── */}
@@ -242,13 +237,12 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
         testId="scale-site-section-additional-contacts"
         action={addSiteContact}
       >
-        {contactsLoading ? <SkeletonText paragraph lineCount={3} /> : (
-          additionalContacts.length === 0 ? (
-            <p className="record-card__empty">No additional contacts for this scale site.</p>
-          ) : (
-            <ContactTable contacts={additionalContacts} showActions={showRowActions} onView={viewContact} onEdit={editContact} onDelete={setDeleteCandidate} />
-          )
-        )}
+        <ContactListBody
+          loading={contactsLoading}
+          contacts={additionalContacts}
+          emptyText="No additional contacts for this scale site."
+          {...rowHandlers}
+        />
       </RecordCard>
 
       {deleteCandidate ? (
@@ -278,6 +272,43 @@ const ContactsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
       ) : null}
     </div>
   );
+};
+
+interface AddContactButtonProps {
+  /** True while the contact list loads: the button is not shown until it has. */
+  hidden: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+const AddContactButton: FC<AddContactButtonProps> = ({ hidden, disabled, onClick, children }) => {
+  if (hidden) {
+    return null;
+  }
+  return (
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_CONTACT_CREATE}>
+      <Button kind="tertiary" size="sm" type="button" onClick={onClick} disabled={disabled}>
+        {children}
+      </Button>
+    </PermissionGate>
+  );
+};
+
+interface ContactListBodyProps extends ContactTableProps {
+  loading: boolean;
+  emptyText: string;
+}
+
+/** A contact card's content: a skeleton while the list loads, then the table, or a sentence when empty. */
+const ContactListBody: FC<ContactListBodyProps> = ({ loading, emptyText, ...tableProps }) => {
+  if (loading) {
+    return <SkeletonText paragraph lineCount={3} />;
+  }
+  if (tableProps.contacts.length === 0) {
+    return <p className="record-card__empty">{emptyText}</p>;
+  }
+  return <ContactTable {...tableProps} />;
 };
 
 interface ContactTableProps {

@@ -20,6 +20,7 @@ import { useAuth } from '@/context/auth/useAuth';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { usePermissions } from '@/context/auth/usePermissions';
 import API from '@/services/APIs';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
@@ -105,6 +106,76 @@ const buildAnalysis = (apiModel: CheckScaleApiModel): {
     return { originalScale, checkScale, difference, variance };
 };
 
+interface CheckScaleTitleActionsProps {
+    showEditor: boolean;
+    isLegacyCheckScale: boolean;
+    pageEdit: Pick<ReturnType<typeof usePageEdit>, 'save' | 'saving' | 'canSave'>;
+    onCancelEdit: () => void;
+    onEdit: () => void;
+    onCreateLetter: () => void;
+    onDelete: () => void;
+}
+
+/**
+ * The route only requires CHECK_SCALE_QUERY, so every control that does something names its own
+ * permission — §I gives this row CR/RU to the field roles and the D to the administrator alone. As
+ * nr-cbr: Edit first (it edits the whole page), the tertiary record actions, then Delete last as
+ * danger--tertiary; no Back button, the breadcrumb is the way back. While editing, only Cancel / Save
+ * changes. A legacy record has neither Edit nor Delete. Add Check Scale lives on the Scaler's Check
+ * Scales tab and the Create menu, not on a check scale.
+ */
+const CheckScaleTitleActions: React.FC<CheckScaleTitleActionsProps> = ({
+    showEditor,
+    isLegacyCheckScale,
+    pageEdit,
+    onCancelEdit,
+    onEdit,
+    onCreateLetter,
+    onDelete,
+}) => {
+    if (showEditor) {
+        return (
+            <div className="page-title-actions">
+                <PageEditActions
+                    onCancel={onCancelEdit}
+                    onSave={pageEdit.save}
+                    saving={pageEdit.saving}
+                    canSave={pageEdit.canSave}
+                />
+            </div>
+        );
+    }
+    return (
+        <div className="page-title-actions">
+            {isLegacyCheckScale ? null : (
+                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_UPDATE}>
+                    <CarbonButton kind="tertiary" size="md" type="button" renderIcon={Edit} onClick={onEdit}>
+                        Edit Check Scale
+                    </CarbonButton>
+                </PermissionGate>
+            )}
+            <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
+                <CarbonButton kind="tertiary" size="md" type="button" renderIcon={Document} onClick={onCreateLetter}>
+                    Create Letter
+                </CarbonButton>
+            </PermissionGate>
+            {isLegacyCheckScale ? null : (
+                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
+                    <CarbonButton
+                        kind="danger--tertiary"
+                        size="md"
+                        type="button"
+                        renderIcon={TrashCan}
+                        onClick={onDelete}
+                    >
+                        Delete
+                    </CarbonButton>
+                </PermissionGate>
+            )}
+        </div>
+    );
+};
+
 interface CheckScaleViewPageProps {
     /**
      * Open with the record's edit in place already showing: the `/check-scales/edit/:id` route renders
@@ -140,7 +211,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
 
     useEffect(() => {
         let cancelled = false;
-        (async () => {
+        const loadLovs = async () => {
             try {
                 const token = await userToken();
                 const [typeLov, species, product, grade] = await Promise.all([
@@ -163,7 +234,8 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                     setGradeLov([]);
                 }
             }
-        })();
+        };
+        detached(loadLovs());
         return () => {
             cancelled = true;
         };
@@ -186,6 +258,14 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
         [data?.speciesSummary, speciesLov, gradeLov, productLov],
     );
 
+    const goBack = () => {
+        if (backTo) {
+            detached(navigate(backTo));
+        } else {
+            detached(navigate(-1));
+        }
+    };
+
     const handleDelete = async () => {
         if (!checkScaleId) {
           return;
@@ -202,11 +282,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
             queryClient.removeQueries({ queryKey: ['scaler-check-scales'] });
             queryClient.removeQueries({ queryKey: ['scale-site-check-scales'] });
             setDeleteConfirmOpen(false);
-            if (backTo) {
-                navigate(backTo);
-            } else {
-                navigate(-1);
-            }
+            goBack();
         } catch (err) {
             setDeleteConfirmOpen(false);
             setDeleteError(extractApiError(err, 'Delete failed'));
@@ -215,16 +291,17 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
         }
     };
 
-    const goBack = () => (backTo ? navigate(backTo) : navigate(-1));
     // Leaving the edit (Cancel, or after a save): back to the values. Opened through the edit route,
     // the address returns to the view's too, keeping the route state (backTo) the edit link carried.
     const endEditing = () => {
         setEditing(false);
         if (initialEditing && checkScaleId) {
-            navigate(`/check-scales/view/${encodeURIComponent(checkScaleId)}`, {
-                replace: true,
-                state: location.state,
-            });
+            detached(
+                navigate(`/check-scales/view/${encodeURIComponent(checkScaleId)}`, {
+                    replace: true,
+                    state: location.state,
+                }),
+            );
         }
     };
     const title = checkScaleId ? `Check Scale ${checkScaleId}` : 'Check Scale';
@@ -310,65 +387,18 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                         Legacy record
                     </Tag>
                 ) : null}
-                {/*
-                  The route only requires CHECK_SCALE_QUERY, so every control that does something
-                  names its own permission — §I gives this row CR/RU to the field roles and the D to
-                  the administrator alone. As nr-cbr: Edit first (it edits the whole page), the tertiary
-                  record actions, then Delete last as danger--tertiary; no Back button, the breadcrumb is
-                  the way back. While editing, only Cancel / Save changes. A legacy record has neither
-                  Edit nor Delete. Add Check Scale lives on the Scaler's Check Scales tab and the Create
-                  menu, not on a check scale.
-                */}
-                <div className="page-title-actions">
-                    {showEditor ? (
-                        <PageEditActions
-                            onCancel={endEditing}
-                            onSave={pageEdit.save}
-                            saving={pageEdit.saving}
-                            canSave={pageEdit.canSave}
-                        />
-                    ) : (
-                        <>
-                            {isLegacyCheckScale ? null : (
-                                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_UPDATE}>
-                                    <CarbonButton
-                                        kind="tertiary"
-                                        size="md"
-                                        type="button"
-                                        renderIcon={Edit}
-                                        onClick={() => setEditing(true)}
-                                    >
-                                        Edit Check Scale
-                                    </CarbonButton>
-                                </PermissionGate>
-                            )}
-                            <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
-                                <CarbonButton
-                                    kind="tertiary"
-                                    size="md"
-                                    type="button"
-                                    renderIcon={Document}
-                                    onClick={() => trailNavigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)}
-                                >
-                                    Create Letter
-                                </CarbonButton>
-                            </PermissionGate>
-                            {isLegacyCheckScale ? null : (
-                                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
-                                    <CarbonButton
-                                        kind="danger--tertiary"
-                                        size="md"
-                                        type="button"
-                                        renderIcon={TrashCan}
-                                        onClick={() => setDeleteConfirmOpen(true)}
-                                    >
-                                        Delete
-                                    </CarbonButton>
-                                </PermissionGate>
-                            )}
-                        </>
-                    )}
-                </div>
+                {/* Edit, Create Letter and Delete — or, while editing, Cancel / Save changes. */}
+                <CheckScaleTitleActions
+                    showEditor={showEditor}
+                    isLegacyCheckScale={isLegacyCheckScale}
+                    pageEdit={pageEdit}
+                    onCancelEdit={endEditing}
+                    onEdit={() => setEditing(true)}
+                    onCreateLetter={() =>
+                        trailNavigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)
+                    }
+                    onDelete={() => setDeleteConfirmOpen(true)}
+                />
             </PageTitle>
 
             <Column sm={4} md={8} lg={16}>
@@ -472,9 +502,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
                             kind="danger"
                             size="md"
                             type="button"
-                            onClick={() => {
-                                handleDelete();
-                            }}
+                            onClick={() => detached(handleDelete())}
                             disabled={isDeleting}
                         >
                             Delete

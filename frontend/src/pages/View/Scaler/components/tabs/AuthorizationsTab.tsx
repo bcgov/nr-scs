@@ -126,135 +126,133 @@ const AuthorizationsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   }
 
   return (
-    <>
-      <AuthorizationsTabShell
-        card={{ title: 'Authorizations', icon: Certificate, testId: 'scaler-section-authorizations' }}
-        addAction={renderAddAction()}
-        isPending={authorizationsQuery.isPending}
-        isError={authorizationsQuery.isError}
-        errorDescription={
-          authorizationsQuery.error?.message ??
-              'The authorizations for this scaler could not be retrieved.'
-        }
-        letter={letter}
-        notificationClassName="view-scaler__notification"
-        statusFilterId="scaler-authorizations-status-filter"
-        status={status}
-        onStatusChange={setStatus}
-        isEmpty={filteredAuthorizations.length === 0}
-        emptyDescription="This scaler has no authorizations with the selected status."
-      >
-        <Table size="md" useZebraStyles aria-label="Scaler authorizations">
-          <TableHead>
-            <TableRow>
-              <SortableTableHeader
-                label="Authorization #"
-                sortKeyName="scalerAuthorizationId"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Effective Date"
-                sortKeyName="authorizationEffectiveDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Expiry Date"
-                sortKeyName="authorizationExpiryDate"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Authorized Sites"
-                sortKeyName="authorizedSites"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="District Wide?"
-                sortKeyName="districtWideInd"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Authorized District"
-                sortKeyName="orgUnitNo"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Status"
-                sortKeyName="status"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-              <SortableTableHeader
-                label="Authorization Letter"
-                sortKeyName="letterExists"
-                activeSortKey={sortKey}
-                sortDirection={sortDirection}
-                onSort={onSortChange}
-              />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortedRows.map((authorization) => {
-              const id = authorization.scalerAuthorizationId;
-              return (
-                <TableRow key={String(id ?? `${authorization.authorizationEffectiveDate}-${authorization.orgUnitNo}`)}>
-                  <TableCell>
-                    {id != null ? (
-                      <PermissionLink permission={PERMISSIONS.SCALER_AUTHORIZATION_READ} to={`/scaler-authorizations/view/${encodeURIComponent(String(id))}`}>
-                        {id}
-                      </PermissionLink>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
-                  <TableCell className="record-card__nowrap">{asText(authorization.authorizationEffectiveDate)}</TableCell>
-                  <TableCell className="record-card__nowrap">{asText(authorization.authorizationExpiryDate)}</TableCell>
-                  <TableCell>{renderAuthorizedSites(authorization)}</TableCell>
-                  <TableCell>{ynToDisplay(authorization.districtWideInd)}</TableCell>
-                  <TableCell>{districtLabel(authorization.orgUnitNo)}</TableCell>
-                  <TableCell>{authorization.status ? <StatusTag status={authorization.status} /> : '—'}</TableCell>
-                  <TableCell>
-                    {authorization.letterExists ? (
-                      <PermissionGate
-                        permission={PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW}
-                        fallback="—"
-                      >
-                        <div className="scs__table-actions">
-                          <Button
-                            kind="ghost"
-                            size="sm"
-                            type="button"
-                            renderIcon={Document}
-                            onClick={() => letter.open(id, authorization.letterExists)}
-                            disabled={id == null || letter.busyId === id}
-                          >
-                            View Letter
-                          </Button>
-                        </div>
-                      </PermissionGate>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </AuthorizationsTabShell>
-    </>
+    <AuthorizationsTabShell
+      card={{ title: 'Authorizations', icon: Certificate, testId: 'scaler-section-authorizations' }}
+      addAction={renderAddAction()}
+      isPending={authorizationsQuery.isPending}
+      isError={authorizationsQuery.isError}
+      errorDescription={
+        authorizationsQuery.error?.message ??
+            'The authorizations for this scaler could not be retrieved.'
+      }
+      letter={letter}
+      notificationClassName="view-scaler__notification"
+      statusFilterId="scaler-authorizations-status-filter"
+      status={status}
+      onStatusChange={setStatus}
+      isEmpty={filteredAuthorizations.length === 0}
+      emptyDescription="This scaler has no authorizations with the selected status."
+    >
+      <Table size="md" useZebraStyles aria-label="Scaler authorizations">
+        <TableHead>
+          <TableRow>
+            <SortableTableHeader
+              label="Authorization #"
+              sortKeyName="scalerAuthorizationId"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Effective Date"
+              sortKeyName="authorizationEffectiveDate"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Expiry Date"
+              sortKeyName="authorizationExpiryDate"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Authorized Sites"
+              sortKeyName="authorizedSites"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="District Wide?"
+              sortKeyName="districtWideInd"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Authorized District"
+              sortKeyName="orgUnitNo"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Status"
+              sortKeyName="status"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+            <SortableTableHeader
+              label="Authorization Letter"
+              sortKeyName="letterExists"
+              activeSortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={onSortChange}
+            />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {sortedRows.map((authorization) => {
+            const id = authorization.scalerAuthorizationId;
+            return (
+              <TableRow key={String(id ?? `${authorization.authorizationEffectiveDate}-${authorization.orgUnitNo}`)}>
+                <TableCell>
+                  {id != null ? (
+                    <PermissionLink permission={PERMISSIONS.SCALER_AUTHORIZATION_READ} to={`/scaler-authorizations/view/${encodeURIComponent(String(id))}`}>
+                      {id}
+                    </PermissionLink>
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
+                <TableCell className="record-card__nowrap">{asText(authorization.authorizationEffectiveDate)}</TableCell>
+                <TableCell className="record-card__nowrap">{asText(authorization.authorizationExpiryDate)}</TableCell>
+                <TableCell>{renderAuthorizedSites(authorization)}</TableCell>
+                <TableCell>{ynToDisplay(authorization.districtWideInd)}</TableCell>
+                <TableCell>{districtLabel(authorization.orgUnitNo)}</TableCell>
+                <TableCell>{authorization.status ? <StatusTag status={authorization.status} /> : '—'}</TableCell>
+                <TableCell>
+                  {authorization.letterExists ? (
+                    <PermissionGate
+                      permission={PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW}
+                      fallback="—"
+                    >
+                      <div className="scs__table-actions">
+                        <Button
+                          kind="ghost"
+                          size="sm"
+                          type="button"
+                          renderIcon={Document}
+                          onClick={() => letter.open(id, authorization.letterExists)}
+                          disabled={id == null || letter.busyId === id}
+                        >
+                          View Letter
+                        </Button>
+                      </div>
+                    </PermissionGate>
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </AuthorizationsTabShell>
   );
 };
 

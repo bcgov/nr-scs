@@ -23,7 +23,9 @@ export const clientLabel = (client: Client): string => {
 };
 
 /** A client number typed in full, with or without its location: "00012345", "00012345-01", "00012345 / 01". */
-const TYPED_CLIENT = /^(\d{1,8})(?:\s*[-/ ]\s*(\d{1,2}))?$/;
+// The separator is a dash or slash with any whitespace around it, or whitespace holding at least one
+// space; written so no two quantifiers can claim the same characters (no backtracking blow-up).
+const TYPED_CLIENT = /^(\d{1,8})(?:(?:\s*[-/]|[^\S ]* )\s*(\d{1,2}))?$/;
 
 /** The client number (and location, when given) in typed text, or null when the text is not one. */
 export const parseTypedClient = (term: string): { clientNumber: string; clientLocnCode?: string } | null => {

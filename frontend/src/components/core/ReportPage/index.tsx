@@ -47,6 +47,96 @@ interface Props {
 /** The Reports section opens on its first screen (as Queries' breadcrumb opens Client Search). */
 const REPORTS_BREADCRUMB = [{ name: 'Reports', path: '/reports/scaler-register' }];
 
+/**
+ * Why the output options cannot be sent: no preview without an email recipient, or a malformed one.
+ * Null when they can.
+ */
+const outputValidationError = (
+  previewReport: ReportPageOutputOptions['previewReport'],
+  emailRecipient: ReportPageOutputOptions['emailRecipient'],
+): string | null => {
+  const trimmedEmail = (emailRecipient ?? '').trim();
+
+  if (previewReport === 'No' && !trimmedEmail) {
+    return 'If Preview Report has been set to No then the Email Recipient is required.';
+  }
+
+  if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+    return 'Email Recipient must be a valid email address.';
+  }
+
+  return null;
+};
+
+const ReportNotifications: FC<{ isLoading: boolean; success?: string | null; error?: string | null }> = ({
+  isLoading,
+  success,
+  error,
+}) => (
+  <>
+    {isLoading ? (
+      <InlineNotification kind="info" title="Report Generating..." lowContrast className="mt-4" />
+    ) : null}
+
+    {success ? (
+      <InlineNotification kind="success" title={success} lowContrast className="mt-4" />
+    ) : null}
+
+    {error ? (
+      <InlineNotification kind="error" title="Unable to submit report" subtitle={error} lowContrast className="mt-4" />
+    ) : null}
+  </>
+);
+
+type ActionsProps = {
+  outputOptions: ReportPageOutputOptions;
+  onSend: () => void;
+  outputDisabled: boolean;
+  sendDisabled: boolean;
+};
+
+/** The criteria layout's buttons, right-aligned (nr-cbr's): Back, a ghost Clear, then the report's action. */
+const CriteriaActions: FC<ActionsProps> = ({ outputOptions, onSend, outputDisabled, sendDisabled }) => (
+  <div className="criteria-actions report-page__actions">
+    {outputOptions.onBack ? (
+      <Button kind="secondary" onClick={outputOptions.onBack} disabled={outputDisabled}>
+        Back
+      </Button>
+    ) : null}
+    {outputOptions.onReset ? (
+      <Button kind="ghost" onClick={outputOptions.onReset} disabled={outputDisabled}>
+        Clear
+      </Button>
+    ) : null}
+    {outputOptions.onSend ? (
+      <Button kind="tertiary" onClick={onSend} disabled={sendDisabled}>
+        Send / View Report
+      </Button>
+    ) : null}
+  </div>
+);
+
+/** The legacy layout's buttons: Back, Send / View Report, Reset. */
+const LegacyActions: FC<ActionsProps> = ({ outputOptions, onSend, outputDisabled, sendDisabled }) => (
+  <div className="form-actions">
+    {outputOptions.onBack ? (
+      <Button kind="tertiary" onClick={outputOptions.onBack} disabled={outputDisabled}>
+        Back
+      </Button>
+    ) : null}
+    {outputOptions.onSend ? (
+      <Button kind="primary" onClick={onSend} disabled={sendDisabled}>
+        Send / View Report
+      </Button>
+    ) : null}
+    {outputOptions.onReset ? (
+      <Button kind="secondary" onClick={outputOptions.onReset} disabled={outputDisabled}>
+        Reset
+      </Button>
+    ) : null}
+  </div>
+);
+
 const ReportPage: FC<Props> = ({
   title,
   subtitle,
@@ -73,13 +163,7 @@ const ReportPage: FC<Props> = ({
       return;
     }
 
-    const trimmedEmail = (outputOptions.emailRecipient ?? '').trim();
-
-    if (outputOptions.previewReport === 'No' && !trimmedEmail) {
-      return;
-    }
-
-    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+    if (outputValidationError(outputOptions.previewReport, outputOptions.emailRecipient)) {
       return;
     }
 
@@ -87,17 +171,8 @@ const ReportPage: FC<Props> = ({
   }, [outputOptions.emailRecipient, outputOptions.previewReport, validationError]);
 
   const handleSend = () => {
-    const trimmedEmail = (outputOptions.emailRecipient ?? '').trim();
-
-    if (outputOptions.previewReport === 'No' && !trimmedEmail) {
-      const message = 'If Preview Report has been set to No then the Email Recipient is required.';
-      setValidationError(message);
-      outputOptions.onValidationError?.(message);
-      return;
-    }
-
-    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
-      const message = 'Email Recipient must be a valid email address.';
+    const message = outputValidationError(outputOptions.previewReport, outputOptions.emailRecipient);
+    if (message) {
       setValidationError(message);
       outputOptions.onValidationError?.(message);
       return;
@@ -107,21 +182,7 @@ const ReportPage: FC<Props> = ({
     outputOptions.onSend?.();
   };
 
-  const notifications = (
-    <>
-      {isLoading ? (
-        <InlineNotification kind="info" title="Report Generating..." lowContrast className="mt-4" />
-      ) : null}
-
-      {success ? (
-        <InlineNotification kind="success" title={success} lowContrast className="mt-4" />
-      ) : null}
-
-      {error ? (
-        <InlineNotification kind="error" title="Unable to submit report" subtitle={error} lowContrast className="mt-4" />
-      ) : null}
-    </>
-  );
+  const notifications = <ReportNotifications isLoading={isLoading} success={success} error={error} />;
 
   if (variant === 'criteria') {
     const hasNotification = isLoading || Boolean(success) || Boolean(error);
@@ -163,23 +224,12 @@ const ReportPage: FC<Props> = ({
 
             {/* The buttons on a row of their own, right-aligned, as nr-cbr's report buttons: a ghost
                 Clear, then the report's action as a tertiary button with its icon. */}
-            <div className="criteria-actions report-page__actions">
-              {outputOptions.onBack ? (
-                <Button kind="secondary" onClick={outputOptions.onBack} disabled={outputDisabled}>
-                  Back
-                </Button>
-              ) : null}
-              {outputOptions.onReset ? (
-                <Button kind="ghost" onClick={outputOptions.onReset} disabled={outputDisabled}>
-                  Clear
-                </Button>
-              ) : null}
-              {outputOptions.onSend ? (
-                <Button kind="tertiary" onClick={handleSend} disabled={sendDisabled}>
-                  Send / View Report
-                </Button>
-              ) : null}
-            </div>
+            <CriteriaActions
+              outputOptions={outputOptions}
+              onSend={handleSend}
+              outputDisabled={outputDisabled}
+              sendDisabled={sendDisabled}
+            />
           </Form>
         </Column>
       </Grid>
@@ -218,23 +268,12 @@ const ReportPage: FC<Props> = ({
 
           <div className="scs__form__divider scs__form__divider--actions" />
 
-          <div className="form-actions">
-            {outputOptions.onBack ? (
-              <Button kind="tertiary" onClick={outputOptions.onBack} disabled={outputDisabled}>
-                Back
-              </Button>
-            ) : null}
-            {outputOptions.onSend ? (
-              <Button kind="primary" onClick={handleSend} disabled={sendDisabled}>
-                Send / View Report
-              </Button>
-            ) : null}
-            {outputOptions.onReset ? (
-              <Button kind="secondary" onClick={outputOptions.onReset} disabled={outputDisabled}>
-                Reset
-              </Button>
-            ) : null}
-          </div>
+          <LegacyActions
+            outputOptions={outputOptions}
+            onSend={handleSend}
+            outputDisabled={outputDisabled}
+            sendDisabled={sendDisabled}
+          />
         </Form>
       </Column>
     </Grid>

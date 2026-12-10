@@ -27,5 +27,6 @@ export const appointmentTypeOptions = (appointmentTypeLov: AppointmentTypeLov[])
       codes.push(code);
     }
   }
-  return codes.sort((a, b) => a.localeCompare(b)).map((code) => ({ value: code, text: code }));
+  codes.sort((a, b) => a.localeCompare(b));
+  return codes.map((code) => ({ value: code, text: code }));
 };

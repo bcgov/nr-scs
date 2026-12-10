@@ -1,7 +1,7 @@
 import type { CarbonIconType } from "@carbon/icons-react";
 import { InlineNotification, SkeletonText } from "@carbon/react";
 import { useQuery } from "@tanstack/react-query";
-import { type FC } from "react";
+import { type FC, type ReactNode } from "react";
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from "@/components/core/Button";
@@ -45,6 +45,56 @@ interface Props {
    */
   cardIcon?: CarbonIconType;
 }
+
+const LoadErrorNotification: FC<{ loadError: string | null; className?: string }> = ({
+  loadError,
+  className,
+}) =>
+  loadError ? (
+    <InlineNotification
+      kind="error"
+      lowContrast
+      title="Risk assessments unavailable."
+      subtitle={loadError}
+      className={className}
+    />
+  ) : null;
+
+interface RatingsBodyProps {
+  loading: boolean;
+  loadError: string | null;
+  ratings: RiskRatingSummary[];
+  /** Shown when the list loaded empty. */
+  empty: ReactNode;
+  /** Wraps the table (the card's scroll container); the flat panel shows it bare. */
+  wrapTable?: (table: ReactNode) => ReactNode;
+  assessmentViewPath: (riskQuestionnaireId: number) => string;
+  viewPermission: PERMISSION_TYPE;
+}
+
+/** A skeleton while loading; nothing after a load error (the notification says why); else the list. */
+const RatingsBody: FC<RatingsBodyProps> = ({
+  loading,
+  loadError,
+  ratings,
+  empty,
+  wrapTable = (table) => table,
+  assessmentViewPath,
+  viewPermission,
+}) => {
+  if (loading) {
+    return <SkeletonText paragraph lineCount={6} />;
+  }
+  if (loadError) {
+    return null;
+  }
+  if (ratings.length === 0) {
+    return empty;
+  }
+  return wrapTable(
+    <RiskRatingTable rows={ratings} assessmentViewPath={assessmentViewPath} viewPermission={viewPermission} />,
+  );
+};
 
 /**
  * The read-only "Risk Rating" record tab shared by the Scaler and Scale Site view pages. Both fetch
@@ -109,31 +159,16 @@ const RiskRatingTabView: FC<Props> = ({
           testId="record-section-risk-assessments"
           action={addButton}
         >
-          {loadError ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Risk assessments unavailable."
-              subtitle={loadError}
-              className={notificationClassName}
-            />
-          ) : null}
-
-          {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-          {!loading && !loadError && ratings.length === 0 ? (
-            <p className="record-card__empty">{emptyMessage}</p>
-          ) : null}
-
-          {!loading && !loadError && ratings.length > 0 ? (
-            <div className="record-card__table-scroll">
-              <RiskRatingTable
-                rows={ratings}
-                assessmentViewPath={assessmentViewPath}
-                viewPermission={viewPermission}
-              />
-            </div>
-          ) : null}
+          <LoadErrorNotification loadError={loadError} className={notificationClassName} />
+          <RatingsBody
+            loading={loading}
+            loadError={loadError}
+            ratings={ratings}
+            empty={<p className="record-card__empty">{emptyMessage}</p>}
+            wrapTable={(table) => <div className="record-card__table-scroll">{table}</div>}
+            assessmentViewPath={assessmentViewPath}
+            viewPermission={viewPermission}
+          />
         </RecordCard>
       </div>
     );
@@ -141,15 +176,7 @@ const RiskRatingTabView: FC<Props> = ({
 
   return (
     <div className="scs__tab-view__panel">
-      {loadError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Risk assessments unavailable."
-          subtitle={loadError}
-          className={notificationClassName}
-        />
-      ) : null}
+      <LoadErrorNotification loadError={loadError} className={notificationClassName} />
 
       <div className="scs__view-tab-actions scs__view-tab-actions--top">{addButton}</div>
 
@@ -157,19 +184,14 @@ const RiskRatingTabView: FC<Props> = ({
           Scale Site Summary). */}
       <h4 className="scs__tab-view__section-title">Risk Assessments</h4>
 
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-      {!loading && !loadError && ratings.length === 0 ? (
-        <p>{emptyMessage}</p>
-      ) : null}
-
-      {!loading && !loadError && ratings.length > 0 ? (
-        <RiskRatingTable
-          rows={ratings}
-          assessmentViewPath={assessmentViewPath}
-          viewPermission={viewPermission}
-        />
-      ) : null}
+      <RatingsBody
+        loading={loading}
+        loadError={loadError}
+        ratings={ratings}
+        empty={<p>{emptyMessage}</p>}
+        assessmentViewPath={assessmentViewPath}
+        viewPermission={viewPermission}
+      />
     </div>
   );
 };

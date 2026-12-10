@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 
 /**
@@ -37,7 +38,7 @@ export const useScalerDelete = (scalerLicenceNo: string | undefined) => {
       queryClient.removeQueries({ queryKey: ['scaler-exams', scalerLicenceNo] });
       queryClient.removeQueries({ queryKey: ['scaler-appointments', scalerLicenceNo] });
       queryClient.removeQueries({ queryKey: ['scaler-summary-check-scales', scalerLicenceNo] });
-      navigate('/scalers/create');
+      detached(navigate('/scalers/create'));
     },
     onError: (error: unknown) => {
       // Dependent records block the delete (ORA-02292 → 400): stay on the record and surface the

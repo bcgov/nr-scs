@@ -1,7 +1,7 @@
 import { Chat, Edit as EditIcon, Misuse, Save as SaveIcon, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FC, useEffect, useMemo, useRef, useState } from 'react';
+import { type FC, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import PermissionLink from '@/components/core/PermissionLink';
 
 import PermissionGate from '@/components/PermissionGate';
@@ -41,6 +41,133 @@ const NUMERIC_SORT_KEYS = new Set<keyof RemarkRow>([
   'scalerPerformanceRemarkId',
   'checkScaleId',
 ]);
+
+/** The Issue # cell: a button opening the remark's card, or plain text with no id. */
+const issueNumberCell = (row: RemarkRow | undefined, onOpen: (remark: RemarkRow) => void) =>
+  row?.scalerPerformanceRemarkId != null ? (
+    <button
+      type="button"
+      className="scs__tab-view__table-link scs__tab-view__table-link--button"
+      onClick={() => onOpen(row)}
+    >
+      {asText(row.scalerPerformanceRemarkId)}
+    </button>
+  ) : (
+    asText(row?.scalerPerformanceRemarkId)
+  );
+
+/** The Associated Check Scale # cell: a link to the check scale, or plain text with none. */
+const checkScaleCell = (row: RemarkRow | undefined) =>
+  row?.checkScaleId != null ? (
+    <PermissionLink
+      className="scs__tab-view__table-link"
+      permission={PERMISSIONS.CHECK_SCALE_QUERY}
+      to={checkScaleViewPath(row.checkScaleId)}
+    >
+      {asText(row.checkScaleId)}
+    </PermissionLink>
+  ) : (
+    asText(row?.checkScaleId)
+  );
+
+interface LicenceCancellationCardProps {
+  canCancelLicence: boolean;
+  cancelledDate: string;
+  cancelError: string | null;
+  saved: boolean;
+  saving: boolean;
+  onDateChange: (value: string) => void;
+  onSave: () => void;
+}
+
+/** The licence cancelled date: editable with the cancellation permission, otherwise a read-only value. */
+const LicenceCancellationCard: FC<LicenceCancellationCardProps> = ({
+  canCancelLicence,
+  cancelledDate,
+  cancelError,
+  saved,
+  saving,
+  onDateChange,
+  onSave,
+}) => (
+  <RecordCard title="Licence Cancellation" icon={Misuse} testId="scaler-section-licence-cancellation">
+    {cancelError ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Could not save the licence cancelled date."
+        subtitle={cancelError}
+        className="view-scaler__notification"
+      />
+    ) : null}
+
+    {saved && !cancelError ? (
+      <InlineNotification
+        kind="success"
+        lowContrast
+        title="Licence cancelled date saved."
+        className="view-scaler__notification"
+      />
+    ) : null}
+
+    {/* A role without the cancellation permission reads the date (part of their record) as a
+        value, not as a read-only input. */}
+    {!canCancelLicence ? (
+      <div className="record-card__fields">
+        <ReadOnlyField
+          label="Licence Cancelled Date"
+          valueId="scaler-licence-cancelled-date"
+          value={cancelledDate}
+        />
+      </div>
+    ) : (
+      <div className="record-card__toolbar">
+        <DateInput
+          id="scaler-licence-cancelled-date"
+          labelText="Licence Cancelled Date"
+          hideLabel={false}
+          value={cancelledDate}
+          onChange={onDateChange}
+        />
+
+        <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
+          <Button
+            kind="primary"
+            size="md"
+            type="button"
+            onClick={onSave}
+            renderIcon={SaveIcon}
+            disabled={saving}
+          >
+            Save Record
+          </Button>
+        </PermissionGate>
+      </div>
+    )}
+  </RecordCard>
+);
+
+type RemarksListBodyProps = {
+  loading: boolean;
+  loadError: string | null;
+  isEmpty: boolean;
+  children: ReactNode;
+};
+
+/** The list card's body: a skeleton while loading, nothing on a load error (the banner says why), the
+ *  empty sentence, or the table. */
+const RemarksListBody: FC<RemarksListBodyProps> = ({ loading, loadError, isEmpty, children }) => {
+  if (loading) {
+    return <SkeletonText paragraph lineCount={6} />;
+  }
+  if (loadError) {
+    return null;
+  }
+  if (isEmpty) {
+    return <p className="record-card__empty">No performance remarks found for this scaler.</p>;
+  }
+  return <div className="record-card__table-scroll">{children}</div>;
+};
 
 const PerformanceRemarksTab: FC<Props> = ({
   isActive,
@@ -213,21 +340,11 @@ const PerformanceRemarksTab: FC<Props> = ({
       selected: true,
       sortable: true,
       renderAs: (_value, row) =>
-        row?.scalerPerformanceRemarkId != null ? (
-          <button
-            type="button"
-            className="scs__tab-view__table-link scs__tab-view__table-link--button"
-            onClick={() => {
-              setSelectedRemark(row);
-              setEditingDetail(false);
-              setFormState('detail');
-            }}
-          >
-            {asText(row.scalerPerformanceRemarkId)}
-          </button>
-        ) : (
-          asText(row?.scalerPerformanceRemarkId)
-        ),
+        issueNumberCell(row, (remark) => {
+          setSelectedRemark(remark);
+          setEditingDetail(false);
+          setFormState('detail');
+        }),
     },
     {
       key: 'loggedTimestamp',
@@ -262,18 +379,7 @@ const PerformanceRemarksTab: FC<Props> = ({
       header: 'Associated Check Scale #',
       selected: true,
       sortable: true,
-      renderAs: (_value, row) =>
-        row?.checkScaleId != null ? (
-          <PermissionLink
-            className="scs__tab-view__table-link"
-            permission={PERMISSIONS.CHECK_SCALE_QUERY}
-            to={checkScaleViewPath(row.checkScaleId)}
-          >
-            {asText(row.checkScaleId)}
-          </PermissionLink>
-        ) : (
-          asText(row?.checkScaleId)
-        ),
+      renderAs: (_value, row) => checkScaleCell(row),
     },
     {
       key: 'performanceRemarkDesc',
@@ -345,88 +451,34 @@ const PerformanceRemarksTab: FC<Props> = ({
           </PermissionGate>
         }
       >
-        {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-        {!loading && !loadError && remarks.length === 0 ? (
-          <p className="record-card__empty">No performance remarks found for this scaler.</p>
-        ) : null}
-
-        {!loading && !loadError && remarks.length > 0 ? (
-          <div className="record-card__table-scroll">
-            <TableResource
-              headers={headers}
-              content={content}
-              loading={false}
-              error={false}
-              sortKey={sortKey}
-              sortDirection={sortDirection}
-              onSortChange={onSortChange}
-            />
-          </div>
-        ) : null}
+        <RemarksListBody loading={loading} loadError={loadError} isEmpty={remarks.length === 0}>
+          <TableResource
+            headers={headers}
+            content={content}
+            loading={false}
+            error={false}
+            sortKey={sortKey}
+            sortDirection={sortDirection}
+            onSortChange={onSortChange}
+          />
+        </RemarksListBody>
       </RecordCard>
 
-      <RecordCard title="Licence Cancellation" icon={Misuse} testId="scaler-section-licence-cancellation">
-        {cancelError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Could not save the licence cancelled date."
-            subtitle={cancelError}
-            className="view-scaler__notification"
-          />
-        ) : null}
-
-        {cancelMutation.isSuccess && !cancelError ? (
-          <InlineNotification
-            kind="success"
-            lowContrast
-            title="Licence cancelled date saved."
-            className="view-scaler__notification"
-          />
-        ) : null}
-
-        {/* A role without the cancellation permission reads the date (part of their record) as a
-            value, not as a read-only input. */}
-        {!canCancelLicence ? (
-          <div className="record-card__fields">
-            <ReadOnlyField
-              label="Licence Cancelled Date"
-              valueId="scaler-licence-cancelled-date"
-              value={cancelledDate}
-            />
-          </div>
-        ) : (
-          <div className="record-card__toolbar">
-            <DateInput
-              id="scaler-licence-cancelled-date"
-              labelText="Licence Cancelled Date"
-              hideLabel={false}
-              value={cancelledDate}
-              onChange={(value) => {
-                setCancelledDate(value);
-                setCancelError(null);
-                if (cancelMutation.isSuccess || cancelMutation.isError) {
-                  cancelMutation.reset();
-                }
-              }}
-            />
-
-            <PermissionGate permission={PERMISSIONS.SCALER_LICENCE_CANCEL}>
-              <Button
-                kind="primary"
-                size="md"
-                type="button"
-                onClick={() => cancelMutation.mutate()}
-                renderIcon={SaveIcon}
-                disabled={cancelMutation.isPending}
-              >
-                Save Record
-              </Button>
-            </PermissionGate>
-          </div>
-        )}
-      </RecordCard>
+      <LicenceCancellationCard
+        canCancelLicence={canCancelLicence}
+        cancelledDate={cancelledDate}
+        cancelError={cancelError}
+        saved={cancelMutation.isSuccess}
+        saving={cancelMutation.isPending}
+        onDateChange={(value) => {
+          setCancelledDate(value);
+          setCancelError(null);
+          if (cancelMutation.isSuccess || cancelMutation.isError) {
+            cancelMutation.reset();
+          }
+        }}
+        onSave={() => cancelMutation.mutate()}
+      />
 
       {dialogOpen ? (
         <Dialog

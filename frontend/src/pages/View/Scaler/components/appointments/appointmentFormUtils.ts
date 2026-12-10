@@ -223,6 +223,14 @@ function applyCoreValidation(
     errors.orgUnitNo = 'District must be omitted when the appointment is province-wide.';
   }
 
+  applyDateValidation(errors, values, selectedAppointment);
+}
+
+function applyDateValidation(
+  errors: AppointmentFormErrors,
+  values: ScalerAppointmentFormValues,
+  selectedAppointment: AppointmentOption | undefined,
+) {
   if (!values.issuedDate) {
     errors.issuedDate = 'Effective Date is required.';
   } else if (!isValidDateOnly(values.issuedDate)) {

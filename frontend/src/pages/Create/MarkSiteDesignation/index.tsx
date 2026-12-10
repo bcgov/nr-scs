@@ -27,6 +27,7 @@ import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import {
   type MarkSiteDesignationTextValues,
@@ -381,7 +382,7 @@ const MarkSiteBasicsSection: FC<{
   regDist: string;
   setRegDist: (value: string) => void;
   districtWideInd: DistrictWideIndicator;
-  setDistrictWideInd: (value: '' | 'Y' | 'N') => void;
+  setDistrictWideInd: (value: DistrictWideIndicator) => void;
   estimatedVolume: string;
   setEstimatedVolume: (value: string) => void;
   estimatedTruckLoads: string;
@@ -831,7 +832,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
   };
 
   const onUpdateTimberMark = () => {
-    void lookupTimberMarkHolder({
+    detached(lookupTimberMarkHolder({
       timberMark,
       userToken,
       setMarkHolderClient,
@@ -841,17 +842,17 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setFormError,
       setLookingUp: setIsLookingUp,
       setFieldErrors,
-    });
+    }));
   };
 
   useEffect(() => {
-    void loadMarkSiteLookups({ userToken, setSpeciesOptions, setExemptionOptions });
+    detached(loadMarkSiteLookups({ userToken, setSpeciesOptions, setExemptionOptions }));
   }, [userToken]);
 
   // Add takes the site # typed in full; a pick from the Site # type-ahead goes through the same
   // lookup and duplicate check, as the search dialog's pick followed by Add did.
   const onAddScaleSite = (siteNumber: string = scaleSiteInput) => {
-    void addScaleSiteById({
+    detached(addScaleSiteById({
       scaleSiteInput: siteNumber,
       scaleSites,
       userToken,
@@ -860,7 +861,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setFieldErrors,
       clearFieldError,
       setAdding: setIsAddingScaleSite,
-    });
+    }));
   };
 
   const onRemoveScaleSite = (scaleSiteIdNmbr: string) => {
@@ -884,7 +885,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       return;
     }
 
-    void saveMarkSiteDesignation({
+    detached(saveMarkSiteDesignation({
       values: {
         timberMark,
         effectiveDate,
@@ -908,7 +909,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setSubmitting: setIsSubmitting,
       setFormError,
       setFieldErrors,
-    });
+    }));
   };
 
   return (

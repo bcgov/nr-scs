@@ -16,6 +16,7 @@ import { trailFromState } from '@/context/breadcrumbTrail';
 import API from '@/services/APIs';
 import type { RegionDistrictRollupLov } from '@/services/lov.service';
 import type { ScaleSignatoryBlock } from '@/services/signatureBlocks.service';
+import { detached } from '@/utils/detached';
 import { isValidEmail } from '@/utils/email';
 import { extractApiError, extractApiErrorAsync } from '@/utils/extractApiError';
 import { requiredLabelIf } from '@/utils/requiredLabel';
@@ -215,17 +216,19 @@ const LetterOptionsPage: FC<Props> = ({
   const onCancel = useCallback(() => {
     const backTo = (location.state as { backTo?: unknown } | null)?.backTo;
     if (typeof backTo === 'string' && backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
       return;
     }
     const trail = trailFromState(location.state);
     const recordIndex = trail ? trail.map((crumb) => Boolean(crumb.path)).lastIndexOf(true) : -1;
     if (trail && recordIndex >= 0) {
       const crumbPath = trail[recordIndex].path as string;
-      navigate(crumbPath, recordIndex > 0 ? { state: { trail: trail.slice(0, recordIndex) } } : undefined);
+      detached(
+        navigate(crumbPath, recordIndex > 0 ? { state: { trail: trail.slice(0, recordIndex) } } : undefined),
+      );
       return;
     }
-    navigate(-1);
+    detached(navigate(-1));
   }, [location.state, navigate]);
 
   // The email / preview rules (what ReportPage checked for the report screens): under the email field.

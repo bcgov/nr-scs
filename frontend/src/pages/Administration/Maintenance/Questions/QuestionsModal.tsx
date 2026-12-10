@@ -39,7 +39,12 @@ type ViewProps = {
 const labelsFor = (lov: { code?: string | null; description?: string | null }[], codes?: string[] | null) =>
   (codes ?? []).map((c) => labelFor(lov, c)).join(', ');
 
-const yesNoLabel = (value?: string | null) => (value === 'Y' ? 'Yes' : value === 'N' ? 'No' : '');
+const yesNoLabel = (value?: string | null) => {
+  if (value === 'Y') {
+    return 'Yes';
+  }
+  return value === 'N' ? 'No' : '';
+};
 
 /** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const QuestionsViewFields = ({ selected, inspectionTypes, scalingMethods, validResponses }: ViewProps) => {

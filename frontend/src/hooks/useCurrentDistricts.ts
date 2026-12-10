@@ -25,6 +25,17 @@ export interface CurrentDistricts {
  * The current districts — the options DistrictSelect lists — from the same cached LOV, for a form to
  * validate its Reg / Dist with (`selectFieldError(values.regDist, ready ? options : undefined, …)`).
  */
+/** A parsed JSON scalar as text: a string as is, a number or boolean printed, anything else blank. */
+const scalarText = (value: unknown): string => {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return '';
+};
+
 export const useCurrentDistricts = ({ enabled = true }: { enabled?: boolean } = {}): CurrentDistricts => {
   const { userToken } = useAuth();
 
@@ -48,8 +59,8 @@ export const useCurrentDistricts = ({ enabled = true }: { enabled?: boolean } = 
       (JSON.parse(signature) as [unknown, unknown][])
         .filter(([code]) => code)
         .map(([code, description]) => ({
-          value: String(code ?? '').trim().toUpperCase(),
-          text: String(description ?? '').trim(),
+          value: scalarText(code).trim().toUpperCase(),
+          text: scalarText(description).trim(),
         })),
     [signature],
   );

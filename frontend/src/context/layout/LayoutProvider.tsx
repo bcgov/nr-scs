@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import useBreakpoint from '@/hooks/useBreakpoint';
 
@@ -19,21 +19,34 @@ const LayoutStateProvider = ({ children }: { children: React.ReactNode }) => {
     setSideNavExpanded(!isMobile);
   }, [isMobile]);
 
-  return (
-    <LayoutContext.Provider
-      value={{
-        isSideNavExpanded,
-        toggleSideNav: () => setSideNavExpanded((prev) => !prev),
-        closeSideNav: () => setSideNavExpanded(false),
-        openSideNav: () => setSideNavExpanded(true),
-        isHeaderPanelOpen,
-        toggleHeaderPanel: () => setHeaderPanelOpen((prev) => !prev),
-        closeHeaderPanel: () => setHeaderPanelOpen(false),
-      }}
-    >
-      {children}
-    </LayoutContext.Provider>
+  const toggleSideNav = useCallback(() => setSideNavExpanded((prev) => !prev), []);
+  const closeSideNav = useCallback(() => setSideNavExpanded(false), []);
+  const openSideNav = useCallback(() => setSideNavExpanded(true), []);
+  const toggleHeaderPanel = useCallback(() => setHeaderPanelOpen((prev) => !prev), []);
+  const closeHeaderPanel = useCallback(() => setHeaderPanelOpen(false), []);
+
+  const value = useMemo(
+    () => ({
+      isSideNavExpanded,
+      toggleSideNav,
+      closeSideNav,
+      openSideNav,
+      isHeaderPanelOpen,
+      toggleHeaderPanel,
+      closeHeaderPanel,
+    }),
+    [
+      isSideNavExpanded,
+      toggleSideNav,
+      closeSideNav,
+      openSideNav,
+      isHeaderPanelOpen,
+      toggleHeaderPanel,
+      closeHeaderPanel,
+    ],
   );
+
+  return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 };
 
 /**

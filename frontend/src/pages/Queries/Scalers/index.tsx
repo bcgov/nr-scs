@@ -165,7 +165,12 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   // successful results on screen unchanged — the stale-results-instead-of-error bug.
   const serverError = useMemo(() => {
     // doSearch clears the other search's error before running one, so at most one of these is set.
-    const error = checkScaleLookup.isError ? checkScaleLookup.error : searchFailed ? query.error : null;
+    let error: unknown = null;
+    if (checkScaleLookup.isError) {
+      error = checkScaleLookup.error;
+    } else if (searchFailed) {
+      error = query.error;
+    }
     if (!error) {
       return null;
     }
@@ -527,7 +532,8 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         Clear
       </Button>
       <Button
-        type="submit"
+        // The picker's form is not submitted (Enter does not search there), so its Search is a plain button.
+        type={isModal ? 'button' : 'submit'}
         onMouseDown={preventFocusScroll}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.preventDefault();
@@ -587,12 +593,17 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       <Grid className="scaler-search-page scaler-search-page--modal">
         <Column lg={16} md={8} sm={4}>
           {!hidePageTitle ? <PageTitle title="Queries - Scalers" noGutter useColumn={false} trail={false} /> : null}
-          <div className="scaler-search-form scs__form" role="form">
+          {/* Search runs from the Search button's click only, as before: the form is never submitted. */}
+          <form
+            className="scaler-search-form scs__form"
+            aria-label="Scaler search parameters"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <h4 className="scs__form__section-title">Choose your search parameters.</h4>
             {errorBanner}
             {formFields}
             {actions}
-          </div>
+          </form>
         </Column>
         {hasSearched && (
           <Column lg={16} md={8} sm={4} className="scaler-search-results">

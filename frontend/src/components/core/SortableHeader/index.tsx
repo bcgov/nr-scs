@@ -44,6 +44,9 @@ const describeClick = <Column extends string>(
   return `Click to sort rows by ${label} header in ascending order`;
 };
 
+/** The header's `aria-sort` for each direction. */
+const ARIA_SORT = { ASC: 'ascending', DESC: 'descending', NONE: 'none' } as const;
+
 type SortHeaderCellProps = {
   /** The column's name: the header's accessible name, exactly. */
   'label': string;
@@ -79,7 +82,7 @@ export const SortHeaderCell = ({
 }: SortHeaderCellProps) => {
   const descriptionId = useId();
   const active = direction !== 'NONE';
-  const ariaSort = direction === 'ASC' ? 'ascending' : direction === 'DESC' ? 'descending' : 'none';
+  const ariaSort = ARIA_SORT[direction];
   return (
     <th
       scope="col"

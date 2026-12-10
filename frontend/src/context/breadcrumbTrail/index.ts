@@ -1,6 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { type NavigateOptions, type To, useNavigate } from 'react-router-dom';
 
+import { detached } from '@/utils/detached';
+
 /**
  * The breadcrumb trail: how the user got to the page they are on, so its breadcrumbs lead back the
  * way they came — Scaler 0001's Authorizations tab → the 6SL site link → "Queries / Scaler Search /
@@ -115,19 +117,19 @@ export const useTrailNavigate = () => {
   return useCallback(
     (to: To | number, options?: NavigateOptions) => {
       if (typeof to === 'number') {
-        navigate(to);
+        detached(navigate(to));
         return;
       }
       if (trail.length === 0) {
         // Exactly the call it stands in for when there is no trail to carry.
         if (options) {
-          navigate(to, options);
+          detached(navigate(to, options));
         } else {
-          navigate(to);
+          detached(navigate(to));
         }
         return;
       }
-      navigate(to, { ...options, state: withTrail(options?.state, trail) });
+      detached(navigate(to, { ...options, state: withTrail(options?.state, trail) }));
     },
     [navigate, trail],
   );

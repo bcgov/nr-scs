@@ -1,7 +1,7 @@
 import { ChartColumn, TrashCan } from '@carbon/icons-react';
 import { Button as CarbonButton, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FC, useState } from 'react';
+import { type ComponentProps, type FC, type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import PermissionGate from '@/components/PermissionGate';
@@ -34,6 +34,60 @@ interface Props {
  * Check Scale # opens the record, whose title bar has Edit. The licence # columns open the scaler in a
  * new tab.
  */
+type SummaryCheckScalesBodyProps = {
+  hasLicence: boolean;
+  isPending: boolean;
+  isError: boolean;
+  errorMessage?: string;
+  rows: SummaryCheckScaleRow[];
+  typeDescriptions: ComponentProps<typeof SummaryCheckScaleListTable>['checkScaleTypeDescriptions'];
+  navState: ComponentProps<typeof SummaryCheckScaleListTable>['drilldownState'];
+  renderRowActions?: (row: SummaryCheckScaleRow) => ReactNode;
+};
+
+/** The card's content: a sentence without a licence, a skeleton, the load error, or the list. */
+const SummaryCheckScalesBody: FC<SummaryCheckScalesBodyProps> = ({
+  hasLicence,
+  isPending,
+  isError,
+  errorMessage,
+  rows,
+  typeDescriptions,
+  navState,
+  renderRowActions,
+}) => {
+  if (!hasLicence) {
+    return <p className="record-card__empty">No scaler licence number is available for this record.</p>;
+  }
+  if (isPending) {
+    return <SkeletonText paragraph lineCount={6} />;
+  }
+  if (isError) {
+    return (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Could not load summary check scales"
+        subtitle={errorMessage ?? 'The summary check scales for this scaler could not be retrieved.'}
+      />
+    );
+  }
+  if (rows.length === 0) {
+    return <p className="record-card__empty">This scaler has no summary check scales.</p>;
+  }
+  return (
+    <div className="record-card__table-scroll">
+      <SummaryCheckScaleListTable
+        rows={rows}
+        checkScaleTypeDescriptions={typeDescriptions}
+        drilldownState={navState}
+        renderRowActions={renderRowActions}
+      />
+    </div>
+  );
+};
+
 const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const { userToken } = useAuth();
   // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
@@ -129,7 +183,6 @@ const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
 
   const summaryCheckScales = tabQuery.data?.summaryCheckScales ?? [];
   const hasLicence = normalizedScalerLicenceNo.length > 0;
-  const loaded = hasLicence && !tabQuery.isPending && !tabQuery.isError;
 
   return (
     <div className="scs__tab-view__panel">
@@ -150,39 +203,16 @@ const SummaryCheckScalesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         testId="scaler-section-summary-check-scales"
         action={hasLicence ? addAction : undefined}
       >
-        {!hasLicence ? (
-          <p className="record-card__empty">No scaler licence number is available for this record.</p>
-        ) : null}
-
-        {hasLicence && tabQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
-
-        {hasLicence && tabQuery.isError ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            hideCloseButton
-            title="Could not load summary check scales"
-            subtitle={
-              tabQuery.error?.message ??
-              'The summary check scales for this scaler could not be retrieved.'
-            }
-          />
-        ) : null}
-
-        {loaded && summaryCheckScales.length === 0 ? (
-          <p className="record-card__empty">This scaler has no summary check scales.</p>
-        ) : null}
-
-        {loaded && summaryCheckScales.length > 0 ? (
-          <div className="record-card__table-scroll">
-            <SummaryCheckScaleListTable
-              rows={summaryCheckScales}
-              checkScaleTypeDescriptions={typeDescriptions}
-              drilldownState={navState}
-              renderRowActions={showRowActions ? renderRowActions : undefined}
-            />
-          </div>
-        ) : null}
+        <SummaryCheckScalesBody
+          hasLicence={hasLicence}
+          isPending={tabQuery.isPending}
+          isError={tabQuery.isError}
+          errorMessage={tabQuery.error?.message}
+          rows={summaryCheckScales}
+          typeDescriptions={typeDescriptions}
+          navState={navState}
+          renderRowActions={showRowActions ? renderRowActions : undefined}
+        />
       </RecordCard>
 
       {deleteCandidate ? (

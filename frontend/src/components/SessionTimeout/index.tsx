@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { SESSION_EXPIRED_FLAG } from '@/context/auth/refreshSession';
 import { useAuth } from '@/context/auth/useAuth';
 import { useNotification } from '@/context/notification/useNotification';
+import { detached } from '@/utils/detached';
 
 import './SessionTimeout.scss';
 
@@ -153,7 +154,7 @@ export default function SessionTimeout() {
     } catch {
       /* storage disabled — logout still proceeds */
     }
-    void logout();
+    detached(logout());
   }, [logout]);
 
   // "Stay logged in": force a silent token renewal (slides the 30-min
@@ -184,7 +185,7 @@ export default function SessionTimeout() {
   const handleLogout = useCallback(() => {
     clearTick();
     openRef.current = false;
-    void logout();
+    detached(logout());
   }, [logout]);
 
   // Activity listeners + the 1-second idle poll. Activity (throttled) resets
@@ -211,7 +212,7 @@ export default function SessionTimeout() {
         // No-op unless the access token is near expiry; when it renews it
         // rotates the refresh token, sliding the 30-min backstop so an
         // active-but-API-idle user isn't cut off before the idle timeout.
-        void ensureFreshToken();
+        detached(ensureFreshToken());
       }
     };
     ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
@@ -322,7 +323,7 @@ export default function SessionTimeout() {
           <Button ref={logoutBtnRef} kind="tertiary" size="md" onClick={handleLogout}>
             Log out
           </Button>
-          <Button ref={stayBtnRef} kind="primary" size="md" onClick={() => void handleStay()}>
+          <Button ref={stayBtnRef} kind="primary" size="md" onClick={() => detached(handleStay())}>
             Stay logged in
           </Button>
         </div>

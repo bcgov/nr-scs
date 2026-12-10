@@ -19,8 +19,6 @@ interface Props {
    * filters pass "Any district" (nr-cbr's wording: a blank filter means no filter).
    */
   placeholder?: string;
-  /** @deprecated Use `placeholder`. */
-  emptyText?: string;
   /**
    * The record's org unit name, for a value no longer in the list: it shows as
    * "{name} (no longer available)". An "OBSOLETE - " prefix is dropped. The current-districts view
@@ -46,8 +44,7 @@ const DistrictSelect: FC<Props> = ({
   invalidText,
   disabled = false,
   useApi = true,
-  placeholder,
-  emptyText,
+  placeholder = DEFAULT_SELECT_PLACEHOLDER,
   retiredText,
 }) => {
   const { options, isLoading, ready } = useCurrentDistricts({ enabled: useApi });
@@ -58,7 +55,7 @@ const DistrictSelect: FC<Props> = ({
       value={value}
       onChange={onChange}
       options={options}
-      placeholder={placeholder ?? emptyText ?? DEFAULT_SELECT_PLACEHOLDER}
+      placeholder={placeholder}
       retiredText={retiredOrgUnitText(retiredText)}
       optionsReady={ready}
       labelText={labelText}

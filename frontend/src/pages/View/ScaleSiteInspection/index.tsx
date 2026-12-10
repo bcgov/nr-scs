@@ -15,6 +15,7 @@ import { PERMISSIONS } from "@/context/auth/permissions";
 import { useAuth } from "@/context/auth/useAuth";
 import API from "@/services/APIs";
 import type { ScaleSiteInspectionDetail } from "@/services/scaleSiteInspections.service";
+import { detached } from "@/utils/detached";
 import { extractApiError } from "@/utils/extractApiError";
 
 import ScaleSiteInspectionEditForm from "./ScaleSiteInspectionEditForm";
@@ -106,7 +107,7 @@ const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }
   const finishEditing = () => {
     setEditing(false);
     if (initialEditing) {
-      navigate(inspectionViewPath, { replace: true });
+      detached(navigate(inspectionViewPath, { replace: true }));
     }
   };
 

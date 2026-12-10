@@ -12,7 +12,7 @@ import {
   Save as SaveIcon,
   UserProfile,
 } from '@carbon/icons-react';
-import { type FC, type ReactNode, useMemo } from 'react';
+import { type CSSProperties, type FC, type ReactNode, useMemo } from 'react';
 import Button from '@/components/core/Button';
 import ReadOnlyField from '@/components/core/ReadOnlyField';
 import RecordCard from '@/components/core/RecordCard';
@@ -98,6 +98,171 @@ const NO_YES_OPTIONS: SelectOption[] = [
   { value: 'Yes', text: 'Yes' },
 ];
 
+/** One field's cell: a criteria-grid cell on the create page and inline, a half-width column in the modal. */
+const renderCell = (grid: boolean, children: ReactNode, wide = false) =>
+  grid ? (
+    <div className={wide ? 'criteria-grid__wide' : undefined}>{children}</div>
+  ) : (
+    <Column lg={8} md={8} sm={4}>
+      {children}
+    </Column>
+  );
+
+/** A group of fields: the four-column criteria grid on the create page and inline, a Carbon grid in the modal. */
+const renderFieldGrid = (grid: boolean, children: ReactNode) =>
+  grid ? (
+    <div className="criteria-grid">{children}</div>
+  ) : (
+    <Grid className="scs__form__grid">{children}</Grid>
+  );
+
+/** The field errors to show: those always on the form, plus those of the branch now in use. */
+const pickVisibleFieldErrors = (edit: boolean, fieldErrors: Record<string, string>, values: ScalerFormValues) => {
+  const alwaysVisible = edit
+    ? ['district', 'effectiveDate', 'expiryDate', 'oathTaken', 'licenceTypes']
+    : ['client', 'loc', 'district', 'effectiveDate', 'oathTaken'];
+  const allowed = new Set([...alwaysVisible, ...computeActiveBranchKeys(values)]);
+  return Object.fromEntries(Object.entries(fieldErrors).filter(([key]) => allowed.has(key)));
+};
+
+const optionalSuffix = (optional: boolean) => (optional ? ' (optional)' : '');
+
+/** The modal's appointment-or-exam heading: the choice, or (no longer required) that it is optional. */
+const modalSectionTitle = (optional: boolean) =>
+  optional ? 'Add an appointment or an exam / upgrade (optional)' : 'Please select one of the following';
+
+const clientLocText = (client: string) => (client ? `${client} / ${FIXED_CLIENT_LOC}` : '');
+
+const FormNotifications: FC<{
+  formError: string | null;
+  appointmentTypesError?: string | null;
+  trainingTypesError?: string | null;
+  noticeStyle: CSSProperties | undefined;
+}> = ({ formError, appointmentTypesError, trainingTypesError, noticeStyle }) => (
+  <>
+    {formError ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Save failed"
+        subtitle={formError}
+        style={noticeStyle}
+      />
+    ) : null}
+    {appointmentTypesError ? (
+      <InlineNotification kind="error" lowContrast title="Appointment types unavailable." subtitle={appointmentTypesError} style={noticeStyle} />
+    ) : null}
+    {trainingTypesError ? (
+      <InlineNotification kind="error" lowContrast title="Exam / upgrade types unavailable." subtitle={trainingTypesError} style={noticeStyle} />
+    ) : null}
+  </>
+);
+
+type IdentityFieldsArgs = {
+  inline: boolean;
+  edit: boolean;
+  cell: (children: ReactNode, wide?: boolean) => ReactNode;
+  scalerLicenceNo?: string;
+  client: string;
+  /** Create mode's client type-ahead. */
+  clientCombo: ReactNode;
+};
+
+/** The scaler's identity: read-only once it exists (inline or modal), the client type-ahead on create. */
+const renderIdentityFields = ({ inline, edit, cell, scalerLicenceNo, client, clientCombo }: IdentityFieldsArgs) => {
+  if (inline) {
+    return (
+      <>
+        {cell(
+          <ReadOnlyField
+            label="Licence #"
+            value={<span data-testid="scaler-edit-licence-no">{scalerLicenceNo ?? ''}</span>}
+          />,
+        )}
+        {cell(
+          <ReadOnlyField
+            label="Scaler (Client / Loc)"
+            value={<span data-testid="scaler-edit-client-loc">{clientLocText(client)}</span>}
+          />,
+        )}
+      </>
+    );
+  }
+  if (edit) {
+    return (
+      <>
+        {cell(
+          <div className="scs__form__readonly">
+            <div className="cds--label">Licence #:</div>
+            <div data-testid="scaler-edit-licence-no">{scalerLicenceNo ?? ''}</div>
+          </div>
+        )}
+        {cell(
+          <div className="scs__form__readonly">
+            <div className="cds--label">Scaler (Client / Loc):</div>
+            <div data-testid="scaler-edit-client-loc">{clientLocText(client)}</div>
+          </div>
+        )}
+      </>
+    );
+  }
+  return cell(clientCombo, true);
+};
+
+const LicenceTypeFields: FC<{
+  title: ReactNode;
+  licenceScaling: boolean;
+  licenceWaste: boolean;
+  onChange: ScalerFormProps['onChange'];
+  error: string | null;
+}> = ({ title, licenceScaling, licenceWaste, onChange, error }) => (
+  <fieldset className="scs__form__licence-types">
+    <legend className="cds--label">
+      {title}
+    </legend>
+    <Checkbox
+      id="licence-type-scaling"
+      labelText="Scaling"
+      checked={licenceScaling}
+      onChange={(_e: unknown, { checked }: { checked: boolean }) =>
+        onChange('licenceScaling', checked)
+      }
+    />
+    <Checkbox
+      id="licence-type-waste"
+      labelText="Waste"
+      checked={licenceWaste}
+      onChange={(_e: unknown, { checked }: { checked: boolean }) =>
+        onChange('licenceWaste', checked)
+      }
+    />
+    {error ? (
+      <div className="scs__form__field-error">{error}</div>
+    ) : null}
+  </fieldset>
+);
+
+/** The modal's Reset / Save Record. */
+const ModalActionRow: FC<{
+  isResetting: boolean;
+  isSubmitting: boolean;
+  onReset?: () => void;
+  onSave: () => void;
+}> = ({ isResetting, isSubmitting, onReset, onSave }) => (
+  <div className="scaler-search__actions form-actions">
+    {isResetting ? (
+      <InlineLoading className="scaler-form__reset-loading" description="Resetting…" status="active" />
+    ) : (
+      <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon} disabled={isSubmitting}>
+        Reset
+      </Button>
+    )}
+    <Button kind="primary" onClick={onSave} renderIcon={SaveIcon} disabled={isSubmitting || isResetting}>
+      {isSubmitting ? 'Saving...' : 'Save Record'}
+    </Button>
+  </div>
+);
+
 /** The scaler create/edit form (legacy createScaler.jsp / updateScaler.jsp), shared by the Create page and the edit modal. */
 const ScalerForm: FC<ScalerFormProps> = ({
   mode,
@@ -132,13 +297,10 @@ const ScalerForm: FC<ScalerFormProps> = ({
     requiredLabelIf(requiredKeys.has(key), text, 'scaler-create__required');
   const sectionOptional = !isApptExamSectionRequired(values, mode, { enforceApptExamXor });
 
-  const visibleFieldErrors = useMemo(() => {
-    const alwaysVisible = edit
-      ? ['district', 'effectiveDate', 'expiryDate', 'oathTaken', 'licenceTypes']
-      : ['client', 'loc', 'district', 'effectiveDate', 'oathTaken'];
-    const allowed = new Set([...alwaysVisible, ...computeActiveBranchKeys(values)]);
-    return Object.fromEntries(Object.entries(fieldErrors).filter(([key]) => allowed.has(key)));
-  }, [edit, fieldErrors, values]);
+  const visibleFieldErrors = useMemo(
+    () => pickVisibleFieldErrors(edit, fieldErrors, values),
+    [edit, fieldErrors, values],
+  );
 
   const showError = (key: string) => submitAttempted && Boolean(visibleFieldErrors[key]);
 
@@ -149,108 +311,49 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const cards = !edit;
   const grid = cards || inline;
 
-  /** One field's cell: a half-width column in the modal, a criteria-grid cell on the create page. */
-  const cell = (children: ReactNode, wide = false) =>
-    grid ? (
-      <div className={wide ? 'criteria-grid__wide' : undefined}>{children}</div>
-    ) : (
-      <Column lg={8} md={8} sm={4}>
-        {children}
-      </Column>
-    );
-
-  /** A group of fields: a Carbon grid in the modal, the four-column criteria grid on the create page. */
-  const fieldGrid = (children: ReactNode) =>
-    grid ? (
-      <div className="criteria-grid">{children}</div>
-    ) : (
-      <Grid className="scs__form__grid">{children}</Grid>
-    );
+  const cell = (children: ReactNode, wide = false) => renderCell(grid, children, wide);
+  const fieldGrid = (children: ReactNode) => renderFieldGrid(grid, children);
 
   // On the create page the pane's gap spaces the notices; in the modal they carry their own margin.
   const noticeStyle = grid ? undefined : { marginBottom: '24px' };
   const notifications = (
-    <>
-      {formError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Save failed"
-          subtitle={formError}
-          style={noticeStyle}
-        />
-      ) : null}
-      {appointmentTypesError ? (
-        <InlineNotification kind="error" lowContrast title="Appointment types unavailable." subtitle={appointmentTypesError} style={noticeStyle} />
-      ) : null}
-      {trainingTypesError ? (
-        <InlineNotification kind="error" lowContrast title="Exam / upgrade types unavailable." subtitle={trainingTypesError} style={noticeStyle} />
-      ) : null}
-    </>
+    <FormNotifications
+      formError={formError}
+      appointmentTypesError={appointmentTypesError}
+      trainingTypesError={trainingTypesError}
+      noticeStyle={noticeStyle}
+    />
+  );
+
+  const clientInvalid = showError('client') || showError('loc');
+  // One type-ahead for the scaler's client (nr-cbr's client picker). A scaler is always location
+  // 00, so only location-00 clients are suggested and the location stays 00.
+  const clientCombo = (
+    <ClientLocCombo
+      id="clientNumber"
+      titleText={label('client', 'Scaler (Client / Loc)')}
+      clientNumber={values.client}
+      clientLocnCode={values.loc}
+      fixedLocnCode={FIXED_CLIENT_LOC}
+      onChange={(clientNumber, clientLocnCode) => {
+        onChange('client', clientNumber);
+        onChange('loc', clientLocnCode);
+      }}
+      invalid={clientInvalid}
+      invalidText={clientInvalid ? (visibleFieldErrors.client ?? visibleFieldErrors.loc) : undefined}
+    />
   );
 
   const coreFields = fieldGrid(
     <>
-      {inline ? (
-        <>
-          {cell(
-            <ReadOnlyField
-              label="Licence #"
-              value={<span data-testid="scaler-edit-licence-no">{scalerLicenceNo ?? ''}</span>}
-            />,
-          )}
-          {cell(
-            <ReadOnlyField
-              label="Scaler (Client / Loc)"
-              value={
-                <span data-testid="scaler-edit-client-loc">
-                  {values.client ? `${values.client} / ${FIXED_CLIENT_LOC}` : ''}
-                </span>
-              }
-            />,
-          )}
-        </>
-      ) : edit ? (
-        <>
-          {cell(
-            <div className="scs__form__readonly">
-              <div className="cds--label">Licence #:</div>
-              <div data-testid="scaler-edit-licence-no">{scalerLicenceNo ?? ''}</div>
-            </div>
-          )}
-          {cell(
-            <div className="scs__form__readonly">
-              <div className="cds--label">Scaler (Client / Loc):</div>
-              <div data-testid="scaler-edit-client-loc">
-                {values.client ? `${values.client} / ${FIXED_CLIENT_LOC}` : ''}
-              </div>
-            </div>
-          )}
-        </>
-      ) : (
-        cell(
-          // One type-ahead for the scaler's client (nr-cbr's client picker). A scaler is always location
-          // 00, so only location-00 clients are suggested and the location stays 00.
-          <ClientLocCombo
-            id="clientNumber"
-            titleText={label('client', 'Scaler (Client / Loc)')}
-            clientNumber={values.client}
-            clientLocnCode={values.loc}
-            fixedLocnCode={FIXED_CLIENT_LOC}
-            onChange={(clientNumber, clientLocnCode) => {
-              onChange('client', clientNumber);
-              onChange('loc', clientLocnCode);
-            }}
-            invalid={showError('client') || showError('loc')}
-            invalidText={
-              showError('client') || showError('loc')
-                ? visibleFieldErrors.client ?? visibleFieldErrors.loc
-                : undefined
-            }
-          />,
-          true,
-        )
-      )}
+      {renderIdentityFields({
+        inline,
+        edit,
+        cell,
+        scalerLicenceNo,
+        client: values.client,
+        clientCombo,
+      })}
 
       {cell(
         <DistrictSelect
@@ -266,30 +369,13 @@ const ScalerForm: FC<ScalerFormProps> = ({
 
       {edit ? (
         cell(
-          <fieldset className="scs__form__licence-types">
-            <legend className="cds--label">
-              {label('licenceTypes', 'Licence Type')}
-            </legend>
-            <Checkbox
-              id="licence-type-scaling"
-              labelText="Scaling"
-              checked={values.licenceScaling}
-              onChange={(_e: unknown, { checked }: { checked: boolean }) =>
-                onChange('licenceScaling', checked)
-              }
-            />
-            <Checkbox
-              id="licence-type-waste"
-              labelText="Waste"
-              checked={values.licenceWaste}
-              onChange={(_e: unknown, { checked }: { checked: boolean }) =>
-                onChange('licenceWaste', checked)
-              }
-            />
-            {showError('licenceTypes') ? (
-              <div className="scs__form__field-error">{visibleFieldErrors.licenceTypes}</div>
-            ) : null}
-          </fieldset>
+          <LicenceTypeFields
+            title={label('licenceTypes', 'Licence Type')}
+            licenceScaling={values.licenceScaling}
+            licenceWaste={values.licenceWaste}
+            onChange={onChange}
+            error={showError('licenceTypes') ? visibleFieldErrors.licenceTypes : null}
+          />
         )
       ) : null}
 
@@ -428,18 +514,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
   ) : null;
 
   const actionRow = (
-    <div className="scaler-search__actions form-actions">
-      {isResetting ? (
-        <InlineLoading className="scaler-form__reset-loading" description="Resetting…" status="active" />
-      ) : (
-        <Button kind="secondary" onClick={onReset} renderIcon={ResetIcon} disabled={isSubmitting}>
-          Reset
-        </Button>
-      )}
-      <Button kind="primary" onClick={onSave} renderIcon={SaveIcon} disabled={isSubmitting || isResetting}>
-        {isSubmitting ? 'Saving...' : 'Save Record'}
-      </Button>
-    </div>
+    <ModalActionRow isResetting={isResetting} isSubmitting={isSubmitting} onReset={onReset} onSave={onSave} />
   );
 
   if (inline) {
@@ -450,7 +525,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         {coreFields}
 
         <h3 className="record-card__subtitle" data-testid="scaler-edit-appt-exam-title">
-          Add an appointment or an exam / upgrade{sectionOptional ? ' (optional)' : ''}
+          Add an appointment or an exam / upgrade{optionalSuffix(sectionOptional)}
         </h3>
         {apptExamError}
         {appointmentFields}
@@ -498,7 +573,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
       <div className="scs__form__divider" />
 
       <h4 className="scs__form__section-title">
-        {sectionOptional ? 'Add an appointment or an exam / upgrade (optional)' : 'Please select one of the following'}
+        {modalSectionTitle(sectionOptional)}
       </h4>
       {apptExamError}
       {appointmentFields}

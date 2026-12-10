@@ -17,7 +17,7 @@ import AuditFields from '@/components/core/AuditFields';
 import PageEditActions from '@/components/core/PageEditActions';
 import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
-import { useSortableTable } from '@/hooks/useSortableTable';
+import { useSortableTable, type UseSortableTableResult } from '@/hooks/useSortableTable';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type {
@@ -27,6 +27,7 @@ import type {
   MarkSiteDesignationSpeciesContent,
 } from '@/services/markSiteDesignation.service';
 import type { StaticLov } from '@/services/lov.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 
 import MarkSiteDesignationEditForm from './components/MarkSiteDesignationEditForm';
@@ -140,6 +141,216 @@ const speciesContentHeaders = (speciesLabelByCode: Map<string, string>): TableHe
   },
 ];
 
+const textValue = (value?: string | number | null) => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return String(value);
+};
+
+// A table of a designation's rows, or a sentence when it has none.
+const sectionTable = <T,>(
+  rows: Array<T & { id: string }>,
+  empty: string,
+  label: string,
+  table: (content: PageableResponse<T & { id: string }>) => React.ReactNode,
+) =>
+  rows.length > 0 ? (
+    <div className="record-card__table-scroll" aria-label={label}>
+      {table(tableContent(rows))}
+    </div>
+  ) : (
+    <p className="record-card__empty">{empty}</p>
+  );
+
+type MsdTitleActionsProps = {
+  letterExists: boolean;
+  editing: boolean;
+  pageEdit: ReturnType<typeof usePageEdit>;
+  isDeleting: boolean;
+  isGeneratingReport: boolean;
+  onCancelEdit: () => void;
+  onEdit: () => void;
+  onLetterClick: () => void;
+  onDelete: () => void;
+};
+
+/** The title bar's record actions, or Cancel / Save changes while the page is being edited. */
+const MsdTitleActions: React.FC<MsdTitleActionsProps> = ({
+  letterExists,
+  editing,
+  pageEdit,
+  isDeleting,
+  isGeneratingReport,
+  onCancelEdit,
+  onEdit,
+  onLetterClick,
+  onDelete,
+}) => {
+  if (editing) {
+    return (
+      <div className="page-title-actions">
+        <PageEditActions
+          onCancel={onCancelEdit}
+          onSave={pageEdit.save}
+          saving={pageEdit.saving}
+          canSave={pageEdit.canSave}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="page-title-actions">
+      {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+          then Delete last as danger--tertiary. */}
+      <PermissionGate permission={PERMISSIONS.MSD_UPDATE}>
+        <CarbonButton kind="tertiary" size="md" type="button" renderIcon={Edit} onClick={onEdit}>
+          Edit Mark Site Designation
+        </CarbonButton>
+      </PermissionGate>
+      {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
+      <PermissionGate permission={letterExists ? PERMISSIONS.MSD_LETTER_VIEW : PERMISSIONS.MSD_LETTER_CREATE}>
+        <CarbonButton
+          kind="tertiary"
+          size="md"
+          type="button"
+          renderIcon={Document}
+          onClick={onLetterClick}
+          disabled={isGeneratingReport}
+        >
+          {letterExists ? 'View Letter' : 'Create Letter'}
+        </CarbonButton>
+      </PermissionGate>
+      <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
+        <CarbonButton
+          kind="danger--tertiary"
+          size="md"
+          type="button"
+          renderIcon={TrashCan}
+          disabled={isDeleting || isGeneratingReport}
+          onClick={onDelete}
+        >
+          {isDeleting ? 'Deleting...' : 'Delete'}
+        </CarbonButton>
+      </PermissionGate>
+    </div>
+  );
+};
+
+/** The pane's error and letter-download banners. */
+const MsdPaneNotifications: React.FC<{ error: string | null; statusMessage: string | null }> = ({
+  error,
+  statusMessage,
+}) => (
+  <>
+    {error ? <InlineNotification kind="error" title="Error" subtitle={error} /> : null}
+
+    {statusMessage ? (
+      <InlineNotification kind="info" title="Downloading letter" subtitle={statusMessage} />
+    ) : null}
+  </>
+);
+
+type MsdRecordCardsProps = {
+  record: MarkSiteDesignationDetail;
+  markHolderClientLoc: string;
+  scaleSiteRows: ScaleSiteRow[];
+  speciesContentRows: SpeciesContentRow[];
+  exceptionRows: ExceptionRow[];
+  conditionRows: ConditionRow[];
+  speciesLabelByCode: Map<string, string>;
+  exemptionLabelByCode: Map<string, string>;
+  conditionSort: Pick<UseSortableTableResult<ConditionRow>, 'sortKey' | 'sortDirection' | 'onSortChange'>;
+};
+
+/** The designation's read-only cards. */
+const MsdRecordCards: React.FC<MsdRecordCardsProps> = ({
+  record,
+  markHolderClientLoc,
+  scaleSiteRows,
+  speciesContentRows,
+  exceptionRows,
+  conditionRows,
+  speciesLabelByCode,
+  exemptionLabelByCode,
+  conditionSort,
+}) => (
+  <>
+    <RecordCard
+      title="MSD Authorization"
+      icon={Tag}
+      testId="msd-authorization"
+    >
+      <div className="record-card__fields">
+        {field('msd-number', 'MSD #', textValue(record.haulingMarkAuthorizationId))}
+        {field('timber-mark', 'Timber Mark', textValue(record.timberMark))}
+        {field('mark-holder-client-loc', 'Mark Holder (Client / Loc)', markHolderClientLoc)}
+        {field('mark-holder-name', 'Mark Holder Name', textValue(record.markHolderName))}
+        <ReadOnlyField
+          label="Mark Status"
+          value={
+            <span id="mark-status">
+              {record.markStatus ? <StatusTag status={record.markStatus} /> : '—'}
+            </span>
+          }
+        />
+        {field('population', 'Population', textValue(record.population))}
+        {field('effective-date', 'Effective Date', textValue(record.effectiveDate))}
+        {field('expiry-date', 'Expiry Date', textValue(record.expiryDate))}
+        {field('estimated-volume', 'Est. Volume', textValue(record.estimatedVolume))}
+        {field('estimated-truck-loads', 'Est. Truck Loads', textValue(record.estimatedTruckLoads))}
+        <AuditFields audit={record} />
+        {field('geographic-location', 'Geographic Location', textValue(record.geographicLocation), true)}
+        {field('timber-description', 'Timber Description', textValue(record.timberDescription), true)}
+        {field('transportation-date-desc', 'Transportation Date Desc', textValue(record.transportationDateDesc), true)}
+        {field('other-requirements', 'Other Requirements', textValue(record.otherRequirements), true)}
+      </div>
+    </RecordCard>
+
+    <RecordCard title="Scale Sites" icon={Location} testId="msd-scale-sites">
+      {sectionTable(scaleSiteRows, 'No scale sites recorded.', 'Scale sites', (content) => (
+        <TableResource headers={scaleSiteHeaders} content={content} loading={false} error={false} />
+      ))}
+    </RecordCard>
+
+    <RecordCard title="Species Content" icon={Tree} testId="msd-species-content">
+      {sectionTable(speciesContentRows, 'No species content recorded.', 'Species content', (content) => (
+        <TableResource
+          headers={speciesContentHeaders(speciesLabelByCode)}
+          content={content}
+          loading={false}
+          error={false}
+        />
+      ))}
+    </RecordCard>
+
+    <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
+      {sectionTable(exceptionRows, 'No exemptions recorded.', 'Exemptions', (content) => (
+        <TableResource
+          headers={exceptionHeaders(exemptionLabelByCode)}
+          content={content}
+          loading={false}
+          error={false}
+        />
+      ))}
+    </RecordCard>
+
+    <RecordCard title="Conditions" icon={Rule} testId="msd-conditions">
+      {sectionTable(conditionRows, 'No conditions recorded.', 'Conditions', (content) => (
+        <TableResource
+          headers={conditionHeaders}
+          content={content}
+          loading={false}
+          error={false}
+          sortKey={conditionSort.sortKey}
+          sortDirection={conditionSort.sortDirection}
+          onSortChange={conditionSort.onSortChange}
+        />
+      ))}
+    </RecordCard>
+  </>
+);
+
 type Props = {
   /** The record's id when it comes from the route (`/mark-site-designations/edit/:authorizationId`). */
   authorizationId?: string;
@@ -212,7 +423,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       }
     };
 
-    load();
+    detached(load());
     return () => {
       mounted = false;
     };
@@ -277,13 +488,6 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
     return `${client}/${loc}`;
   }, [record?.markHolderClient, record?.markHolderLoc]);
 
-  const textValue = (value?: string | number | null) => {
-    if (value === null || value === undefined) {
-      return '';
-    }
-    return String(value);
-  };
-
   // Delete asks first, in a dialog (it was a browser confirm).
   const handleDelete = async () => {
     if (!record?.haulingMarkAuthorizationId || isDeleting) {
@@ -294,7 +498,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       setIsDeleting(true);
       const token = await userToken();
       await API.markSiteDesignation.removeMarkSiteDesignationFromWorkbench(record.haulingMarkAuthorizationId, token);
-      navigate('/dashboard');
+      detached(navigate('/dashboard'));
     } catch (deleteError) {
       setConfirmDeleteOpen(false);
       setError(extractApiError(deleteError, 'Could not delete mark site designation.'));
@@ -307,7 +511,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
   // opened here, it closes in place.
   const handleCancelEdit = () => {
     if (initialEditing) {
-      navigate(viewPath, { replace: true });
+      detached(navigate(viewPath, { replace: true }));
       return;
     }
     setEditing(false);
@@ -315,7 +519,7 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
 
   const handleSaved = () => {
     if (initialEditing) {
-      navigate(viewPath);
+      detached(navigate(viewPath));
       return;
     }
     setEditing(false);
@@ -348,24 +552,39 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
     }
   }, [downloadLetter, navigate, record?.letterExists, record?.haulingMarkAuthorizationId, userToken]);
 
+  // The record: its edit form while editing, else its cards.
+  let recordView: React.ReactNode = null;
+  if (record) {
+    recordView = editing ? (
+      <MarkSiteDesignationEditForm
+        record={record}
+        speciesOptions={speciesOptions}
+        exemptionOptions={exemptionOptions}
+        pageEdit={pageEdit.binding}
+        onSaved={handleSaved}
+      />
+    ) : (
+      <MsdRecordCards
+        record={record}
+        markHolderClientLoc={markHolderClientLoc}
+        scaleSiteRows={scaleSiteRows}
+        speciesContentRows={speciesContentRows}
+        exceptionRows={exceptionRows}
+        conditionRows={sortedConditionRows}
+        speciesLabelByCode={speciesLabelByCode}
+        exemptionLabelByCode={exemptionLabelByCode}
+        conditionSort={{
+          sortKey: conditionSortKey,
+          sortDirection: conditionSortDirection,
+          onSortChange: onConditionSortChange,
+        }}
+      />
+    );
+  }
+
   const title = haulingMarkAuthorizationId
     ? `Mark Site Designation ${haulingMarkAuthorizationId}`
     : 'Mark Site Designation';
-
-  // A table of a designation's rows, or a sentence when it has none.
-  const sectionTable = <T,>(
-    rows: Array<T & { id: string }>,
-    empty: string,
-    label: string,
-    table: (content: PageableResponse<T & { id: string }>) => React.ReactNode,
-  ) =>
-    rows.length > 0 ? (
-      <div className="record-card__table-scroll" aria-label={label}>
-        {table(tableContent(rows))}
-      </div>
-    ) : (
-      <p className="record-card__empty">{empty}</p>
-    );
 
   return (
     // Laid out as nr-cbr's record pages: the title and the record's actions, then its sections as
@@ -379,61 +598,17 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
         ]}
       >
         {record && !loading ? (
-          <div className="page-title-actions">
-            {editing ? (
-              <PageEditActions
-                onCancel={handleCancelEdit}
-                onSave={pageEdit.save}
-                saving={pageEdit.saving}
-                canSave={pageEdit.canSave}
-              />
-            ) : (
-              <>
-                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
-                    then Delete last as danger--tertiary. */}
-                <PermissionGate permission={PERMISSIONS.MSD_UPDATE}>
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    type="button"
-                    renderIcon={Edit}
-                    onClick={() => setEditing(true)}
-                  >
-                    Edit Mark Site Designation
-                  </CarbonButton>
-                </PermissionGate>
-                {/* Gated on whichever verb the click would use — see View/ScalerAuthorization. */}
-                <PermissionGate
-                  permission={
-                    record?.letterExists ? PERMISSIONS.MSD_LETTER_VIEW : PERMISSIONS.MSD_LETTER_CREATE
-                  }
-                >
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    type="button"
-                    renderIcon={Document}
-                    onClick={handleLetterClick}
-                    disabled={isGeneratingReport}
-                  >
-                    {record?.letterExists ? 'View Letter' : 'Create Letter'}
-                  </CarbonButton>
-                </PermissionGate>
-                <PermissionGate permission={PERMISSIONS.WORKBENCH_UPDATE}>
-                  <CarbonButton
-                    kind="danger--tertiary"
-                    size="md"
-                    type="button"
-                    renderIcon={TrashCan}
-                    disabled={isDeleting || isGeneratingReport}
-                    onClick={() => setConfirmDeleteOpen(true)}
-                  >
-                    {isDeleting ? 'Deleting...' : 'Delete'}
-                  </CarbonButton>
-                </PermissionGate>
-              </>
-            )}
-          </div>
+          <MsdTitleActions
+            letterExists={Boolean(record.letterExists)}
+            editing={editing}
+            pageEdit={pageEdit}
+            isDeleting={isDeleting}
+            isGeneratingReport={isGeneratingReport}
+            onCancelEdit={handleCancelEdit}
+            onEdit={() => setEditing(true)}
+            onLetterClick={handleLetterClick}
+            onDelete={() => setConfirmDeleteOpen(true)}
+          />
         ) : null}
       </PageTitle>
 
@@ -446,100 +621,8 @@ const MarkSiteDesignationViewPage: React.FC<Props> = ({ authorizationId, initial
       {!loading && (error || statusMessage || record) ? (
         <Column sm={4} md={8} lg={16}>
           <div className="record-page__pane">
-            {error ? (
-              <InlineNotification kind="error" title="Error" subtitle={error} />
-            ) : null}
-
-            {statusMessage ? (
-              <InlineNotification kind="info" title="Downloading letter" subtitle={statusMessage} />
-            ) : null}
-
-            {record && editing ? (
-              <MarkSiteDesignationEditForm
-                record={record}
-                speciesOptions={speciesOptions}
-                exemptionOptions={exemptionOptions}
-                pageEdit={pageEdit.binding}
-                onSaved={handleSaved}
-              />
-            ) : null}
-
-            {record && !editing ? (
-              <>
-                <RecordCard
-                  title="MSD Authorization"
-                  icon={Tag}
-                  testId="msd-authorization"
-                >
-                  <div className="record-card__fields">
-                    {field('msd-number', 'MSD #', textValue(record.haulingMarkAuthorizationId))}
-                    {field('timber-mark', 'Timber Mark', textValue(record.timberMark))}
-                    {field('mark-holder-client-loc', 'Mark Holder (Client / Loc)', markHolderClientLoc)}
-                    {field('mark-holder-name', 'Mark Holder Name', textValue(record.markHolderName))}
-                    <ReadOnlyField
-                      label="Mark Status"
-                      value={
-                        <span id="mark-status">
-                          {record.markStatus ? <StatusTag status={record.markStatus} /> : '—'}
-                        </span>
-                      }
-                    />
-                    {field('population', 'Population', textValue(record.population))}
-                    {field('effective-date', 'Effective Date', textValue(record.effectiveDate))}
-                    {field('expiry-date', 'Expiry Date', textValue(record.expiryDate))}
-                    {field('estimated-volume', 'Est. Volume', textValue(record.estimatedVolume))}
-                    {field('estimated-truck-loads', 'Est. Truck Loads', textValue(record.estimatedTruckLoads))}
-                    <AuditFields audit={record} />
-                    {field('geographic-location', 'Geographic Location', textValue(record.geographicLocation), true)}
-                    {field('timber-description', 'Timber Description', textValue(record.timberDescription), true)}
-                    {field('transportation-date-desc', 'Transportation Date Desc', textValue(record.transportationDateDesc), true)}
-                    {field('other-requirements', 'Other Requirements', textValue(record.otherRequirements), true)}
-                  </div>
-                </RecordCard>
-
-                <RecordCard title="Scale Sites" icon={Location} testId="msd-scale-sites">
-                  {sectionTable(scaleSiteRows, 'No scale sites recorded.', 'Scale sites', (content) => (
-                    <TableResource headers={scaleSiteHeaders} content={content} loading={false} error={false} />
-                  ))}
-                </RecordCard>
-
-                <RecordCard title="Species Content" icon={Tree} testId="msd-species-content">
-                  {sectionTable(speciesContentRows, 'No species content recorded.', 'Species content', (content) => (
-                    <TableResource
-                      headers={speciesContentHeaders(speciesLabelByCode)}
-                      content={content}
-                      loading={false}
-                      error={false}
-                    />
-                  ))}
-                </RecordCard>
-
-                <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
-                  {sectionTable(exceptionRows, 'No exemptions recorded.', 'Exemptions', (content) => (
-                    <TableResource
-                      headers={exceptionHeaders(exemptionLabelByCode)}
-                      content={content}
-                      loading={false}
-                      error={false}
-                    />
-                  ))}
-                </RecordCard>
-
-                <RecordCard title="Conditions" icon={Rule} testId="msd-conditions">
-                  {sectionTable(sortedConditionRows, 'No conditions recorded.', 'Conditions', (content) => (
-                    <TableResource
-                      headers={conditionHeaders}
-                      content={content}
-                      loading={false}
-                      error={false}
-                      sortKey={conditionSortKey}
-                      sortDirection={conditionSortDirection}
-                      onSortChange={onConditionSortChange}
-                    />
-                  ))}
-                </RecordCard>
-              </>
-            ) : null}
+            <MsdPaneNotifications error={error} statusMessage={statusMessage} />
+            {recordView}
           </div>
         </Column>
       ) : null}

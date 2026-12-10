@@ -15,6 +15,7 @@ import type {
   ScaleAuthCondition,
   ScalerAuthorizationCreateRequest,
 } from '@/services/scalerAuthorizations.service';
+import { detached } from '@/utils/detached';
 import { filterScalerAuthorizationJobFunctions } from '@/utils/scalerAuthorizationJobFunctions';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -109,7 +110,7 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
       );
     };
 
-    loadLovs();
+    detached(loadLovs());
 
     return () => {
       isMounted = false;

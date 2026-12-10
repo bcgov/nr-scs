@@ -8,6 +8,7 @@ import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
+import { detached } from '@/utils/detached';
 
 import { CheckScaleCreateNotices, CheckScaleReturnFields } from './CheckScaleCreateParts';
 import { useCheckScaleCreate } from './useCheckScaleCreate';
@@ -29,9 +30,9 @@ const CheckScaleCreatePage: FC = () => {
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const onCancel = () => {
     if (backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
     } else {
-      navigate(-1);
+      detached(navigate(-1));
     }
   };
 

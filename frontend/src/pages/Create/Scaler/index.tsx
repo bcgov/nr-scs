@@ -11,6 +11,7 @@ import { resolveServerErrors, useScalerFormLovOptions } from '@/components/Form/
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import API from '@/services/APIs';
+import { detached } from '@/utils/detached';
 import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
@@ -89,9 +90,9 @@ const ScalerCreatePage: FC = () => {
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const onCancel = () => {
     if (backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
     } else {
-      navigate(-1);
+      detached(navigate(-1));
     }
   };
 

@@ -57,6 +57,19 @@ export interface ScaleSiteFormProps {
   onCancel?: () => void;
 }
 
+/** A coordinate's part-level errors, shown only once its field shows an error. */
+const coordinateErrorProps = (
+  show: boolean,
+  coord: ScaleSiteFormValues['latitude'],
+  dimension: 'latitude' | 'longitude',
+) =>
+  show
+    ? {
+        invalidParts: coordinateInvalidParts(coord, dimension),
+        invalidMessages: coordinateFieldMessages(coord, dimension),
+      }
+    : { invalidParts: undefined, invalidMessages: undefined };
+
 const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
   values,
   onChange,
@@ -144,8 +157,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       degreesDigits={2}
       allowSign
       invalid={showError('latitude')}
-      invalidParts={showError('latitude') ? coordinateInvalidParts(values.latitude, 'latitude') : undefined}
-      invalidMessages={showError('latitude') ? coordinateFieldMessages(values.latitude, 'latitude') : undefined}
+      {...coordinateErrorProps(showError('latitude'), values.latitude, 'latitude')}
       invalidText={errors.latitude}
     />
   );
@@ -159,8 +171,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       degreesDigits={3}
       allowSign
       invalid={showError('longitude')}
-      invalidParts={showError('longitude') ? coordinateInvalidParts(values.longitude, 'longitude') : undefined}
-      invalidMessages={showError('longitude') ? coordinateFieldMessages(values.longitude, 'longitude') : undefined}
+      {...coordinateErrorProps(showError('longitude'), values.longitude, 'longitude')}
       invalidText={errors.longitude}
     />
   );

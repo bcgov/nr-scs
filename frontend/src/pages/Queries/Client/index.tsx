@@ -43,6 +43,26 @@ interface FormData {
 
 /** Page sizes, as nr-cbr's search tables. */
 const PAGE_SIZES = [20, 50, 100];
+
+/**
+ * A client typed in full rather than picked: a client number ("00012345"), or one with a location
+ * ("00012345-01", "00012345 / 01") — up to 8 digits, then a "-", "/" or space (whitespace around it
+ * allowed) and 1–2 digits. Null for any other text. Parsed in two steps, with no overlapping
+ * quantifiers, so a long run of spaces cannot make the match backtrack.
+ */
+const parseTypedClient = (term: string): { clientNumber: string; clientLocnCode: string } | null => {
+  const match = /^(\d{1,8})(\D*)(\d{0,2})$/.exec(term.trim());
+  if (!match) {
+    return null;
+  }
+  const [, clientNumber, separator, clientLocnCode] = match;
+  if (!clientLocnCode) {
+    return separator ? null : { clientNumber, clientLocnCode: "" };
+  }
+  const mark = separator.trim();
+  const validSeparator = mark === "-" || mark === "/" || (mark === "" && separator.includes(" "));
+  return validSeparator ? { clientNumber, clientLocnCode } : null;
+};
 const DEFAULT_PAGE_SIZE = 20;
 
 type ClientSearchPageProps = {
@@ -306,13 +326,11 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
           // Typed rather than picked: a client number ("00012345") searches by number, and one with a
           // location ("00012345-01", "00012345 / 01") by both. Other text filters nothing.
           onTermChange={(term) => {
-            const typed = /^(\d{1,8})(?:\s*[-/ ]\s*(\d{1,2}))?$/.exec(
-              term.trim(),
-            );
+            const typed = parseTypedClient(term);
             setFormData((prev) => ({
               ...prev,
-              clientNumber: typed?.[1] ?? "",
-              clientLocnCode: typed?.[2] ?? "",
+              clientNumber: typed?.clientNumber ?? "",
+              clientLocnCode: typed?.clientLocnCode ?? "",
               clientLabel: "",
             }));
           }}
@@ -355,7 +373,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
         Clear
       </Button>
       <Button
-        type="submit"
+        type={isModal ? "button" : "submit"}
         onMouseDown={preventFocusScroll}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.preventDefault();
@@ -409,14 +427,23 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
           {!hidePageTitle ? (
             <PageTitle title="Queries - Client" noGutter useColumn={false} trail={false} />
           ) : null}
-          <div className="client-search-form scs__form" role="form">
+          {/* No submit button here (Search is a plain button in the picker), so Enter submits nothing,
+              and a submit never reaches a form the picker was opened from. */}
+          <form
+            className="client-search-form scs__form"
+            aria-label="Client search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
             <h4 className="scs__form__section-title ">
               Choose your search parameters.
             </h4>
             {errorBanner}
             {formFields}
             {actions}
-          </div>
+          </form>
         </Column>
         {hasSearched && (
           <Column lg={16} md={8} sm={4} className="client-search-results">

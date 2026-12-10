@@ -65,6 +65,120 @@ type MaintenanceFormModalProps = {
   selectorsFloatingMenus?: string[];
 };
 
+const modalHeading = (
+  modalMode: MaintenanceModalMode,
+  headings: MaintenanceFormModalProps['headings'],
+): string => {
+  if (modalMode === 'view') {
+    return headings.view;
+  }
+  return modalMode === 'edit' ? headings.edit : headings.create;
+};
+
+/**
+ * Gated only where a permission is supplied — `PermissionGate` reads the auth context, so rendering
+ * it unconditionally would impose a provider on every caller that has not opted in, and on their
+ * tests. `AuditFields` is never permission-gated: it is audit information about a record the caller
+ * already reads (it is IdP-gated, IDIR only).
+ */
+const gated = (permission: PERMISSION_TYPE | undefined, control: ReactNode) =>
+  permission ? <PermissionGate permission={permission}>{control}</PermissionGate> : control;
+
+type DefaultViewActionsProps = {
+  editPermission?: PERMISSION_TYPE;
+  editLabel: string;
+  onEdit: () => void;
+};
+
+/** View mode's standard action row: Edit. */
+const DefaultViewActions = ({ editPermission, editLabel, onEdit }: DefaultViewActionsProps) => (
+  <DialogActions>
+    {gated(
+      editPermission,
+      <Button kind="primary" size="md" type="button" data-testid="maintenance-dialog-edit" onClick={onEdit}>
+        {editLabel}
+      </Button>,
+    )}
+  </DialogActions>
+);
+
+type DefaultFormActionsProps = {
+  actionLabel: string;
+  savingLabel: string;
+  isSubmitting: boolean;
+  onReset: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+};
+
+/** Create / edit mode's standard action row: Reset (ghost), Cancel, then Add / Save. */
+const DefaultFormActions = ({
+  actionLabel,
+  savingLabel,
+  isSubmitting,
+  onReset,
+  onCancel,
+  onSave,
+}: DefaultFormActionsProps) => (
+  <DialogActions>
+    <Button kind="ghost" size="md" type="button" onClick={onReset} disabled={isSubmitting}>
+      Reset
+    </Button>
+    <Button kind="tertiary" size="md" type="button" onClick={onCancel} disabled={isSubmitting}>
+      Cancel
+    </Button>
+    <Button kind="primary" size="md" type="button" onClick={onSave} disabled={isSubmitting}>
+      {isSubmitting ? savingLabel : actionLabel}
+    </Button>
+  </DialogActions>
+);
+
+type ViewBodyProps = {
+  errorBanner: ReactNode;
+  detailLoading: boolean;
+  renderViewFields: () => ReactNode;
+  audit?: AuditDetails | null;
+  viewActions: ReactNode;
+};
+
+const ViewBody = ({ errorBanner, detailLoading, renderViewFields, audit, viewActions }: ViewBodyProps) => (
+  <div>
+    {errorBanner}
+    {detailLoading ? <SkeletonText paragraph lineCount={4} /> : renderViewFields()}
+    {/* Who created and last changed it (UC-SYS-005), under the record's own values. */}
+    {detailLoading ? null : <AuditFields audit={audit} layout="standalone" />}
+    {detailLoading ? null : viewActions}
+  </div>
+);
+
+type FormBodyProps = {
+  errorBanner: ReactNode;
+  detailLoading: boolean;
+  isSubmitting: boolean;
+  renderFormFields: () => ReactNode;
+  formActions: ReactNode;
+};
+
+const FormBody = ({
+  errorBanner,
+  detailLoading,
+  isSubmitting,
+  renderFormFields,
+  formActions,
+}: FormBodyProps) => (
+  <Form className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`} onSubmit={(e) => e.preventDefault()}>
+    {errorBanner}
+    {detailLoading ? (
+      <SkeletonText paragraph lineCount={4} />
+    ) : (
+      <>
+        {renderFormFields()}
+        {formActions}
+      </>
+    )}
+  </Form>
+);
+
 /**
  * Shared dialog for the maintenance create / view / edit flow, drawn as nr-cbr's form dialog
  * ({@link Dialog}).
@@ -105,8 +219,7 @@ const MaintenanceFormModal = ({
   const isEdit = modalMode === 'edit';
   const isForm = modalMode === 'create' || modalMode === 'edit';
 
-  const heading = isView ? headings.view : isEdit ? headings.edit : headings.create;
-  const actionLabel = saveLabel ?? (isEdit ? 'Save' : 'Add');
+  const heading = modalHeading(modalMode, headings);
 
   const handleClose = () => {
     if (!isSubmitting) {
@@ -118,48 +231,23 @@ const MaintenanceFormModal = ({
     <InlineNotification kind="error" lowContrast hideCloseButton title="Error" subtitle={formMessage} />
   ) : null;
 
-  /**
-   * Gated only where a permission is supplied — `PermissionGate` reads the auth context, so rendering
-   * it unconditionally would impose a provider on every caller that has not opted in, and on their
-   * tests. `AuditFields` is never permission-gated: it is audit information about a record the caller
-   * already reads (it is IdP-gated, IDIR only).
-   */
-  const gated = (permission: PERMISSION_TYPE | undefined, control: ReactNode) =>
-    permission ? <PermissionGate permission={permission}>{control}</PermissionGate> : control;
-
   const viewActions = renderViewActions ? (
     renderViewActions()
   ) : (
-    <DialogActions>
-      {gated(
-        editPermission,
-        <Button kind="primary" size="md" type="button" data-testid="maintenance-dialog-edit" onClick={onEdit}>
-          {editLabel}
-        </Button>,
-      )}
-    </DialogActions>
+    <DefaultViewActions editPermission={editPermission} editLabel={editLabel} onEdit={onEdit} />
   );
 
   const formActions = renderFormActions ? (
     renderFormActions()
   ) : (
-    <DialogActions>
-      <Button kind="ghost" size="md" type="button" onClick={onReset} disabled={isSubmitting}>
-        Reset
-      </Button>
-      <Button
-        kind="tertiary"
-        size="md"
-        type="button"
-        onClick={isEdit && onBack ? onBack : handleClose}
-        disabled={isSubmitting}
-      >
-        Cancel
-      </Button>
-      <Button kind="primary" size="md" type="button" onClick={onSave} disabled={isSubmitting}>
-        {isSubmitting ? savingLabel : actionLabel}
-      </Button>
-    </DialogActions>
+    <DefaultFormActions
+      actionLabel={saveLabel ?? (isEdit ? 'Save' : 'Add')}
+      savingLabel={savingLabel}
+      isSubmitting={isSubmitting}
+      onReset={onReset}
+      onCancel={isEdit && onBack ? onBack : handleClose}
+      onSave={onSave}
+    />
   );
 
   return (
@@ -174,30 +262,23 @@ const MaintenanceFormModal = ({
       selectorsFloatingMenus={selectorsFloatingMenus}
     >
       {isView ? (
-        <div>
-          {errorBanner}
-          {detailLoading ? <SkeletonText paragraph lineCount={4} /> : renderViewFields()}
-          {/* Who created and last changed it (UC-SYS-005), under the record's own values. */}
-          {!detailLoading ? <AuditFields audit={audit} layout="standalone" /> : null}
-          {!detailLoading ? viewActions : null}
-        </div>
+        <ViewBody
+          errorBanner={errorBanner}
+          detailLoading={detailLoading}
+          renderViewFields={renderViewFields}
+          audit={audit}
+          viewActions={viewActions}
+        />
       ) : null}
 
       {isForm ? (
-        <Form
-          className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`}
-          onSubmit={(e) => e.preventDefault()}
-        >
-          {errorBanner}
-          {detailLoading ? (
-            <SkeletonText paragraph lineCount={4} />
-          ) : (
-            <>
-              {renderFormFields()}
-              {formActions}
-            </>
-          )}
-        </Form>
+        <FormBody
+          errorBanner={errorBanner}
+          detailLoading={detailLoading}
+          isSubmitting={isSubmitting}
+          renderFormFields={renderFormFields}
+          formActions={formActions}
+        />
       ) : null}
     </Dialog>
   );

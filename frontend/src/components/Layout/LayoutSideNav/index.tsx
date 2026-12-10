@@ -42,9 +42,13 @@ export const LayoutSideNav: FC = () => {
   /** The deepest link in this group the user is on, if any. */
   const activeLink = (group: NavGroupItem): NavLinkItem | undefined => {
     for (const child of group.children) {
-      const found = isNavGroup(child) ? activeLink(child) : isOnLink(child) ? child : undefined;
-      if (found) {
-        return found;
+      if (isNavGroup(child)) {
+        const found = activeLink(child);
+        if (found) {
+          return found;
+        }
+      } else if (isOnLink(child)) {
+        return child;
       }
     }
     return undefined;

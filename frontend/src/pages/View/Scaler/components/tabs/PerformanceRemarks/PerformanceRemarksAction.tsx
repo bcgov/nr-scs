@@ -197,6 +197,11 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   };
 
   const isSubmitting = saveMutation.isPending;
+  // The dialog's primary action: "Saving…" while saving, else Save (an edit) or Add.
+  let dialogSaveLabel = isEdit ? 'Save' : 'Add';
+  if (isSubmitting) {
+    dialogSaveLabel = 'Saving…';
+  }
 
   return (
     <Form
@@ -250,7 +255,7 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
             onClick={handleSave}
             disabled={isSubmitting || isLovLoading || Boolean(lovError)}
           >
-            {isSubmitting ? 'Saving…' : isEdit ? 'Save' : 'Add'}
+            {dialogSaveLabel}
           </CarbonButton>
         </DialogActions>
       ) : (

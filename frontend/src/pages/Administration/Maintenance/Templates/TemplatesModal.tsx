@@ -20,6 +20,7 @@ import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthTemplate } from '@/services/scaleAuthTemplates.service';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
+import { detached } from '@/utils/detached';
 import { requiredLabel } from '@/utils/requiredLabel';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -65,6 +66,216 @@ type Props = {
   handleSave: (conditions?: Array<{ scaleConditionClassCode?: string | null; scaleAuthConditionId?: number | null }>) => void;
   savePending: boolean;
 };
+
+type ModalMode = 'create' | 'edit' | 'view' | null;
+type SortDirection = 'ASC' | 'DESC' | 'NONE';
+
+const DIALOG_HEADINGS: Record<'create' | 'edit', string> = {
+  create: 'Template - Create',
+  edit: 'Template - Edit',
+};
+
+const dialogHeading = (modalMode: ModalMode): string =>
+  modalMode === 'create' || modalMode === 'edit' ? DIALOG_HEADINGS[modalMode] : 'Template Details';
+
+const saveButtonLabel = (isSaving: boolean, modalMode: ModalMode): string => {
+  if (isSaving) {
+    return 'Saving…';
+  }
+  return modalMode === 'edit' ? 'Save' : 'Add';
+};
+
+/** The Mandatory? column's Y / N as Yes / No; anything else as it came, upper-cased. */
+const renderMandatory = (v: unknown): string => {
+  const val = String(v ?? '').toUpperCase();
+  if (val === 'Y') {
+    return 'Yes';
+  }
+  if (val === 'N') {
+    return 'No';
+  }
+  return val;
+};
+
+/** The view's conditions in the header's sort order (unsorted when no column is sorted). */
+const sortConditionRows = (rows: ConditionRow[], sortKey: string | null, sortDir: SortDirection): ConditionRow[] => {
+  const sorted = [...rows];
+  sorted.sort((a, b) => {
+    if (!sortKey || sortDir === 'NONE') {
+      return 0;
+    }
+    const ka = String((a as Record<string, unknown>)[sortKey] ?? '').toLowerCase();
+    const kb = String((b as Record<string, unknown>)[sortKey] ?? '').toLowerCase();
+    if (ka < kb) {
+      return sortDir === 'ASC' ? -1 : 1;
+    }
+    if (ka > kb) {
+      return sortDir === 'ASC' ? 1 : -1;
+    }
+    return 0;
+  });
+  return sorted;
+};
+
+/** Every required field has a value (Save stays disabled until then). */
+const isTemplateFormFilled = (formValues: FormValues): boolean =>
+  [formValues.scaleAuthTemplateName, formValues.scaleConditionClassCode, formValues.orgUnitNo].every(
+    (value) => String(value ?? '').trim().length > 0,
+  );
+
+type TemplateViewBodyProps = {
+  detail?: ScaleAuthTemplate;
+  detailQueryLoading: boolean;
+  typeCodes: StaticLov[];
+  regionDistricts: StaticLov[];
+  content: PageableResponse<ConditionRow>;
+  onSortChange: (key: string) => void;
+  sortKey: string | null;
+  sortDirection: SortDirection;
+  onPageChange: (p: { page: number; pageSize: number }) => void;
+  onEdit: () => void;
+};
+
+/** The view mode: the template's values read-only, its conditions, the audit trail and Edit. */
+const TemplateViewBody: React.FC<TemplateViewBodyProps> = ({
+  detail,
+  detailQueryLoading,
+  typeCodes,
+  regionDistricts,
+  content,
+  onSortChange,
+  sortKey,
+  sortDirection,
+  onPageChange,
+  onEdit,
+}) => {
+  if (detailQueryLoading) {
+    return (
+      <div>
+        <SkeletonText paragraph lineCount={4} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      {/* The template's values, read-only: label over value, "—" when empty. */}
+      {detail ? (
+        <>
+          <div className="scs-dialog__fields">
+            <ReadOnlyField
+              label="Template #"
+              valueId="view-template-id"
+              value={String(detail.scaleAuthTemplateId ?? '')}
+            />
+            <ReadOnlyField
+              label="Template Name"
+              valueId="view-template-name"
+              value={detail.scaleAuthTemplateName ?? ''}
+            />
+            <ReadOnlyField
+              label="Type"
+              valueId="view-template-type"
+              value={typeCodes.find((l) => l.code === detail.scaleConditionClassCode)?.description ?? detail.scaleConditionClassCode ?? ''}
+            />
+            <ReadOnlyField
+              label="Reg / Dist"
+              valueId="view-template-org"
+              value={regionDistricts.find((l) => String(l.code) === String(detail.orgUnitNo))?.description ?? ''}
+            />
+          </div>
+          <div className="scs__form__divider" />
+        </>
+      ) : null}
+
+      <h4 className="scs__form__section-title">Template Conditions</h4>
+      <div className="templates__conditions-wrap">
+        {/* The view's conditions table: detail.conditions, its select column empty. */}
+        <TableResource
+          headers={([
+            { key: 'select', header: '', selected: false, renderAs: () => null },
+            { key: 'conditionNo', header: 'Condition #', selected: true, sortable: true },
+            { key: 'title', header: 'Title', selected: true, sortable: true },
+            { key: 'mandatory', header: 'Mandatory?', selected: true, renderAs: renderMandatory, sortable: true },
+            { key: 'description', header: 'Description', selected: true, sortable: true },
+          ] satisfies TableHeaderType<ConditionRow>[])}
+          content={content}
+          loading={false}
+          error={false}
+          emptyText="This template has no conditions."
+          onSortChange={onSortChange}
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onPageChange={onPageChange}
+        />
+      </div>
+
+      <AuditFields audit={detail} loading={detailQueryLoading} layout="standalone" />
+      {/*
+        Templates supplies its own modal rather than MaintenanceFormModal, so it gates Edit
+        directly. Delete is a row action on the list, not offered here.
+      */}
+      <DialogActions>
+        <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE}>
+          <Button kind="primary" size="md" type="button" data-testid="maintenance-dialog-edit" onClick={onEdit}>
+            Edit Template
+          </Button>
+        </PermissionGate>
+      </DialogActions>
+    </div>
+  );
+};
+
+type TemplateConditionsPickerProps = {
+  content: PageableResponse<ConditionRow>;
+  loading: boolean;
+  isSaving: boolean;
+  isSelected: (id: number) => boolean;
+  onToggle: (id?: number) => void;
+  onPageChange: (p: { page: number; pageSize: number }) => void;
+};
+
+/** Create / edit: the chosen type's conditions, each with a Select checkbox (the row toggles it too). */
+const TemplateConditionsPicker: React.FC<TemplateConditionsPickerProps> = ({
+  content,
+  loading,
+  isSaving,
+  isSelected,
+  onToggle,
+  onPageChange,
+}) => (
+  <>
+    <h4 className="scs__form__section-title">Conditions</h4>
+    <div className="templates__conditions-wrap">
+      <TableResource
+        headers={([
+          { key: 'select', header: 'Select', selected: true, renderAs: (_v, row) => (
+            <input
+              type="checkbox"
+              aria-label={`Select condition ${row?.conditionNo}`}
+              checked={isSelected(Number(row?.conditionNo))}
+              onChange={isSaving ? undefined : () => onToggle(Number(row?.conditionNo))}
+              onClick={isSaving ? undefined : (e) => e.stopPropagation()}
+              onPointerDown={isSaving ? undefined : (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              disabled={isSaving}
+            />
+          ) },
+          { key: 'conditionNo', header: 'Condition #', selected: true },
+          { key: 'title', header: 'Title', selected: true },
+          { key: 'mandatory', header: 'Mandatory?', selected: true, renderAs: renderMandatory },
+          { key: 'description', header: 'Description', selected: true },
+        ] satisfies TableHeaderType<ConditionRow>[]) }
+        content={content}
+        loading={loading}
+        error={false}
+        rowOnClick={isSaving ? undefined : (row) => onToggle(Number(row.conditionNo))}
+        onPageChange={onPageChange}
+      />
+    </div>
+  </>
+);
 
 const TemplatesModal: React.FC<Props> = ({
   modalMode,
@@ -196,7 +407,7 @@ const TemplatesModal: React.FC<Props> = ({
         }
       }
     };
-    void load();
+    detached(load());
     return () => { mounted = false; };
   }, [formValues.scaleConditionClassCode, modalMode, userToken]);
 
@@ -241,10 +452,7 @@ const TemplatesModal: React.FC<Props> = ({
     }
   };
 
-  const isFormValid =
-    String(formValues.scaleAuthTemplateName ?? '').trim().length > 0 &&
-    String(formValues.scaleConditionClassCode ?? '').trim().length > 0 &&
-    String(formValues.orgUnitNo ?? '').trim().length > 0;
+  const isFormValid = isTemplateFormFilled(formValues);
 
   // combined saving indicator: either parent mutation is loading or local click just happened
   const isSaving = savePending || localSubmitting;
@@ -299,7 +507,7 @@ const TemplatesModal: React.FC<Props> = ({
   return (
     <Dialog
       open={modalMode !== null}
-      heading={modalMode === 'create' ? 'Template - Create' : modalMode === 'edit' ? 'Template - Edit' : 'Template Details'}
+      heading={dialogHeading(modalMode)}
       variant="wide"
       data-testid="templates-dialog"
       className="templates__modal"
@@ -310,120 +518,18 @@ const TemplatesModal: React.FC<Props> = ({
       }}
     >
       {modalMode === 'view' && (
-        <div>
-          {detailQueryLoading && <SkeletonText paragraph lineCount={4} />}
-          {!detailQueryLoading && (
-            <>
-              {/* The template's values, read-only: label over value, "—" when empty. */}
-              {detail ? (
-                <>
-                  <div className="scs-dialog__fields">
-                    <ReadOnlyField
-                      label="Template #"
-                      valueId="view-template-id"
-                      value={String(detail.scaleAuthTemplateId ?? '')}
-                    />
-                    <ReadOnlyField
-                      label="Template Name"
-                      valueId="view-template-name"
-                      value={detail.scaleAuthTemplateName ?? ''}
-                    />
-                    <ReadOnlyField
-                      label="Type"
-                      valueId="view-template-type"
-                      value={typeCodes.find((l) => l.code === detail.scaleConditionClassCode)?.description ?? detail.scaleConditionClassCode ?? ''}
-                    />
-                    <ReadOnlyField
-                      label="Reg / Dist"
-                      valueId="view-template-org"
-                      value={regionDistricts.find((l) => String(l.code) === String(detail.orgUnitNo))?.description ?? ''}
-                    />
-                  </div>
-                  <div className="scs__form__divider" />
-                </>
-              ) : null}
-
-              <h4 className="scs__form__section-title">Template Conditions</h4>
-              <div className="templates__conditions-wrap">
-                {/* Conditions table. In view/edit show detail.conditions, in create show availableConditions with a Select column */}
-                <TableResource
-                  headers={([
-                    { key: 'select', header: '', selected: false, renderAs: (_v, row) => (
-                      modalMode === 'create' ? (
-                        <input
-                          type="checkbox"
-                          aria-label={`Select condition ${row?.conditionNo}`}
-                          checked={selectedConditionIds.has(Number(row?.conditionNo))}
-                          onChange={() => toggleSelect(Number(row?.conditionNo))}
-                          onClick={(e) => e.stopPropagation()}
-                          onPointerDown={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                          }}
-                        />
-                      ) : null
-                    ) },
-                    { key: 'conditionNo', header: 'Condition #', selected: true, sortable: true },
-                    { key: 'title', header: 'Title', selected: true, sortable: true },
-                    { key: 'mandatory', header: 'Mandatory?', selected: true, renderAs: (v) => {
-                      const val = String(v ?? '').toUpperCase();
-                      if (val === 'Y') {
-                        return 'Yes';
-                      }
-                      if (val === 'N') {
-                        return 'No';
-                      }
-                      return val;
-                    }, sortable: true },
-                    { key: 'description', header: 'Description', selected: true, sortable: true },
-                  ] satisfies TableHeaderType<ConditionRow>[])}
-                  content={paginate(((modalMode === 'create' ? availableConditions : (detail?.conditions ?? [])) ?? [])
-                    .map(toConditionRow)
-                    .sort((a, b) => {
-                      if (!condSortKey || condSortDir === 'NONE') {
-                        return 0;
-                      }
-                      const ka = String((a as Record<string, unknown>)[condSortKey] ?? '').toLowerCase();
-                      const kb = String((b as Record<string, unknown>)[condSortKey] ?? '').toLowerCase();
-                      if (ka < kb) {
-                        return condSortDir === 'ASC' ? -1 : 1;
-                      }
-                      if (ka > kb) {
-                        return condSortDir === 'ASC' ? 1 : -1;
-                      }
-                      return 0;
-                    }), condPage, condPageSize)}
-                  loading={modalMode === 'create' ? loadingConditions : false}
-                  error={false}
-                  emptyText={modalMode === 'view' ? 'This template has no conditions.' : undefined}
-                  onSortChange={toggleCondSort}
-                  sortKey={condSortKey}
-                  sortDirection={condSortDir}
-                  onPageChange={onCondPageChange}
-                />
-              </div>
-
-              <AuditFields audit={detail} loading={detailQueryLoading} layout="standalone" />
-              {/*
-                Templates supplies its own modal rather than MaintenanceFormModal, so it gates Edit
-                directly. Delete is a row action on the list, not offered here.
-              */}
-              <DialogActions>
-                <PermissionGate permission={PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE}>
-                  <Button
-                    kind="primary"
-                    size="md"
-                    type="button"
-                    data-testid="maintenance-dialog-edit"
-                    onClick={() => setModalMode('edit')}
-                  >
-                    Edit Template
-                  </Button>
-                </PermissionGate>
-              </DialogActions>
-            </>
-          )}
-        </div>
+        <TemplateViewBody
+          detail={detail}
+          detailQueryLoading={detailQueryLoading}
+          typeCodes={typeCodes}
+          regionDistricts={regionDistricts}
+          content={paginate(sortConditionRows((detail?.conditions ?? []).map(toConditionRow), condSortKey, condSortDir), condPage, condPageSize)}
+          onSortChange={toggleCondSort}
+          sortKey={condSortKey}
+          sortDirection={condSortDir}
+          onPageChange={onCondPageChange}
+          onEdit={() => setModalMode('edit')}
+        />
       )}
 
       {/* A row's Edit opens the form before the template's detail has loaded. */}
@@ -499,53 +605,17 @@ const TemplatesModal: React.FC<Props> = ({
 
           <div className="scs__form__divider" />
 
-          {(modalMode === 'create' || modalMode === 'edit') && (
-            <>
-              {formValues.scaleConditionClassCode ? (
-                <>
-                  <h4 className="scs__form__section-title">Conditions</h4>
-                  <div className="templates__conditions-wrap">
-                    <TableResource
-                      headers={([
-                        { key: 'select', header: 'Select', selected: true, renderAs: (_v, row) => (
-                          <input
-                            type="checkbox"
-                            aria-label={`Select condition ${row?.conditionNo}`}
-                            checked={selectedConditionIds.has(Number(row?.conditionNo))}
-                            onChange={isSaving ? undefined : () => toggleSelect(Number(row?.conditionNo))}
-                            onClick={isSaving ? undefined : (e) => e.stopPropagation()}
-                            onPointerDown={isSaving ? undefined : (e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                            }}
-                            disabled={isSaving}
-                          />
-                        ) },
-                        { key: 'conditionNo', header: 'Condition #', selected: true },
-                        { key: 'title', header: 'Title', selected: true },
-                        { key: 'mandatory', header: 'Mandatory?', selected: true, renderAs: (v) => {
-                          const val = String(v ?? '').toUpperCase();
-                          if (val === 'Y') {
-                            return 'Yes';
-                          }
-                          if (val === 'N') {
-                            return 'No';
-                          }
-                          return val;
-                        } },
-                        { key: 'description', header: 'Description', selected: true },
-                      ] satisfies TableHeaderType<ConditionRow>[]) }
-                      content={paginate((availableConditions ?? []).map(toConditionRow), condPage, condPageSize)}
-                      loading={loadingConditions}
-                      error={false}
-                      rowOnClick={isSaving ? undefined : (row) => toggleSelect(Number(row.conditionNo))}
-                      onPageChange={onCondPageChange}
-                    />
-                  </div>
-                </>
-              ) : null}
-            </>
-          )}
+          {/* Only the create/edit form renders here, so its conditions show once a Type is chosen. */}
+          {formValues.scaleConditionClassCode ? (
+            <TemplateConditionsPicker
+              content={paginate((availableConditions ?? []).map(toConditionRow), condPage, condPageSize)}
+              loading={loadingConditions}
+              isSaving={isSaving}
+              isSelected={(id) => selectedConditionIds.has(id)}
+              onToggle={toggleSelect}
+              onPageChange={onCondPageChange}
+            />
+          ) : null}
 
           <DialogActions>
             <Button kind="ghost" size="md" type="button" onClick={resetForm} disabled={isSaving}>
@@ -580,7 +650,7 @@ const TemplatesModal: React.FC<Props> = ({
                 e.stopPropagation();
               } : undefined}
             >
-              {isSaving ? 'Saving…' : modalMode === 'edit' ? 'Save' : 'Add'}
+              {saveButtonLabel(isSaving, modalMode)}
             </Button>
           </DialogActions>
         </Form>

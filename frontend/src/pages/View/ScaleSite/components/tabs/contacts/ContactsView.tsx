@@ -33,12 +33,12 @@ const DetailFields: FC<{ rows: DetailRow[]; ariaLabel: string; children?: ReactN
   ariaLabel,
   children,
 }) => (
-  <div className="record-card__fields" role="group" aria-label={ariaLabel}>
+  <fieldset className="record-card__fields" aria-label={ariaLabel}>
     {rows.map((row) => (
       <ReadOnlyField key={row.label} label={row.label} value={row.value} />
     ))}
     {children}
-  </div>
+  </fieldset>
 );
 
 // Read-only view of a single scale site contact, mirroring the legacy viewContact.jsp

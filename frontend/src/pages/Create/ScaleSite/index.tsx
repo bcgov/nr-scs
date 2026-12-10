@@ -22,6 +22,7 @@ import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
+import { detached } from '@/utils/detached';
 import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
@@ -76,9 +77,9 @@ const ScaleSiteCreatePage: FC = () => {
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const handleCancel = () => {
     if (backTo) {
-      navigate(backTo);
+      detached(navigate(backTo));
     } else {
-      navigate(-1);
+      detached(navigate(-1));
     }
   };
 

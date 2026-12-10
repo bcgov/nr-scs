@@ -17,6 +17,13 @@ type DialogProps = Omit<ModalProps, 'passiveModal' | 'modalHeading' | 'children'
   'data-testid'?: string;
 };
 
+/** Carbon's Modal size for each variant, when the caller does not pass one. */
+const VARIANT_SIZE: Record<NonNullable<DialogProps['variant']>, ModalProps['size']> = {
+  form: 'md',
+  confirm: 'sm',
+  wide: 'lg',
+};
+
 /**
  * A dialog as nr-cbr draws them (its `components/Modal` and the Structure page's monitoring-item
  * dialog): Carbon's Modal without Carbon's footer — the dialog's own buttons sit bottom-right in
@@ -43,7 +50,7 @@ const Dialog: FC<DialogProps> = ({
     modalHeading={heading}
     passiveModal
     preventCloseOnClickOutside={preventCloseOnClickOutside}
-    size={size ?? (variant === 'confirm' ? 'sm' : variant === 'wide' ? 'lg' : 'md')}
+    size={size ?? VARIANT_SIZE[variant]}
     className={['scs-dialog', `scs-dialog--${variant}`, className].filter(Boolean).join(' ')}
   >
     {children}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clientLabel, clientName, isSearchableTerm } from './clientSearch';
+import { clientLabel, clientName, isSearchableTerm, parseTypedClient } from './clientSearch';
 
 describe('clientSearch', () => {
   it('needs at least 3 characters to look up', () => {
@@ -14,6 +14,21 @@ describe('clientSearch', () => {
     expect(clientName({ companyName: 'ACME LTD.', lastName: 'SMITH' })).toBe('ACME LTD.');
     expect(clientName({ lastName: 'SMITH', firstName: 'ALEX' })).toBe('SMITH, ALEX');
     expect(clientName({ lastName: 'SMITH' })).toBe('SMITH');
+  });
+
+  it('reads a typed client number, with or without its location', () => {
+    expect(parseTypedClient('00012345')).toEqual({ clientNumber: '00012345', clientLocnCode: undefined });
+    expect(parseTypedClient(' 00012345-01 ')).toEqual({ clientNumber: '00012345', clientLocnCode: '01' });
+    expect(parseTypedClient('00012345 / 01')).toEqual({ clientNumber: '00012345', clientLocnCode: '01' });
+    expect(parseTypedClient('00012345 01')).toEqual({ clientNumber: '00012345', clientLocnCode: '01' });
+    expect(parseTypedClient('00012345\t 01')).toEqual({ clientNumber: '00012345', clientLocnCode: '01' });
+    expect(parseTypedClient('00012345 \t- 01')).toEqual({ clientNumber: '00012345', clientLocnCode: '01' });
+    // Whitespace alone separates only when it holds a space.
+    expect(parseTypedClient('00012345\t01')).toBeNull();
+    expect(parseTypedClient('00012345--01')).toBeNull();
+    expect(parseTypedClient('123456789')).toBeNull();
+    expect(parseTypedClient('ACME')).toBeNull();
+    expect(parseTypedClient(`1${' '.repeat(5000)}x`)).toBeNull();
   });
 
   it('labels a client location as name · city · number-location (nr-cbr)', () => {

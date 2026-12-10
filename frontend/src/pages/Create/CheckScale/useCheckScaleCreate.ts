@@ -18,6 +18,7 @@ import type {
   FieldErrorField,
 } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
+import { detached } from '@/utils/detached';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { validateNetValue } from '@/utils/netValue';
 import { formatNetVolume } from '@/utils/netVolume';
@@ -32,8 +33,15 @@ type CheckScaleApiResponse = CheckScaleValidationResponse & {
 };
 
 const firstDefined = <T>(...vals: Array<T | null | undefined>) => vals.find((v) => v !== undefined && v !== null);
-const asString = (value: unknown, fallback = '') =>
-  value !== undefined && value !== null ? String(value) : fallback;
+const asString = (value: unknown, fallback = ''): string => {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  return fallback;
+};
 const formatDecimal = (value: unknown, places: number, fallback = ''): string => {
   if (value === null || value === undefined || value === '') {
     return fallback;
@@ -234,7 +242,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const loadLovs = async () => {
       try {
         const token = await userToken();
         const [typeLov, species, product, grade] = await Promise.all([
@@ -257,7 +265,8 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
           setGradeLov([]);
         }
       }
-    })();
+    };
+    detached(loadLovs());
     return () => {
       cancelled = true;
     };
@@ -334,15 +343,15 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
       values.returnType === 'Log Tally'
         ? {
             chkLogTallyDocNo: values.checkDdn || undefined,
-            chkLogTallyVer: values.checkDdv ? parseInt(values.checkDdv, 10) : undefined,
+            chkLogTallyVer: values.checkDdv ? Number.parseInt(values.checkDdv, 10) : undefined,
             orgLogTallyDocNo: values.originalDdn || undefined,
-            orgLogTallyVer: values.originalDdv ? parseInt(values.originalDdv, 10) : undefined,
+            orgLogTallyVer: values.originalDdv ? Number.parseInt(values.originalDdv, 10) : undefined,
           }
         : {
             chkSampleLogTallyDocNo: values.checkDdn || undefined,
-            chkSampleLogTallyVer: values.checkDdv ? parseInt(values.checkDdv, 10) : undefined,
+            chkSampleLogTallyVer: values.checkDdv ? Number.parseInt(values.checkDdv, 10) : undefined,
             orgSampleLogTallyDocNo: values.originalDdn || undefined,
-            orgSampleLogTallyVer: values.originalDdv ? parseInt(values.originalDdv, 10) : undefined,
+            orgSampleLogTallyVer: values.originalDdv ? Number.parseInt(values.originalDdv, 10) : undefined,
           };
 
     setIsValidating(true);
@@ -407,17 +416,17 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
     const isSample = values.returnType === 'Sample Log Tally';
     const ddn = values.checkDdn || undefined;
-    const ddv = values.checkDdv ? parseInt(values.checkDdv, 10) : undefined;
+    const ddv = values.checkDdv ? Number.parseInt(values.checkDdv, 10) : undefined;
     const orgDdn = values.originalDdn || undefined;
-    const orgDdv = values.originalDdv ? parseInt(values.originalDdv, 10) : undefined;
+    const orgDdv = values.originalDdv ? Number.parseInt(values.originalDdv, 10) : undefined;
 
     const payload: CheckScaleCreateRequest = {
       checkScaleTypeCode: values.checkScaleType,
       followedGoodPracticeInd: values.followedGoodPractices === 'Yes' ? 'Y' : 'N',
       originalWithinStandardInd: values.originalWithinStandard === 'Yes' ? 'Y' : 'N',
       chkScalerCommentTxt: values.comment || undefined,
-      originalScaleNetValue: parseFloat(values.originalNetValue),
-      checkScaleNetValue: parseFloat(values.checkNetValue),
+      originalScaleNetValue: Number.parseFloat(values.originalNetValue),
+      checkScaleNetValue: Number.parseFloat(values.checkNetValue),
       ...(isSample
         ? {
             chkSampleLogTallyDocNo: ddn,

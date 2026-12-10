@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/auth/useAuth';
 import { hasWelcomeAccess } from '@/context/auth/authUtils';
 import { hasPermission, type PERMISSION_TYPE } from '@/context/auth/permissions';
+import { detached } from '@/utils/detached';
 
 type ProtectedRouteProps = PropsWithChildren<{
   /** Permission required to view the route; omit for one open to any signed-in user. */
@@ -27,9 +28,9 @@ const ProtectedRoute: FC<ProtectedRouteProps> = ({ permission, children }) => {
       return;
     }
     if (!isLoggedIn) {
-      navigate('/dashboard', { replace: true });
+      detached(navigate('/dashboard', { replace: true }));
     } else if (!isAuthorized) {
-      navigate('/unauthorized', { replace: true });
+      detached(navigate('/unauthorized', { replace: true }));
     }
   }, [isLoading, isLoggedIn, isAuthorized, navigate]);
 

@@ -25,6 +25,7 @@ import type { RegionDistrictLov, StaticLov } from '@/services/lov.service';
 import type { ScaleAuthCondition, ScalerAuthorizationDetail } from '@/services/scalerAuthorizations.service';
 import type { ScalerSummary } from '@/services/scalers.service';
 import type { ScalerTombstone } from '@/services/scalersTombstone.types';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 
 import './index.scss';
@@ -33,6 +34,317 @@ import './index.scss';
 const DELETE_BLOCKED_MESSAGE =
   'The current record has a Scaler Authorization Designation Letter associated to it and cannot be deleted. ' +
   'You can cancel this Authorization by setting a cancellation date and reason for this Scaler Authorization.';
+
+const textValue = (value?: string | number | null) => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return String(value);
+};
+
+const tableContent = <T,>(rows: Array<T & { id: string }>): PageableResponse<T & { id: string }> => ({
+  content: rows,
+  page: {
+    size: Math.max(1, rows.length),
+    number: 0,
+    totalElements: rows.length,
+    totalPages: 1,
+  },
+});
+
+/** The read-only conditions list never changes its conditions. */
+const noopSetConditions: React.Dispatch<React.SetStateAction<ScaleAuthCondition[]>> = () => undefined;
+
+/** "District Wide?": Yes, No, or blank when the record carries neither. */
+const districtWideText = (isDistrictWide: boolean, districtWideInd?: string | null): string => {
+  if (isDistrictWide) {
+    return 'Yes';
+  }
+  return districtWideInd === 'N' ? 'No' : '';
+};
+
+type ScaleSiteRow = { id: string; scaleSiteIdNmbr: string; siteName: string };
+
+const scaleSiteHeaders: TableHeaderType<ScaleSiteRow>[] = [
+  {
+    key: 'scaleSiteIdNmbr',
+    header: 'Site #',
+    selected: true,
+    // Legacy parity: viewScalerAuthorization.jsp:156-158 links each site number
+    // to scaleSiteView.do. This is the route by which an Industry Scaler reaches a
+    // site record, so rendering it as text left the destination unreachable.
+    renderAs: (value: unknown) => <ScaleSiteLink scaleSiteIdNmbr={value as string} />,
+  },
+  { key: 'siteName', header: 'Site Name', selected: true },
+];
+
+type SaTitleActionsProps = {
+  letterExists: boolean;
+  editing: boolean;
+  pageEdit: ReturnType<typeof usePageEdit>;
+  isGeneratingReport: boolean;
+  onCancelEdit: () => void;
+  onEdit: () => void;
+  onLetterClick: () => void;
+  onDelete: () => void;
+};
+
+/** The title bar's record actions, or Cancel / Save changes while the page is being edited. */
+const SaTitleActions: React.FC<SaTitleActionsProps> = ({
+  letterExists,
+  editing,
+  pageEdit,
+  isGeneratingReport,
+  onCancelEdit,
+  onEdit,
+  onLetterClick,
+  onDelete,
+}) => {
+  if (editing) {
+    return (
+      <div className="page-title-actions">
+        <PageEditActions
+          onCancel={onCancelEdit}
+          onSave={pageEdit.save}
+          saving={pageEdit.saving}
+          canSave={pageEdit.canSave}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="page-title-actions">
+      {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+          then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+      {/* Gated as the old "Edit Record" page action was. */}
+      <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
+        <CarbonButton kind="tertiary" size="md" renderIcon={Edit} onClick={onEdit} disabled={isGeneratingReport}>
+          Edit Scaler Authorization
+        </CarbonButton>
+      </PermissionGate>
+      {/* One button, two capabilities: it downloads the stored letter when there is one
+          and opens the composer when there is not, so it is gated on whichever verb the
+          click would actually use. The C&E Technician holds only the view half. */}
+      <PermissionGate
+        permission={
+          letterExists
+            ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
+            : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
+        }
+      >
+        <CarbonButton
+          kind="tertiary"
+          size="md"
+          renderIcon={Document}
+          onClick={onLetterClick}
+          disabled={isGeneratingReport}
+        >
+          {letterExists ? 'View Letter' : 'Create Letter'}
+        </CarbonButton>
+      </PermissionGate>
+      <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
+        <CarbonButton
+          kind="danger--tertiary"
+          size="md"
+          renderIcon={TrashCan}
+          onClick={onDelete}
+          disabled={isGeneratingReport}
+        >
+          Delete
+        </CarbonButton>
+      </PermissionGate>
+    </div>
+  );
+};
+
+type SaNotificationsProps = {
+  error: string | null;
+  deleteBlocked: boolean;
+  onCloseDeleteBlocked: () => void;
+  letter: Pick<ReturnType<typeof useAuthorizationLetterDownload>, 'error' | 'busyId' | 'clearError'>;
+};
+
+/** The page's banners: a load/delete error, the delete-blocked notice, and the letter's status. */
+const SaNotifications: React.FC<SaNotificationsProps> = ({ error, deleteBlocked, onCloseDeleteBlocked, letter }) => (
+  <>
+    {error ? (
+      <InlineNotification
+        kind="error"
+        title="Error"
+        subtitle={error}
+        className="scaler-authorization-view__notification"
+      />
+    ) : null}
+    {deleteBlocked ? (
+      <InlineNotification
+        kind="warning"
+        lowContrast
+        title="This authorization cannot be deleted."
+        subtitle={DELETE_BLOCKED_MESSAGE}
+        onCloseButtonClick={onCloseDeleteBlocked}
+        className="scaler-authorization-view__notification"
+      />
+    ) : null}
+    {letter.error ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Authorization letter unavailable."
+        subtitle={letter.error}
+        onCloseButtonClick={letter.clearError}
+        className="scaler-authorization-view__notification"
+      />
+    ) : null}
+    {letter.busyId !== null ? (
+      <InlineNotification
+        kind="info"
+        lowContrast
+        title="Downloading letter"
+        subtitle="Please wait while the letter is downloaded."
+        hideCloseButton
+        className="scaler-authorization-view__notification"
+      />
+    ) : null}
+  </>
+);
+
+type SaRecordCardsProps = {
+  record: ScalerAuthorizationDetail;
+  scaler: { name: string; region: string; district: string };
+  districtText: string;
+  isDistrictWide: boolean;
+  jobFunctions: string;
+  specialForestProducts: string;
+  scaleSiteRows: ScaleSiteRow[];
+};
+
+/** The authorization's read-only cards on the grey pane. */
+const SaRecordCards: React.FC<SaRecordCardsProps> = ({
+  record,
+  scaler,
+  districtText,
+  isDistrictWide,
+  jobFunctions,
+  specialForestProducts,
+  scaleSiteRows,
+}) => (
+  <div className="record-page__pane">
+    {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
+    <RecordCard title="Authorized Scaler" icon={UserProfile} testId="scaler-authorization-scaler">
+      <div className="record-card__fields">
+        <ReadOnlyField
+          label="Authorized Scaler Licence #"
+          valueId="authorized-scaler-licence"
+          value={textValue(record.scalerLicenceNo)}
+        />
+        <ReadOnlyField label="Name" valueId="authorized-scaler-name" value={textValue(scaler.name)} />
+        <ReadOnlyField label="Region" valueId="authorized-scaler-region" value={textValue(scaler.region)} />
+        <ReadOnlyField
+          label="District"
+          valueId="authorized-scaler-district"
+          value={textValue(scaler.district)}
+        />
+      </div>
+    </RecordCard>
+
+    <RecordCard
+      title="Scaler Authorization"
+      icon={Certificate}
+      testId="scaler-authorization-details"
+    >
+      <div className="record-card__fields">
+        <ReadOnlyField
+          label="Authorization #"
+          valueId="authorization-number"
+          value={textValue(record.scalerAuthorizationId)}
+        />
+        <ReadOnlyField
+          label="Status"
+          valueId="status"
+          value={record.status ? <StatusTag status={record.status} /> : null}
+        />
+        <ReadOnlyField
+          label="Effective Date"
+          valueId="effective-date"
+          value={textValue(record.authorizationEffectiveDate)}
+        />
+        <ReadOnlyField
+          label="Expiry Date"
+          valueId="expiry-date"
+          value={textValue(record.authorizationExpiryDate)}
+        />
+        <ReadOnlyField label="Reg / Dist" valueId="reg-dist" value={textValue(districtText)} />
+        <ReadOnlyField
+          label="District Wide?"
+          valueId="district-wide"
+          value={districtWideText(isDistrictWide, record.districtWideInd)}
+        />
+        <ReadOnlyField
+          label="Cancellation Date"
+          valueId="cancellation-date"
+          value={textValue(record.cancellationDate)}
+        />
+        <AuditFields audit={record} />
+        <div className="record-card__field--wide record-card__comment">
+          <ReadOnlyField
+            label="Cancellation Reason"
+            valueId="cancellation-reason"
+            value={textValue(record.cancellationReasonTxt)}
+          />
+        </div>
+      </div>
+    </RecordCard>
+
+    {/* Two short lists read as fields of one card, as the Summary card's "Licence Type(s)". */}
+    <RecordCard
+      title="Job Functions and Special Forest Products"
+      icon={Tools}
+      testId="scaler-authorization-job-functions-sfp"
+    >
+      <div className="record-card__fields">
+        <ReadOnlyField label="Job Functions" valueId="job-functions" value={jobFunctions} />
+        <ReadOnlyField
+          label="Special Forest Products"
+          valueId="special-forest-products"
+          value={specialForestProducts}
+        />
+      </div>
+    </RecordCard>
+
+    {isDistrictWide ? null : (
+      <RecordCard title="Scale Sites" icon={Location} testId="scaler-authorization-scale-sites">
+        {scaleSiteRows.length === 0 ? (
+          <p className="record-card__empty">No scale sites recorded.</p>
+        ) : (
+          <div className="record-card__table-scroll">
+            <TableResource
+              headers={scaleSiteHeaders}
+              content={tableContent(scaleSiteRows)}
+              loading={false}
+              error={false}
+              size="md"
+            />
+          </div>
+        )}
+      </RecordCard>
+    )}
+
+    <AuthorizationConditionsSection
+      asCard
+      conditionClassCode="SCA"
+      templateFilterField="SCA"
+      conditions={record.conditions ?? []}
+      setConditions={noopSetConditions}
+      disabled
+      readOnly
+      showControls={false}
+      loadDefaults={false}
+      conditionLinkPath="/maintenance/conditions"
+      searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+      getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
+    />
+  </div>
+);
 
 type Props = {
   /**
@@ -112,7 +424,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
       }
     };
 
-    load();
+    detached(load());
     return () => { mounted = false; };
   }, [resolvedNumericId, userToken]);
 
@@ -146,7 +458,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
       }
     };
 
-    loadScalerHeader();
+    detached(loadScalerHeader());
     return () => { mounted = false; };
   }, [record?.scalerLicenceNo, userToken]);
 
@@ -165,7 +477,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
 
   const cancelEdit = useCallback(() => {
     if (initialEditing) {
-      navigate(viewPath);
+      detached(navigate(viewPath));
       return;
     }
     setEditing(false);
@@ -174,7 +486,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
   const onSaved = useCallback(async () => {
     if (initialEditing) {
       // The old edit route: the view's own route loads the saved record.
-      navigate(viewPath);
+      detached(navigate(viewPath));
       return;
     }
     await reloadRecord();
@@ -224,13 +536,6 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
     return scalerTombstone?.districtName ?? scalerSummary?.orgUnitName ?? '';
   }, [scalerSummary, scalerTombstone]);
 
-  const textValue = useCallback((value?: string | number | null) => {
-    if (value === null || value === undefined) {
-      return '';
-    }
-    return String(value);
-  }, []);
-
   const jobFunctionRows = useMemo(
     () => jobFunctionLabels.map((label, index) => ({ id: `${label}-${index}`, label })),
     [jobFunctionLabels],
@@ -251,22 +556,7 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
     id: String(site.scaleSiteIdNmbr ?? index),
     scaleSiteIdNmbr: textValue(site.scaleSiteIdNmbr ?? ''),
     siteName: textValue(site.siteName ?? ''),
-  })), [record?.scaleSites, textValue]);
-
-  const tableContent = useCallback(<T,>(rows: Array<T & { id: string }>): PageableResponse<T & { id: string }> => ({
-    content: rows,
-    page: {
-      size: Math.max(1, rows.length),
-      number: 0,
-      totalElements: rows.length,
-      totalPages: 1,
-    },
-  }), []);
-
-  const conditionSetNoop = useCallback<React.Dispatch<React.SetStateAction<ScaleAuthCondition[]>>>(
-    () => undefined,
-    [],
-  );
+  })), [record?.scaleSites]);
 
   /**
    * Where this page came from: the Authorizations tab of the scaler that owns the authorization. The
@@ -322,9 +612,9 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
       queryClient.removeQueries({ queryKey: ['scaler-authorizations'] });
       queryClient.removeQueries({ queryKey: ['workbench', 'scaler-authorizations'] });
       if (record.scalerLicenceNo) {
-        navigate(`/scalers/view/${record.scalerLicenceNo}?tab=authorizations`);
+        detached(navigate(`/scalers/view/${record.scalerLicenceNo}?tab=authorizations`));
       } else {
-        navigate(-1);
+        detached(navigate(-1));
       }
     } catch (e) {
       setConfirmDeleteOpen(false);
@@ -342,105 +632,25 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
     <Grid fullWidth className="default-grid scaler-authorization-view">
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
         {record && !loading ? (
-          <div className="page-title-actions">
-            {editing ? (
-              <PageEditActions
-                onCancel={cancelEdit}
-                onSave={pageEdit.save}
-                saving={pageEdit.saving}
-                canSave={pageEdit.canSave}
-              />
-            ) : (
-              <>
-                {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
-                    then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
-                {/* Gated as the old "Edit Record" page action was. */}
-                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_UPDATE}>
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    renderIcon={Edit}
-                    onClick={() => setEditing(true)}
-                    disabled={isGeneratingReport}
-                  >
-                    Edit Scaler Authorization
-                  </CarbonButton>
-                </PermissionGate>
-                {/* One button, two capabilities: it downloads the stored letter when there is one
-                    and opens the composer when there is not, so it is gated on whichever verb the
-                    click would actually use. The C&E Technician holds only the view half. */}
-                <PermissionGate
-                  permission={
-                    record?.letterExists
-                      ? PERMISSIONS.SCALER_AUTHORIZATION_LETTER_VIEW
-                      : PERMISSIONS.SCALER_AUTHORIZATION_LETTER_CREATE
-                  }
-                >
-                  <CarbonButton
-                    kind="tertiary"
-                    size="md"
-                    renderIcon={Document}
-                    onClick={() => letter.open(record.scalerAuthorizationId, record.letterExists)}
-                    disabled={isGeneratingReport}
-                  >
-                    {record?.letterExists ? 'View Letter' : 'Create Letter'}
-                  </CarbonButton>
-                </PermissionGate>
-                <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_DELETE}>
-                  <CarbonButton
-                    kind="danger--tertiary"
-                    size="md"
-                    renderIcon={TrashCan}
-                    onClick={requestDelete}
-                    disabled={isGeneratingReport}
-                  >
-                    Delete
-                  </CarbonButton>
-                </PermissionGate>
-              </>
-            )}
-          </div>
+          <SaTitleActions
+            letterExists={Boolean(record.letterExists)}
+            editing={editing}
+            pageEdit={pageEdit}
+            isGeneratingReport={isGeneratingReport}
+            onCancelEdit={cancelEdit}
+            onEdit={() => setEditing(true)}
+            onLetterClick={() => detached(letter.open(record.scalerAuthorizationId, record.letterExists))}
+            onDelete={requestDelete}
+          />
         ) : null}
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        {error ? (
-          <InlineNotification
-            kind="error"
-            title="Error"
-            subtitle={error}
-            className="scaler-authorization-view__notification"
-          />
-        ) : null}
-        {deleteBlocked ? (
-          <InlineNotification
-            kind="warning"
-            lowContrast
-            title="This authorization cannot be deleted."
-            subtitle={DELETE_BLOCKED_MESSAGE}
-            onCloseButtonClick={() => setDeleteBlocked(false)}
-            className="scaler-authorization-view__notification"
-          />
-        ) : null}
-        {letter.error ? (
-          <InlineNotification
-            kind="error"
-            lowContrast
-            title="Authorization letter unavailable."
-            subtitle={letter.error}
-            onCloseButtonClick={letter.clearError}
-            className="scaler-authorization-view__notification"
-          />
-        ) : null}
-        {letter.busyId !== null ? (
-          <InlineNotification
-            kind="info"
-            lowContrast
-            title="Downloading letter"
-            subtitle="Please wait while the letter is downloaded."
-            hideCloseButton
-            className="scaler-authorization-view__notification"
-          />
-        ) : null}
+        <SaNotifications
+          error={error}
+          deleteBlocked={deleteBlocked}
+          onCloseDeleteBlocked={() => setDeleteBlocked(false)}
+          letter={letter}
+        />
         {loading ? (
           <SkeletonText paragraph lineCount={6} />
         ) : null}
@@ -456,137 +666,15 @@ const ScalerAuthorizationViewPage: React.FC<Props> = ({ initialEditing = false }
           />
         ) : null}
         {record && !loading && !editing ? (
-          <div className="record-page__pane">
-            {/* The ids on the values are the ones the read-only inputs carried; the E2E suite reads them. */}
-            <RecordCard title="Authorized Scaler" icon={UserProfile} testId="scaler-authorization-scaler">
-              <div className="record-card__fields">
-                <ReadOnlyField
-                  label="Authorized Scaler Licence #"
-                  valueId="authorized-scaler-licence"
-                  value={textValue(record.scalerLicenceNo)}
-                />
-                <ReadOnlyField label="Name" valueId="authorized-scaler-name" value={textValue(scalerName)} />
-                <ReadOnlyField label="Region" valueId="authorized-scaler-region" value={textValue(scalerRegion)} />
-                <ReadOnlyField
-                  label="District"
-                  valueId="authorized-scaler-district"
-                  value={textValue(scalerDistrict)}
-                />
-              </div>
-            </RecordCard>
-
-            <RecordCard
-              title="Scaler Authorization"
-              icon={Certificate}
-              testId="scaler-authorization-details"
-            >
-              <div className="record-card__fields">
-                <ReadOnlyField
-                  label="Authorization #"
-                  valueId="authorization-number"
-                  value={textValue(record.scalerAuthorizationId)}
-                />
-                <ReadOnlyField
-                  label="Status"
-                  valueId="status"
-                  value={record.status ? <StatusTag status={record.status} /> : null}
-                />
-                <ReadOnlyField
-                  label="Effective Date"
-                  valueId="effective-date"
-                  value={textValue(record.authorizationEffectiveDate)}
-                />
-                <ReadOnlyField
-                  label="Expiry Date"
-                  valueId="expiry-date"
-                  value={textValue(record.authorizationExpiryDate)}
-                />
-                <ReadOnlyField label="Reg / Dist" valueId="reg-dist" value={textValue(districtText)} />
-                <ReadOnlyField
-                  label="District Wide?"
-                  valueId="district-wide"
-                  value={isDistrictWide ? 'Yes' : record?.districtWideInd === 'N' ? 'No' : ''}
-                />
-                <ReadOnlyField
-                  label="Cancellation Date"
-                  valueId="cancellation-date"
-                  value={textValue(record.cancellationDate)}
-                />
-                <AuditFields audit={record} />
-                <div className="record-card__field--wide record-card__comment">
-                  <ReadOnlyField
-                    label="Cancellation Reason"
-                    valueId="cancellation-reason"
-                    value={textValue(record.cancellationReasonTxt)}
-                  />
-                </div>
-              </div>
-            </RecordCard>
-
-            {/* Two short lists read as fields of one card, as the Summary card's "Licence Type(s)". */}
-            <RecordCard
-              title="Job Functions and Special Forest Products"
-              icon={Tools}
-              testId="scaler-authorization-job-functions-sfp"
-            >
-              <div className="record-card__fields">
-                <ReadOnlyField
-                  label="Job Functions"
-                  valueId="job-functions"
-                  value={jobFunctionRows.map((row) => row.label).join(', ')}
-                />
-                <ReadOnlyField
-                  label="Special Forest Products"
-                  valueId="special-forest-products"
-                  value={sfpRows.map((row) => row.label).join(', ')}
-                />
-              </div>
-            </RecordCard>
-
-            {!isDistrictWide ? (
-              <RecordCard title="Scale Sites" icon={Location} testId="scaler-authorization-scale-sites">
-                {scaleSiteRows.length === 0 ? (
-                  <p className="record-card__empty">No scale sites recorded.</p>
-                ) : (
-                  <div className="record-card__table-scroll">
-                    <TableResource
-                      headers={[
-                        {
-                          key: 'scaleSiteIdNmbr',
-                          header: 'Site #',
-                          selected: true,
-                          // Legacy parity: viewScalerAuthorization.jsp:156-158 links each site number
-                          // to scaleSiteView.do. This is the route by which an Industry Scaler reaches a
-                          // site record, so rendering it as text left the destination unreachable.
-                          renderAs: (value: unknown) => <ScaleSiteLink scaleSiteIdNmbr={value as string} />,
-                        },
-                        { key: 'siteName', header: 'Site Name', selected: true },
-                      ] as TableHeaderType<(typeof scaleSiteRows)[number]>[]}
-                      content={tableContent(scaleSiteRows)}
-                      loading={false}
-                      error={false}
-                      size="md"
-                    />
-                  </div>
-                )}
-              </RecordCard>
-            ) : null}
-
-            <AuthorizationConditionsSection
-              asCard
-              conditionClassCode="SCA"
-              templateFilterField="SCA"
-              conditions={record.conditions ?? []}
-              setConditions={conditionSetNoop}
-              disabled
-              readOnly
-              showControls={false}
-              loadDefaults={false}
-              conditionLinkPath="/maintenance/conditions"
-              searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-              getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-            />
-          </div>
+          <SaRecordCards
+            record={record}
+            scaler={{ name: scalerName, region: scalerRegion, district: scalerDistrict }}
+            districtText={districtText}
+            isDistrictWide={isDistrictWide}
+            jobFunctions={jobFunctionRows.map((row) => row.label).join(', ')}
+            specialForestProducts={sfpRows.map((row) => row.label).join(', ')}
+            scaleSiteRows={scaleSiteRows}
+          />
         ) : null}
       </Column>
 

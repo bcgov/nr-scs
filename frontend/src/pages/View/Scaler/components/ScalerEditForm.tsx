@@ -158,42 +158,44 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
     updateMutation.mutate();
   };
 
+  if (detailQuery.isLoading) {
+    return <SkeletonText paragraph lineCount={6} />;
+  }
+
+  if (detailQuery.isError || !detailQuery.data) {
+    return (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Could not load the scaler record."
+        subtitle={detailQuery.error?.message ?? 'Cancel and try again.'}
+      />
+    );
+  }
+
   return (
-    <>
-      {detailQuery.isLoading ? (
-        <SkeletonText paragraph lineCount={6} />
-      ) : detailQuery.isError || !detailQuery.data ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Could not load the scaler record."
-          subtitle={detailQuery.error?.message ?? 'Cancel and try again.'}
-        />
-      ) : (
-        <ScalerForm
-          mode="edit"
-          layout="inline"
-          values={values}
-          onChange={handleFieldChange}
-          fieldErrors={fieldErrors}
-          formError={formError}
-          sectionError={sectionError}
-          submitAttempted={submitAttempted}
-          isSubmitting={updateMutation.isPending}
-          appointmentOptions={appointmentOptions}
-          trainingOptions={trainingOptions}
-          appointmentTypesError={appointmentTypesError}
-          trainingTypesError={trainingTypesError}
-          onSave={handleSave}
-          onReset={handleReset}
-          isResetting={isResetting}
-          scalerLicenceNo={scalerLicenceNo}
-          onCancel={onDone}
-          enforceApptExamXor={enforceApptExamXor}
-          regDistRetiredText={orgUnitName}
-        />
-      )}
-    </>
+    <ScalerForm
+      mode="edit"
+      layout="inline"
+      values={values}
+      onChange={handleFieldChange}
+      fieldErrors={fieldErrors}
+      formError={formError}
+      sectionError={sectionError}
+      submitAttempted={submitAttempted}
+      isSubmitting={updateMutation.isPending}
+      appointmentOptions={appointmentOptions}
+      trainingOptions={trainingOptions}
+      appointmentTypesError={appointmentTypesError}
+      trainingTypesError={trainingTypesError}
+      onSave={handleSave}
+      onReset={handleReset}
+      isResetting={isResetting}
+      scalerLicenceNo={scalerLicenceNo}
+      onCancel={onDone}
+      enforceApptExamXor={enforceApptExamXor}
+      regDistRetiredText={orgUnitName}
+    />
   );
 };
 

@@ -133,11 +133,10 @@ const SuggestCombo = <T,>({
         }
         // The stand-in for the picked item (below) reads as the caller's label for it.
         const standIn = (item as { __label?: string }).__label;
-        return standIn !== undefined ? standIn : itemToString(item);
+        return standIn ?? itemToString(item);
       }}
       selectedItem={selectedLabel ? ({ __label: selectedLabel } as unknown as T) : null}
-      onInputChange={(value: string) => {
-        const next = value ?? '';
+      onInputChange={(next: string = '') => {
         setTerm(next);
         if (next === justPicked.current) {
           return;

@@ -48,6 +48,26 @@ type ScaleSitesSectionProps = {
   readOnly?: boolean;
 };
 
+/** The Remove column: a remove button per row, right-aligned. */
+const removeColumn = (onRemoveScaleSite: (scaleSiteIdNmbr: string) => void) => ({
+  key: 'remove',
+  header: '\u00A0',
+  selected: true,
+  renderAs: (_value: unknown, row: SelectedScaleSite) => (
+    <div style={{ textAlign: 'right' }}>
+      <TableRemoveButton onClick={() => onRemoveScaleSite(row.scaleSiteIdNmbr)} />
+    </div>
+  ),
+});
+
+/** The card's list: the table, or — when the list can't change — a sentence for an empty one. */
+const cardListBody = (table: ReactNode, readOnly: boolean): ReactNode => {
+  if (table) {
+    return <div className="record-card__table-scroll">{table}</div>;
+  }
+  return readOnly ? <p className="record-card__empty">No scale sites recorded.</p> : null;
+};
+
 const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
   districtWideInd,
   scaleSiteInput,
@@ -127,20 +147,7 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
           [
             { key: 'scaleSiteIdNmbr', header: 'Site #', selected: true },
             { key: 'siteName', header: 'Site Name', selected: true },
-            ...(readOnly
-              ? []
-              : [
-                  {
-                    key: 'remove',
-                    header: '\u00A0',
-                    selected: true,
-                    renderAs: (_value: unknown, row: SelectedScaleSite) => (
-                      <div style={{ textAlign: 'right' }}>
-                        <TableRemoveButton onClick={() => onRemoveScaleSite(row.scaleSiteIdNmbr)} />
-                      </div>
-                    ),
-                  },
-                ]),
+            ...(readOnly ? [] : [removeColumn(onRemoveScaleSite)]),
           ] as TableHeaderType<SelectedScaleSite>[]
         }
         content={scaleSiteTableContent}
@@ -159,11 +166,7 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
             <div className="criteria-grid__wide">{inputRow}</div>
           </div>
         )}
-        {table ? (
-          <div className="record-card__table-scroll">{table}</div>
-        ) : readOnly ? (
-          <p className="record-card__empty">No scale sites recorded.</p>
-        ) : null}
+        {cardListBody(table, readOnly)}
       </RecordCard>
     );
   }

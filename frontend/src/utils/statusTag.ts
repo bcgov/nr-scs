@@ -37,7 +37,9 @@ const STATUS_TAG_TYPES: Record<string, StatusTagType> = {
 
 const keyOf = (status: string): string => {
   const trimmed = status.trim().toUpperCase();
-  const code = trimmed.split(/\s+-\s+/)[0];
+  // The code of a "CODE - Description" status: what precedes the first dash with whitespace either side.
+  const separator = /\s-\s/.exec(trimmed);
+  const code = separator ? trimmed.slice(0, separator.index).trimEnd() : trimmed;
   return STATUS_TAG_TYPES[trimmed] ? trimmed : code;
 };
 

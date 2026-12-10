@@ -40,7 +40,7 @@ export const useScaleSiteAuthorizationCreate = ({ initialScaleSiteIdNmbr = '', o
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
-      if (!prev || !Object.prototype.hasOwnProperty.call(prev, key)) {
+      if (!prev || !Object.hasOwn(prev, key)) {
         return prev;
       }
       const next = { ...prev };
