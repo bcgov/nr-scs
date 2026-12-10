@@ -1,55 +1,47 @@
-import {
-  Header,
-  HeaderGlobalAction,
-  HeaderGlobalBar,
-  HeaderMenuButton,
-  HeaderName,
-  SkipToContent,
-} from '@carbon/react';
+import { Header, HeaderMenuButton, HeaderName, SkipToContent } from '@carbon/react';
 import { type FC } from 'react';
 import { Link } from 'react-router-dom';
 
 import { LayoutHeaderPanel } from '@/components/Layout/LayoutHeaderPanel';
 import { LayoutSideNav } from '@/components/Layout/LayoutSideNav';
-import ThemeToggle from '@/components/Layout/ThemeToggle';
-import { useAuth } from '@/context/auth/useAuth';
 import { useLayout } from '@/context/layout/useLayout';
 
 import LayoutHeaderGlobalBar from './LayoutHeaderGlobalBar';
 
 import './index.scss';
 
-export const LayoutHeader: FC = () => {
-  const { isSideNavExpanded, toggleSideNav, isLargeViewport } = useLayout();
-  const { isLoggedIn } = useAuth();
+const APP_NAME = 'SCS';
+const APP_FULL_NAME = 'Scale Administration and Control System';
 
-  const appName = 'Scale Administration and Control System (SCS)';
+/** The blue header bar, as in nr-cbr. Only rendered for a signed-in user (see Layout). */
+export const LayoutHeader: FC = () => {
+  const { isSideNavExpanded, toggleSideNav, closeSideNav } = useLayout();
+
+  const handleMenuButtonClick = () => {
+    if (isSideNavExpanded) {
+      closeSideNav();
+    } else {
+      toggleSideNav();
+    }
+  };
 
   return (
-    <Header aria-label={appName} className="bc-header" data-testid="bc-header__header">
+    <Header aria-label={APP_NAME} className="bc-header" data-testid="bc-header__header">
       <SkipToContent />
-      {isLoggedIn && !isLargeViewport && (
-        <HeaderMenuButton
-          aria-label={isSideNavExpanded ? 'Close menu' : 'Open menu'}
-          isActive={isSideNavExpanded}
-          onClick={toggleSideNav}
-        />
-      )}
-      <HeaderName as={Link} to={'/welcome'} prefix="">
-        {appName}
+      <HeaderMenuButton
+        aria-label={isSideNavExpanded ? 'Close menu' : 'Open menu'}
+        isActive={isSideNavExpanded}
+        onClick={handleMenuButtonClick}
+      />
+      {/* The app name renders in Carbon's prefix style (regular weight) ahead of the bold full
+          name. */}
+      <HeaderName as={Link} to="/dashboard" prefix={APP_NAME}>
+        {APP_FULL_NAME}
       </HeaderName>
-      <HeaderGlobalBar>
-        <LayoutHeaderGlobalBar />
-        <HeaderGlobalAction
-          aria-label="Theme"
-          tooltipAlignment="end"
-          className="theme-toggle-action"
-        >
-          <ThemeToggle />
-        </HeaderGlobalAction>
-      </HeaderGlobalBar>
+
+      <LayoutHeaderGlobalBar />
       <LayoutHeaderPanel />
-      {isLoggedIn && <LayoutSideNav />}
+      <LayoutSideNav />
     </Header>
   );
 };

@@ -11,6 +11,20 @@ const items = [
 ];
 
 describe('ActiveMultiSelect', () => {
+  it("shows the picks' names in the box once something is picked (nr-cbr's MultiCodeSelect), not only a count", () => {
+    render(
+      <ActiveMultiSelect
+        placeholder="Select..."
+        id="picked-multiselect"
+        items={items}
+        itemToString={(item) => (item ? item.description : '')}
+        onChange={vi.fn()}
+        selectedItems={[items[0], items[2]]}
+      />,
+    );
+    expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Alpha, Gamma');
+  });
+
   it('renders with placeholder and items', async () => {
     render(
       <ActiveMultiSelect

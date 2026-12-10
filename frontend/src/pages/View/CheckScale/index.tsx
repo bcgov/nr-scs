@@ -10,24 +10,34 @@ import {
     TableRow,
     Grid,
     Column,
-    Modal,
+    Button as CarbonButton,
     InlineNotification,
     SkeletonText,
+    Tag,
 } from '@carbon/react';
+import { Calculator, Document, Edit, TrashCan, Tree } from '@carbon/icons-react';
 import { useAuth } from '@/context/auth/useAuth';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { usePermissions } from '@/context/auth/usePermissions';
 import API from '@/services/APIs';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
-import WhoDidIt from '@/components/core/WhoDidIt';
+import AuditFields from '@/components/core/AuditFields';
+import PageEditActions from '@/components/core/PageEditActions';
+import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
 import { asString, buildFormValues, buildSpeciesRows } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
+import CheckScaleEditForm from './CheckScaleEditForm';
 import './index.scss';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface CheckScaleTotals {
     tops?: number | null;
@@ -96,18 +106,104 @@ const buildAnalysis = (apiModel: CheckScaleApiModel): {
     return { originalScale, checkScale, difference, variance };
 };
 
-const CheckScaleViewPage: React.FC = () => {
+interface CheckScaleTitleActionsProps {
+    showEditor: boolean;
+    isLegacyCheckScale: boolean;
+    pageEdit: Pick<ReturnType<typeof usePageEdit>, 'save' | 'saving' | 'canSave'>;
+    onCancelEdit: () => void;
+    onEdit: () => void;
+    onCreateLetter: () => void;
+    onDelete: () => void;
+}
+
+/**
+ * The route only requires CHECK_SCALE_QUERY, so every control that does something names its own
+ * permission — §I gives this row CR/RU to the field roles and the D to the administrator alone. As
+ * nr-cbr: Edit first (it edits the whole page), the tertiary record actions, then Delete last as
+ * danger--tertiary; no Back button, the breadcrumb is the way back. While editing, only Cancel / Save
+ * changes. A legacy record has neither Edit nor Delete. Add Check Scale lives on the Scaler's Check
+ * Scales tab and the Create menu, not on a check scale.
+ */
+const CheckScaleTitleActions: React.FC<CheckScaleTitleActionsProps> = ({
+    showEditor,
+    isLegacyCheckScale,
+    pageEdit,
+    onCancelEdit,
+    onEdit,
+    onCreateLetter,
+    onDelete,
+}) => {
+    if (showEditor) {
+        return (
+            <div className="page-title-actions">
+                <PageEditActions
+                    onCancel={onCancelEdit}
+                    onSave={pageEdit.save}
+                    saving={pageEdit.saving}
+                    canSave={pageEdit.canSave}
+                />
+            </div>
+        );
+    }
+    return (
+        <div className="page-title-actions">
+            {isLegacyCheckScale ? null : (
+                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_UPDATE}>
+                    <CarbonButton kind="tertiary" size="md" type="button" renderIcon={Edit} onClick={onEdit}>
+                        Edit Check Scale
+                    </CarbonButton>
+                </PermissionGate>
+            )}
+            <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
+                <CarbonButton kind="tertiary" size="md" type="button" renderIcon={Document} onClick={onCreateLetter}>
+                    Create Letter
+                </CarbonButton>
+            </PermissionGate>
+            {isLegacyCheckScale ? null : (
+                <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
+                    <CarbonButton
+                        kind="danger--tertiary"
+                        size="md"
+                        type="button"
+                        renderIcon={TrashCan}
+                        onClick={onDelete}
+                    >
+                        Delete
+                    </CarbonButton>
+                </PermissionGate>
+            )}
+        </div>
+    );
+};
+
+interface CheckScaleViewPageProps {
+    /**
+     * Open with the record's edit in place already showing: the `/check-scales/edit/:id` route renders
+     * the view this way, so existing links and bookmarks still land in the editor.
+     */
+    initialEditing?: boolean;
+}
+
+const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing = false }) => {
     const { checkScaleId } = useParams<{ checkScaleId: string }>();
     const navigate = useNavigate();
+    // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+    const trailNavigate = useTrailNavigate();
     const location = useLocation();
-    // The Check Scales tabs pass the list URL as { backTo } route state so Back / post-delete return
+    // The Check Scales tabs pass the list URL as { backTo } route state so post-delete (and the load-error Back) return
     // to the list, not to browser history (which can be the deleted record's own Edit page).
     const backTo = (location.state as { backTo?: string } | null)?.backTo;
     const { userToken } = useAuth();
+    const { can } = usePermissions();
     const queryClient = useQueryClient();
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     const [deleteError, setDeleteError] = useState('');
     const [isDeleting, setIsDeleting] = useState(false);
+    // nr-cbr's edit in place: "Edit Check Scale" turns the details and comparison cards into the form. It is
+    // the page's only edit, so Edit — and, while editing, Cancel / Save changes in place of the record
+    // actions — sit in the title bar.
+    const [editing, setEditing] = useState(initialEditing);
+    const pageEdit = usePageEdit();
     const [checkScaleTypeOptions, setCheckScaleTypeOptions] = useState<StaticLov[]>([]);
     const [speciesLov, setSpeciesLov] = useState<StaticLov[]>([]);
     const [productLov, setProductLov] = useState<StaticLov[]>([]);
@@ -115,7 +211,7 @@ const CheckScaleViewPage: React.FC = () => {
 
     useEffect(() => {
         let cancelled = false;
-        (async () => {
+        const loadLovs = async () => {
             try {
                 const token = await userToken();
                 const [typeLov, species, product, grade] = await Promise.all([
@@ -138,7 +234,8 @@ const CheckScaleViewPage: React.FC = () => {
                     setGradeLov([]);
                 }
             }
-        })();
+        };
+        detached(loadLovs());
         return () => {
             cancelled = true;
         };
@@ -161,6 +258,14 @@ const CheckScaleViewPage: React.FC = () => {
         [data?.speciesSummary, speciesLov, gradeLov, productLov],
     );
 
+    const goBack = () => {
+        if (backTo) {
+            detached(navigate(backTo));
+        } else {
+            detached(navigate(-1));
+        }
+    };
+
     const handleDelete = async () => {
         if (!checkScaleId) {
           return;
@@ -177,7 +282,7 @@ const CheckScaleViewPage: React.FC = () => {
             queryClient.removeQueries({ queryKey: ['scaler-check-scales'] });
             queryClient.removeQueries({ queryKey: ['scale-site-check-scales'] });
             setDeleteConfirmOpen(false);
-            navigate(backTo ?? -1);
+            goBack();
         } catch (err) {
             setDeleteConfirmOpen(false);
             setDeleteError(extractApiError(err, 'Delete failed'));
@@ -186,14 +291,36 @@ const CheckScaleViewPage: React.FC = () => {
         }
     };
 
+    // Leaving the edit (Cancel, or after a save): back to the values. Opened through the edit route,
+    // the address returns to the view's too, keeping the route state (backTo) the edit link carried.
+    const endEditing = () => {
+        setEditing(false);
+        if (initialEditing && checkScaleId) {
+            detached(
+                navigate(`/check-scales/view/${encodeURIComponent(checkScaleId)}`, {
+                    replace: true,
+                    state: location.state,
+                }),
+            );
+        }
+    };
+    const title = checkScaleId ? `Check Scale ${checkScaleId}` : 'Check Scale';
+    // As the Scaler record: the section, then the search that leads here. Check scales are reached from
+    // a scaler's (or a scale site's) Check Scales tab, so the trail runs back to the scaler search; a
+    // role without it gets no trail to a page it cannot open.
+    const breadCrumbs = can(PERMISSIONS.SCALER_QUERY)
+        ? [
+            { name: 'Queries', path: '/client' },
+            { name: 'Scaler Search', path: '/scalers' },
+        ]
+        : undefined;
+
     if (isLoading) {
         return (
-            <Grid>
-                <Column lg={16} md={8} sm={4}>
-                    <PageTitle title="Check Scale" />
-                    <SkeletonText paragraph />
-                    <SkeletonText paragraph />
-                    <SkeletonText paragraph />
+            <Grid fullWidth className="default-grid view-check-scale">
+                <PageTitle title={title} breadCrumbs={breadCrumbs} />
+                <Column sm={4} md={8} lg={16}>
+                    <SkeletonText paragraph lineCount={10} />
                 </Column>
             </Grid>
         );
@@ -201,10 +328,19 @@ const CheckScaleViewPage: React.FC = () => {
 
     if (isError || !data) {
         return (
-            <Grid>
-                <Column lg={16} md={8} sm={4}>
-                    <PageTitle title="Error" />
-                    <p>Could not retrieve check scale data.</p>
+            <Grid fullWidth className="default-grid view-check-scale">
+                <PageTitle title={title} breadCrumbs={breadCrumbs} />
+                <Column sm={4} md={8} lg={16}>
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        hideCloseButton
+                        title="Could not load check scale"
+                        subtitle="Could not retrieve check scale data."
+                    />
+                    <Button kind="secondary" type="button" className="view-check-scale__error-back" onClick={goBack}>
+                        Back
+                    </Button>
                 </Column>
             </Grid>
         );
@@ -214,170 +350,166 @@ const CheckScaleViewPage: React.FC = () => {
     const formValues = buildFormValues(data, 0);
     const { originalScale, checkScale, difference, variance } = buildAnalysis(data);
 
-    // Legacy (LGCS) check scales are read-only — Edit/Delete are disabled (legacy CheckScaleBo.LEGACY_CKSC).
+    // Legacy (LGCS) check scales, imported from the previous system, are read-only (legacy
+    // viewCheckScale.jsp disabled Edit Record and Delete on CheckScaleBo.LEGACY_CKSC). Rather than greyed-out
+    // buttons, Edit and Delete are not offered at all, and a "Legacy record" tag and a notice say why. The
+    // edit route opens such a record on its values rather than in the editor.
     const isLegacyCheckScale = data.ckscType === 'LGCS';
+    const showEditor = editing && !isLegacyCheckScale;
+    const checkScaleNumber = <span className="view-check-scale__check-scale-id">{asString(data.checkScaleId)}</span>;
+
+    const summaryRow = (label: string, totals: Partial<CheckScaleTotals>, percent = false) => {
+        const whole: Intl.NumberFormatOptions = percent
+            ? { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+            : { maximumFractionDigits: 0 };
+        const tenth: Intl.NumberFormatOptions = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+        return (
+            <TableRow>
+                <TableCell className="view-check-scale__label">{label}</TableCell>
+                <TableCell>{formatNumber(totals.tops, whole)}</TableCell>
+                <TableCell>{formatNumber(totals.butts, whole)}</TableCell>
+                <TableCell>{formatNumber(totals.length, tenth)}</TableCell>
+                <TableCell>{formatNumber(totals.volume, tenth)}</TableCell>
+                <TableCell>{formatNumber(totals.pieces, whole)}</TableCell>
+                <TableCell>{formatNumber(totals.netValue, whole)}</TableCell>
+            </TableRow>
+        );
+    };
 
     return (
-        <Grid className="report-grid view-check-scale">
-            <Column lg={16} md={8} sm={4}>
-                <PageTitle
-                    title="Check Scale"
-                    breadCrumbs={[
-                        { name: 'Scalers', path: '/scalers' },
-                        { name: 'Check Scale', path: `/check-scales/view/${checkScaleId}` },
-                    ]}
+        // Laid out as nr-cbr's record pages: the title and the record's actions, then its sections as
+        // white cards on a grey pane.
+        <Grid fullWidth className="default-grid view-check-scale">
+            <PageTitle title={title} breadCrumbs={breadCrumbs}>
+                {/* As nr-cbr's "Archived" on a structure: the record's state, beside its title. */}
+                {isLegacyCheckScale ? (
+                    <Tag type="gray" size="md" className="page-title-tag" data-testid="check-scale-legacy-tag">
+                        Legacy record
+                    </Tag>
+                ) : null}
+                {/* Edit, Create Letter and Delete — or, while editing, Cancel / Save changes. */}
+                <CheckScaleTitleActions
+                    showEditor={showEditor}
+                    isLegacyCheckScale={isLegacyCheckScale}
+                    pageEdit={pageEdit}
+                    onCancelEdit={endEditing}
+                    onEdit={() => setEditing(true)}
+                    onCreateLetter={() =>
+                        trailNavigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)
+                    }
+                    onDelete={() => setDeleteConfirmOpen(true)}
                 />
+            </PageTitle>
 
-                {deleteError && (
-                    <InlineNotification
-                        kind="error"
-                        lowContrast
-                        title="Delete failed"
-                        subtitle={deleteError}
-                        onCloseButtonClick={() => setDeleteError('')}
-                        style={{ marginBottom: '16px' }}
-                    />
-                )}
+            <Column sm={4} md={8} lg={16}>
+                <div className="record-page__pane">
+                    {isLegacyCheckScale ? (
+                        <InlineNotification
+                            kind="info"
+                            lowContrast
+                            hideCloseButton
+                            subtitle="This check scale was imported from the previous system and can't be edited or deleted."
+                            data-testid="check-scale-legacy-notice"
+                        />
+                    ) : null}
+                    {deleteError && (
+                        <InlineNotification
+                            kind="error"
+                            lowContrast
+                            title="Delete failed"
+                            subtitle={deleteError}
+                            onCloseButtonClick={() => setDeleteError('')}
+                        />
+                    )}
 
-                <div className="scs__form" style={{ marginBottom: '24px' }}>
-                    <div className="view-check-scale__check-scale-id">
-                        <strong>Check Scale #:</strong> {asString(data.checkScaleId)}
-                    </div>
+                    {showEditor && checkScaleId ? (
+                        <CheckScaleEditForm
+                            checkScaleId={checkScaleId}
+                            checkScale={data}
+                            checkScaleTypeOptions={checkScaleTypeOptions}
+                            checkScaleNumber={checkScaleNumber}
+                            pageEdit={pageEdit.binding}
+                            onDone={endEditing}
+                        />
+                    ) : (
+                        <CheckScaleForm
+                            mode="view"
+                            values={formValues}
+                            checkScaleTypeOptions={checkScaleTypeOptions}
+                            licenceLinkHref={scalerSummaryHref}
+                            checkScaleNumber={checkScaleNumber}
+                            cardFields={<AuditFields audit={data} />}
+                        />
+                    )}
 
-                    <CheckScaleForm
-                        mode="view"
-                        values={formValues}
-                        checkScaleTypeOptions={checkScaleTypeOptions}
-                        licenceLinkHref={scalerSummaryHref}
-                    />
-
-                    <div style={{ marginTop: '24px' }}>
-                        <h4 className="view-check-scale__subtitle">Check Scale Summary</h4>
-                        <Grid style={{ rowGap: '16px' }}>
-                            <Column lg={16} md={8} sm={4}>
-                                <Table useZebraStyles size="sm" className="view-check-scale__summary-table">
-                    <TableHead>
-                        <TableRow>
-                            <TableHeader scope="col">Totals</TableHeader>
-                            <TableHeader scope="col">Tops</TableHeader>
-                            <TableHeader scope="col">Butts</TableHeader>
-                            <TableHeader scope="col">Length</TableHeader>
-                            <TableHeader scope="col">Volume</TableHeader>
-                            <TableHeader scope="col">Pieces</TableHeader>
-                            <TableHeader scope="col">Net Value</TableHeader>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        <TableRow>
-                            <TableCell className="view-check-scale__label">Original:</TableCell>
-                            <TableCell>{formatNumber(originalScale.tops, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(originalScale.butts, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(originalScale.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(originalScale.volume, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(originalScale.pieces, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(originalScale.netValue, { maximumFractionDigits: 0 })}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell className="view-check-scale__label">Check:</TableCell>
-                            <TableCell>{formatNumber(checkScale.tops, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(checkScale.butts, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(checkScale.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(checkScale.volume, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(checkScale.pieces, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(checkScale.netValue, { maximumFractionDigits: 0 })}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell className="view-check-scale__label">Difference:</TableCell>
-                            <TableCell>{formatNumber(difference.tops, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(difference.butts, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(difference.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(difference.volume, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(difference.pieces, { maximumFractionDigits: 0 })}</TableCell>
-                            <TableCell>{formatNumber(difference.netValue, { maximumFractionDigits: 0 })}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                            <TableCell className="view-check-scale__label">Variance %:</TableCell>
-                            <TableCell>{formatNumber(variance.tops, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(variance.butts, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(variance.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(variance.volume, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(variance.pieces, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                            <TableCell>{formatNumber(variance.netValue, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</TableCell>
-                        </TableRow>
-                                    </TableBody>
-                                </Table>
-                            </Column>
-                        </Grid>
-                    </div>
-
-                    <div style={{ marginTop: '24px' }}>
-                        <h4 className="view-check-scale__subtitle">Species Product Grade Summary</h4>
-                        <Grid style={{ rowGap: '16px' }}>
-                            <Column lg={16} md={8} sm={4}>
-                                <SpeciesProductGradeSummary rows={speciesRows} isSortable size="sm" />
-                            </Column>
-                        </Grid>
-                    </div>
-
-                    {/*
-                      The route only requires CHECK_SCALE_QUERY, so every control that does something
-                      names its own permission — §I gives this row CR/RU to the field roles and the D to
-                      the administrator alone. Back is never gated: a role that can open a page needs a
-                      way off it, and for a read-only role it is the only control left here.
-                    */}
-                    <div className="form-actions" style={{ marginTop: '16px' }}>
-                        <Button onClick={() => navigate(backTo ?? -1)} className="action-btn">
-                            Back
-                        </Button>
-                        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_UPDATE}>
-                            <Button
-                                className="action-btn"
-                                disabled={isLegacyCheckScale}
-                                onClick={() => navigate(`/check-scales/edit/${encodeURIComponent(String(data.checkScaleId))}`)}
+                    <RecordCard title="Check Scale Summary" icon={Calculator} testId="check-scale-summary">
+                        <div className="record-card__table-scroll">
+                            <Table
+                                size="md"
+                                useZebraStyles
+                                aria-label="Check scale summary"
+                                className="view-check-scale__summary-table"
                             >
-                                Edit Record
-                            </Button>
-                        </PermissionGate>
-                        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_ADVISORY_LETTER_CREATE}>
-                            <Button
-                                className="action-btn"
-                                onClick={() => navigate(`/check-scales/${encodeURIComponent(String(data.checkScaleId))}/advisory-letter`)}
-                            >
-                                Create Letter
-                            </Button>
-                        </PermissionGate>
-                        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_CREATE}>
-                            <Button className="action-btn" onClick={() => navigate('/check-scales/create')}>
-                                Add Check Scale
-                            </Button>
-                        </PermissionGate>
-                        <PermissionGate permission={PERMISSIONS.CHECK_SCALE_DELETE}>
-                            <Button
-                                className="action-btn"
-                                disabled={isLegacyCheckScale}
-                                onClick={() => setDeleteConfirmOpen(true)}
-                            >
-                                Delete
-                            </Button>
-                        </PermissionGate>
-                        <WhoDidIt audit={data} />
-                    </div>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableHeader scope="col">Totals</TableHeader>
+                                        <TableHeader scope="col">Tops</TableHeader>
+                                        <TableHeader scope="col">Butts</TableHeader>
+                                        <TableHeader scope="col">Length</TableHeader>
+                                        <TableHeader scope="col">Volume</TableHeader>
+                                        <TableHeader scope="col">Pieces</TableHeader>
+                                        <TableHeader scope="col">Net Value</TableHeader>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {summaryRow('Original:', originalScale)}
+                                    {summaryRow('Check:', checkScale)}
+                                    {summaryRow('Difference:', difference)}
+                                    {summaryRow('Variance %:', variance, true)}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </RecordCard>
+
+                    <RecordCard title="Species Product Grade Summary" icon={Tree} testId="check-scale-species">
+                        {speciesRows.length ? (
+                            <div className="record-card__table-scroll">
+                                <SpeciesProductGradeSummary rows={speciesRows} isSortable size="md" />
+                            </div>
+                        ) : (
+                            <p className="record-card__empty">
+                                This check scale has no species product grade rows.
+                            </p>
+                        )}
+                    </RecordCard>
                 </div>
             </Column>
 
-            <Modal
-                open={deleteConfirmOpen}
-                onRequestClose={() => setDeleteConfirmOpen(false)}
-                danger
-                modalHeading="Are you sure you want to delete this record?"
-                primaryButtonText="Confirm Delete"
-                secondaryButtonText="Cancel"
-                primaryButtonDisabled={isDeleting}
-                onSecondarySubmit={() => setDeleteConfirmOpen(false)}
-                onRequestSubmit={() => {
-                    handleDelete();
-                }}
-            />
+            {deleteConfirmOpen ? (
+                <Dialog
+                    open
+                    onRequestClose={() => setDeleteConfirmOpen(false)}
+                    heading="Delete Check Scale"
+                    variant="confirm"
+                    data-testid="check-scale-delete-dialog"
+                >
+                    <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+                    <DialogActions>
+                        <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteConfirmOpen(false)}>
+                            Cancel
+                        </CarbonButton>
+                        <CarbonButton
+                            kind="danger"
+                            size="md"
+                            type="button"
+                            onClick={() => detached(handleDelete())}
+                            disabled={isDeleting}
+                        >
+                            Delete
+                        </CarbonButton>
+                    </DialogActions>
+                </Dialog>
+            ) : null}
         </Grid>
     );
 };

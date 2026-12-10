@@ -32,7 +32,7 @@ Feature: View Mark Site Designation
     And the Scale Sites Site # "561" links to its scale-site view
     And the Species Content table shows content "100%"
     And the Conditions table shows condition "185" titled "DIRECT TRANSPORTATION" marked mandatory "Yes"
-    And the MSD "Edit Record" action button is shown
+    And the MSD "Edit Mark Site Designation" action button is shown
     And the MSD "Delete" action button is shown
     And the MSD "Create Letter" action button is shown
 

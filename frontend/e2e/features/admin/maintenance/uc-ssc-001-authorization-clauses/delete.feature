@@ -11,6 +11,5 @@ Feature: Maintain Authorization Clauses — Delete
   Scenario: Administrator deletes a clause and it is removed
     Given a disposable authorization clause exists
     And I am on the Authorization Clauses list
-    When I open the authorization clause for view
-    And I delete the authorization clause and confirm
+    When I delete the authorization clause from its row and confirm
     Then the authorization clause should no longer exist

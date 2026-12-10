@@ -1,15 +1,17 @@
+import type { CarbonIconType } from "@carbon/icons-react";
 import { InlineNotification, SkeletonText } from "@carbon/react";
 import { useQuery } from "@tanstack/react-query";
-import { type FC } from "react";
-import { useNavigate } from "react-router-dom";
+import { type FC, type ReactNode } from "react";
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from "@/components/core/Button";
+import RecordCard from "@/components/core/RecordCard";
 import RiskRatingTable from "@/components/core/RiskRatingTable";
 import { useAuth } from "@/context/auth/useAuth";
 
 import type { RiskRatingSummary } from "@/services/riskAssessment.types";
 import { type PERMISSION_TYPE } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 interface Props {
   isActive: boolean;
@@ -37,7 +39,62 @@ interface Props {
    * shared routed create page). When omitted, the action stays a disabled "coming later" placeholder.
    */
   createPath?: string;
+  /**
+   * Drawn as a card on a record's grey pane (nr-cbr's layout), titled with this icon, the Add button
+   * in its header. Without it, the older flat panel.
+   */
+  cardIcon?: CarbonIconType;
 }
+
+const LoadErrorNotification: FC<{ loadError: string | null; className?: string }> = ({
+  loadError,
+  className,
+}) =>
+  loadError ? (
+    <InlineNotification
+      kind="error"
+      lowContrast
+      title="Risk assessments unavailable."
+      subtitle={loadError}
+      className={className}
+    />
+  ) : null;
+
+interface RatingsBodyProps {
+  loading: boolean;
+  loadError: string | null;
+  ratings: RiskRatingSummary[];
+  /** Shown when the list loaded empty. */
+  empty: ReactNode;
+  /** Wraps the table (the card's scroll container); the flat panel shows it bare. */
+  wrapTable?: (table: ReactNode) => ReactNode;
+  assessmentViewPath: (riskQuestionnaireId: number) => string;
+  viewPermission: PERMISSION_TYPE;
+}
+
+/** A skeleton while loading; nothing after a load error (the notification says why); else the list. */
+const RatingsBody: FC<RatingsBodyProps> = ({
+  loading,
+  loadError,
+  ratings,
+  empty,
+  wrapTable = (table) => table,
+  assessmentViewPath,
+  viewPermission,
+}) => {
+  if (loading) {
+    return <SkeletonText paragraph lineCount={6} />;
+  }
+  if (loadError) {
+    return null;
+  }
+  if (ratings.length === 0) {
+    return empty;
+  }
+  return wrapTable(
+    <RiskRatingTable rows={ratings} assessmentViewPath={assessmentViewPath} viewPermission={viewPermission} />,
+  );
+};
 
 /**
  * The read-only "Risk Rating" record tab shared by the Scaler and Scale Site view pages. Both fetch
@@ -56,9 +113,11 @@ const RiskRatingTabView: FC<Props> = ({
   emptyMessage,
   notificationClassName,
   createPath,
+  cardIcon,
 }) => {
   const { userToken } = useAuth();
-  const navigate = useNavigate();
+  // Leaving for another page: carry the breadcrumb trail (context/breadcrumbTrail).
+  const navigate = useTrailNavigate();
   const normalizedEntityId = entityId.trim();
 
   const ratingsQuery = useQuery({
@@ -76,50 +135,63 @@ const RiskRatingTabView: FC<Props> = ({
 
   const canCreate = Boolean(createPath);
 
+  const addButton = (
+    <PermissionGate permission={createPermission}>
+      <Button
+        kind={cardIcon ? 'tertiary' : 'primary'}
+        size="sm"
+        type="button"
+        disabled={!canCreate}
+        title={canCreate ? undefined : 'Coming in a later release'}
+        onClick={canCreate && createPath ? () => navigate(createPath) : undefined}
+      >
+        Add Risk Assessment
+      </Button>
+    </PermissionGate>
+  );
+
+  if (cardIcon) {
+    return (
+      <div className="scs__tab-view__panel">
+        <RecordCard
+          title="Risk Assessments"
+          icon={cardIcon}
+          testId="record-section-risk-assessments"
+          action={addButton}
+        >
+          <LoadErrorNotification loadError={loadError} className={notificationClassName} />
+          <RatingsBody
+            loading={loading}
+            loadError={loadError}
+            ratings={ratings}
+            empty={<p className="record-card__empty">{emptyMessage}</p>}
+            wrapTable={(table) => <div className="record-card__table-scroll">{table}</div>}
+            assessmentViewPath={assessmentViewPath}
+            viewPermission={viewPermission}
+          />
+        </RecordCard>
+      </div>
+    );
+  }
+
   return (
     <div className="scs__tab-view__panel">
-      {loadError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Risk assessments unavailable."
-          subtitle={loadError}
-          className={notificationClassName}
-        />
-      ) : null}
+      <LoadErrorNotification loadError={loadError} className={notificationClassName} />
 
-      <div className="scs__view-tab-actions scs__view-tab-actions--top">
-        <PermissionGate permission={createPermission}>
-          <Button
-            kind="primary"
-            size="sm"
-            type="button"
-            disabled={!canCreate}
-            title={canCreate ? undefined : 'Coming in a later release'}
-            onClick={canCreate && createPath ? () => navigate(createPath) : undefined}
-          >
-            Add Risk Assessment
-          </Button>
-        </PermissionGate>
-      </div>
+      <div className="scs__view-tab-actions scs__view-tab-actions--top">{addButton}</div>
 
       {/* Section heading below the tab action, matching the other record tabs (Check Scales,
           Scale Site Summary). */}
       <h4 className="scs__tab-view__section-title">Risk Assessments</h4>
 
-      {loading ? <SkeletonText paragraph lineCount={6} /> : null}
-
-      {!loading && !loadError && ratings.length === 0 ? (
-        <p>{emptyMessage}</p>
-      ) : null}
-
-      {!loading && !loadError && ratings.length > 0 ? (
-        <RiskRatingTable
-          rows={ratings}
-          assessmentViewPath={assessmentViewPath}
-          viewPermission={viewPermission}
-        />
-      ) : null}
+      <RatingsBody
+        loading={loading}
+        loadError={loadError}
+        ratings={ratings}
+        empty={<p>{emptyMessage}</p>}
+        assessmentViewPath={assessmentViewPath}
+        viewPermission={viewPermission}
+      />
     </div>
   );
 };

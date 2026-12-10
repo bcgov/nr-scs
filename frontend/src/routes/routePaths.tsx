@@ -93,7 +93,7 @@ export const APP_ROUTES: AppRoute[] = [
   {
     path: '/',
     id: 'RootRedirect',
-    element: <Navigate to="/welcome" replace />,
+    element: <Navigate to="/dashboard" replace />,
   },
 
   // OAuth redirect target (Keycloak). Public — the session does not exist until AuthCallbackPage
@@ -105,11 +105,19 @@ export const APP_ROUTES: AppRoute[] = [
     element: <AuthCallbackPage />,
   },
 
-  // Main application pages
+  // Main application pages. The dashboard is also the sign-in screen when signed out, so it is open
+  // by design and gates itself (LandingPage sends a user without an SCS role to /unauthorized).
   {
-    path: '/welcome',
+    path: '/dashboard',
     id: 'Landing',
     element: <LandingPage />,
+  },
+  // The page was called Welcome (and lived at /welcome) before it became the Dashboard, as in nr-cbr.
+  // Kept so old bookmarks and links still land on it.
+  {
+    path: '/welcome',
+    id: 'WelcomeRedirect',
+    element: <Navigate to="/dashboard" replace />,
   },
   {
     path: '/client',

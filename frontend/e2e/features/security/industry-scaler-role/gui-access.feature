@@ -62,7 +62,7 @@ Feature: Industry Scaler — GUI access
 
     Examples:
       | tab                 | control                |
-      | summary             | Edit Record            |
+      | summary             | Edit Summary           |
       | authorizations      | Add Authorization      |
       | check-scales        | Add Check Scale        |
       | exams-upgrades      | Add Exam / Upgrade     |
@@ -78,7 +78,7 @@ Feature: Industry Scaler — GUI access
 
     Examples:
       | tab                 | control                |
-      | summary             | Edit Record            |
+      | summary             | Edit Summary           |
       | authorizations      | Add Authorization      |
       | check-scales        | Add Check Scale        |
       | exams-upgrades      | Add Exam / Upgrade     |

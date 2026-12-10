@@ -3,7 +3,7 @@
 #
 # The new app implements inspection delete on the read-only view as a TWO-STEP gesture: a danger Button
 # that only OPENS a Carbon confirm modal ("Are you sure you want to delete this record?"), whose primary
-# action ("Confirm Delete") issues DELETE /api/scale-sites/inspection/{id}. Ground-truthed by hand on
+# action ("Delete", was "Confirm Delete") issues DELETE /api/scale-sites/inspection/{id}. Ground-truthed by hand on
 # 2026-09-09: 204 on success, 404 on a re-read and on a second delete.
 #
 # No legacy INS use case drives a delete — UC-INS-002's S04 control matrix names the control but never

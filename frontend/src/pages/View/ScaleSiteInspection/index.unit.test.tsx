@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,7 +46,7 @@ beforeEach(() => {
 
 const renderPage = (route = '/scale-sites/SS-1/inspections/view/7') =>
   renderWithProviders(<ViewScaleSiteInspection />, { route, path: '/scale-sites/:scaleSiteIdNmbr/inspections/view/:inspectionId' });
-const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^Back$/ })).toBeInTheDocument());
+const loaded = () => waitFor(() => expect(screen.getByRole('button', { name: /^danger Delete$/ })).toBeInTheDocument());
 const confirmDelete = async () => {
   await userEvent.click(screen.getByRole('button', { name: /^danger Delete$/ }));
   const dialog = screen.getByText('Are you sure you want to delete this record?').closest('.cds--modal') as HTMLElement;
@@ -69,24 +69,118 @@ describe('View Scale Site Inspection', () => {
     expect(apiMock.scaleSiteInspections.getScaleSiteInspectionDetail).not.toHaveBeenCalled();
   });
 
-  it('goes back to the scale site inspections tab', async () => {
+  it('has no Back button (the breadcrumb leads back) and puts a tertiary-danger Delete last', async () => {
     renderPage();
     await loaded();
 
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/ }));
-
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/view/SS-1?tab=inspections');
+    expect(screen.queryByRole('button', { name: /^Back$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Scale Site SS-1' })).toHaveAttribute(
+      'href',
+      '/scale-sites/view/SS-1?tab=inspections',
+    );
+    const del = screen.getByRole('button', { name: /^danger Delete$/ });
+    expect(del).toHaveClass('cds--btn--danger--tertiary');
+    expect(del.closest('.page-title-actions')?.lastElementChild).toBe(del);
+    expect(screen.getByRole('button', { name: 'Send / View Report' })).toHaveClass('cds--btn--tertiary');
   });
 
-  it('opens the edit screen and the compliance report', async () => {
+  it('opens the compliance report', async () => {
     renderPage();
     await loaded();
-
-    await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
-    expect(navigate).toHaveBeenCalledWith('/scale-sites/SS-1/inspections/edit/7');
 
     await userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/ }));
     expect(navigate).toHaveBeenCalledWith('/reports/scale-site-compliance/7');
+  });
+
+  it('puts Edit Site Inspection first in the title bar, not on a card', async () => {
+    renderPage();
+    await loaded();
+
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    const edit = within(titleActions).getByRole('button', { name: 'Edit Site Inspection' });
+    expect(edit).toHaveClass('cds--btn--tertiary');
+    expect(titleActions.firstElementChild).toBe(edit);
+    expect(screen.getAllByRole('button', { name: 'Edit Site Inspection' })).toHaveLength(1);
+  });
+
+  it('shows only Cancel / Save changes in the title while editing, hiding the record actions', async () => {
+    apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(detail() as never);
+    renderPage();
+    await loaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Site Inspection' }));
+    expect(await screen.findByTestId('inspection-edit-form')).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    const buttons = within(titleActions).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Save changes']);
+    expect(buttons[0]).toHaveClass('cds--btn--secondary');
+    expect(buttons[1]).toHaveClass('cds--btn--primary');
+    expect(screen.queryByRole('button', { name: /Send \/ View Report/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^danger Delete$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Site Inspection' })).not.toBeInTheDocument();
+  });
+
+  it('Cancel restores the view and its record actions without saving', async () => {
+    apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(detail() as never);
+    renderPage();
+    await loaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Site Inspection' }));
+    await screen.findByTestId('inspection-edit-form');
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    await waitFor(() => expect(screen.queryByTestId('inspection-edit-form')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit Site Inspection' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^danger Delete$/ })).toBeInTheDocument();
+    expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
+  });
+
+  it('Save changes in the title validates first, then saves and restores the view', async () => {
+    apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(
+      detail({
+        inspectionDate: '2026-01-01',
+        questionResponses: [
+          {
+            inspectionQuestionId: 1,
+            questionText: 'Is the deck clear?',
+            answerOptions: [
+              { code: 'Y', description: 'Yes' },
+              { code: 'N', description: 'No' },
+            ],
+            inspectionAnswerCode: '',
+            followUpRequiredInd: 'N',
+            followUpCompletedInd: 'N',
+          },
+        ],
+      }) as never,
+    );
+    apiMock.scaleSiteInspections.updateScaleSiteInspection.mockResolvedValue(detail() as never);
+    const { container } = renderPage();
+    await loaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Site Inspection' }));
+    await waitFor(() => expect(container.querySelector('#question-answer-1')).not.toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect((await screen.findAllByText('Answer is required.')).length).toBeGreaterThan(0);
+    expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
+
+    fireEvent.change(container.querySelector('#question-answer-1') as HTMLSelectElement, {
+      target: { value: 'Y' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).toHaveBeenCalledWith(
+        7,
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByTestId('inspection-edit-form')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit Site Inspection' })).toBeInTheDocument();
   });
 
   it('deletes only after confirmation and returns to the scale site', async () => {

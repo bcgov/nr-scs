@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MARK_SITE_DESIGNATION_SERVER_FIELDS,
+  regDistFieldError,
+  resolveServerFieldErrors,
+  SCALER_AUTHORIZATION_SERVER_FIELDS,
   toOutcome,
   validateCancellationPair,
   validateDateRange,
   validateScaleSiteAuthorizationBasics,
   validateScalerAuthorization,
-  validateScalerAuthorizationBasics,
   type ScalerAuthorizationValues,
   type ScaleSiteAuthorizationValues,
 } from './authorizationValidation';
@@ -101,19 +104,17 @@ describe('validateDateRange', () => {
   });
 });
 
-describe('validateScalerAuthorizationBasics', () => {
-  it('accepts a complete set of basics', () => {
-    expect(validateScalerAuthorizationBasics(scalerValues()).ok).toBe(true);
-  });
-
+describe('validateScalerAuthorization — the authorization fields', () => {
   it('reports each missing field with the legacy message', () => {
-    const { nextErrors } = validateScalerAuthorizationBasics({
-      scalerLicenceNo: '',
-      effectiveDate: '',
-      expiryDate: '',
-      regDist: '',
-      districtWideInd: '',
-    });
+    const { nextErrors } = validateScalerAuthorization(
+      scalerValues({
+        scalerLicenceNo: '',
+        effectiveDate: '',
+        expiryDate: '',
+        regDist: '',
+        districtWideInd: '',
+      }),
+    );
 
     expect(nextErrors).toEqual({
       // Note: no trailing period on this one, matching the legacy text.
@@ -126,24 +127,26 @@ describe('validateScalerAuthorizationBasics', () => {
   });
 
   it('treats whitespace as missing', () => {
-    const { nextErrors } = validateScalerAuthorizationBasics(
-      scalerValues({ scalerLicenceNo: '   ' }),
-    );
+    const { nextErrors } = validateScalerAuthorization(scalerValues({ scalerLicenceNo: '   ' }));
 
     expect(nextErrors.scalerLicenceNo).toBe('Licence # is required');
   });
 
-  it('does not apply the job function or scale site rules', () => {
-    // The basics gate opening the Conditions section, before those are chosen.
-    const { ok } = validateScalerAuthorizationBasics(
-      scalerValues({ districtWideInd: 'N' }),
+  it('reports the authorization fields and the list rules in one pass', () => {
+    // One Save checks everything (there is no "Add Conditions" step validating the basics first).
+    const { nextErrors } = validateScalerAuthorization(
+      scalerValues({ effectiveDate: '', districtWideInd: 'N', selectedJobFunctions: [] }),
     );
 
-    expect(ok).toBe(true);
+    expect(nextErrors).toEqual({
+      effectiveDate: 'Effective Date is required.',
+      jobFunctions: 'At least one Job Function is required.',
+      scaleSites: 'At least one Scale Site is required when District Wide is No.',
+    });
   });
 
-  it('still checks the date range', () => {
-    const { nextErrors } = validateScalerAuthorizationBasics(
+  it('checks the date range', () => {
+    const { nextErrors } = validateScalerAuthorization(
       scalerValues({ effectiveDate: '2026-12-31', expiryDate: '2026-01-01' }),
     );
 
@@ -367,5 +370,64 @@ describe('validateCancellationPair', () => {
     expect(validateCancellationPair('   ', 'Licence surrendered')).toEqual({
       cancellationDate: pairMessage,
     });
+  });
+});
+
+describe('reference data (retired Reg / Dist)', () => {
+  const current = [{ value: '43', text: 'DCK - Chilliwack' }];
+
+  it('refuses a Reg / Dist no longer among the current districts', () => {
+    const outcome = validateScalerAuthorization(scalerValues({ regDist: '1834' }), { currentDistricts: current });
+    expect(outcome.nextErrors.regDist).toBe('Reg / Dist is no longer available. Choose a current district.');
+  });
+
+  it('accepts a current district, and skips the currency check while the list loads', () => {
+    expect(validateScalerAuthorization(scalerValues(), { currentDistricts: current }).ok).toBe(true);
+    expect(validateScalerAuthorization(scalerValues({ regDist: '1834' })).ok).toBe(true);
+  });
+
+  it('still requires a Reg / Dist', () => {
+    expect(regDistFieldError('', current)).toBe('Reg / Dist is required.');
+    expect(regDistFieldError('', undefined)).toBe('Reg / Dist is required.');
+  });
+});
+
+describe('resolveServerFieldErrors', () => {
+  const serverError = (fieldErrors: Array<{ field: string; message: string }>, message = 'Validation failed') => ({
+    response: { data: { code: 'VALIDATION_ERROR', message, fieldErrors } },
+  });
+
+  it('puts mapped fields under their inputs and the rest in the banner', () => {
+    const resolved = resolveServerFieldErrors(
+      serverError([
+        { field: 'orgUnitNo', message: 'Reg / Dist is no longer available. Choose a current district.' },
+        { field: 'exceptions', message: 'Exemption 99 is no longer available. Choose a current exemption.' },
+      ]),
+      'Could not save.',
+      MARK_SITE_DESIGNATION_SERVER_FIELDS,
+    );
+    expect(resolved.fieldErrors).toEqual({
+      regDist: 'Reg / Dist is no longer available. Choose a current district.',
+    });
+    expect(resolved.formError).toBe('Exemption 99 is no longer available. Choose a current exemption.');
+  });
+
+  it('maps the scaler authorization lists onto their multi-selects', () => {
+    const resolved = resolveServerFieldErrors(
+      serverError([
+        { field: 'jobFunctions', message: 'Job Function C is no longer available. Choose a current job function.' },
+        { field: 'authForestProducts', message: 'Special Forest Product XX is no longer available.' },
+      ]),
+      'Could not save.',
+      SCALER_AUTHORIZATION_SERVER_FIELDS,
+    );
+    expect(Object.keys(resolved.fieldErrors)).toEqual(['jobFunctions', 'sfpProducts']);
+    expect(resolved.formError).toBeNull();
+  });
+
+  it('falls back to the API message when there are no field errors', () => {
+    expect(
+      resolveServerFieldErrors({ response: { data: { message: 'Boom' } } }, 'Could not save.', {}),
+    ).toEqual({ fieldErrors: {}, formError: 'Boom' });
   });
 });

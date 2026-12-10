@@ -17,12 +17,15 @@ import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationCreateResponse;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationDetail;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationLetterReportRequest;
-import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchResult;
+import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSortColumn;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationTimberMarkLookup;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationUpdateRequest;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.ratelimit.RateLimitCategory;
 import ca.bc.gov.nrs.scs.backend.ratelimit.RateLimited;
 import ca.bc.gov.nrs.scs.backend.service.LetterService;
+import ca.bc.gov.nrs.scs.backend.service.MarkSiteDesignationSearchService;
 import ca.bc.gov.nrs.scs.backend.service.MarkSiteDesignationService;
 import ca.bc.gov.nrs.scs.backend.service.mapper.MarkSiteDesignationApiMapper;
 
@@ -30,12 +33,15 @@ import ca.bc.gov.nrs.scs.backend.service.mapper.MarkSiteDesignationApiMapper;
 public class MarkSiteDesignationController implements MarkSiteDesignationApi {
 
   private final MarkSiteDesignationService service;
+  private final MarkSiteDesignationSearchService searchService;
   private final LetterService letterService;
 
   public MarkSiteDesignationController(
       MarkSiteDesignationService service,
+      MarkSiteDesignationSearchService searchService,
       LetterService letterService) {
     this.service = service;
+    this.searchService = searchService;
     this.letterService = letterService;
   }
 
@@ -68,9 +74,19 @@ public class MarkSiteDesignationController implements MarkSiteDesignationApi {
   @RateLimited(RateLimitCategory.SEARCH)
   @Override
   @RequiresPermission(Permissions.MSD_QUERY)
-  public ResponseEntity<List<MarkSiteDesignationSearchResult>> searchMarkSiteDesignationsByTimberMark(
-      @RequestParam(value = "timberMark") String timberMark) {
-    return ResponseEntity.ok(service.searchMarkSiteDesignationsByTimberMark(timberMark));
+  public ResponseEntity<MarkSiteDesignationSearchPage> searchMarkSiteDesignationsByTimberMark(
+      String timberMark,
+      Integer pageNumber,
+      Integer pageSize,
+      List<MarkSiteDesignationSortColumn> sortBy,
+      List<SortDirection> sortDirection) {
+    return ResponseEntity.ok(
+        searchService.search(
+            timberMark,
+            pageNumber == null ? 0 : pageNumber,
+            pageSize == null ? 20 : pageSize,
+            sortBy,
+            sortDirection));
   }
 
   @Override

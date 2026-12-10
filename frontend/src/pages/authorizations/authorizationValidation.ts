@@ -1,4 +1,6 @@
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 /**
  * Validation shared by the four authorization maintenance screens (Create/Edit × Scaler and
@@ -66,7 +68,7 @@ export const validateDateRange = (
   }
 };
 
-/** The scaler authorization fields that gate opening the Conditions section. */
+/** The scaler authorization's own fields (the Scaler Authorization card). */
 export interface ScalerAuthorizationBasicValues {
   scalerLicenceNo: string;
   effectiveDate: string;
@@ -86,16 +88,41 @@ export interface ScalerAuthorizationValues extends ScalerAuthorizationBasicValue
   selectedForestProducts?: CodedOption[] | null;
 }
 
+/** The District Wide? select's choices (a Yes/No that cannot go stale). */
+export const DISTRICT_WIDE_OPTIONS: readonly SelectOption[] = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
+];
+
+export interface ReferenceDataOptions {
+  /**
+   * The current districts (`useCurrentDistricts`), once loaded: a Reg / Dist not among them — a record
+   * held against a retired org unit — fails "Reg / Dist is no longer available. Choose a current
+   * district.". Undefined while loading or failed: only "required" is checked (the server still is).
+   */
+  currentDistricts?: readonly SelectOption[];
+}
+
+/** Reg / Dist on an authorization form: required, and a current district once the list is loaded. */
+export const regDistFieldError = (
+  regDist: string,
+  currentDistricts: readonly SelectOption[] | undefined,
+): string | null => selectFieldError(regDist, currentDistricts, { label: 'Reg / Dist', noun: 'district' });
+
 const applyScalerBasics = (
   values: ScalerAuthorizationBasicValues,
   nextErrors: Record<string, string>,
+  { currentDistricts }: ReferenceDataOptions,
 ): void => {
   const required = requiredInto(nextErrors);
 
   required('scalerLicenceNo', isFilled(values.scalerLicenceNo), 'Licence # is required');
   required('effectiveDate', isFilled(values.effectiveDate), 'Effective Date is required.');
   required('expiryDate', isFilled(values.expiryDate), 'Expiry Date is required.');
-  required('regDist', isFilled(values.regDist), 'Reg / Dist is required.');
+  const regDistError = regDistFieldError(values.regDist, currentDistricts);
+  if (regDistError) {
+    nextErrors.regDist = regDistError;
+  }
   required(
     'districtWideInd',
     values.districtWideInd === 'Y' || values.districtWideInd === 'N',
@@ -103,26 +130,19 @@ const applyScalerBasics = (
   );
 };
 
-/** Lightweight validation used before opening the Conditions section. */
-export const validateScalerAuthorizationBasics = (
-  values: ScalerAuthorizationBasicValues,
-): ValidationOutcome => {
-  const nextErrors: Record<string, string> = {};
-  applyScalerBasics(values, nextErrors);
-  validateDateRange(values.effectiveDate, values.expiryDate, nextErrors);
-  return toOutcome(nextErrors);
-};
-
 /** Job function code that makes at least one Special Forest Product mandatory. */
 const SPECIAL_FOREST_PRODUCT_JOB_CODE = 'S';
 
 /** Full save-time validation: the basics plus the legacy cross-field business rules. */
-export const validateScalerAuthorization = (values: ScalerAuthorizationValues): ValidationOutcome => {
+export const validateScalerAuthorization = (
+  values: ScalerAuthorizationValues,
+  options: ReferenceDataOptions = {},
+): ValidationOutcome => {
   const nextErrors: Record<string, string> = {};
   const required = requiredInto(nextErrors);
   const jobFunctions = values.selectedJobFunctions ?? [];
 
-  applyScalerBasics(values, nextErrors);
+  applyScalerBasics(values, nextErrors, options);
 
   required('jobFunctions', jobFunctions.length > 0, 'At least one Job Function is required.');
 
@@ -211,4 +231,53 @@ export const validateCancellationPair = (
   }
 
   return nextErrors;
+};
+
+/**
+ * Resolves a failed authorization / MSD save into form state. The server's `fieldErrors` (a
+ * ReferenceDataValidator refusal: a retired Reg / Dist, a code no longer in effect) land under the
+ * input `fieldMap` names for their request field; any without a mapped input join the banner, and an
+ * error without `fieldErrors` is the banner alone.
+ */
+export const resolveServerFieldErrors = (
+  error: unknown,
+  fallbackMessage: string,
+  fieldMap: Readonly<Record<string, string>>,
+): { fieldErrors: Record<string, string>; formError: string | null } => {
+  const fieldErrors: Record<string, string> = {};
+  const banner: string[] = [];
+  extractFieldErrors(error).forEach(({ field, message }) => {
+    const key = fieldMap[field];
+    if (key) {
+      fieldErrors[key] = message;
+    } else if (message) {
+      banner.push(message);
+    }
+  });
+  if (Object.keys(fieldErrors).length === 0 && banner.length === 0) {
+    return { fieldErrors, formError: extractApiError(error, fallbackMessage) };
+  }
+  return { fieldErrors, formError: banner.length > 0 ? banner.join(' ') : null };
+};
+
+/** Scaler authorization request fields → the form's inputs. */
+export const SCALER_AUTHORIZATION_SERVER_FIELDS: Readonly<Record<string, string>> = {
+  scalerLicenceNo: 'scalerLicenceNo',
+  orgUnitNo: 'regDist',
+  districtWideInd: 'districtWideInd',
+  authorizationEffectiveDate: 'effectiveDate',
+  authorizationExpiryDate: 'expiryDate',
+  jobFunctions: 'jobFunctions',
+  authForestProducts: 'sfpProducts',
+  scaleSites: 'scaleSites',
+};
+
+/** Mark site designation request fields → the form's inputs. */
+export const MARK_SITE_DESIGNATION_SERVER_FIELDS: Readonly<Record<string, string>> = {
+  orgUnitNo: 'regDist',
+  districtWideInd: 'districtWideInd',
+  effectiveDate: 'effectiveDate',
+  expiryDate: 'expiryDate',
+  scaleSites: 'scaleSites',
+  // `exceptions` / `speciesContent` have no error slot of their own: their messages join the banner.
 };

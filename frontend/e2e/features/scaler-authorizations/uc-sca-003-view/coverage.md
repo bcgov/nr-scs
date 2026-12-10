@@ -5,7 +5,7 @@
 Sources reconciled: `gherkin/UC-SCA-003-S01..S08.feature` + `UC-SCA-003-slices.md`, against the read path
 (`pages/View/ScalerAuthorization/index.tsx`; GET `/api/scaler-authorizations/{id}`; route
 `/scaler-authorizations/view/{id}`). Read-only screen: Authorized Scaler tombstone + authorization fields +
-Job Functions / Special Forest Products / Scale Sites tables + read-only conditions + Edit Record / Delete /
+Job Functions / Special Forest Products / Scale Sites tables + read-only conditions + Edit Scaler Authorization / Delete /
 Create-Letter actions. Scenarios API-SEED a fresh record (licence 8437) and clean it up via DELETE on
 teardown — read-only open, parallel-safe. Data pinned in `fixtures/sca/sca-test-data.ts`.
 
@@ -33,3 +33,8 @@ the view buttons (S06 has no equivalent — org-unit scoping deferred). See Cove
 district-wide-Y-hidden, S05 district-wide-N-shown, not-found — all covered. **P0 100% · P1 100%.**
 
 **Status values:** `covered` · `not-applicable` · `deferred` · `blocked`. No divergence red.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Scaler Authorization — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/sca/ScalerAuthorizationViewPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

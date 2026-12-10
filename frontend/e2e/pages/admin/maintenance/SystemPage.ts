@@ -8,7 +8,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * A single-setting form (no list / create / delete): one "Current News" textarea (#current-news) bound to
  * the `WMSG` welcome-message setting, plus Back / Reset / Save Record. Save is DISABLED until the text is
  * changed (`currentNews === initialNews`); Reset restores the loaded value client-side; Back navigates to
- * /welcome. There is no client-side required/length validation — those are enforced (as generic 500s) by
+ * /dashboard. There is no client-side required/length validation — those are enforced (as generic 500s) by
  * the DB, see defects.md.
  */
 export class SystemPage {
@@ -73,6 +73,16 @@ export class SystemPage {
 
   async expectSaveEnabled(): Promise<void> {
     await expect(this.saveButton).toBeEnabled();
+  }
+
+  /**
+   * A client-side validation failure: the message under the Current News field (the textarea marked
+   * invalid), and no error banner — banners are kept for API failures.
+   */
+  async expectNewsFieldError(pattern: RegExp): Promise<void> {
+    await expect(this.newsField).toHaveAttribute('aria-invalid', 'true', { timeout: 10_000 });
+    await expect(this.page.locator('.cds--form-requirement').filter({ hasText: pattern })).toBeVisible();
+    await expect(this.errorBanner).toHaveCount(0);
   }
 
   async expectSuccessBanner(): Promise<void> {

@@ -11,6 +11,9 @@ import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
  * Inspection). The tab lists a site's *viewable* inspections and renders the Add Inspection button.
  */
 export class ScaleSiteInspectionsTabPage {
+  /** The empty list: a sentence in the Inspections card (record-card__empty), not an EmptySection. */
+  private static readonly EMPTY_LIST = 'This scale site does not have any recorded inspections.';
+
   constructor(private readonly page: Page) {}
 
   private get addInspectionButton(): Locator {
@@ -36,7 +39,7 @@ export class ScaleSiteInspectionsTabPage {
    * list's own outcome (this empty state, or a row) is what actually proves the query settled.
    */
   async expectEmptyList(): Promise<void> {
-    await expect(this.page.getByText('No inspections found')).toBeVisible({
+    await expect(this.page.getByText(ScaleSiteInspectionsTabPage.EMPTY_LIST)).toBeVisible({
       timeout: SCREEN_READY_TIMEOUT_MS,
     });
   }
@@ -85,7 +88,7 @@ export class ScaleSiteInspectionsTabPage {
   private async expectListSettled(): Promise<void> {
     const settled = this.page
       .getByRole('table', { name: 'Scale site inspections' })
-      .or(this.page.getByText('No inspections found'))
+      .or(this.page.getByText(ScaleSiteInspectionsTabPage.EMPTY_LIST))
       .or(this.page.getByText('Could not load inspections'));
     await expect(settled.first()).toBeVisible({ timeout: SCREEN_READY_TIMEOUT_MS });
   }

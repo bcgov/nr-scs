@@ -1,4 +1,4 @@
-import { Search as SearchIcon, Reset as ResetIcon } from '@carbon/icons-react';
+import { Search as SearchIcon } from '@carbon/icons-react';
 import { Column, Form, Grid, InlineNotification, TextInput } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,15 +8,18 @@ import PermissionLink from '@/components/core/PermissionLink';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import Button from '@/components/core/Button';
-import TableResource from '@/components/Form/TableResource';
-import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
 import PageTitle from '@/components/core/PageTitle';
+import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
 import { useAuth } from '@/context/auth/useAuth';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
-import { type MarkSiteDesignationSearchResult } from '@/services/markSiteDesignation.service';
+import type {
+  MarkSiteDesignationSearchResult,
+  MarkSiteDesignationSortColumn,
+} from '@/services/markSiteDesignation.service';
+import { extractApiError } from '@/utils/extractApiError';
+import { sortParams, type SortOrder } from '@/utils/headerSort';
 import { requiredLabel } from '@/utils/requiredLabel';
-import { toPagedResponse } from '@/utils/toPagedResponse';
 
 import './index.scss';
 
@@ -28,46 +31,40 @@ type ValidationErrors = {
   timberMark?: string;
 };
 
-type MarkSiteDesignationRow = MarkSiteDesignationSearchResult & { id: string };
+/** Page sizes, as nr-cbr's search tables (and Scale Site Search). */
+const PAGE_SIZES = [20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
 
-const EMPTY_RESPONSE: PageableResponse<MarkSiteDesignationRow> = {
-  content: [],
-  page: {
-    size: 10,
-    number: 0,
-    totalElements: 0,
-    totalPages: 1,
-  },
+const renderMsdLink = (msd: MarkSiteDesignationSearchResult) => {
+  const id = msd.haulingMarkAuthorizationId;
+  if (id == null) {
+    return '';
+  }
+  return (
+    <PermissionLink
+      permission={PERMISSIONS.MSD_READ}
+      to={`/mark-site-designations/view?haulingMarkAuthorizationId=${encodeURIComponent(String(id))}`}
+      title="Mark Site Designation"
+    >
+      {String(id)}
+    </PermissionLink>
+  );
 };
 
-const TABLE_HEADERS: TableHeaderType<MarkSiteDesignationRow>[] = [
-  {
-    key: 'haulingMarkAuthorizationId',
-    header: 'MSD #',
-    selected: true,
-    renderAs: (value) => (
-      value == null ? '' : (
-        <PermissionLink
-          permission={PERMISSIONS.MSD_READ}
-          to={`/mark-site-designations/view?haulingMarkAuthorizationId=${encodeURIComponent(String(value))}`}
-          title="Mark Site Designation"
-        >
-          {String(value)}
-        </PermissionLink>
-      )
-    ),
-  },
-  { key: 'timberMark', header: 'Timber Mark', selected: true },
-  { key: 'effectiveDate', header: 'Effective Date', selected: true },
-  { key: 'expiryDate', header: 'Expiry Date', selected: true },
-  { key: 'orgUnitName', header: 'Designated District', selected: true },
-  { key: 'id', header: 'ID', selected: false },
+/** The results' columns, each sorted in the database by its `MarkSiteDesignationSortColumn`. */
+const COLUMNS: SearchResultsColumn<MarkSiteDesignationSearchResult, MarkSiteDesignationSortColumn>[] = [
+  { column: 'MSD_NUMBER', label: 'MSD #', value: renderMsdLink },
+  { column: 'TIMBER_MARK', label: 'Timber Mark', value: (msd) => msd.timberMark },
+  { column: 'EFFECTIVE_DATE', label: 'Effective Date', value: (msd) => msd.effectiveDate },
+  { column: 'EXPIRY_DATE', label: 'Expiry Date', value: (msd) => msd.expiryDate },
+  { column: 'DESIGNATED_DISTRICT', label: 'Designated District', value: (msd) => msd.orgUnitName },
 ];
 
 /**
  * Returns a validation message when a timber mark contains SQL-LIKE wildcards, else undefined.
- * The backend supports LIKE matching, but this query page disallows wildcards — enforced for both
- * the form and the `?timberMark=` URL path so a hand-crafted URL can't trigger a wildcard search.
+ * The backend supports LIKE matching, but this query page disallows wildcards (as legacy's search
+ * delegate did) — enforced for both the form and the `?timberMark=` URL path so a hand-crafted URL
+ * can't trigger a wildcard search.
  */
 function timberMarkWildcardError(value: string): string | undefined {
   if (value.includes('%')) {
@@ -86,6 +83,7 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
 
   // The search is driven entirely by the `timberMark` URL param, so navigating here with a
   // ?timberMark=... query (the MSD tab links) and searching from the form take the identical path.
+  // The param is the submitted criterion: editing the field runs nothing until Search.
   const timberMarkParam = useMemo(
     () => (searchParams.get('timberMark') ?? '').trim().toUpperCase(),
     [searchParams],
@@ -101,11 +99,27 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
 
   // Remember the last searched timber mark so the result list is restored when the user returns
   // here after navigating to an MSD detail page (which drops the `?timberMark=` query param).
-  const [persistedMark, setPersistedMark] = usePersistentState<string>('markSiteDesignationQuery.timberMark', '');
+  const [persistedMark, setPersistedMark] = usePersistentState<string>(
+    'markSiteDesignationQuery.timberMark',
+    '',
+  );
 
   // Zero-based page index + page size, persisted so paging survives a trip to an MSD detail page.
   const [page, setPage] = usePersistentState<number>('markSiteDesignationQuery.page', 0);
-  const [pageSize, setPageSize] = usePersistentState<number>('markSiteDesignationQuery.pageSize', 10);
+  const [storedPageSize, setPageSize] = usePersistentState<number>(
+    'markSiteDesignationQuery.pageSize',
+    DEFAULT_PAGE_SIZE,
+  );
+  // A size saved before the choices changed (10 or 25) falls back to the default.
+  const pageSize = PAGE_SIZES.includes(storedPageSize) ? storedPageSize : DEFAULT_PAGE_SIZE;
+  // The headers the results are sorted by, most significant first (nr-cbr's multi-column header
+  // sort, done in the database). Kept across new searches; cleared by Clear.
+  const [sort, setSort] = usePersistentState<SortOrder<MarkSiteDesignationSortColumn>>(
+    'markSiteDesignationQuery.sortOrder',
+    [],
+  );
+  // Bumped by Search, so pressing it again with the same mark re-runs the query.
+  const [searchRun, setSearchRun] = useState(0);
 
   // On first mount, if we arrived without a URL mark but have a persisted one, restore it to the
   // URL so the existing param-driven query re-runs. Mount-only: never override an explicit URL mark.
@@ -130,32 +144,26 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
     setErrors(paramWildcardError ? { timberMark: paramWildcardError } : {});
   }, [timberMarkParam, paramWildcardError]);
 
-  const hasErrors = useMemo(() => Object.keys(errors).some((k) => Boolean(errors[k as keyof ValidationErrors])), [
-    errors,
-  ]);
+  const hasErrors = useMemo(
+    () => Object.keys(errors).some((k) => Boolean(errors[k as keyof ValidationErrors])),
+    [errors],
+  );
 
+  // One page at a time, paged, sorted and counted in the database (as Scale Site Search): any change
+  // of mark, page, page size or sort is a different query.
   const searchQuery = useQuery({
-    queryKey: ['mark-site-designations-search', timberMarkParam],
+    queryKey: ['mark-site-designations-search', timberMarkParam, page, pageSize, sort, searchRun],
     queryFn: async () => {
       const token = await userToken();
-      return API.markSiteDesignation.searchMarkSiteDesignationsByTimberMark(timberMarkParam, token);
+      return API.markSiteDesignation.searchMarkSiteDesignationsPage(
+        timberMarkParam,
+        { pageNumber: page, pageSize, ...sortParams(sort) },
+        token,
+      );
     },
     enabled: hasSearched,
+    retry: false,
   });
-
-  const results: PageableResponse<MarkSiteDesignationRow> = useMemo(() => {
-    const data = searchQuery.data;
-    if (!data) {
-      return hasSearched ? EMPTY_RESPONSE : ({} as PageableResponse<MarkSiteDesignationRow>);
-    }
-
-    const mapped: MarkSiteDesignationRow[] = data.map((row, idx) => {
-      const id = row.haulingMarkAuthorizationId == null ? String(idx) : String(row.haulingMarkAuthorizationId);
-      return { ...row, id };
-    });
-
-    return toPagedResponse(mapped, page, pageSize);
-  }, [searchQuery.data, hasSearched, page, pageSize]);
 
   const validateForm = (): boolean => {
     const newErrors: ValidationErrors = {};
@@ -190,6 +198,13 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
     }
   };
 
+  /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
+  const handleSortChange = (next: SortOrder<MarkSiteDesignationSortColumn>) => {
+    setSort(next);
+    // Back to the first page: page 4 in one order is a different twenty designations in another.
+    setPage(0);
+  };
+
   const doSearch = () => {
     if (!validateForm()) {
       return;
@@ -197,8 +212,10 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
 
     // A new search starts from the first page.
     setPage(0);
-    // Push the timber mark into the URL; the query reacts to the param.
+    // Push the timber mark into the URL; the query reacts to the param. The rows are ordered by the
+    // results' headers (timber mark, then MSD #, when none is chosen).
     setSearchParams({ timberMark: formData.timberMark });
+    setSearchRun((run) => run + 1);
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -211,35 +228,61 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
     setErrors({});
     setPersistedMark('');
     setPage(0);
+    setPageSize(DEFAULT_PAGE_SIZE);
+    setSort([]);
     setSearchParams({});
   };
 
-  const serverError = useMemo(() => {
-    if (!searchQuery.isError) {
-      return null;
-    }
+  const serverError = searchQuery.isError
+    ? extractApiError(searchQuery.error, 'An error occurred while searching. Please try again.')
+    : null;
 
-    const maybeAxios = searchQuery.error as
-      | { response?: { data?: { message?: string; code?: string } }; message?: string }
-      | null;
-    return (
-      maybeAxios?.response?.data?.message ||
-      maybeAxios?.response?.data?.code ||
-      maybeAxios?.message ||
-      'An error occurred while searching. Please try again.'
-    );
-  }, [searchQuery.isError, searchQuery.error]);
+  // A failed search shows its banner, not the previous search's rows as if they answered it.
+  const resultsTable = searchQuery.isError ? null : (
+    <SearchResultsTable
+      title="Mark Site Designations"
+      emptyText="No mark site designations found."
+      testId="mark-site-designation-search"
+      columns={COLUMNS}
+      rows={searchQuery.data?.content ?? []}
+      rowKey={(msd) => String(msd.haulingMarkAuthorizationId ?? '')}
+      totalItems={searchQuery.data?.totalElements ?? 0}
+      loading={searchQuery.isFetching}
+      // Carbon's Pagination is one-based.
+      page={page + 1}
+      pageSize={pageSize}
+      pageSizes={PAGE_SIZES}
+      onPageChange={({ page: nextPage, pageSize: nextPageSize }) => {
+        // A new page size starts again at page one.
+        setPage(nextPageSize !== pageSize ? 0 : nextPage - 1);
+        setPageSize(nextPageSize);
+      }}
+      sort={sort}
+      onSortChange={handleSortChange}
+    />
+  );
 
   return (
-    <Grid className="mark-site-designation-search-page">
+    // Laid out as Scaler Search / nr-cbr's Site Search: title, criteria, Clear / Search right-aligned
+    // under them, then the results, which appear only once a search has been run.
+    <Grid fullWidth className="default-grid mark-site-designation-search-page">
       <PageTitle
-        title="Queries - Mark Site Designations"
-        breadCrumbs={[{ name: 'Mark Site Designations' }]}
-      />
+        title="Mark Site Designation Search"
+        subtitle="Find the mark site designations for a timber mark."
+        breadCrumbs={[{ name: 'Queries', path: '/client' }]}
+      >
+        {/* A page action, at the right of the title: available whether or not a search has run. */}
+        <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
+          <div className="page-title-actions">
+            <Button type="button" kind="primary" onClick={() => navigate('/mark-site-designations/create')}>
+              Create MSD
+            </Button>
+          </div>
+        </PermissionGate>
+      </PageTitle>
 
-      <Column lg={16} md={8} sm={4}>
-        <Form onSubmit={handleSubmit} className="mark-site-designation-search-form scs__form">
-          <h4 className="scs__form__section-title client-search-form__section-title">Please enter a timber mark.</h4>
+      {serverError || hasErrors ? (
+        <Column sm={4} md={8} lg={16}>
           {serverError ? (
             <InlineNotification
               kind="error"
@@ -260,74 +303,52 @@ const MarkSiteDesignationSearchPage: React.FC = () => {
               className="mark-site-designation-notification"
             />
           ) : null}
+        </Column>
+      ) : null}
 
-          <Grid className="scs__form__grid">
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={handleSubmit} className="mark-site-designation-search-form">
+          {/* One criterion, in one column of the shared four-column criteria grid. */}
+          <div className="criteria-grid">
+            <TextInput
+              id="timberMark"
+              name="timberMark"
+              labelText={requiredLabel('Timber Mark', 'mark-site-designation-search__required')}
+              value={formData.timberMark}
+              onChange={handleInputChange}
+              maxLength={20}
+              required
+              invalid={Boolean(errors.timberMark)}
+              invalidText={errors.timberMark}
+              disabled={searchQuery.isFetching}
+            />
+          </div>
 
-            <Column lg={8} md={8} sm={4}>
-              <TextInput
-                id="timberMark"
-                name="timberMark"
-                labelText={requiredLabel('Timber Mark', 'mark-site-designation-search__required')}
-                value={formData.timberMark}
-                onChange={handleInputChange}
-                maxLength={20}
-                required
-                invalid={Boolean(errors.timberMark)}
-                invalidText={errors.timberMark}
-                disabled={searchQuery.isFetching}
-              />
-            </Column>
-          </Grid>
-            <div className="scs__form__divider scs__form__divider--actions" />
-            <Column lg={16} md={8} sm={4} className="form-actions">
-              <Button
-                type="submit"
-                onClick={(e) => {
-                  e.preventDefault();
-                  doSearch();
-                }}
-                renderIcon={SearchIcon}
-                disabled={searchQuery.isFetching}
-              >
-                Search
-              </Button>
-
-              <Button
-                type="button"
-                kind="secondary"
-                onClick={handleReset}
-                renderIcon={ResetIcon}
-                disabled={searchQuery.isFetching}
-              >
-                Reset
-              </Button>
-            </Column>
+          {/* Clear / Search on a row of their own, right-aligned (nr-cbr, Scaler Search). */}
+          <div className="criteria-actions">
+            <Button type="button" kind="ghost" onClick={handleReset} disabled={searchQuery.isFetching}>
+              Clear
+            </Button>
+            <Button
+              type="submit"
+              onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+                e.preventDefault();
+                doSearch();
+              }}
+              renderIcon={SearchIcon}
+              disabled={searchQuery.isFetching}
+            >
+              Search
+            </Button>
+          </div>
         </Form>
       </Column>
-        <Column lg={16} md={8} sm={4} className="mark-site-designation-search-results">
-          <TableResource
-            headers={TABLE_HEADERS}
-            content={results}
-            loading={searchQuery.isLoading}
-            error={searchQuery.isError}
-            onPageChange={({ page, pageSize }) => {
-              setPage(page - 1);
-              setPageSize(pageSize);
-            }}
-          />
+
+      {hasSearched ? (
+        <Column sm={4} md={8} lg={16} className="mark-site-designation-search-results">
+          {resultsTable}
         </Column>
-        {hasSearched ? (
-          <PermissionGate permission={PERMISSIONS.MSD_CREATE}>
-            <Button
-              type="button"
-              kind="primary"
-              style={{ marginTop: '1rem' }}
-              onClick={() => navigate('/mark-site-designations/create')}
-            >
-              Create MSD
-            </Button>
-          </PermissionGate>
-        ) : null}
+      ) : null}
     </Grid>
   );
 };

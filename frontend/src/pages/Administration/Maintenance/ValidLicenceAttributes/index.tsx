@@ -1,9 +1,12 @@
+import { Certificate } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useEffect, useMemo, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
+import DeleteBlockedDialog from '@/components/Maintenance/DeleteBlockedDialog';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -25,6 +28,8 @@ import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import MaintenanceFilterSelect from '@/components/Form/MaintenanceFilterSelect';
 import { compareDateOnly, dateOnlyFieldError } from '@/utils/dateOnly';
+import { type SelectOption, selectFieldError } from '@/utils/selectOptions';
+import { appointmentTypeOptions } from '../lovOptions';
 import {
   type ValidLicenceAttributeFormState,
   ValidLicenceAttributesFormFields,
@@ -47,14 +52,34 @@ const nullableExpiry = (value: string) => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
-const validate = (form: ValidLicenceAttributeFormState, mode: 'create' | 'edit'): FormErrors => {
+/** The create dropdowns' lists once loaded; undefined while loading (the server still checks). */
+type CurrentAttributeCodes = {
+  gradingSystems?: readonly SelectOption[];
+  appointmentTypes?: readonly SelectOption[];
+};
+
+/**
+ * Both key codes are chosen on create only (the edit shows them read-only): each must be given, and
+ * must still be one the dropdown offers.
+ */
+const validate = (
+  form: ValidLicenceAttributeFormState,
+  mode: 'create' | 'edit',
+  current: CurrentAttributeCodes = {},
+): FormErrors => {
   const errors: FormErrors = {};
   if (mode === 'create') {
-    if (!form.scaleGradingSystemCode.trim()) {
-      errors.scaleGradingSystemCode = 'Grading System Code is required.';
+    const gradingError = selectFieldError(form.scaleGradingSystemCode, current.gradingSystems, {
+      label: 'Grading System Code',
+    });
+    if (gradingError) {
+      errors.scaleGradingSystemCode = gradingError;
     }
-    if (!form.scalerAppointmentType.trim()) {
-      errors.scalerAppointmentType = 'Appointment Type is required.';
+    const appointmentError = selectFieldError(form.scalerAppointmentType, current.appointmentTypes, {
+      label: 'Appointment Type',
+    });
+    if (appointmentError) {
+      errors.scalerAppointmentType = appointmentError;
     }
   }
   if (!form.effectiveDate.trim()) {
@@ -161,11 +186,22 @@ const ValidLicenceAttributesAdminPage: FC = () => {
     () => buildCrudConfig(() => purgeLovCache(queryClient, GRADING_CODE_APPOINTMENT_TYPE_LOV)),
     [queryClient],
   );
-  const crud = useMaintenanceCrud(crudConfig);
-
   const [gradingCodeLov, setGradingCodeLov] = useState<GradingCodeAppointmentTypeLov[]>([]);
   const [appointmentTypeLov, setAppointmentTypeLov] = useState<AppointmentTypeLov[]>([]);
   const [gradingSystemLov, setGradingSystemLov] = useState<StaticLov[]>([]);
+  // An empty list is a failed or still-running load: skip the currency check rather than refuse all.
+  const currentCodes: CurrentAttributeCodes = {
+    gradingSystems: gradingSystemLov.length > 0
+      ? gradingSystemLov
+        .filter((item) => item.code && item.description)
+        .map((item) => ({ value: item.code!, text: item.description! }))
+      : undefined,
+    appointmentTypes: appointmentTypeLov.length > 0 ? appointmentTypeOptions(appointmentTypeLov) : undefined,
+  };
+  const crud = useMaintenanceCrud({
+    ...crudConfig,
+    validate: (form, mode) => validate(form, mode, currentCodes),
+  });
   const [filterValue, setFilterValue] = useState('ALL');
 
   useEffect(() => {
@@ -250,6 +286,15 @@ const ValidLicenceAttributesAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_DELETE,
+  });
+
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     {
       key: 'gradingSystemName',
@@ -264,6 +309,7 @@ const ValidLicenceAttributesAdminPage: FC = () => {
     },
     { key: 'scalerAppointmentType', header: 'Appointment Type', selected: true, sortable: true },
     { key: 'appointmentTypeDescShort', header: 'Appointment Type Description', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   const filter = (
@@ -279,11 +325,9 @@ const ValidLicenceAttributesAdminPage: FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Valid Licence Attributes"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Maintain Valid Licence Attributes', path: '/maintenance/valid-licence-attributes' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Valid Licence Attributes"
+      cardIcon={Certificate}
       error={crud.error}
       errorTitle="Unable to load valid licence attributes"
       headers={headers}
@@ -295,6 +339,8 @@ const ValidLicenceAttributesAdminPage: FC = () => {
       addLabel="Add Attribute"
       onAdd={crud.openCreate}
       addPermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
       filter={filter}
       resetPageKey={filterValue}
     >
@@ -310,11 +356,8 @@ const ValidLicenceAttributesAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_VALID_LICENCE_ATTRIBUTES_DELETE}
         editLabel="Edit"
-        deleteBlockedMessage={crud.deleteBlocked ? DELETE_BLOCKED_MESSAGE : null}
         onSave={crud.onSave}
         onReset={crud.resetForm}
         onBack={crud.cancelEdit}
@@ -340,6 +383,12 @@ const ValidLicenceAttributesAdminPage: FC = () => {
             isEdit={crud.modalMode === 'edit'}
           />
         )}
+      />
+
+      <DeleteBlockedDialog
+        open={crud.deleteBlocked}
+        message={DELETE_BLOCKED_MESSAGE}
+        onClose={crud.dismissDeleteBlocked}
       />
 
       <ConfirmDeleteModal

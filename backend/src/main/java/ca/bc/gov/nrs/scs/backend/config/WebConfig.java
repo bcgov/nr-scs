@@ -91,11 +91,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        // Forward the SPA root to index.html. Deeper client-side routes are NOT enumerated here
-        // (the previous per-depth patterns capped client routing at 5 segments). Instead, any
-        // non-API, extensionless GET that matches no controller or static resource is served
-        // index.html by GlobalApiExceptionHandler, so client-side routing works at any depth.
-        registry.addViewController("/").setViewName("forward:/index.html");
+        // The backend's root shows its placeholder page (static/index.html). A redirect, not a
+        // forward: @EnableWebMvc leaves no view resolver for "forward:", which answered 500. The app
+        // itself is served by Caddy (Vite locally); every other unknown address is a 404
+        // (GlobalApiExceptionHandler).
+        registry.addRedirectViewController("/", "/index.html");
     }
 
     @Override

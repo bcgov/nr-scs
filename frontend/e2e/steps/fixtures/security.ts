@@ -8,7 +8,7 @@ import { RecordTabsPage } from '../../pages/security/RecordTabsPage';
 import { RoleSessionPage } from '../../pages/security/RoleSessionPage';
 import { ScaleSiteContactsTabPage } from '../../pages/security/ScaleSiteContactsTabPage';
 import { WelcomePage } from '../../pages/security/WelcomePage';
-import { WhoDidItPage } from '../../pages/security/WhoDidItPage';
+import { AuditFieldsPage } from '../../pages/security/AuditFieldsPage';
 import { buildSiteEntitlementAuthBody } from '../../fixtures/security/industry-scaler-test-data';
 import {
   buildSummaryCheckScaleCreateBody,
@@ -70,7 +70,7 @@ export type SecurityFixtures = {
   /** Driver for a reference-data maintenance screen's Add / Edit / Delete controls (SEC-11 §J sweep). */
   maintenance: MaintenancePage;
   /** The cross-cutting "Who Did It" audit popup (SEC-5 audit affordance). */
-  whoDidIt: WhoDidItPage;
+  auditFields: AuditFieldsPage;
   /** The welcome / landing page an authorized user lands on (SEC-1). */
   welcome: WelcomePage;
 };
@@ -96,8 +96,8 @@ export const securityTest = base.extend<SecurityFixtures>({
     await use(new MaintenancePage(page));
   },
 
-  whoDidIt: async ({ page }, use) => {
-    await use(new WhoDidItPage(page));
+  auditFields: async ({ page }, use) => {
+    await use(new AuditFieldsPage(page));
   },
 
   welcome: async ({ page }, use) => {

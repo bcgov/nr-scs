@@ -44,8 +44,8 @@ masked).
 | Timber Mark not found on save (ERR-023) | technical.md:142 | Timber Mark is read-only on edit — cannot change → unreachable | — | not-applicable | legacy race-only path (per slices.md exclusion) |
 | No record found on open (ERR-024) | technical.md:143 | edit page load → 404 → load-error notification | validation.feature `@ERR-024` | covered | — |
 | Not authorized (ERR-025 / STA-003 gate) | technical.md:144 | `@IsScsEditor` (backend) + Edit-Record button gate | — | blocked | defects.md Coverage gap #2 (mock auth) |
-| Restricted edit when letter exists (STA-002, S04) | slices.md S04; technical.md:115 | `Edit/…index.tsx` `locked`; backend expiry-only path | restricted-edit.feature `@S04 @STA-002` | covered | — |
-| Reset to last-saved (S05) | slices.md S05 | `Edit/…index.tsx` `resetForm` (client) | update.feature `@S05` | covered | — |
+| Restricted edit when letter exists (STA-002, S04) — the locked fields read as values (ReadOnlyFields), Expiry Date the only input | slices.md S04; technical.md:115 | `View/MarkSiteDesignation/components/MarkSiteDesignationEditForm.tsx` `locked`; backend expiry-only path | restricted-edit.feature `@S04 @STA-002` | covered | — |
+| Reset to last-saved (S05) — now Cancel then Edit again (edit in place has no Reset) | slices.md S05 | `View/…components/MarkSiteDesignationEditForm.tsx` (re-seeded from the record on each open) | update.feature `@S05` | covered | — |
 | Add scale site during update (S06) | slices.md S06 | `onAddScaleSite` + read-back child row | update.feature `@S06` | covered | — |
 | District Wide N→Y clears sites (S10) | slices.md S10; STA-006 | `district-wide onChange` `setScaleSites([])` + save | update.feature `@S10` | covered | — |
 | District Wide=Y "sites will be deleted" warning (STA-006) | technical.md:119 | (none — sites cleared silently, no confirm alert) | — | divergence | defects.md Divergence #3 (log-only) |
@@ -71,3 +71,8 @@ records (defects.md Bug #1). The functional edit scenarios recover via a fresh-l
 `pages/msd/MarkSiteDesignationEditPage.openForEditingUnlocked`); S04 asserts genuine letter records lock.
 
 **Status values:** `covered` · `covered (+ spec-gap)` · `not-applicable` (legacy-only) · `deferred` (see Coverage gaps) · `blocked` (env/auth/data) · `divergence` / `bug` (a genuinely-failing `@discovered-divergence` / `@discovered-bug` test, or a log-only entry — see this UC's `defects.md`).
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Mark Site Designation (was "Edit MSD Authorization" on the first card) — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/msd/MarkSiteDesignationEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

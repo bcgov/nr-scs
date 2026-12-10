@@ -1,5 +1,5 @@
 # Re-grounded from UC-CHK-004 (Delete Detail Check Scale): S01 (happy delete + confirm), S02 (cancel),
-# S07 (legacy Delete disabled), plus two paths that only became reachable once delete was built — the
+# S07 (legacy Delete — disabled in legacy, not offered now), plus two paths that only became reachable once delete was built — the
 # server's refusal surface and the read-only-legacy server guard.
 #
 # Still un-authorable, logged in coverage.md / defects.md: S03/S04 (DB-child / advisory-letter block
@@ -10,7 +10,7 @@
 #
 # Re-grounding notes:
 #  - Legacy used a JS window.confirm("Are you sure you want to delete this record?"); the new app uses a
-#    Carbon <Modal> with the SAME heading and a "Confirm Delete" / "Cancel" pair.
+#    confirm dialog with the SAME sentence and a "Cancel" / "Delete" pair (was "Confirm Delete").
 #  - The legacy list screens (.scalerCheckScales) are re-grounded to the Scaler Check Scales tab; the
 #    Delete affordance lives on the detail VIEW screen (/check-scales/view/{id}), reached from that tab.
 
@@ -49,11 +49,12 @@ Feature: Delete Detail Check Scale
     And I should remain on the check scale view page
 
   @S07 @p1
-  Scenario: Delete is disabled for a legacy check scale (STA-002)
+  Scenario: Delete is not offered for a legacy check scale (STA-002)
     Given I am viewing the legacy check scale
-    Then the Delete button should be disabled
+    Then the Delete button should be hidden
+    And the check scale is marked as a legacy record
 
-  # The other half of S07: the button is disabled, but the server deletes a legacy record on request — and
+  # The other half of S07: the button is not offered, but the server deletes a legacy record on request — and
   # so did legacy. `CheckScaleAction.delete` built a BO carrying ONLY the id and called
   # `delegate.deleteCheckScale(bo)` -> `db.delete(bo)`: it never loaded the record, never validated, never
   # looked at `ckscType`. Legacy's delete was even less guarded than its update. So this is parity, and the

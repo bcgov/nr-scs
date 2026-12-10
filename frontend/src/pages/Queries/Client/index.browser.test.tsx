@@ -34,6 +34,13 @@ vi.mock('@/components/core/PageTitle', () => ({
 }));
 
 // Renders the client value it is given so the tests can assert what the page seeded the filter with.
+// The client type-ahead (internal users); a restricted user keeps the locked client / loc row.
+vi.mock('@/components/core/ClientCombo', () => ({
+  default: ({ id, selectedLabel }: { id: string; selectedLabel: string }) => (
+    <div data-testid="client-combo" data-id={id}>{selectedLabel}</div>
+  ),
+}));
+
 vi.mock('@/components/core/ClientLocSearch', () => ({
   default: ({
     client,
@@ -86,7 +93,7 @@ describe('ClientSearchPage — client filter scope', () => {
   beforeEach(() => {
     clearAllPersistentState();
     mockSearchClients.mockReset();
-    mockSearchClients.mockResolvedValue([]);
+    mockSearchClients.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0, pageNumber: 0, pageSize: 20 });
     mockUseAuth.mockReturnValue(createAuthContextValue());
   });
 
@@ -126,22 +133,12 @@ describe('ClientSearchPage — client filter scope', () => {
     expect(screen.getByTestId('client-loc-search')).toHaveTextContent('00001074');
   });
 
-  it('leaves the filter free and editable for an internal user', () => {
+  it('gives an internal user the client type-ahead, nothing picked', () => {
     renderPage();
 
-    const clientField = screen.getByTestId('client-loc-search');
-    expect(clientField).toHaveTextContent('');
-    expect(clientField).toHaveAttribute('data-readonly', 'false');
-  });
-
-  /**
-   * The picker button opens ClientSearchModal, which renders this same page — offering it here would
-   * recurse. Every other screen's client/loc row keeps its button, so this is the deliberate exception.
-   */
-  it('offers no client picker button, since this page is the picker', () => {
-    renderPage();
-
-    expect(screen.getByTestId('client-loc-search')).toHaveAttribute('data-search-button', 'false');
+    expect(screen.getByTestId('client-combo')).toHaveTextContent('');
+    expect(screen.getByTestId('client-combo')).toHaveAttribute('data-id', 'clientNumber');
+    expect(screen.queryByTestId('client-loc-search')).not.toBeInTheDocument();
   });
 });
 
@@ -149,7 +146,7 @@ describe('ClientSearchPage — client filter scope', () => {
  * Regression: an invalid search submitted after a valid one used to leave the prior results on
  * screen with no error shown. TableResource only surfaces its error state when it has no content
  * to fall back to, so the previous run's rows kept displaying. The page now derives a `serverError`
- * from the failed mutation and renders an error banner with the backend's description.
+ * from the failed query and renders an error banner with the backend's description.
  */
 describe('ClientSearchPage — invalid search after a valid one', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
@@ -177,9 +174,13 @@ describe('ClientSearchPage — invalid search after a valid one', () => {
     );
 
   it('replaces stale results with an error banner when the follow-up search fails', async () => {
-    mockSearchClients.mockResolvedValueOnce([
-      { client: '00012345/00', companyName: 'ABC Logging', lastName: 'Smith', firstName: 'John' },
-    ]);
+    mockSearchClients.mockResolvedValueOnce({
+      content: [{ client: '00012345/00', companyName: 'ABC Logging', lastName: 'Smith', firstName: 'John' }],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 0,
+      pageSize: 20,
+    });
 
     renderPage();
 

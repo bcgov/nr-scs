@@ -2,15 +2,25 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
-import type { PageableResponse } from '@/components/Form/TableResource/types';
 
-import RiskAssessmentSearchLayout from './RiskAssessmentSearchLayout';
+import RiskAssessmentSearchLayout, { type RiskAssessmentResults } from './RiskAssessmentSearchLayout';
 
 type Row = { id: string; level: string };
 
-const content: PageableResponse<Row> = {
-  content: [{ id: '1', level: 'High' }],
-  page: { size: 10, number: 0, totalElements: 1, totalPages: 1 },
+const results: RiskAssessmentResults<Row, 'LEVEL'> = {
+  testId: 'ra-search',
+  emptyText: 'No risk assessments found.',
+  columns: [{ column: 'LEVEL', label: 'Level', value: (row) => row.level }],
+  rows: [{ id: '1', level: 'High' }],
+  rowKey: (row) => row.id,
+  totalItems: 1,
+  loading: false,
+  error: false,
+  page: 0,
+  pageSize: 20,
+  onPageChange: vi.fn(),
+  sort: [],
+  onSortChange: vi.fn(),
 };
 
 const baseProps = {
@@ -18,14 +28,14 @@ const baseProps = {
   formClassName: 'scaler-risk-assessment-form',
   notificationClassName: 'scaler-risk-assessment-notification',
   resultsClassName: 'scaler-risk-assessment-results',
-  title: 'Queries - Scaler Risk Assessment',
+  title: 'Scaler Risk Assessment Search',
   subtitle: 'Search scaler risk assessments by parameters.',
-  breadCrumbs: [{ name: 'Scaler Risk Assessment' }],
+  breadCrumbs: [{ name: 'Queries', path: '/client' }],
   lovError: null,
   serverError: null,
   onDismissServerError: vi.fn(),
-  filtersOpen: true,
-  onToggleFilters: vi.fn(),
+  hasSearched: true,
+  resultsTitle: 'Scaler Risk Assessments',
   disabled: false,
   riskQuestionnaireId: '',
   riskTypeCode: '',
@@ -33,18 +43,9 @@ const baseProps = {
   riskLevelOptions: [{ value: 'H', label: 'High' }],
   onInputChange: vi.fn(),
   children: <div data-testid="own-filters" />,
-  sortOptions: [{ value: '1', label: 'Assessment ID' }],
-  primarySort: '1',
-  secondarySort: '',
-  onPrimarySortChange: vi.fn(),
-  onSecondarySortChange: vi.fn(),
   onSubmit: vi.fn((e: React.FormEvent) => e.preventDefault()),
   onReset: vi.fn(),
-  tableHeaders: [{ key: 'level' as const, header: 'Level', selected: true }],
-  content,
-  tableLoading: false,
-  tableError: false,
-  onPageChange: vi.fn(),
+  results,
 };
 
 describe('RiskAssessmentSearchLayout', () => {
@@ -88,11 +89,11 @@ describe('RiskAssessmentSearchLayout', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onReset from the Reset button', () => {
+  it('calls onReset from the Clear button', () => {
     const onReset = vi.fn();
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} onReset={onReset} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
     expect(onReset).toHaveBeenCalledTimes(1);
   });
@@ -125,20 +126,61 @@ describe('RiskAssessmentSearchLayout', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} disabled />);
 
     expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
     expect(screen.getByLabelText('Assessment ID')).toBeDisabled();
   });
 
-  it('renders the results table with the supplied headers', () => {
+  it('renders the results table with the supplied headers, titled with the count', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} />);
 
-    expect(screen.getByRole('columnheader', { name: 'Level' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Level/ })).toBeInTheDocument();
+    expect(screen.getByTestId('ra-search-results')).toHaveTextContent('Scaler Risk Assessments — 1 match');
   });
 
-  it('renders the current-page breadcrumb as plain text, not a link', () => {
+  it('has no primary / secondary sort selects: the results sort by their headers', () => {
+    const { container } = renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} />);
+
+    expect(container.querySelector('#primary-sort')).toBeNull();
+    expect(container.querySelector('#secondary-sort')).toBeNull();
+    expect(screen.getByTestId('ra-search-sort-LEVEL')).toBeInTheDocument();
+  });
+
+  it('hands a header click to the screen as the next sort', () => {
+    const onSortChange = vi.fn();
+    renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} results={{ ...results, onSortChange }} />);
+
+    fireEvent.click(screen.getByTestId('ra-search-sort-LEVEL'));
+
+    expect(onSortChange).toHaveBeenCalledWith([{ column: 'LEVEL', direction: 'ASC' }]);
+  });
+
+  it('shows the empty text when the search found nothing', () => {
+    renderWithProviders(
+      <RiskAssessmentSearchLayout {...baseProps} results={{ ...results, rows: [], totalItems: 0 }} />,
+    );
+
+    expect(screen.getByText('No risk assessments found.')).toBeInTheDocument();
+  });
+
+  it('shows no rows for a failed search, only its banner', () => {
+    renderWithProviders(
+      <RiskAssessmentSearchLayout {...baseProps} serverError="Down" results={{ ...results, error: true }} />,
+    );
+
+    expect(screen.queryByTestId('ra-search-results')).toBeNull();
+    expect(screen.getByText('Search failed')).toBeInTheDocument();
+  });
+
+  it('shows no results until a search has been run', () => {
+    renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} hasSearched={false} />);
+
+    expect(screen.queryByRole('columnheader', { name: /Level/ })).toBeNull();
+    expect(screen.queryByText('Nothing to show yet!')).toBeNull();
+  });
+
+  it('renders the Queries breadcrumb as a link', () => {
     renderWithProviders(<RiskAssessmentSearchLayout {...baseProps} />);
 
-    expect(screen.getByText('Scaler Risk Assessment')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Scaler Risk Assessment' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Queries' })).toBeInTheDocument();
   });
 });

@@ -33,7 +33,7 @@ describe('ScaleSiteAuthorizationsTab', () => {
     await waitFor(() =>
       expect(screen.getByRole('table', { name: 'Scale site authorizations' })).toBeInTheDocument(),
     );
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())).toEqual([
+    expect(screen.getAllByRole('columnheader').map((h) => (h.querySelector('.cds--table-header-label') ?? h).textContent?.trim())).toEqual([
       'Authorization #',
       'Effective Date',
       'Expiry Date',
@@ -67,7 +67,7 @@ describe('ScaleSiteAuthorizationsTab', () => {
 
     renderWithProviders(<ScaleSiteAuthorizationsTab isActive scaleSiteIdNmbr="12345" />);
 
-    expect(await screen.findByText('No authorizations found')).toBeInTheDocument();
+    expect(await screen.findByText('This scale site does not have any authorizations for the selected status.')).toBeInTheDocument();
   });
 
   it('links the authorization to the scale site authorization view', async () => {

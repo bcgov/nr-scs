@@ -26,7 +26,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceStatus;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceType;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceTypeEntry;
-import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerUpdateCommand;
@@ -42,6 +41,7 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.security.ScsAuthenticationToken;
 import ca.bc.gov.nrs.scs.backend.security.UserAccessScope;
@@ -79,6 +79,13 @@ class ScalerServiceTest {
 
   @Mock
   private ClientScopeGuard clientScopeGuard;
+
+  @Mock
+  private ScalerSearchRepository scalerSearchRepository;
+
+  /** A mock passes every reference check (Optional.empty()); ScalerServiceReferenceDataTest runs the real one. */
+  @Mock
+  private ReferenceDataValidator referenceDataValidator;
 
   @InjectMocks
   private ScalerService service;
@@ -322,9 +329,7 @@ class ScalerServiceTest {
     void createScaler_rejectsWhenClientAlreadyHasScaler() {
       ScalerCreateCommand cmd = minimalCreateCommand();
       mockClientExists("12345678");
-      when(scalerRepository.searchScalers(
-          null, "12345678", null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(new ScalerSearchEntry("1234", null, null, null, null, null, null)));
+      when(scalerSearchRepository.existsByClientNumber("12345678")).thenReturn(true);
 
       FieldValidationException ex =
           assertThrows(FieldValidationException.class, () -> service.createScaler(cmd));
@@ -424,145 +429,6 @@ class ScalerServiceTest {
       assertEquals("No scaler found with licence number XXXX", ex.getMessage());
       verify(scalerRepository, never()).getScalerSummaryLicenceTypes(any());
       verify(scalerRepository, never()).getScalerSummaryStatus(any());
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // searchScalers — projection
-  // ---------------------------------------------------------------------------
-
-  @Nested
-  @DisplayName("searchScalers")
-  class SearchScalers {
-
-    @AfterEach
-    void clearSecurityContext() {
-      SecurityContextHolder.clearContext();
-    }
-
-    private static void authenticateClientRestricted(String... clientNumbers) {
-      SecurityContextHolder.getContext().setAuthentication(
-          new ScsAuthenticationToken("guid", List.of(), UserAccessScope.ofClients(Set.of(clientNumbers))));
-    }
-
-    private static void authenticateOwner(String clientNumber) {
-      SecurityContextHolder.getContext().setAuthentication(new ScsAuthenticationToken(
-          "guid",
-          List.of(new SimpleGrantedAuthority(Roles.SCS_OWNER)),
-          UserAccessScope.ofClients(Set.of(clientNumber))));
-    }
-
-    @Test
-    @DisplayName("projects each domain search entry to a ScalerResult")
-    void searchScalers_projectsEntries() {
-      when(scalerRepository.searchScalers(
-          "1234", null, null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(
-              new ScalerSearchEntry("1234", "Cariboo", "ACME Ltd", "Jane", "Q", "SCS", "loc")));
-
-      List<ScalerResult> results =
-          service.searchScalers("1234", null, null, null, null, null, null, null, 1, 0);
-
-      assertEquals(1, results.size());
-      ScalerResult r = results.get(0);
-      assertEquals("1234", r.getScalerLicenceNo().get());
-      assertEquals("Cariboo", r.getOrgUnitName().get());
-      assertEquals("ACME Ltd", r.getClientName().get());
-      assertEquals("SCS", r.getLicenceType().get());
-    }
-
-    @Test
-    @DisplayName("internal user: passes the request's client number straight through")
-    void searchScalers_internalUser_passthrough() {
-      // No authentication in the context => not client-restricted.
-      when(scalerRepository.searchScalers(
-          null, "12345678", null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(
-              new ScalerSearchEntry("1234", "Cariboo", "ACME Ltd", "Jane", "Q", "SCS", "loc")));
-
-      List<ScalerResult> results =
-          service.searchScalers(null, "12345678", null, null, null, null, null, null, 1, 0);
-
-      assertEquals(1, results.size());
-      assertEquals("1234", results.get(0).getScalerLicenceNo().get());
-    }
-
-    @Test
-    @DisplayName("client-restricted single-client user: overrides the request client with the user's own")
-    void searchScalers_clientRestricted_singleClientOverride() {
-      authenticateClientRestricted("00001074");
-      when(scalerRepository.searchScalers(
-          null, "00001074", null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(
-              new ScalerSearchEntry("1111", "Cariboo", "ACME", "A", null, "SCS", "00")));
-
-      // The request tries to pass another client; it must be ignored in favour of the user's own.
-      List<ScalerResult> results =
-          service.searchScalers(null, "99999999", null, null, null, null, null, null, 1, 0);
-
-      assertEquals(1, results.size());
-      assertEquals("1111", results.get(0).getScalerLicenceNo().get());
-      verify(scalerRepository, never()).searchScalers(
-          any(), eq("99999999"), any(), any(), any(), any(), any(), any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("client-restricted user with multiple clients: refused (single client per login only)")
-    void searchScalers_clientRestricted_multipleClientsRefused() {
-      authenticateClientRestricted("00001074", "00005821");
-
-      assertThrows(ForbiddenException.class, () ->
-          service.searchScalers(null, "99999999", null, null, null, null, null, null, 1, 0));
-      verify(scalerRepository, never()).searchScalers(
-          any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
-    }
-
-    /**
-     * The owner is overridden to their own client exactly like the industry scaler, and the screen renders
-     * the field read-only to match — legacy did both (`QueriesScalersSearchAction:103`,
-     * `scalerSearch.jsp:37`, each keyed on `isRestrictUserToClient()`).
-     *
-     * <p>This search is therefore WIDER than what the owner can open: a listed scaler filed under their
-     * client but authorized at none of its sites answers 403 on the record read. Those dead links are
-     * accepted — the client number is the criterion the screen states, and this is the correct answer to
-     * it. Intersecting the result with the scaler scope was implemented and rejected on 2026-08-20,
-     * because it makes the stated criterion and the applied one differ. (Decision: Jonah, 2026-08-20.)
-     */
-    @Test
-    @DisplayName("owner: overridden to their own client, same as the Industry Scaler")
-    void searchScalers_owner_isOverriddenLikeTheIndustryScaler() {
-      authenticateOwner("00001074");
-      when(scalerRepository.searchScalers(
-          null, "00001074", null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(
-              new ScalerSearchEntry("1111", "Cariboo", "ACME", "A", null, "SCS", "00")));
-
-      List<ScalerResult> results =
-          service.searchScalers(null, "99999999", null, null, null, null, null, null, 1, 0);
-
-      assertEquals(1, results.size());
-      assertEquals("1111", results.get(0).getScalerLicenceNo().get());
-      verify(scalerRepository, never()).searchScalers(
-          any(), eq("99999999"), any(), any(), any(), any(), any(), any(), any(), any());
-    }
-
-    /**
-     * The search must NOT be narrowed to what the record guard admits — pinned because that narrowing was
-     * built once and reverted, and is the obvious "fix" for the dead links a reader will reach for.
-     */
-    @Test
-    @DisplayName("owner: the search does not consult the scaler scope, dead links and all")
-    void searchScalers_owner_doesNotFilterOnScalerScope() {
-      authenticateOwner("00001074");
-      when(scalerRepository.searchScalers(
-          null, "00001074", null, null, null, null, null, null, 1, 0))
-          .thenReturn(List.of(
-              new ScalerSearchEntry("1111", "Cariboo", "ACME", "A", null, "SCS", "00")));
-
-      assertEquals(1,
-          service.searchScalers(null, null, null, null, null, null, null, null, 1, 0).size(),
-          "a row the owner cannot open must still be listed — the client criterion is what was asked");
-      verifyNoInteractions(clientScopeGuard);
     }
   }
 

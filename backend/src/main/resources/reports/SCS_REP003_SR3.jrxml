@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP003_SR3" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" uuid="7ecdd16c-0597-40fa-a0b7-6b38603ddce0">
+	<parameter name="P_LETTER_ID" class="java.lang.String"/>
+	<field name="SCALER_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="SCALE_AUTH_CONDITION_TITLE" class="java.lang.String"/>
+	<field name="SCALE_AUTH_CONDITION_DESC" class="java.lang.String"/>
+	<field name="ROWNUM" class="java.math.BigDecimal"/>
+	<variable name="CCF0_Rownum" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$V{REPORT_COUNT} + "."]]></variableExpression>
+	</variable>
+	<title>
+		<band height="50" splitType="Immediate">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<staticText>
+				<reportElement uuid="b82ab45d-b89b-49ba-9162-95a5986c12c4" x="0" y="19" width="38" height="9" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Rownum]]></text>
+			</staticText>
+			<textField pattern="yyyy-MM-dd">
+				<reportElement uuid="2b816e96-e170-4227-98f8-cab91e207540" x="157" y="2" width="41" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement uuid="595a100d-e0d9-4df4-a9fa-b771137d51f9" x="41" y="26" width="375" height="9" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[SCALE_AUTH_CONDITION_DESC]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="7de026ed-1e31-4d1d-88a8-39379721441c" x="41" y="19" width="369" height="9" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[SCALE_AUTH_CONDITION_TITLE]]></text>
+			</staticText>
+		</band>
+	</title>
+	<detail>
+		<band height="41" splitType="Immediate">
+			<textField>
+				<reportElement uuid="2e90860f-e250-4754-af54-7c28ebf35271" x="41" y="8" width="369" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{SCALE_AUTH_CONDITION_TITLE}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true">
+				<reportElement uuid="f19a3ce8-4291-4232-8cd8-e7814fd14330" x="41" y="22" width="375" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{SCALE_AUTH_CONDITION_DESC}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="e96647ee-e386-4236-a2ff-c94388cb76fa" x="0" y="8" width="38" height="10" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_Rownum}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="42" splitType="Immediate">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<textField>
+				<reportElement uuid="e07a0bd1-a838-489d-aab3-19e4c00570da" x="382" y="33" width="39" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+				<patternExpression><![CDATA[((DecimalFormat) NumberFormat.getNumberInstance()).toPattern()]]></patternExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

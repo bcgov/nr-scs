@@ -45,7 +45,6 @@ const template = (overrides: Record<string, unknown> = {}) =>
 const setModalMode = vi.fn();
 const handleFieldChange = vi.fn();
 const handleSave = vi.fn();
-const setDeleteModalOpen = vi.fn();
 
 const filledForm = { scaleAuthTemplateName: 'Standard haul', scaleConditionClassCode: 'SA', orgUnitNo: '43' };
 
@@ -62,19 +61,17 @@ const setup = (overrides: Record<string, unknown> = {}) =>
       handleFieldChange={handleFieldChange}
       handleSave={handleSave}
       savePending={false}
-      setDeleteModalOpen={setDeleteModalOpen}
       {...overrides}
     />,
   );
 
-const saveButton = () => screen.getByRole('button', { name: 'Save Record' });
+const saveButton = () => screen.getByRole('button', { name: /^(Add|Save)$/ });
 
 beforeEach(() => {
   resetApiMock();
   setModalMode.mockClear();
   handleFieldChange.mockClear();
   handleSave.mockClear();
-  setDeleteModalOpen.mockClear();
   apiMock.scalerAuthorizations.searchActiveScaleAuthConditions.mockResolvedValue(conditions as never);
 });
 
@@ -221,10 +218,10 @@ describe('TemplatesModal — edit mode', () => {
     expect(handleFieldChange).toHaveBeenCalledWith('orgUnitNo', '');
   });
 
-  it('goes back to the list from Back', () => {
+  it('goes back to the list from Cancel', () => {
     setup({ modalMode: 'edit', selectedTemplate: template(), detail: template() });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(setModalMode).toHaveBeenCalledWith(null);
   });
@@ -268,8 +265,8 @@ describe('TemplatesModal — sorting the conditions of a viewed template', () =>
   it('shows the type and district descriptions read-only', () => {
     const { container } = view();
 
-    expect((container.querySelector('#view-template-type') as HTMLInputElement).value).toBe('Scaler authorization');
-    expect((container.querySelector('#view-template-org') as HTMLInputElement).value).toBe('DCK');
+    expect(container.querySelector('#view-template-type')?.textContent).toBe('Scaler authorization');
+    expect(container.querySelector('#view-template-org')?.textContent).toBe('DCK');
   });
 
   it('falls back to the raw type code and a blank district when the lookups do not know them', () => {
@@ -279,7 +276,7 @@ describe('TemplatesModal — sorting the conditions of a viewed template', () =>
       detail: template({ scaleConditionClassCode: 'ZZ', orgUnitNo: 99, conditions: undefined }),
     });
 
-    expect((container.querySelector('#view-template-type') as HTMLInputElement).value).toBe('ZZ');
-    expect((container.querySelector('#view-template-org') as HTMLInputElement).value).toBe('');
+    expect(container.querySelector('#view-template-type')?.textContent).toBe('ZZ');
+    expect(container.querySelector('#view-template-org')?.textContent).toBe('—');
   });
 });

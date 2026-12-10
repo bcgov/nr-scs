@@ -47,7 +47,7 @@ describe('RoleErrorPage', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Go to home page' }));
 
-      expect(navigate).toHaveBeenCalledWith('/welcome');
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
     });
 
     it('explains that it is this page they cannot view', () => {
@@ -59,7 +59,7 @@ describe('RoleErrorPage', () => {
 
   /**
    * The case the page's escape hatches were written for and did not serve. Such a user is refused
-   * `/welcome` too, so "Go to home page" bounced them straight back here with nothing to explain why,
+   * `/dashboard` too, so "Go to home page" bounced them straight back here with nothing to explain why,
    * and Back left the application. Log out is the only action that can change their situation.
    */
   describe('a user with no welcome access', () => {

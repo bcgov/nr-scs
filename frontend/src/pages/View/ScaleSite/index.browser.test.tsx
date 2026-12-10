@@ -47,7 +47,14 @@ vi.mock('@/services/APIs', () => ({
 }));
 
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, breadCrumbs }: { title: string; breadCrumbs?: Array<{ name: string; path?: string }> }) => (
+    <div>
+      <h1>{title}</h1>
+      {breadCrumbs?.map((crumb) => (
+        <span key={crumb.name} data-testid="breadcrumb">{`${crumb.name} -> ${crumb.path ?? ''}`}</span>
+      ))}
+    </div>
+  ),
 }));
 
 describe('ScaleSiteViewPage', () => {
@@ -175,9 +182,10 @@ describe('ScaleSiteViewPage', () => {
     expect(screen.getByText('49° 10′ 22″')).toBeTruthy();
     expect(screen.getByText('123° 56′ 31″')).toBeTruthy();
     expect(screen.getByText('TB-123')).toBeTruthy();
-    const siteLocationField = screen.getByRole('textbox', { name: 'Description of Site Location' }) as HTMLTextAreaElement;
-    expect(siteLocationField.value).toBe('Nanaimo');
-    expect(siteLocationField.readOnly).toBe(true);
+    expect(screen.getByText('Description of Site Location')).toBeTruthy();
+    expect(screen.getByTestId('site-location-description').textContent).toBe('Nanaimo');
+    // Read-only fields, not a disabled form: there is no input to type into.
+    expect(screen.queryByRole('textbox', { name: 'Description of Site Location' })).toBeNull();
     expect(screen.getByText('Contacts')).toBeTruthy();
     expect(screen.getByText('Risk Rating')).toBeTruthy();
 
@@ -209,8 +217,8 @@ describe('ScaleSiteViewPage', () => {
     expect(screen.getByText('Compliance')).toBeTruthy();
     expect(screen.getByText('Weight Scale')).toBeTruthy();
     expect(screen.getByText('Jordan Smith')).toBeTruthy();
-    expect(addInspectionButton.closest('.scs__view-tab-actions--top')).toBeTruthy();
-    // Add action sits above the table (top-right), matching the other view tabs.
+    // Add action sits in the card's header, above the table, as nr-cbr's "Add …" buttons.
+    expect(addInspectionButton.closest('.record-card__header')).toBeTruthy();
     expect(
       (inspectionsTable.compareDocumentPosition(addInspectionButton) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
     ).toBe(true);
@@ -246,8 +254,7 @@ describe('ScaleSiteViewPage', () => {
     const inspectionsTab = await screen.findByRole('tab', { name: 'Inspections' });
     fireEvent.click(inspectionsTab);
 
-    expect(await screen.findByText('No inspections found')).toBeTruthy();
-    expect(screen.getByText('This scale site does not have any recorded inspections.')).toBeTruthy();
+    expect(await screen.findByText('This scale site does not have any recorded inspections.')).toBeTruthy();
   });
 
   it('shows an error state when the inspections tab request fails', async () => {
@@ -344,13 +351,14 @@ describe('ScaleSiteViewPage', () => {
     expect(screen.getByText('Backend unavailable')).toBeTruthy();
   });
 
-  it('navigates back to the scale sites query page from the Search button', async () => {
+  it('titles the record by its number, with a breadcrumb back to the scale site search', async () => {
     renderPage();
 
-    const searchButton = await screen.findByRole('button', { name: 'Search' });
-    fireEvent.click(searchButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-sites');
+    expect(await screen.findByRole('heading', { name: 'Scale Site SITE001', level: 1 })).toBeTruthy();
+    expect(screen.getAllByTestId('breadcrumb').map((crumb) => crumb.textContent)).toEqual([
+      'Queries -> /client',
+      'Scale Site Search -> /scale-sites',
+    ]);
   });
 
   describe('permission-filtered tabs', () => {

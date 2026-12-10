@@ -6,9 +6,11 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Page object for the new Mark Site Designation read-only VIEW screen
  * (route /mark-site-designations/view?haulingMarkAuthorizationId={id}, backed by
  * GET /api/mark-site-designations/{id}). All DOM selectors for the MSD view live here; steps call these
- * methods. The screen renders header fields (read-only Carbon TextInput/TextArea with stable ids),
- * three tables (Scale Sites / Species Content / Conditions via the shared TableResource), and three
- * action buttons (Edit Record, Delete, and a Create Letter / View Letter toggle keyed on letterExists).
+ * methods. The screen renders the header fields as label-over-value read-only fields (each value a
+ * `<span>` with a stable id), the Scale Sites / Species Content / Exemptions / Conditions cards (the
+ * shared TableResource, or a "No … recorded." sentence when empty), and the title-bar actions: "Edit Mark
+ * Site Designation" first (opens the whole-page editor in place — see MarkSiteDesignationEditPage), a
+ * Create Letter / View Letter toggle keyed on letterExists, then Delete.
  *
  * Read-only: opening a record never mutates it, so view tests need no cleanup and are parallel-safe by
  * construction. The one concurrency hazard is the FILED `letterExists` false-positive bug (see
@@ -19,7 +21,7 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * bug keeps its standalone red repro in the MSD suite; this only stops it flaking an unrelated view assert.
  */
 
-/** Header display fields → stable Carbon id (all rendered readOnly). */
+/** Header display fields → stable id of the element holding the value's text. */
 export const VIEW_FIELD_ID = {
   msdNumber: '#msd-number',
   timberMark: '#timber-mark',
@@ -42,8 +44,10 @@ export class MarkSiteDesignationViewPage {
   readonly heading: Locator;
   readonly errorBanner: Locator;
   readonly msdNumber: Locator;
-  readonly editRecordButton: Locator;
+  readonly editButton: Locator;
   readonly deleteButton: Locator;
+  /** The delete confirm dialog (nr-cbr's: the sentence, then Cancel / Delete), mounted only while open. */
+  readonly deleteDialog: Locator;
   readonly createLetterButton: Locator;
   readonly viewLetterButton: Locator;
   readonly scaleSitesTable: Locator;
@@ -52,13 +56,19 @@ export class MarkSiteDesignationViewPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation', exact: true });
+    // The page title names the record ("Mark Site Designation 2681").
+    this.heading = page.getByRole('heading', { level: 1, name: /^Mark Site Designation \d+$/ });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.msdNumber = page.locator(VIEW_FIELD_ID.msdNumber);
-    this.editRecordButton = page.getByRole('button', { name: 'Edit Record' });
+    this.editButton = page
+      .locator('.page-title-actions')
+      .getByRole('button', { name: 'Edit Mark Site Designation' });
     // Carbon `danger` buttons expose a "danger "-prefixed accessible name, so an exact "Delete" match
     // misses (documented Carbon quirk). Substring match is unambiguous here — only one Delete button.
     this.deleteButton = page.getByRole('button', { name: 'Delete' });
+    this.deleteDialog = page
+      .locator('.cds--modal.is-visible')
+      .filter({ hasText: 'Are you sure you want to delete this record?' });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
     this.viewLetterButton = page.getByRole('button', { name: 'View Letter' });
     // Scope each table by a column header unique to it, so cell lookups can't cross-match another table
@@ -88,39 +98,40 @@ export class MarkSiteDesignationViewPage {
     await expect(this.msdNumber).toBeVisible();
   }
 
-  /**
-   * Click Delete and ACCEPT the browser confirm (`window.confirm`). Returns the confirm's message text so
-   * the caller can assert it (legacy CNF-001 "Are you sure you want to delete this record?"). Accepting
-   * triggers the app's `POST …/{id}/workbench/remove` then navigation to /welcome (a soft workbench-remove
-   * — NOT a hard delete; see uc-msd-004-delete/defects.md Divergence #1). Mirrors CheckScaleViewPage.
-   */
-  async confirmDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.accept();
-    });
+  /** Click the page's Delete, wait for the confirm dialog and return its sentence. */
+  private async openDeleteDialog(): Promise<string> {
     await this.deleteButton.click();
+    await expect(this.deleteDialog).toBeVisible();
+    return (await this.deleteDialog.locator('.scs-dialog__message').innerText()).trim();
+  }
+
+  /**
+   * Click Delete and confirm in the page's dialog (it was a browser `window.confirm`). Returns the dialog's
+   * sentence so the caller can assert it (legacy CNF-001 "Are you sure you want to delete this record?").
+   * Confirming triggers the app's `POST …/{id}/workbench/remove` then navigation to /dashboard (a soft
+   * workbench-remove — NOT a hard delete; see uc-msd-004-delete/defects.md Divergence #1).
+   */
+  async confirmDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    await this.deleteDialog.getByRole('button', { name: 'Delete' }).click();
     return message;
   }
 
   /**
-   * Click Delete and DISMISS (cancel) the confirm — the app then does nothing (no workbench-remove POST,
-   * stays on the view). Returns the confirm's message text for assertion.
+   * Click Delete and Cancel the dialog — the app then does nothing (no workbench-remove POST, stays on the
+   * view). Returns the dialog's sentence for assertion.
    */
-  async cancelDelete(): Promise<string | undefined> {
-    let message: string | undefined;
-    this.page.once('dialog', async (dialog) => {
-      message = dialog.message();
-      await dialog.dismiss();
-    });
-    await this.deleteButton.click();
+  async cancelDelete(): Promise<string> {
+    const message = await this.openDeleteDialog();
+    await this.deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(this.deleteDialog).toBeHidden();
     return message;
   }
 
-  /** Click "Edit Record" → navigates to /mark-site-designations/edit/{id} (edit screen). */
-  async clickEditRecord(): Promise<void> {
-    await this.editRecordButton.click();
+  /** Click "Edit Mark Site Designation" → the record's cards turn into its editor in place (no navigation). */
+  async clickEdit(): Promise<void> {
+    await this.editButton.click();
   }
 
   /** Click "Create Letter" (letterless record) → navigates to /mark-site-designations/{id}/letter. */
@@ -143,7 +154,7 @@ export class MarkSiteDesignationViewPage {
     return { filename: download.suggestedFilename(), path: (await download.path()) ?? undefined };
   }
 
-  /** Assert the Scale Sites table has no data rows (the `showEmptyTableWhenNoResults` empty-table state). */
+  /** Assert the Scale Sites card has no data rows (it shows its "No scale sites recorded." sentence). */
   async expectScaleSitesEmpty(): Promise<void> {
     await expect(this.scaleSitesTable.getByRole('cell')).toHaveCount(0);
   }
@@ -153,9 +164,9 @@ export class MarkSiteDesignationViewPage {
     await expect(this.speciesTable.getByRole('cell')).toHaveCount(0);
   }
 
-  /** Assert a read-only header field shows the expected value (Carbon renders readOnly `<input value>`). */
+  /** Assert a read-only header field shows the expected value (the text of its value `<span>`). */
   async expectFieldValue(field: keyof typeof VIEW_FIELD_ID, value: string): Promise<void> {
-    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveValue(value);
+    await expect(this.page.locator(VIEW_FIELD_ID[field])).toHaveText(value);
   }
 
   /** A cell in the Scale Sites table (scoped so it can't match the other two tables). */
@@ -208,7 +219,7 @@ export class MarkSiteDesignationViewPage {
   async reopenUntilLetterState(authorizationId: string, expected: 'create' | 'view'): Promise<void> {
     const wanted = expected === 'create' ? this.createLetterButton : this.viewLetterButton;
     for (let attempt = 1; attempt <= 8; attempt += 1) {
-      // A fresh /welcome login (loginAsMockScsUser does page.goto) drops keep-alive connections, so the
+      // A fresh /dashboard login (loginAsMockScsUser does page.goto) drops keep-alive connections, so the
       // next request typically lands on a different backend pool connection — the spurious lock is sticky
       // per pooled connection, so this breaks its affinity and a later load renders the true state.
       await this.goto(authorizationId);

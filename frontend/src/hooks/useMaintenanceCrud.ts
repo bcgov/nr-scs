@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
-import { extractApiError } from '@/utils/extractApiError';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 export type MaintenanceModalMode = 'create' | 'edit' | 'view' | null;
@@ -59,6 +59,12 @@ export type MaintenanceCrudConfig<TListItem, TDetail, TForm, TCreate, TUpdate> =
    * it until the next save. Off by default.
    */
   revalidateOnChange?: boolean;
+  /**
+   * Maps a server `fieldErrors[].field` (the request's field name) onto the form key whose input shows
+   * it. A field not listed maps to the form key of the same name when the form has one (most forms name
+   * their keys after the request); anything else goes to the dialog's error banner.
+   */
+  serverFieldMap?: Record<string, string>;
 };
 
 export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
@@ -76,10 +82,17 @@ export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
   isSubmitting: boolean;
   deleteModalOpen: boolean;
   deleteBlocked: boolean;
+  /**
+   * A failure from a row action (a row Delete), raised while no record dialog is open — show it on the
+   * list, e.g. through `MaintenanceListPage`'s `bannerNotification`. Dialog failures stay in `formMessage`.
+   */
+  listMessage: string | null;
 
   openView: (entity: TListItem) => Promise<void>;
   openCreate: () => void;
   openEdit: () => void;
+  /** A row's Edit: open the record's dialog straight into its edit form. Cancel then closes it. */
+  openEditRow: (entity: TListItem) => Promise<void>;
   cancelEdit: () => void;
   closeModal: () => void;
   updateForm: (patch: Partial<TForm>) => void;
@@ -87,8 +100,16 @@ export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
   resetForm: () => void;
 
   requestDelete: () => Promise<void>;
+  /**
+   * A row's Delete: run the dependents guard (fetching the detail first when the guard needs it) and
+   * open the delete confirmation, or set `deleteBlocked` — no record dialog is opened.
+   */
+  requestDeleteRow: (entity: TListItem) => Promise<void>;
   confirmDelete: () => Promise<void>;
   cancelDelete: () => void;
+  /** Dismiss the "cannot delete" notice a row Delete raised. */
+  dismissDeleteBlocked: () => void;
+  clearListMessage: () => void;
 
   setFormErrors: React.Dispatch<React.SetStateAction<FormErrors>>;
 };
@@ -126,7 +147,36 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     initialParams,
     onMutationSuccess,
     revalidateOnChange = false,
+    serverFieldMap,
   } = config;
+
+  /**
+   * A save's 400 `VALIDATION_ERROR` carries `fieldErrors` (ReferenceDataValidator, FieldValidationException):
+   * show each under its input, and only what has no input of its own in the banner.
+   */
+  const applyServerErrors = (err: unknown) => {
+    const formKeys = new Set(Object.keys(emptyForm as object));
+    const fieldErrors: FormErrors = {};
+    const banner: string[] = [];
+    extractFieldErrors(err).forEach(({ field, message }) => {
+      const key = serverFieldMap?.[field] ?? (formKeys.has(field) ? field : undefined);
+      if (key) {
+        fieldErrors[key] = message;
+      } else if (message) {
+        banner.push(message);
+      }
+    });
+    if (Object.keys(fieldErrors).length === 0 && banner.length === 0) {
+      setFormMessage(extractApiError(err, messages?.save ?? 'Could not save record.'));
+      return;
+    }
+    // Errors placed under their inputs get no banner; only those with no input of their own do.
+    setFormErrors((prev) => ({ ...prev, ...fieldErrors }));
+    setFormMessage(banner.length > 0 ? banner.join(' ') : null);
+    if (Object.keys(fieldErrors).length > 0) {
+      scrollToError();
+    }
+  };
 
   // Run the post-mutation hook without letting a downstream cache-invalidation error surface as a
   // save/delete failure — the record was already persisted and the list reloaded.
@@ -165,6 +215,10 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteBlocked, setDeleteBlocked] = useState(false);
+  const [listMessage, setListMessage] = useState<string | null>(null);
+  // True while the edit form was opened from a row's Edit rather than from the view dialog, so that
+  // Cancel closes the dialog instead of falling back to a view the user never opened.
+  const editFromRow = useRef(false);
 
   // Remember the params used for the current list so post-mutation reloads keep
   // the active filter. Seeded with the initial params.
@@ -227,6 +281,8 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
 
   const closeModal = () => {
     detailSeq.current += 1; // invalidate any in-flight detail fetch
+    editFromRow.current = false;
+    setDetailLoading(false); // the superseded fetch will not clear it
     setModalMode(null);
     setSelected(null);
     setFormState(emptyForm);
@@ -237,6 +293,8 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
 
   const openCreate = () => {
     detailSeq.current += 1; // invalidate any in-flight detail fetch
+    editFromRow.current = false;
+    setDetailLoading(false); // the superseded fetch will not clear it
     setSelected(null);
     setFormState(emptyForm);
     clearFormFeedback();
@@ -244,11 +302,11 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     setModalMode('create');
   };
 
-  const openView = async (entity: TListItem) => {
-    clearFormFeedback();
-    setDeleteBlocked(false);
-    setModalMode('view');
-
+  /**
+   * Load the record behind a list row into `selected` and the form: fetched when the config fetches
+   * details, otherwise the row itself. A failed fetch leaves the dialog in view mode with the error.
+   */
+  const loadDetail = async (entity: TListItem) => {
     if (fetchDetailOnView && getDetail) {
       const seq = (detailSeq.current += 1);
       try {
@@ -266,6 +324,9 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
         }
         setSelected(null);
         setFormMessage(extractApiError(err, messages?.detail ?? 'Could not load record details.'));
+        // No record to edit: fall back to the view, which shows the error.
+        editFromRow.current = false;
+        setModalMode('view');
       } finally {
         if (seq === detailSeq.current) {
           setDetailLoading(false);
@@ -280,7 +341,25 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     setFormState(applyToForm(detail));
   };
 
+  const openView = async (entity: TListItem) => {
+    editFromRow.current = false;
+    clearFormFeedback();
+    setDeleteBlocked(false);
+    setModalMode('view');
+    await loadDetail(entity);
+  };
+
+  const openEditRow = async (entity: TListItem) => {
+    editFromRow.current = true;
+    clearFormFeedback();
+    setDeleteBlocked(false);
+    setListMessage(null);
+    setModalMode('edit');
+    await loadDetail(entity);
+  };
+
   const openEdit = () => {
+    editFromRow.current = false;
     clearFormFeedback();
     setDeleteBlocked(false);
     if (selected) {
@@ -290,6 +369,10 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
   };
 
   const cancelEdit = () => {
+    if (editFromRow.current) {
+      closeModal();
+      return;
+    }
     clearFormFeedback();
     if (selected) {
       setFormState(applyToForm(selected));
@@ -368,7 +451,7 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
       await runMutationSuccess();
       await reload();
     } catch (err) {
-      setFormMessage(extractApiError(err, messages?.save ?? 'Could not save record.'));
+      applyServerErrors(err);
     } finally {
       setIsSubmitting(false);
     }
@@ -395,13 +478,38 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     setDeleteModalOpen(true);
   };
 
+  const requestDeleteRow = async (entity: TListItem) => {
+    setListMessage(null);
+    setDeleteBlocked(false);
+    try {
+      const token = await userToken();
+      // Only the dependents guard needs more than the row: the delete itself keys on the row's ids.
+      const detail =
+        checkDependents && fetchDetailOnView && getDetail
+          ? await getDetail(entity, token)
+          : (entity as unknown as TDetail);
+      setSelected(detail);
+      if (checkDependents && (await checkDependents(detail, token))) {
+        setDeleteBlocked(true);
+        return;
+      }
+    } catch (err) {
+      setListMessage(extractApiError(err, messages?.delete ?? 'Could not delete record.'));
+      return;
+    }
+    setDeleteModalOpen(true);
+  };
+
   const confirmDelete = async () => {
     if (!selected) {
       return;
     }
+    // A row Delete has no dialog behind the confirmation, so its failure is reported on the list.
+    const fromRow = modalMode === null;
     try {
       setIsSubmitting(true);
       setFormMessage(null);
+      setListMessage(null);
       const token = await userToken();
       await remove(selected, token);
       // Purge before the list reload (see onSave): the purge depends on nothing in the reload, so
@@ -410,7 +518,12 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
       await reload();
       closeModal();
     } catch (err) {
-      setFormMessage(extractApiError(err, messages?.delete ?? 'Could not delete record.'));
+      const message = extractApiError(err, messages?.delete ?? 'Could not delete record.');
+      if (fromRow) {
+        setListMessage(message);
+      } else {
+        setFormMessage(message);
+      }
       setDeleteModalOpen(false);
     } finally {
       setIsSubmitting(false);
@@ -419,7 +532,19 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
 
   const cancelDelete = () => {
     setDeleteModalOpen(false);
+    if (modalMode === null) {
+      setSelected(null);
+    }
   };
+
+  const dismissDeleteBlocked = () => {
+    setDeleteBlocked(false);
+    if (modalMode === null) {
+      setSelected(null);
+    }
+  };
+
+  const clearListMessage = () => setListMessage(null);
 
   return {
     items,
@@ -436,10 +561,12 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     isSubmitting,
     deleteModalOpen,
     deleteBlocked,
+    listMessage,
 
     openView,
     openCreate,
     openEdit,
+    openEditRow,
     cancelEdit,
     closeModal,
     updateForm,
@@ -447,8 +574,11 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     resetForm,
 
     requestDelete,
+    requestDeleteRow,
     confirmDelete,
     cancelDelete,
+    dismissDeleteBlocked,
+    clearListMessage,
 
     setFormErrors,
   };

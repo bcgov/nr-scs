@@ -37,7 +37,7 @@ describe('SummaryCheckScaleListTable', () => {
       />,
     );
 
-    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    const headers = screen.getAllByRole('columnheader').map((h) => (h.querySelector('.cds--table-header-label') ?? h).textContent?.trim());
 
     expect(headers).toEqual([
       'Check Scale #',
@@ -94,5 +94,28 @@ describe('SummaryCheckScaleListTable', () => {
     );
 
     expect(screen.queryByRole('link', { name: '77' })).not.toBeInTheDocument();
+  });
+
+  it('adds no Actions column unless row actions are asked for', () => {
+    renderWithProviders(
+      <SummaryCheckScaleListTable rows={rows} checkScaleTypeDescriptions={descriptions} drilldownState={drilldownState} />,
+    );
+
+    expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
+  });
+
+  it('renders opt-in row actions in a last "Actions" column', () => {
+    renderWithProviders(
+      <SummaryCheckScaleListTable
+        rows={rows}
+        checkScaleTypeDescriptions={descriptions}
+        drilldownState={drilldownState}
+        renderRowActions={(row) => <button type="button">Act on {row.checkScaleId}</button>}
+      />,
+    );
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers[headers.length - 1]).toHaveTextContent('Actions');
+    expect(screen.getByRole('button', { name: 'Act on 77' })).toBeInTheDocument();
   });
 });

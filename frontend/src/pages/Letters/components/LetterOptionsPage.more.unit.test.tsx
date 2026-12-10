@@ -31,11 +31,14 @@ beforeEach(() => {
 
 const setup = (overrides: Record<string, unknown> = {}) =>
   renderWithProviders(
-    <LetterOptionsPage title="Letter" reportBaseName="R001" letterId={5} onBack={onBack} createLetter={createLetter} {...overrides} />,
+    <LetterOptionsPage
+      recordLabel="Scaler Authorization 5"
+      recordPath="/scaler-authorizations/view/5"
+      reportBaseName="R001" letterId={5} onBack={onBack} createLetter={createLetter} {...overrides} />,
   );
 
 const select = (container: HTMLElement) => controlById<HTMLSelectElement>(container, 'signature-blocks-select');
-const send = () => userEvent.click(screen.getByRole('button', { name: /Send \/ View Report/i }));
+const send = () => userEvent.click(screen.getByRole('button', { name: /Send \/ View Letter/i }));
 
 describe('Letter options — signature blocks', () => {
   // First in the file: the district LOV is cached module-wide once it has loaded successfully.
@@ -52,7 +55,7 @@ describe('Letter options — signature blocks', () => {
 
     await waitFor(() => expect(select(container).options.length).toBe(5));
     const texts = Array.from(select(container).options).map((o) => o.textContent);
-    expect(texts).toEqual(['', 'Ann Able - Manager', 'Bob Baker', 'Cole, Cy - Lead', 'Dunn']);
+    expect(texts).toEqual(['Select…', 'Ann Able - Manager', 'Bob Baker', 'Cole, Cy - Lead', 'Dunn']);
     expect(select(container)).toHaveValue('1');
   });
 
@@ -101,15 +104,15 @@ describe('Letter options — signature blocks', () => {
     setup({ allowEmptySignatory: true });
 
     expect(await screen.findByText('Unable to load signature blocks')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Send \/ View Report/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Send \/ View Letter/i })).toBeDisabled();
     expect(createLetter).not.toHaveBeenCalled();
   });
 
-  // A failed lookup must be recoverable without leaving the page: Reset retries it for the same
+  // A failed lookup must be recoverable without leaving the page: "Try again" retries it for the same
   // district, and choosing a Reg / Dist retries it for the new one.
   it.each([
-    ['Reset', async () => {
-      await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    ['Try again', async () => {
+      await userEvent.click(screen.getByRole('button', { name: /^Try again$/i }));
     }],
     ['changing Reg / Dist', async (container: HTMLElement) => {
       await waitFor(() => expect(controlById<HTMLSelectElement>(container, 'reg-dist').options.length).toBeGreaterThan(1));
@@ -119,13 +122,13 @@ describe('Letter options — signature blocks', () => {
     apiMock.signatureBlocks.searchLetterSignatureBlocks.mockRejectedValueOnce(new Error('down'));
     const { container } = setup();
     expect(await screen.findByText('Unable to load signature blocks')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Send \/ View Report/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Send \/ View Letter/i })).toBeDisabled();
 
     await recover(container);
 
     await waitFor(() => expect(screen.queryByText('Unable to load signature blocks')).not.toBeInTheDocument());
     await waitFor(() => expect(select(container)).toHaveValue('1'));
-    expect(screen.getByRole('button', { name: /Send \/ View Report/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Send \/ View Letter/i })).toBeEnabled();
     await send();
 
     await waitFor(() => expect(createLetter).toHaveBeenCalled());
@@ -144,17 +147,6 @@ describe('Letter options — signature blocks', () => {
     await waitFor(() => expect(createLetter).toHaveBeenCalled());
     expect(createLetter.mock.calls[0][1].scaleSignatoryBlockId).toBeUndefined();
     expect(createLetter.mock.calls[0][1]).not.toHaveProperty('scaleSignatoryBlockId', 0);
-  });
-
-  it('keeps the loaded blocks on Reset and reselects the first', async () => {
-    const { container } = setup();
-    await waitFor(() => expect(select(container).options.length).toBe(5));
-
-    fireEvent.change(select(container), { target: { value: '3' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
-
-    await waitFor(() => expect(select(container)).toHaveValue('1'));
-    expect(select(container).options.length).toBe(5);
   });
 
   it('refuses to send without a letter id', async () => {

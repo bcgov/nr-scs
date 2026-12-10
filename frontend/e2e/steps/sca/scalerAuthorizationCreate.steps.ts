@@ -12,9 +12,9 @@ import {
 } from '../../fixtures/sca/sca-test-data';
 
 /**
- * UC-SCA-001 — Create Scaler Authorization. Two-stage single-page form: basics → "Add Conditions"
- * (client-side validateBasics, never POSTs) → advanced (Job Functions / SFP / Scale Sites / Conditions) →
- * "Save Record" (POST /api/scaler-authorizations). DOM lives in pages/sca/ScalerAuthorizationCreatePage.
+ * UC-SCA-001 — Create Scaler Authorization ("Add Scaler Authorization"). One-step page: basics, Job
+ * Functions / SFP, Scale Sites (District Wide = No only) and Conditions render together; "Save" validates the
+ * whole form, then POSTs /api/scaler-authorizations. DOM lives in pages/sca/ScalerAuthorizationCreatePage.
  * Negatives PROVE no write (scalerAuthCreateCalls === 0). Happy-path creates are read back via the API and
  * cleaned up via DELETE /api/scaler-authorizations/{id} (createdScalerAuthIds fixture). Data pinned in
  * fixtures/sca/sca-test-data.ts (ground-truthed 2026-08-05).
@@ -51,7 +51,11 @@ When('I enter a scaler auth expiry date before the effective date', async ({ sca
   await scalerAuthorizationCreatePage.fillBasics({ ...happyBasics('Y'), ...expiryBeforeEffective() });
 });
 
-// "I click Add Conditions" / "I click Save Record" are shared in steps/common/formActions.steps.ts.
+// "I click Save" is shared in steps/common/formActions.steps.ts.
+
+When('I change District Wide on the create form to {string}', async ({ scalerAuthorizationCreatePage }, word) => {
+  await scalerAuthorizationCreatePage.fillBasics({ districtWide: districtWideFromWord(word) });
+});
 
 When('I select job function {string}', async ({ scalerAuthorizationCreatePage }, label) => {
   await scalerAuthorizationCreatePage.selectJobFunction(label);
@@ -79,6 +83,11 @@ Then('no scaler authorization should be created', async ({ scalerAuthCreateCalls
 
 Then('the Scale Sites section is hidden', async ({ scalerAuthorizationCreatePage }) => {
   await expect(scalerAuthorizationCreatePage.scaleSitesHeading).toHaveCount(0);
+});
+
+Then('the Scale Sites section is shown', async ({ scalerAuthorizationCreatePage }) => {
+  await expect(scalerAuthorizationCreatePage.scaleSitesHeading).toBeVisible();
+  await expect(scalerAuthorizationCreatePage.scaleSiteInput).toBeVisible();
 });
 
 Then('the scaler authorization is created', async ({ scalerAuthorizationCreatePage, createdScalerAuthIds, world }) => {

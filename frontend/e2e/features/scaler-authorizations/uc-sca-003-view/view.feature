@@ -3,7 +3,7 @@
 # /api/scaler-authorizations/{id}). Each scenario API-SEEDS a fresh record (licence 8437) and cleans it up
 # via DELETE on teardown — read-only open, parallel-safe. The read-only screen shows the Authorized Scaler
 # tombstone, authorization fields, Job Functions / Special Forest Products / Scale Sites tables, a read-only
-# conditions section, and the Edit Record / Delete / Create Letter actions. The letter button reads
+# conditions section, and the title-bar actions Edit Scaler Authorization / Create Letter / Delete. The letter button reads
 # "Create Letter" (seeded records have no letter). Data pinned in fixtures/sca/sca-test-data.ts.
 @sca @UC-SCA-003 @view
 Feature: View Scaler Authorization
@@ -16,7 +16,7 @@ Feature: View Scaler Authorization
     And the scaler authorization view shows "status" of "Active"
     And the scaler authorization view shows "districtWide" of "Yes"
     And the Job Functions table shows the authorized job function
-    And the scaler authorization "Edit Record" action button is shown
+    And the scaler authorization "Edit Scaler Authorization" action button is shown
     And the scaler authorization "Delete" action button is shown
     And the scaler authorization "Create Letter" action button is shown
     And the scaler authorization Scale Sites section is not shown

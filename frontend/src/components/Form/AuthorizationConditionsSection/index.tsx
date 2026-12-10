@@ -1,12 +1,15 @@
-import { Column, Grid, InlineNotification, Select, SelectItem, TextInput } from '@carbon/react';
-import { type FC, useEffect, useMemo, useRef, useState } from 'react';
+import { Rule } from '@carbon/icons-react';
+import { Column, Grid, InlineNotification } from '@carbon/react';
+import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/core/Button';
+import ConditionCombo from '@/components/core/ConditionCombo';
+import FormSelect from '@/components/core/FormSelect';
 import PermissionLink from '@/components/core/PermissionLink';
+import RecordCard from '@/components/core/RecordCard';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
-import ConditionSearchModal from '@/components/Modal/ConditionSearchModal';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -41,6 +44,12 @@ type Props = {
   showControls?: boolean;
   loadDefaults?: boolean;
   conditionLinkPath?: string;
+  /**
+   * Opt-in: render the section as a record card (nr-cbr's layout) — titled "Conditions", the condition
+   * type-ahead and template controls above the table — instead of the older heading + table + controls. Off by
+   * default so hosts not yet converted (Mark Site Designation) keep their layout.
+   */
+  asCard?: boolean;
   searchConditions: (params?: ScaleAuthConditionSearchParams, token?: string) => Promise<ScaleAuthCondition[]>;
   getTemplateConditions: (templateId: number, token?: string) => Promise<ScaleAuthCondition[]>;
 };
@@ -56,6 +65,7 @@ const AuthorizationConditionsSection: FC<Props> = ({
   showControls = true,
   loadDefaults = true,
   conditionLinkPath,
+  asCard = false,
   searchConditions,
   getTemplateConditions,
 }) => {
@@ -66,9 +76,14 @@ const AuthorizationConditionsSection: FC<Props> = ({
   const conditionsLoadingStart = useRef<number | null>(null);
   const conditionsLoadingTimer = useRef<number | null>(null);
   const [conditionIdInput, setConditionIdInput] = useState('');
-  const [conditionModalOpen, setConditionModalOpen] = useState(false);
-  const [conditionSearchResults, setConditionSearchResults] = useState<ScaleAuthCondition[] | null>(null);
-  const [conditionSearchLoading, setConditionSearchLoading] = useState(false);
+  // The class's active conditions, for the type-ahead's suggestions: loaded once, on the first
+  // keystroke (the same lookup the old "Find a condition" dialog ran when it opened), then filtered
+  // client-side. A failed load leaves no suggestions; add-by-number still works.
+  const [conditionOptions, setConditionOptions] = useState<ScaleAuthCondition[] | null>(null);
+  const [conditionOptionsLoading, setConditionOptionsLoading] = useState(false);
+  const conditionOptionsRequested = useRef(false);
+  // Bumped after each successful add, to remount the type-ahead empty (it owns its typed text).
+  const [conditionComboKey, setConditionComboKey] = useState(0);
   const [templates, setTemplates] = useState<StaticLov[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [applyingTemplate, setApplyingTemplate] = useState(false);
@@ -209,6 +224,7 @@ const AuthorizationConditionsSection: FC<Props> = ({
       // Only cleared on a successful add, so a rejected value stays visible to be corrected — same as
       // the not-found branch above.
       setConditionIdInput('');
+      setConditionComboKey((key) => key + 1);
     } catch (error: unknown) {
       const apiError = error as ApiErrorLike | null | undefined;
       const backendMessage =
@@ -239,37 +255,58 @@ const AuthorizationConditionsSection: FC<Props> = ({
     }
   };
 
-  const openConditionSearch = async () => {
-    setConditionModalOpen(true);
+  useEffect(() => {
+    // A different class has a different list.
+    conditionOptionsRequested.current = false;
+    setConditionOptions(null);
+  }, [conditionClassCode]);
+
+  const loadConditionOptions = useCallback(async () => {
+    if (conditionOptionsRequested.current) {
+      return;
+    }
+    conditionOptionsRequested.current = true;
+    setConditionOptionsLoading(true);
     try {
-      setConditionSearchLoading(true);
       const token = await userToken();
       const results = await searchConditions({ scaleConditionClassCode: conditionClassCode }, token);
-      setConditionSearchResults(results ?? []);
+      setConditionOptions(results ?? []);
     } catch {
-      setConditionSearchResults([]);
+      setConditionOptions([]);
     } finally {
-      setConditionSearchLoading(false);
+      setConditionOptionsLoading(false);
     }
-  };
+  }, [conditionClassCode, searchConditions, userToken]);
+
+  const addedConditionIds = useMemo(
+    () => (conditions ?? []).map((item) => item.scaleAuthConditionId),
+    [conditions],
+  );
 
   const handleConditionSelect = (cond: ScaleAuthCondition) => {
     if (!cond?.scaleAuthConditionId) {
       return;
     }
-    // Same rejection rule as the numeric add-by-id above: picking an already-added condition out of the
-    // search modal used to no-op silently. The modal still closes either way, so the inline message is
-    // visible on the section behind it rather than trapped under an open overlay.
-    if (conditions.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId)) {
+    // Same rejection rule as the numeric add-by-id above. The type-ahead leaves added conditions out of
+    // its suggestions, so this only catches a list that changed under an open suggestion list.
+    if (conditionsRef.current.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId)) {
       setConditionsError(duplicateConditionMessage(cond.scaleAuthConditionId));
-      setConditionModalOpen(false);
       return;
     }
+    setConditionsError(null);
     setConditions((prev) =>
       prev.some((item) => item.scaleAuthConditionId === cond.scaleAuthConditionId) ? prev : [...prev, cond],
     );
-    setConditionModalOpen(false);
+    setConditionIdInput('');
+    setConditionComboKey((key) => key + 1);
   };
+
+  // After an add the type-ahead remounts empty; keep the focus in it, ready for the next condition.
+  useEffect(() => {
+    if (conditionComboKey > 0) {
+      document.getElementById('condition-id')?.focus();
+    }
+  }, [conditionComboKey]);
 
   const onRemoveCondition = (scaleAuthConditionId?: number | null) => {
     if (!scaleAuthConditionId) {
@@ -366,132 +403,171 @@ const AuthorizationConditionsSection: FC<Props> = ({
 
   const isTableLoading = conditionsLoading || !hasLoaded;
 
+  const errorNode = conditionsError ? (
+    <InlineNotification
+      kind="error"
+      lowContrast
+      title="Conditions"
+      subtitle={conditionsError}
+      style={{ marginBottom: '16px' }}
+    />
+  ) : null;
+
+  const tableNode = (
+    <TableResource
+      headers={([
+        { key: 'scaleAuthConditionId', header: 'Condition #', selected: true, sortable: true, renderAs: conditionIdRenderer },
+        { key: 'scaleAuthConditionTitle', header: 'Title', selected: true, sortable: true },
+        { key: 'ministryStandardInd', header: 'Mandatory?', selected: true, sortable: true, renderAs: (v: unknown) => (v === 'Y' ? 'Yes' : 'No') },
+        { key: 'scaleAuthConditionDesc', header: 'Description', selected: true, sortable: true },
+        ...(showControls ? [
+          {
+            key: 'remove',
+            header: '\u00A0',
+            selected: true,
+            renderAs: (_v: unknown, r: ScaleAuthCondition) => (
+              <div style={{ textAlign: 'right' }}>
+                <TableRemoveButton
+                  onClick={() => onRemoveCondition(r.scaleAuthConditionId)}
+                  disabled={disabled || readOnly || String(r?.ministryStandardInd) === 'Y'}
+                  ariaLabel={`Remove condition ${r?.scaleAuthConditionId ?? ''}`}
+                />
+              </div>
+            ),
+          },
+        ] : []),
+      ]) as TableHeaderType<ScaleAuthCondition>[]}
+      content={(
+        isTableLoading
+          ? {
+              content: [
+                { scaleAuthConditionId: null, scaleAuthConditionTitle: '', ministryStandardInd: '', scaleAuthConditionDesc: '', id: 'placeholder-1' },
+                { scaleAuthConditionId: null, scaleAuthConditionTitle: '', ministryStandardInd: '', scaleAuthConditionDesc: '', id: 'placeholder-2' },
+              ],
+              page: { size: 2, number: 0, totalElements: 2, totalPages: 1 },
+            } as PageableResponse<ScaleAuthCondition>
+          : {
+              // Sorted for DISPLAY only — see `conditionRows`. Persistence reads the parent's
+              // `conditions`, which this never reorders.
+              content: sortedConditionRows,
+              page: { size: Math.max(1, (conditions || []).length), number: 0, totalElements: (conditions || []).length, totalPages: 1 },
+            } as PageableResponse<ScaleAuthCondition>
+      )}
+      loading={isTableLoading}
+      error={false}
+      size={asCard ? 'md' : undefined}
+      emptyText={asCard ? 'No conditions recorded.' : undefined}
+      sortKey={conditionSortKey}
+      sortDirection={conditionSortDirection}
+      onSortChange={onConditionSortChange}
+    />
+  );
+
+  const conditionInputRow = (
+    <div className="authorization-conditions__input-row">
+      {/* Type part of a condition # or title and pick a suggestion to add it; or type a whole
+          condition # and Add, as before. */}
+      <ConditionCombo
+        key={conditionComboKey}
+        id="condition-id"
+        titleText="Condition #"
+        options={conditionOptions}
+        loading={conditionOptionsLoading}
+        excludeIds={addedConditionIds}
+        onPick={handleConditionSelect}
+        onTermChange={(term) => {
+          setConditionIdInput(term);
+          setConditionsError(null);
+          if (term.trim()) {
+            void loadConditionOptions();
+          }
+        }}
+        disabled={disabled}
+      />
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <Button kind="secondary" className="scs__input-search-button" buttonLabel="Add" onClick={onAddConditionById} disabled={disabled || addingCondition || !conditionIdInput.trim()}>
+          Add
+        </Button>
+      </div>
+    </div>
+  );
+
+  const templateOptions = (templates ?? []).map((t) => ({
+    value: String(t.code ?? ''),
+    text: String(t.description ?? t.code ?? ''),
+  }));
+
+  const templateControls = (
+    <div className="authorization-conditions__template-controls">
+      {/* A picker for Apply, not a saved value: it never holds a stale code, so no retired handling. */}
+      <FormSelect
+        id="template-select"
+        value={selectedTemplate}
+        options={templateOptions}
+        onChange={(value) => {
+          setSelectedTemplate(value);
+          setConditionsError(null);
+        }}
+        labelText="Template"
+        disabled={disabled || applyingTemplate}
+      />
+      <Button
+        kind="secondary"
+        className="scs__input-search-button"
+        buttonLabel="Apply"
+        disabled={disabled || !selectedTemplate || applyingTemplate}
+        onClick={onApplyTemplate}
+      >
+        {applyingTemplate ? 'Applying...' : 'Apply'}
+      </Button>
+    </div>
+  );
+
+  if (asCard) {
+    // nr-cbr's card: the controls above the table, as a field next to its button; the table scrolls
+    // inside the card.
+    return (
+      <RecordCard title="Conditions" icon={Rule} testId="authorization-conditions">
+        {errorNode}
+        {showControls ? (
+          <div className="criteria-grid authorization-conditions__card-controls">
+            <div className="criteria-grid__wide">{conditionInputRow}</div>
+            <div className="criteria-grid__wide">{templateControls}</div>
+          </div>
+        ) : null}
+        {/* An empty list reads as a sentence once loaded, not as an empty table (nr-cbr's cards). */}
+        {!isTableLoading && (conditions || []).length === 0 ? (
+          <p className="record-card__empty" data-testid="authorization-conditions-empty">
+            No conditions recorded.
+          </p>
+        ) : (
+          <div className="record-card__table-scroll">{tableNode}</div>
+        )}
+      </RecordCard>
+    );
+  }
+
   return (
     <>
       <h4 className="scs__form__section-title">Conditions</h4>
 
-      {conditionsError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Conditions"
-          subtitle={conditionsError}
-          style={{ marginBottom: '16px' }}
-        />
-      ) : null}
+      {errorNode}
 
-      <TableResource
-        headers={([
-          { key: 'scaleAuthConditionId', header: 'Condition #', selected: true, sortable: true, renderAs: conditionIdRenderer },
-          { key: 'scaleAuthConditionTitle', header: 'Title', selected: true, sortable: true },
-          { key: 'ministryStandardInd', header: 'Mandatory?', selected: true, sortable: true, renderAs: (v: unknown) => (v === 'Y' ? 'Yes' : 'No') },
-          { key: 'scaleAuthConditionDesc', header: 'Description', selected: true, sortable: true },
-          ...(showControls ? [
-            {
-              key: 'remove',
-              header: '\u00A0',
-              selected: true,
-              renderAs: (_v: unknown, r: ScaleAuthCondition) => (
-                <div style={{ textAlign: 'right' }}>
-                  <TableRemoveButton
-                    onClick={() => onRemoveCondition(r.scaleAuthConditionId)}
-                    disabled={disabled || readOnly || String(r?.ministryStandardInd) === 'Y'}
-                    ariaLabel={`Remove condition ${r?.scaleAuthConditionId ?? ''}`}
-                  />
-                </div>
-              ),
-            },
-          ] : []),
-        ]) as TableHeaderType<ScaleAuthCondition>[]}
-        content={(
-          isTableLoading
-            ? {
-                content: [
-                  { scaleAuthConditionId: null, scaleAuthConditionTitle: '', ministryStandardInd: '', scaleAuthConditionDesc: '', id: 'placeholder-1' },
-                  { scaleAuthConditionId: null, scaleAuthConditionTitle: '', ministryStandardInd: '', scaleAuthConditionDesc: '', id: 'placeholder-2' },
-                ],
-                page: { size: 2, number: 0, totalElements: 2, totalPages: 1 },
-              } as PageableResponse<ScaleAuthCondition>
-            : {
-                // Sorted for DISPLAY only — see `conditionRows`. Persistence reads the parent's
-                // `conditions`, which this never reorders.
-                content: sortedConditionRows,
-                page: { size: Math.max(1, (conditions || []).length), number: 0, totalElements: (conditions || []).length, totalPages: 1 },
-              } as PageableResponse<ScaleAuthCondition>
-        )}
-        loading={isTableLoading}
-        error={false}
-        sortKey={conditionSortKey}
-        sortDirection={conditionSortDirection}
-        onSortChange={onConditionSortChange}
-      />
+      {tableNode}
 
       {showControls ? (
         <>
           <Grid className="scs__form__grid authorization-conditions__condition-input-row">
             <Column lg={8} md={8} sm={4}>
-              <div className="authorization-conditions__input-row">
-                <TextInput
-                  id="condition-id"
-                  value={conditionIdInput}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                    setConditionIdInput(e.target.value);
-                    setConditionsError(null);
-                  }}
-                  labelText="Condition #"
-                  maxLength={10}
-                  disabled={disabled}
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <Button kind="secondary" className="scs__input-search-button" buttonLabel="Add" onClick={onAddConditionById} disabled={disabled || addingCondition || !conditionIdInput.trim()}>
-                    Add
-                  </Button>
-                  <Button kind="secondary" className="scs__input-search-button" buttonLabel="Search" onClick={openConditionSearch} disabled={disabled}>
-                    Search
-                  </Button>
-                </div>
-              </div>
+              {conditionInputRow}
             </Column>
           </Grid>
 
           <Grid className="scs__form__grid authorization-conditions__template-row">
             <Column lg={8} md={8} sm={4}>
-              <div className="authorization-conditions__template-controls">
-                <Select
-                  id="template-select"
-                  value={selectedTemplate}
-                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                    setSelectedTemplate(e.target.value);
-                    setConditionsError(null);
-                  }}
-                  labelText="Template"
-                  disabled={disabled || applyingTemplate}
-                >
-                  <SelectItem value="" text="" />
-                  {(templates ?? []).map((t) => (
-                    <SelectItem key={String(t.code)} value={String(t.code ?? '')} text={String(t.description ?? t.code ?? '')} />
-                  ))}
-                </Select>
-                <Button
-                  kind="secondary"
-                  className="scs__input-search-button"
-                  buttonLabel="Apply"
-                  disabled={disabled || !selectedTemplate || applyingTemplate}
-                  onClick={onApplyTemplate}
-                >
-                  {applyingTemplate ? 'Applying...' : 'Apply'}
-                </Button>
-              </div>
+              {templateControls}
             </Column>
           </Grid>
-
-          <ConditionSearchModal
-            open={conditionModalOpen}
-            onRequestClose={() => setConditionModalOpen(false)}
-            loading={conditionSearchLoading}
-            results={conditionSearchResults}
-            onSelect={handleConditionSelect}
-          />
         </>
       ) : null}
     </>

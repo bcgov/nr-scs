@@ -42,45 +42,22 @@ const fillBasics = async (container: HTMLElement) => {
   set(container, 'district-wide', 'Y');
 };
 
-const openConditions = async (container: HTMLElement) => {
-  await fillBasics(container);
-  await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
-  await waitFor(() => expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument());
-};
-
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 const siteInput = (container: HTMLElement) => container.querySelector('#scale-site-number') as HTMLInputElement;
 const siteAdd = (container: HTMLElement) =>
   within(container.querySelector('.scale-sites-section__button-group') as HTMLElement).getByRole('button', { name: /^Add$/ });
 const speciesAdd = (container: HTMLElement) =>
-  within(controlById(container, 'species-input').closest('.scs__form__grid, form') as HTMLElement).getAllByRole('button', { name: /^Add$/ }).at(-1)!;
-
-describe('Create Mark Site Designation — before the conditions open', () => {
-  it.each([
-    ['estimated-volume', '12.5', 'Est. Volume must be an integer.'],
-    ['estimated-truck-loads', 'ten', 'Est. Truck Loads must be an integer.'],
-  ])('refuses %s = "%s"', async (id, value, message) => {
-    const { container } = renderPage();
-
-    await fillBasics(container);
-    set(container, id, value);
-    await userEvent.click(screen.getByRole('button', { name: /Add Conditions/i }));
-
-    expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
-  });
-});
+  within(controlById(container, 'species-input').closest('.mark-site-designation-create__species-input-row') as HTMLElement).getByRole('button', { name: /^Add$/ });
 
 describe('Create Mark Site Designation — at save time', () => {
   it.each([
     ['estimated-volume', '12.5', 'Est. Volume must be an integer.'],
     ['estimated-truck-loads', 'ten', 'Est. Truck Loads must be an integer.'],
-    // The site rule is only checked at save time; Add Conditions checks the basics alone.
     ['district-wide', 'N', 'At least one Scale Site is required when District Wide is No.'],
-  ])('refuses %s = "%s" once the section is open', async (id, value, message) => {
+  ])('refuses %s = "%s" on Save', async (id, value, message) => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     set(container, id, value);
     await save();
 
@@ -92,7 +69,7 @@ describe('Create Mark Site Designation — at save time', () => {
     apiMock.lov.getStaticLov.mockRejectedValue(new Error('down'));
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
 
     expect(controlById<HTMLSelectElement>(container, 'species-input').options.length).toBeLessThanOrEqual(1);
     await save();
@@ -102,7 +79,7 @@ describe('Create Mark Site Designation — at save time', () => {
   it('sends null for every blank optional field and opens the new record', async () => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await save();
 
     await waitFor(() => expect(create()).toHaveBeenCalled());
@@ -121,7 +98,7 @@ describe('Create Mark Site Designation — at save time', () => {
   it('sends the chosen exemption and the added species', async () => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     set(container, 'species-input', 'FIR');
     set(container, 'species-content-input', '60');
     await userEvent.click(speciesAdd(container));
@@ -142,7 +119,7 @@ describe('Create Mark Site Designation — at save time', () => {
   it('removes a species row again', async () => {
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     set(container, 'species-input', 'FIR');
     set(container, 'species-content-input', '60');
     await userEvent.click(speciesAdd(container));
@@ -158,7 +135,7 @@ describe('Create Mark Site Designation — at save time', () => {
     create().mockResolvedValue({});
     const { container } = renderPage();
 
-    await openConditions(container);
+    await fillBasics(container);
     await save();
 
     expect(
@@ -170,7 +147,7 @@ describe('Create Mark Site Designation — at save time', () => {
 
 describe('Create Mark Site Designation — scale sites', () => {
   const toNo = async (container: HTMLElement) => {
-    await openConditions(container);
+    await fillBasics(container);
     set(container, 'district-wide', 'N');
     await waitFor(() => expect(siteInput(container)).not.toBeNull());
   };

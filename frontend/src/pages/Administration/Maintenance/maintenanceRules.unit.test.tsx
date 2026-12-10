@@ -6,6 +6,7 @@ vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMoc
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearLovCache } from '@/utils/lovCache';
 
 import AppointmentTypes from './AppointmentTypes';
 import AuthorizationClauses from './AuthorizationClauses';
@@ -16,13 +17,15 @@ import SignatureBlocks from './SignatureBlocks';
 
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(container.querySelector(`#${id}`)!, { target: { value } });
-const save = () => fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+const save = () => fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 const openAdd = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
 const waitForOptions = (container: HTMLElement, id: string) =>
   waitFor(() => expect((container.querySelector(`#${id}`) as HTMLSelectElement).options.length).toBeGreaterThan(1));
 
 beforeEach(() => {
   resetApiMock();
+  // Signatories read the region / district roll-up through the shared LOV cache (as RegDistSelect does).
+  clearLovCache('region-district-lov:rollup');
   apiMock.lov.getStaticLov.mockResolvedValue([
     { code: 'SIA', description: 'Scale Site Authorization' },
     { code: 'MSD', description: 'Mark Site Designation' },
@@ -189,22 +192,23 @@ describe('Signatories — districts', () => {
     const { container } = renderWithProviders(<SignatureBlocks />);
     fireEvent.click(await screen.findByRole('button', { name: String(id) }));
     await waitFor(() => expect(container.querySelector('#view-block-regdist')).not.toBeNull());
-    return container.querySelector('#view-block-regdist') as HTMLInputElement;
+    // The view shows Reg / Dist as a ReadOnlyField: read its text, re-queried on every check.
+    return () => container.querySelector('#view-block-regdist')?.textContent;
   };
 
   it('shows the viewed district through the lookup when the record has no description', async () => {
     const field = await viewRegDist(2, { scaleSignatoryBlockId: 2, firstName: 'Bob', lastName: 'Baker', orgUnitNo: 43 });
-    await waitFor(() => expect(field.value).toBe('DCK'));
+    await waitFor(() => expect(field()).toBe('DCK'));
   });
 
   it('falls back to the raw org unit number the lookup does not know', async () => {
     const field = await viewRegDist(3, { scaleSignatoryBlockId: 3, firstName: 'Cy', lastName: 'Cole', orgUnitNo: 99 });
-    await waitFor(() => expect(field.value).toBe('99'));
+    await waitFor(() => expect(field()).toBe('99'));
   });
 
-  it('shows a blank district for a signatory without an org unit', async () => {
+  it('shows an em dash for a signatory without an org unit', async () => {
     const field = await viewRegDist(4, { scaleSignatoryBlockId: 4, firstName: 'Di', lastName: 'Dunn' });
-    await waitFor(() => expect(field.value).toBe(''));
+    await waitFor(() => expect(field()).toBe('—'));
   });
 
   it('filters by district code, resolving it to the org unit number', async () => {
@@ -237,7 +241,7 @@ describe('Signatories — districts', () => {
   it('shows the raw org unit number when the district lookup fails', async () => {
     apiMock.lov.getRegionDistrictRollupLov.mockRejectedValue(new Error('down'));
     const field = await viewRegDist(2, { scaleSignatoryBlockId: 2, firstName: 'Bob', lastName: 'Baker', orgUnitNo: 43 });
-    await waitFor(() => expect(field.value).toBe('43'));
+    await waitFor(() => expect(field()).toBe('43'));
   });
 });
 
@@ -375,7 +379,9 @@ describe('Appointment Types — rules', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'O' }));
 
-    await waitFor(() => expect(container.querySelector('#view-appointment-code')).toHaveValue('O'));
-    expect(container.querySelector('#view-appointment-description')).toHaveValue('Official');
+    await waitFor(() => expect(container.querySelector('#view-appointment-code')).toHaveTextContent('O'));
+    expect(container.querySelector('#view-appointment-description')).toHaveTextContent('Official');
+    // Shown as ReadOnlyFields (label over value), not read-only inputs.
+    expect(screen.getByTestId('maintenance-dialog').querySelector('input, textarea, select')).toBeNull();
   });
 });

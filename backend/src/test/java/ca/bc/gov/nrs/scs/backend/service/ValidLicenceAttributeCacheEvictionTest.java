@@ -1,6 +1,7 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -8,9 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.bc.gov.nrs.scs.backend.dto.ValidLicenceAttributeRow;
+import ca.bc.gov.nrs.scs.backend.entity.code.ScalerAppointmentTypeEntity;
 import ca.bc.gov.nrs.scs.backend.model.GradingCodeAppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeUpdateRequest;
+import ca.bc.gov.nrs.scs.backend.repository.CodeTableRepository;
 import ca.bc.gov.nrs.scs.backend.repository.LovRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ValidLicenceAttributeRepository;
 import java.time.LocalDate;
@@ -43,6 +46,8 @@ class ValidLicenceAttributeCacheEvictionTest {
   // Not under test, but the create/update enrichment path reads it through @Cacheable,
   // and an unregistered cache name is a hard IllegalArgumentException.
   private static final String ACTING_CACHE = "lov-appointment-type-acting";
+  // Read by create's check that the appointment type is still current.
+  private static final String APPT_TYPE_CACHE = "lov-appointment-type";
 
   private static final String GRADING = "B";
   private static final String APPT_TYPE = "F";
@@ -52,7 +57,7 @@ class ValidLicenceAttributeCacheEvictionTest {
   static class TestConfig {
     @Bean
     CacheManager cacheManager() {
-      return new ConcurrentMapCacheManager(LIST_CACHE, MAP_CACHE, ACTING_CACHE);
+      return new ConcurrentMapCacheManager(LIST_CACHE, MAP_CACHE, ACTING_CACHE, APPT_TYPE_CACHE);
     }
 
     @Bean
@@ -67,13 +72,17 @@ class ValidLicenceAttributeCacheEvictionTest {
 
     @Bean
     LovService lovService(LovRepository repo) {
-      return new LovService(repo);
+      // Create checks the appointment type is one in effect: offer the one the tests create with.
+      CodeTableRepository codeTables = mock(CodeTableRepository.class);
+      when(codeTables.findCurrent(eq(ScalerAppointmentTypeEntity.class), any()))
+          .thenReturn(List.of(new ScalerAppointmentTypeEntity(APPT_TYPE, "Forest", "N", null, null)));
+      return new LovService(repo, codeTables);
     }
 
     @Bean
     ValidLicenceAttributeService validLicenceAttributeService(
         ValidLicenceAttributeRepository repo, LovService lovService) {
-      return new ValidLicenceAttributeService(repo, lovService);
+      return new ValidLicenceAttributeService(repo, lovService, mock(ReferenceDataValidator.class));
     }
   }
 

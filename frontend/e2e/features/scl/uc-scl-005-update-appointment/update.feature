@@ -1,5 +1,5 @@
 # Re-grounded UC-SCL-005. The new app edits an appointment via the Appointments-tab row "Edit" button, which
-# opens the SHARED modal in "Scaler Appointment - Edit" mode (ScalerAppointmentForm), saved with
+# opens the SHARED dialog as "Edit Appointment" (ScalerAppointmentForm), saved with
 # PUT /api/scalers/{no}/appointments/{id}. Every slice here SEEDS its own parent scaler (which carries an
 # intrinsic appointment) and operates on that appointment — the happy path edits it IN PLACE; the validation
 # slices open its edit modal and are blocked CLIENT-SIDE (no PUT, proven by the update spy === 0). Seeding
@@ -60,11 +60,11 @@ Feature: Update Scaler Appointment
     And no appointment update request is sent
     And the appointment edit form is still open
 
-  # S11 — open the edit form then leave via Back; nothing is saved.
+  # S11 — open the edit form then leave via Cancel (the legacy Back); nothing is saved.
   @S11 @p2
-  Scenario: Leaving the appointment edit form via Back saves nothing
+  Scenario: Leaving the appointment edit form via Cancel saves nothing
     Given a scaler with an appointment exists to update
     And I open the scaler appointment for editing
-    When I open the appointment edit form and click Back
+    When I open the appointment edit form and click Cancel
     Then the appointment edit form is closed
     And no appointment update request is sent

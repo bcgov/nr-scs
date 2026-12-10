@@ -269,7 +269,9 @@
   - **Register / classification:** Verified — not a defect · suspected-intentional-change (re-ground)
   - **UC / Gherkin slice:** UC-RSK-006-S04
   - **Status:** verified 2026-08-08
-  - **Test:** `features/rsk/uc-rsk-006-complete/create.feature` (backs out of a new scaler assessment, `@S04 @p1`).
+  - **Test:** `features/rsk/uc-rsk-006-complete/create.feature` (cancels a new scaler assessment, `@S04 @p1`).
+  - **Update 2026-12-03:** the create page now has a Cancel (Cancel + Save are its only page actions; Back
+    and Reset are gone from create), so the scenario clicks Cancel. Same discard: tab, spy = 0, empty list.
 
 - **Comments > 4000 (ERR-003) is enforced as a hard input cap, so the legacy error is not browser-reachable**
   - **What's wrong:** Nothing. The Comments box is capped at 4000 characters (`TextArea maxLength=4000`), so

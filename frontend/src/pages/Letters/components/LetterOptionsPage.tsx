@@ -1,14 +1,36 @@
-import { Column, Grid, InlineNotification, Select, SelectItem, TextArea } from '@carbon/react';
+import { Document, Email, Send } from '@carbon/icons-react';
+import { Column, Form, Grid, InlineNotification, TextArea } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
+import Button from '@/components/core/Button';
+import FormSelect from '@/components/core/FormSelect';
+import PageTitle from '@/components/core/PageTitle';
+import RecordCard from '@/components/core/RecordCard';
 import RegDistSelect from '@/components/core/RegDistSelect';
-import ReportPage from '@/components/core/ReportPage';
+import ReportOutputOptions from '@/components/core/ReportOutputOptions';
 import { useReportDownload } from '@/components/core/ReportPage/useReportDownload';
+import SectionError from '@/components/core/SectionError';
 import { useAuth } from '@/context/auth/useAuth';
+import { trailFromState } from '@/context/breadcrumbTrail';
 import API from '@/services/APIs';
 import type { RegionDistrictRollupLov } from '@/services/lov.service';
 import type { ScaleSignatoryBlock } from '@/services/signatureBlocks.service';
-import { extractApiError } from '@/utils/extractApiError';
+import { detached } from '@/utils/detached';
+import { isValidEmail } from '@/utils/email';
+import { extractApiError, extractApiErrorAsync } from '@/utils/extractApiError';
+import { requiredLabelIf } from '@/utils/requiredLabel';
+import { scrollToError } from '@/utils/scrollToError';
+
+const SIGNATURE_REQUIRED_MESSAGE = 'Signature block is required.';
+const PREVIEW_EMAIL_REQUIRED_MESSAGE =
+  'If Preview Report has been set to No then the Email Recipient is required.';
+const EMAIL_INVALID_MESSAGE = 'Email Recipient must be a valid email address.';
+
+const YES_NO_OPTIONS = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
+];
 
 type ReportDownload = {
   blob: Blob;
@@ -26,10 +48,15 @@ type LetterReportRequest = {
 };
 
 interface Props {
-  title: string;
-  subtitle?: string;
+  /** The record the letter is for, as its own page titles it, e.g. "Scaler Authorization 149316". */
+  recordLabel: string;
+  /** That record's page: the default breadcrumb when the page was reached with no trail. */
+  recordPath: string;
+  /** The letter's name after the record in the title: "Letter" (default) or e.g. "Advisory Letter". */
+  letterName?: string;
   reportBaseName: string;
   letterId: number;
+  /** Where to go once the letter is sent (the host page; unchanged by the layout). */
   onBack: () => void;
   // Show the "Show … Signature" toggle (scaler / scale-site auth letters only).
   showSignatureBlockToggle?: boolean;
@@ -37,16 +64,13 @@ interface Props {
   signatureLabel?: string;
   // Allow an empty signatory (check scale advisory letter R004 only).
   allowEmptySignatory?: boolean;
-  createLetter: (
-    letterId: number,
-    payload: LetterReportRequest,
-    token?: string,
-  ) => Promise<ReportDownload>;
+  createLetter: (letterId: number, payload: LetterReportRequest, token?: string) => Promise<ReportDownload>;
 }
 
 const LetterOptionsPage: FC<Props> = ({
-  title,
-  subtitle,
+  recordLabel,
+  recordPath,
+  letterName = 'Letter',
   reportBaseName,
   letterId,
   onBack,
@@ -56,6 +80,9 @@ const LetterOptionsPage: FC<Props> = ({
   createLetter,
 }) => {
   const { userToken } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const title = `${recordLabel} ${letterName}`;
 
   const [regDist, setRegDist] = useState('');
   const [ccField, setCcField] = useState('');
@@ -64,12 +91,16 @@ const LetterOptionsPage: FC<Props> = ({
   // Set when the signatory lookup itself fails (403 / 5xx / network). Kept apart from "no blocks for
   // this district" so a failed lookup can never pass for an empty one and let a letter go out unsigned.
   const [signatureBlocksError, setSignatureBlocksError] = useState<string | null>(null);
-  // Bumped by Reset to re-run the signatory lookup for an unchanged district (e.g. after a failure).
+  // Bumped by "Try again" to re-run the signatory lookup for an unchanged district (e.g. after a failure).
   const [signatureBlocksReload, setSignatureBlocksReload] = useState(0);
   const [selectedBlockId, setSelectedBlockId] = useState('');
   const [emailRecipient, setEmailRecipient] = useState('');
   const [previewReport, setPreviewReport] = useState('Yes');
+  // API failures (a failed send) only: the banner. A missing signatory shows under its select.
   const [error, setError] = useState<string | null>(null);
+  const [signatureError, setSignatureError] = useState<string | null>(null);
+  // The email / preview rule, shown under Email Recipient.
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [orgUnits, setOrgUnits] = useState<RegionDistrictRollupLov[]>([]);
@@ -126,10 +157,7 @@ const LetterOptionsPage: FC<Props> = ({
 
         // The letter lookup, not the Maintenance search: letter authors such as the Check Scaler hold
         // LETTER_SIGNATORY_QUERY but no MAINTAIN_SIGNATORIES_* permission.
-        const blocks = await API.signatureBlocks.searchLetterSignatureBlocks(
-          requestParams,
-          token,
-        );
+        const blocks = await API.signatureBlocks.searchLetterSignatureBlocks(requestParams, token);
         if (!mounted) {
           return;
         }
@@ -162,57 +190,118 @@ const LetterOptionsPage: FC<Props> = ({
     return block.signatureTitle ? `${name} - ${block.signatureTitle}` : name;
   }, []);
 
+  const signatureBlockOptions = useMemo(
+    () =>
+      signatureBlocks.map((block) => ({
+        value: String(block.scaleSignatoryBlockId ?? ''),
+        text: blockLabel(block),
+      })),
+    [blockLabel, signatureBlocks],
+  );
+
   // Required on every letter but the advisory one (R004 allows no signatory) — whether or not any
   // blocks loaded. Keying this on "blocks loaded" is what let an empty picker skip the check.
   const signatureBlockRequired = !allowEmptySignatory;
 
   const reportRegDist = regDist.trim();
 
-  const onReset = useCallback(() => {
-    setRegDist('');
-    setCcField('');
-    setShowSignatureBlockInd('Y');
-    // Keep the loaded blocks and go back to the default (first) one. Clearing them would strand an
-    // unchanged district with an empty picker — the lookup only re-runs when the district changes —
-    // and, now that a signatory is required, a Send that can never succeed. A changed district reloads.
-    const firstId = signatureBlocks[0]?.scaleSignatoryBlockId;
-    setSelectedBlockId(firstId ? String(firstId) : '');
-    // Re-run the lookup so a failed one can be retried without changing district.
+  // A failed signatory lookup can be retried without changing district (it used to be Reset's job).
+  const retrySignatureBlocks = useCallback(() => {
     setSignatureBlocksError(null);
     setSignatureBlocksReload((n) => n + 1);
-    setEmailRecipient('');
-    setPreviewReport('Yes');
-    setError(null);
-    setSuccess(null);
-  }, [signatureBlocks]);
+  }, []);
 
-  const payload: LetterReportRequest = useMemo(() => ({
-    regDist: reportRegDist,
-    ccField: ccField || undefined,
-    showSignatureBlockInd: showSignatureBlockToggle ? showSignatureBlockInd : undefined,
-    // Omitted — never `Number('')`, i.e. 0 — when nothing is selected.
-    scaleSignatoryBlockId: selectedBlockId ? Number(selectedBlockId) : undefined,
-    outputFormat: 'PDF',
-    emailRecipient: emailRecipient || undefined,
-    preview: previewReport === 'Yes',
-  }), [allowEmptySignatory, ccField, emailRecipient, previewReport, reportRegDist, selectedBlockId, showSignatureBlockInd, showSignatureBlockToggle]);
+  // Cancel returns to the record: the caller's `backTo`, else the record the trail came by (with the
+  // trail as it stood there, as a breadcrumb does), else back.
+  const onCancel = useCallback(() => {
+    const backTo = (location.state as { backTo?: unknown } | null)?.backTo;
+    if (typeof backTo === 'string' && backTo) {
+      detached(navigate(backTo));
+      return;
+    }
+    const trail = trailFromState(location.state);
+    const recordIndex = trail ? trail.map((crumb) => Boolean(crumb.path)).lastIndexOf(true) : -1;
+    if (trail && recordIndex >= 0) {
+      const crumbPath = trail[recordIndex].path as string;
+      detached(
+        navigate(crumbPath, recordIndex > 0 ? { state: { trail: trail.slice(0, recordIndex) } } : undefined),
+      );
+      return;
+    }
+    detached(navigate(-1));
+  }, [location.state, navigate]);
+
+  // The email / preview rules (what ReportPage checked for the report screens): under the email field.
+  const emailRuleError = useCallback((): string | null => {
+    const trimmedEmail = emailRecipient.trim();
+    if (previewReport === 'No' && !trimmedEmail) {
+      return PREVIEW_EMAIL_REQUIRED_MESSAGE;
+    }
+    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+      return EMAIL_INVALID_MESSAGE;
+    }
+    return null;
+  }, [emailRecipient, previewReport]);
+
+  // Clear the email error once what was typed satisfies the rule.
+  useEffect(() => {
+    if (emailError && !emailRuleError()) {
+      setEmailError(null);
+    }
+  }, [emailError, emailRuleError]);
+
+  const payload: LetterReportRequest = useMemo(
+    () => ({
+      regDist: reportRegDist,
+      ccField: ccField || undefined,
+      showSignatureBlockInd: showSignatureBlockToggle ? showSignatureBlockInd : undefined,
+      // Omitted — never `Number('')`, i.e. 0 — when nothing is selected.
+      scaleSignatoryBlockId: selectedBlockId ? Number(selectedBlockId) : undefined,
+      outputFormat: 'PDF',
+      emailRecipient: emailRecipient || undefined,
+      preview: previewReport === 'Yes',
+    }),
+    [
+      allowEmptySignatory,
+      ccField,
+      emailRecipient,
+      previewReport,
+      reportRegDist,
+      selectedBlockId,
+      showSignatureBlockInd,
+      showSignatureBlockToggle,
+    ],
+  );
 
   const handleSend = useCallback(async () => {
+    const outputError = emailRuleError();
+    if (outputError) {
+      setEmailError(outputError);
+      setSuccess(null);
+      return;
+    }
+    setEmailError(null);
+
     if (!letterId || letterId <= 0) {
       setError('Invalid letter id.');
       return;
     }
 
+    // A failed signatory lookup already shows its own notification by the picker (and disables Send).
     if (signatureBlocksError) {
-      setError(signatureBlocksError);
       return;
     }
 
     if (signatureBlockRequired && !selectedBlockId) {
-      setError('Signature block is required.');
+      // Client-side validation: under the select, no banner.
+      setError(null);
+      setSuccess(null);
+      setSignatureError(SIGNATURE_REQUIRED_MESSAGE);
+      scrollToError();
       return;
     }
 
+    setSignatureError(null);
     setError(null);
     setSuccess(null);
     setIsLoading(true);
@@ -228,113 +317,171 @@ const LetterOptionsPage: FC<Props> = ({
       setSuccess('Letter generated');
       onBack();
     } catch (err) {
-      setError(extractApiError(err, 'Unable to submit letter request'));
+      // The letter is requested as a file (responseType 'blob'), so a failure's `{ code, message }` body
+      // arrives as a Blob: read it, or the banner can only say "Request failed with status code 500".
+      setError(await extractApiErrorAsync(err, 'Unable to submit letter request'));
     } finally {
       setIsLoading(false);
     }
-  }, [letterId, createLetter, downloadReport, emailRecipient, onBack, payload, previewReport, selectedBlockId, signatureBlockRequired, signatureBlocksError, userToken]);
+  }, [
+    letterId,
+    createLetter,
+    downloadReport,
+    emailRecipient,
+    emailRuleError,
+    onBack,
+    payload,
+    previewReport,
+    selectedBlockId,
+    signatureBlockRequired,
+    signatureBlocksError,
+    userToken,
+  ]);
 
   return (
-    <ReportPage
-      title={title}
-      subtitle={subtitle}
-      formClassName="letter-options-form"
-      isLoading={isLoading}
-      success={success}
-      error={error}
-      outputOptions={{
-        emailRecipient,
-        onEmailRecipientChange: setEmailRecipient,
-        previewReport,
-        onPreviewChange: setPreviewReport,
-        onValidationError: () => setSuccess(null),
-        onSend: handleSend,
-        onReset,
-        onBack,
-        disabled: isLoading,
-        // A failed signatory lookup blocks sending outright; the notification below says why.
-        sendDisabled: isLoading || signatureBlocksError != null,
-        showHeading: true,
-      }}
-      showParametersHeading
-      parametersHeading="Letter Options"
-    >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <RegDistSelect
-            value={regDist}
-            onChange={setRegDist}
-            hideLabel={false}
-            labelText="Org. Unit Signature Block"
-            emptyText="All"
-            disabled={isLoading}
-            districtsOnly={true}
-          />
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="signature-blocks-select"
-            labelText="Select Letter Signature"
-            required={signatureBlockRequired}
-            value={selectedBlockId}
-            onChange={(e) => setSelectedBlockId(e.target.value)}
-            disabled={isLoading || signatureBlocks.length === 0}
+    // Laid out as the create pages (nr-cbr's Add Site): the title with Cancel and Send beside it, then
+    // the options as cards on a grey pane.
+    <Grid fullWidth className="default-grid letter-options-page">
+      <PageTitle title={title} breadCrumbs={[{ name: recordLabel, path: recordPath }]}>
+        <div className="page-title-actions">
+          <Button kind="secondary" onClick={onCancel} disabled={isLoading} noIcon>
+            Cancel
+          </Button>
+          <Button
+            kind="primary"
+            renderIcon={Send}
+            onClick={() => void handleSend()}
+            // A failed signatory lookup blocks sending outright; the notification in the card says why.
+            disabled={isLoading || signatureBlocksError != null}
           >
-            <SelectItem value="" text="" />
-            {signatureBlocks.map((block) => (
-              <SelectItem
-                key={String(block.scaleSignatoryBlockId ?? '')}
-                value={String(block.scaleSignatoryBlockId ?? '')}
-                text={blockLabel(block)}
+            {isLoading ? 'Sending…' : 'Send / View Letter'}
+          </Button>
+        </div>
+      </PageTitle>
+
+      <Column sm={4} md={8} lg={16}>
+        <Form
+          onSubmit={(e) => e.preventDefault()}
+          className={`letter-options-form record-page__pane${isLoading ? ' is-loading' : ''}`}
+        >
+          {isLoading ? <InlineNotification kind="info" title="Report Generating..." lowContrast /> : null}
+          {success ? <InlineNotification kind="success" title={success} lowContrast /> : null}
+          {/* A failed send only: client-side checks show under their fields. */}
+          {error ? (
+            <InlineNotification kind="error" title="Unable to submit report" subtitle={error} lowContrast />
+          ) : null}
+
+          <RecordCard title="Letter Options" icon={Document} testId="letter-options">
+            <div className="criteria-grid">
+              <div>
+                <RegDistSelect
+                  value={regDist}
+                  onChange={setRegDist}
+                  hideLabel={false}
+                  labelText="Org. Unit Signature Block"
+                  placeholder="All"
+                  disabled={isLoading}
+                  districtsOnly={true}
+                />
+              </div>
+
+              <div>
+                {/*
+                  Required on every letter but the advisory one (signatureBlockRequired, the rule handleSend
+                  enforces), so the asterisk follows it. On the advisory letter blank means "no signatory".
+                */}
+                <FormSelect
+                  id="signature-blocks-select"
+                  labelText={requiredLabelIf(signatureBlockRequired, 'Select Letter Signature')}
+                  required={signatureBlockRequired}
+                  value={selectedBlockId}
+                  onChange={(value) => {
+                    setSelectedBlockId(value);
+                    setSignatureError(null);
+                  }}
+                  options={signatureBlockOptions}
+                  placeholder={signatureBlockRequired ? 'Select…' : 'None'}
+                  invalid={Boolean(signatureError) && !selectedBlockId}
+                  invalidText={signatureError ?? undefined}
+                  disabled={isLoading || signatureBlocks.length === 0}
+                />
+                {/* A disabled select (no blocks to pick) draws no invalid text, so say it beside the picker. */}
+                <SectionError
+                  message={signatureBlocks.length === 0 ? signatureError : null}
+                  testId="letter-signature-error"
+                />
+              </div>
+
+              {showSignatureBlockToggle && (
+                <div>
+                  <FormSelect
+                    id="show-signature-block-select"
+                    labelText={signatureLabel}
+                    value={showSignatureBlockInd}
+                    onChange={(value) => setShowSignatureBlockInd(value as 'Y' | 'N')}
+                    options={YES_NO_OPTIONS}
+                    placeholder={null}
+                    disabled={isLoading}
+                  />
+                </div>
+              )}
+
+              {signatureBlocksError ? (
+                <div className="criteria-grid__wide" style={{ gridColumn: '1 / -1' }}>
+                  <InlineNotification
+                    kind="error"
+                    title="Unable to load signature blocks"
+                    subtitle={signatureBlocksError}
+                    lowContrast
+                    hideCloseButton
+                  />
+                  <Button kind="ghost" size="sm" onClick={retrySignatureBlocks} disabled={isLoading} noIcon>
+                    Try again
+                  </Button>
+                </div>
+              ) : null}
+              {!signatureBlocksError && regDist && signatureBlocks.length === 0 ? (
+                <div className="criteria-grid__wide" style={{ gridColumn: '1 / -1' }}>
+                  <InlineNotification
+                    kind="warning"
+                    title="No signature blocks"
+                    subtitle="No signature blocks found for this Reg / Dist."
+                    lowContrast
+                  />
+                </div>
+              ) : null}
+
+              {/* Free text for the letter's CC line: the card's full width, not one cell. */}
+              <div className="criteria-grid__wide" style={{ gridColumn: '1 / -1' }}>
+                <TextArea
+                  id="cc-field"
+                  labelText="CC Text"
+                  rows={3}
+                  value={ccField}
+                  onChange={(e) => setCcField(e.target.value)}
+                  disabled={isLoading}
+                />
+              </div>
+            </div>
+          </RecordCard>
+
+          {/* The report pages' output options (ReportOutputOptions, as cells of a criteria grid). */}
+          <RecordCard title="Output Options" icon={Email} testId="letter-output-options">
+            <div className="criteria-grid">
+              <ReportOutputOptions
+                emailRecipient={emailRecipient}
+                onEmailRecipientChange={setEmailRecipient}
+                previewReport={previewReport}
+                onPreviewChange={setPreviewReport}
+                validationError={emailError}
+                disabled={isLoading}
+                variant="cells"
               />
-            ))}
-          </Select>
-        </Column>
-
-        <Column lg={8} md={8} sm={4}>
-          <TextArea
-            id="cc-field"
-            labelText="CC Text"
-            rows={3}
-            value={ccField}
-            onChange={(e) => setCcField(e.target.value)}
-            disabled={isLoading}
-          />
-        </Column>
-
-        {showSignatureBlockToggle && (
-          <Column lg={8} md={8} sm={4}>
-            <Select
-              id="show-signature-block-select"
-              labelText={signatureLabel}
-              value={showSignatureBlockInd}
-              onChange={(e) => setShowSignatureBlockInd(e.target.value as 'Y' | 'N')}
-              disabled={isLoading}
-            >
-              <SelectItem value="Y" text="Yes" />
-              <SelectItem value="N" text="No" />
-            </Select>
-          </Column>
-        )}
-
-        <Column lg={16} md={8} sm={4}>
-          {signatureBlocksError ? (
-            <InlineNotification
-              kind="error"
-              title="Unable to load signature blocks"
-              subtitle={signatureBlocksError}
-              lowContrast
-              hideCloseButton
-            />
-          ) : null}
-          {!signatureBlocksError && regDist && signatureBlocks.length === 0 ? (
-            <InlineNotification kind="warning" title="No signature blocks" subtitle="No signature blocks found for this Reg / Dist." lowContrast />
-          ) : null}
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
-    </ReportPage>
+            </div>
+          </RecordCard>
+        </Form>
+      </Column>
+    </Grid>
   );
 };
 

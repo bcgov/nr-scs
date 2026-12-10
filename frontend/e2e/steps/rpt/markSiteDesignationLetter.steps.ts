@@ -7,7 +7,7 @@ import { SIGNATORY_REG_DIST } from '../../fixtures/admin/maintenance/signature-b
 /**
  * UC-RPT-009 — Generate Timber Mark Site Designation Letter (letter options screen). Two groups of steps:
  *
- * 1. CLIENT-side email/preview validation (S05/S06) — runs in ReportPage.handleSend BEFORE any generate
+ * 1. CLIENT-side email/preview validation (S05/S06) — runs in LetterOptionsPage.handleSend BEFORE any generate
  *    request, so each negative PROVES no letter request fired (letterMsdCalls === 0). These open the screen
  *    with a real letterless MSD id (richViewMsdId) purely to render the options form; nothing is
  *    generated or persisted, so they read a shared anchor safely.
@@ -34,8 +34,17 @@ When('I set Preview Report to No', async ({ markSiteDesignationLetterPage }) => 
   await markSiteDesignationLetterPage.setPreviewNo();
 });
 
-When('I click Send \\/ View Report', async ({ markSiteDesignationLetterPage }) => {
+When('I click Send \\/ View Letter', async ({ markSiteDesignationLetterPage }) => {
   await markSiteDesignationLetterPage.clickSend();
+});
+
+When('I cancel the letter options', async ({ markSiteDesignationLetterPage }) => {
+  await markSiteDesignationLetterPage.clickCancel();
+});
+
+Then('I am back on the mark site designation view', async ({ page, markSiteDesignationViewPage }) => {
+  await expect(page).toHaveURL(/\/mark-site-designations\/view\?haulingMarkAuthorizationId=\d+/);
+  await expect(markSiteDesignationViewPage.heading).toBeVisible({ timeout: 30000 });
 });
 
 Then('the letter options show the error {string}', async ({ markSiteDesignationLetterPage }, message) => {

@@ -3,7 +3,8 @@ import { scalerHappyPath } from '../../fixtures/rsk/scaler-risk-complete-test-da
 
 /**
  * Steps for the read-only VIEW surface of a scaler risk assessment. Opens a seeded assessment's view
- * route and asserts the display is entirely read-only with Back + Edit actions. The scaler UC-RSK-006
+ * route and asserts the display is entirely read-only with an Edit action and no Back
+ * button (the breadcrumb is the way back, as nr-cbr). The scaler UC-RSK-006
  * Gherkin deliberately excluded the read-only display (it is a sibling read-only-role UC), but the new
  * app's shared form DOES render a scaler view surface (`/scaler-risk-assessments/view/:id`), so it is
  * covered here for symmetry with the scale-site view (see coverage.md — logged as a spec gap).
@@ -41,6 +42,6 @@ Then('the scaler assessment questionnaire and comments are read-only', async ({ 
   await scalerRiskFormPage.expectAllControlsReadOnly();
 });
 
-Then('the scaler view offers Back and Edit actions', async ({ scalerRiskFormPage }) => {
+Then('the scaler view offers Edit and no Back button', async ({ scalerRiskFormPage }) => {
   await scalerRiskFormPage.expectViewActions();
 });

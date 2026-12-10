@@ -1,12 +1,15 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionRef;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthTemplate;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthTemplateSaveRequest;
@@ -19,9 +22,12 @@ public class ScaleAuthTemplateService {
   private static final String NO_TEMPLATE_FOUND = "No template found with id ";
 
   private final ScaleAuthTemplateRepository repository;
+  private final ReferenceDataValidator referenceData;
 
-  public ScaleAuthTemplateService(ScaleAuthTemplateRepository repository) {
+  public ScaleAuthTemplateService(
+      ScaleAuthTemplateRepository repository, ReferenceDataValidator referenceData) {
     this.repository = repository;
+    this.referenceData = referenceData;
   }
 
   public List<ScaleAuthTemplate> searchTemplates(
@@ -44,6 +50,7 @@ public class ScaleAuthTemplateService {
   @Transactional
   public ScaleAuthTemplate createTemplate(ScaleAuthTemplateSaveRequest request) {
     validate(request);
+    validateReferenceData(request, null);
 
     ScaleAuthTemplate created = repository.createTemplate(
         request.getScaleAuthTemplateName(),
@@ -69,6 +76,7 @@ public class ScaleAuthTemplateService {
 
     ScaleAuthTemplate existing = repository.getTemplate(templateId);
     SCSUtils.requireFound(existing, NO_TEMPLATE_FOUND + templateId);
+    validateReferenceData(request, existing);
 
     ScaleAuthTemplate updated = repository.updateTemplate(
         templateId,
@@ -103,5 +111,26 @@ public class ScaleAuthTemplateService {
     if (SCSUtils.isBlank(request.getScaleConditionClassCode())) {
       throw new BadRequestException("Type (Scale Condition Class Code) is required.");
     }
+  }
+
+  /**
+   * Reg / Dist must be a current district (the dropdown's list) on create and update, so a template
+   * held against an obsolete district has to move to a current one before it is saved again. The Type
+   * is checked when it is chosen: on create, or if an update changes it (the edit form shows it
+   * read-only). Both errors are collected into one 400 with field errors.
+   */
+  private void validateReferenceData(ScaleAuthTemplateSaveRequest request, ScaleAuthTemplate existing) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    String classCode = request.getScaleConditionClassCode();
+    boolean typeChosen = existing == null
+        || !classCode.trim().equalsIgnoreCase(String.valueOf(existing.getScaleConditionClassCode()).trim());
+    if (typeChosen) {
+      referenceData.checkCurrentCode(
+          CodeTable.SCALE_CONDITION_CLASS_CODE, classCode, "scaleConditionClassCode", "Type")
+          .ifPresent(errors::add);
+    }
+    referenceData.checkCurrentDistrict(request.getOrgUnitNo(), "orgUnitNo", "Reg / Dist")
+        .ifPresent(errors::add);
+    ReferenceDataValidator.throwIfAny(errors);
   }
 }

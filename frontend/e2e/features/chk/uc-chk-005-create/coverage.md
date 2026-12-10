@@ -11,6 +11,7 @@ Sources reconciled: `UC-CHK-005-S01..S08.feature` + `UC-CHK-005-slices.md` (cont
 | Valid create → forward to update | S01 | create service + `scs_check_scale_pkg` | `@S01 @p0` (create.feature) | covered | — |
 | Species required | S02 / ERR-001 | `validateSpgRow` speciesCode | `@S02 @p1` (validation.feature) | covered | — |
 | SPG numeric required (6 fields) | S02 / ERR-002..007 | `validateSpgRow` int/numField | `@S02 @p1` (validation.feature) | covered | — |
+| Client-side failure raises no banner (messages under their fields; banner is the API failure's) | — | `SummaryCheckScaleCreatePage.onSaveRecord` | `@S02 @p1` (validation.feature, "no error banner should be shown") | covered | — |
 | Original Pieces non-integer | S03 / ERR-011 | `validateSpgRow` intField | `@S03 @p1` (validation.feature) | covered | — |
 | Original Net Volume non-number | S03 / ERR-012 | `validateSpgRow` numField | `@S03 @p1` | covered | — |
 | Check Scale Pieces non-integer | S03 / ERR-014 | `validateSpgRow` intField | `@S03 @p1` | covered | — |
@@ -19,7 +20,7 @@ Sources reconciled: `UC-CHK-005-S01..S08.feature` + `UC-CHK-005-slices.md` (cont
 | Return-type gating (SFP/LT/SLT) | S05 | view-model gating (product/grade/partial) | `@S05 @p2` (return-type.feature) | covered | — |
 | Server error on save → banner, stay | S06 | API 5xx → InlineNotification | `@S06 @p1` (server-error.feature) | covered | — |
 | Retry after error → success | S06 (2nd scenario) | create service on retry | `@S06 @p2` | covered | — |
-| Back button by scaler tombstone | S04 / S08 | create page route-state `{scalerName,backTo}` | `@S04 @p2`, `@S08 @p2` (navigation.feature) | covered | — |
+| Page actions: only Cancel / Save; Cancel returns to backTo | S04 / S08 | create page route-state `{scalerName,backTo}` | `@S04 @p2`, `@S08 @p2` (navigation.feature) | covered | — |
 | SLT auto-sets `partialInd='Y'` | S05 note | `ReturnType.resolvePartialInd` | (verified via API) | covered (verified-not-defect) | defects.md "Verified — not a defect" |
 | Unauthorized (wrong-role) → not-authorized | S07 / ERR-017 | `ProtectedRoute` + `@RequiresPermission(SUMMARY_CHECK_SCALE_CREATE)` | `sec/check-scaler-role/url-access` + `api-access` (and the same route rows in the other ten role suites) — `/summary-check-scales/create` refused per role | covered elsewhere | scenario REMOVED 2026-09-02 (was a permanent `@skip`) |
 | List → create navigation | S01 scenario 1 | (no list route in new app) | — | not-applicable | Coverage gap (legacy-only) |

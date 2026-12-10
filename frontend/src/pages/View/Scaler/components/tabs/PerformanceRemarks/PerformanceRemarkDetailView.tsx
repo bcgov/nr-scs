@@ -1,60 +1,97 @@
+import { Chat, Edit as EditIcon } from '@carbon/icons-react';
 import type { FC } from 'react';
 import { useMemo } from 'react';
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
+import RecordCard from '@/components/core/RecordCard';
+import AuditFields from '@/components/core/AuditFields';
 import { PERMISSIONS } from '@/context/auth/permissions';
 
 import type { ScalerPerformanceRemarkDetail } from '@/services/scalerPerformanceRemarks.types';
+import PerformanceRemarksAction from './PerformanceRemarksAction';
 import PerformanceRemarksForm from './PerformanceRemarksForm';
 import { issueTypeLabel } from './performanceRemarkDisplay';
 import { mapDetailToFormValues } from './performanceRemarkFormUtils';
 
 interface Props {
+  scalerLicenceNo: string;
   remark: ScalerPerformanceRemarkDetail;
+  /** The card is in edit (its values turned into the form). */
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
   onBack: () => void;
-  onEdit: () => void;
 }
 
 /**
- * Read-only detail for a single performance remark — the modern equivalent of the legacy
+ * Detail for a single performance remark — the modern equivalent of the legacy
  * `scalerPerformanceRemark.jsp` view screen reached by clicking an "Issue #" on the summary tab.
- * Reuses the create/edit field grid (`PerformanceRemarksForm`) in read-only mode so the three
- * screens stay in lock-step, showing only the data the tab already loaded (no extra fetch). Back
- * returns to the list; Edit Record opens the shared edit form and appears only for a caller holding
- * `SCALER_PERFORMANCE_REMARK_UPDATE` — this screen is reachable by clicking an Issue #, so gating the
- * Edit button on the list alone would still leave the edit form one click away for a read-only role.
+ * Its values are `PerformanceRemarksForm`'s read-only fields (label over value, "—" when empty) in
+ * the card's grid, showing the data the tab already loaded (no extra fetch). Back returns to the list.
+ *
+ * Edited in place, as nr-cbr edits a card: "Edit Performance Remark" in the card's header turns the
+ * values into the form (`PerformanceRemarksAction`) in the same card, and its Cancel / Save changes
+ * turn it back. A list row's Edit opens this card already in edit. The button is shown only to a
+ * caller holding `SCALER_PERFORMANCE_REMARK_UPDATE` — this screen is reachable by clicking an Issue #,
+ * so gating the Edit button on the list alone would still leave the form one click away for a
+ * read-only role.
  */
-const PerformanceRemarkDetailView: FC<Props> = ({ remark, onBack, onEdit }) => {
+const PerformanceRemarkDetailView: FC<Props> = ({ scalerLicenceNo, remark, editing, onEditingChange, onBack }) => {
   const values = useMemo(() => mapDetailToFormValues(remark), [remark]);
-  const issueNumber =
-    remark.scalerPerformanceRemarkId != null ? String(remark.scalerPerformanceRemarkId) : '';
+  const issueNumber = remark.scalerPerformanceRemarkId != null ? String(remark.scalerPerformanceRemarkId) : '';
 
   return (
     <div className="scs__tab-view__panel">
-      <section className="view-scale-site__section">
-        <h4 className="view-scale-site__section-title">Scaler Performance Remark</h4>
+      <RecordCard
+        title="Scaler Performance Remark"
+        icon={Chat}
+        testId="scaler-section-performance-remark"
+        action={
+          <>
+            {/* Gone while the card is being edited: its own Cancel / Save changes end the edit. */}
+            {!editing ? (
+              <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_UPDATE}>
+                <Button
+                  kind="tertiary"
+                  size="sm"
+                  type="button"
+                  renderIcon={EditIcon}
+                  onClick={() => onEditingChange(true)}
+                >
+                  Edit Performance Remark
+                </Button>
+              </PermissionGate>
+            ) : null}
+          </>
+        }
+      >
+        {editing ? (
+          <PerformanceRemarksAction
+            scalerLicenceNo={scalerLicenceNo}
+            remark={remark}
+            onCancel={() => onEditingChange(false)}
+            onSaved={() => onEditingChange(false)}
+          />
+        ) : (
+          <>
+            <PerformanceRemarksForm
+              readOnly
+              values={values}
+              issueNumber={issueNumber}
+              issueTypeDisplay={issueTypeLabel(remark)}
+              extraFields={<AuditFields audit={remark} />}
+            />
 
-        <PerformanceRemarksForm
-          readOnly
-          values={values}
-          issueNumber={issueNumber}
-          issueTypeDisplay={issueTypeLabel(remark)}
-        />
+            <div className="scs__form__divider scs__form__divider--actions" />
 
-        <div className="scs__form__divider scs__form__divider--actions" />
-
-        <div className="form-actions">
-          <Button kind="secondary" type="button" className="action-btn" onClick={onBack}>
-            Back
-          </Button>
-          <PermissionGate permission={PERMISSIONS.SCALER_PERFORMANCE_REMARK_UPDATE}>
-            <Button kind="primary" type="button" className="action-btn" onClick={onEdit}>
-              Edit Record
-            </Button>
-          </PermissionGate>
-        </div>
-      </section>
+            <div className="form-actions">
+              <Button kind="secondary" type="button" className="action-btn" onClick={onBack}>
+                Back
+              </Button>
+            </div>
+          </>
+        )}
+      </RecordCard>
     </div>
   );
 };

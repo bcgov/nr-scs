@@ -37,8 +37,15 @@ When('I open the question for view', async ({ questionsPage, world }) => {
   await questionsPage.openView(world.questionId);
 });
 
+// From the View modal's Edit Record — kept for the scenario about Back returning to that view.
 When('I open the edit form', async ({ questionsPage }) => {
   await questionsPage.openEdit();
+});
+
+// The row's Edit opens the question straight into its form — no view in between.
+When('I open the question edit form from its row', async ({ questionsPage, world }) => {
+  if (!world.questionId) throw new Error('[step] no question id in world — seed one first');
+  await questionsPage.openEditFromRow(world.questionId);
 });
 
 // UC-CCQ-002 S07 (question record not found on view load). The new app is a single route with an in-page

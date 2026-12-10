@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,8 +29,14 @@ vi.mock('@/context/auth/useAuth', () => ({
   useAuth: vi.fn(),
 }));
 
+// The record's actions sit beside its title (PageTitle's children), so the stand-in keeps them.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('virtual:pwa-register', () => ({
@@ -44,6 +51,12 @@ vi.mock('@/services/APIs', () => ({
     },
     lov: {
       getStaticLov: (...args: unknown[]) => mockGetStaticLov(...args),
+      getRegionDistrictLov: () => Promise.resolve([]),
+    },
+    // The edit form's conditions section, read when Edit opens it.
+    scalerAuthorizations: {
+      searchActiveScaleAuthConditions: () => Promise.resolve([]),
+      getScaleAuthTemplateConditions: () => Promise.resolve([]),
     },
   },
 }));
@@ -111,8 +124,8 @@ describe('MarkSiteDesignationViewPage', () => {
       expect(mockGetMarkSiteDesignation).toHaveBeenCalledWith(12345, 'token');
     });
 
-    expect(await screen.findByDisplayValue('TM123')).toBeTruthy();
-    expect(screen.getByDisplayValue('00012345/00')).toBeTruthy();
+    expect(await screen.findByText('TM123')).toBeTruthy();
+    expect(screen.getByText('00012345/00')).toBeTruthy();
     expect(screen.getByText('MAIN YARD')).toBeTruthy();
     expect(screen.getByText('HEM')).toBeTruthy();
     expect(screen.getByText('65%')).toBeTruthy();
@@ -151,7 +164,6 @@ describe('MarkSiteDesignationViewPage', () => {
   });
 
   it('shows the legacy action row and deletes from workbench when confirmed', async () => {
-    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
 
     render(
       <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
@@ -162,7 +174,7 @@ describe('MarkSiteDesignationViewPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Edit Record' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit Mark Site Designation' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Create Letter' })).toBeTruthy();
     });
 
@@ -173,18 +185,20 @@ describe('MarkSiteDesignationViewPage', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
+
+    // The confirm is the page's own dialog (it was a browser confirm()).
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Are you sure you want to delete this record?')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete/ }));
 
     await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled();
       expect(mockRemoveMarkSiteDesignationFromWorkbench).toHaveBeenCalledWith(12345, 'token');
-      expect(mockNavigate).toHaveBeenCalledWith('/welcome');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
     });
-
-    confirmSpy.mockRestore();
   });
 
   it('does not remove from workbench when the delete confirm is cancelled', async () => {
-    const confirmSpy = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
 
     render(
       <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
@@ -200,11 +214,12 @@ describe('MarkSiteDesignationViewPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
 
-    await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
-    expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalledWith('/welcome');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    confirmSpy.mockRestore();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mockRemoveMarkSiteDesignationFromWorkbench).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalledWith('/dashboard');
   });
 
   it('navigates to the letter route when Create Letter is clicked (letterless record)', async () => {
@@ -220,6 +235,30 @@ describe('MarkSiteDesignationViewPage', () => {
     fireEvent.click(createLetter);
 
     expect(mockNavigate).toHaveBeenCalledWith('/mark-site-designations/12345/letter');
+  });
+
+  it('swaps the title bar for Cancel / Save changes while editing, and back on Cancel', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/mark-site-designations/view?haulingMarkAuthorizationId=12345']}>
+        <Routes>
+          <Route path="/mark-site-designations/view" element={<MarkSiteDesignationViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await screen.findByTestId('msd-edit-form');
+
+    const row = container.querySelector<HTMLElement>('.page-title-actions')!;
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Save changes']);
+    expect(screen.queryByRole('button', { name: 'Create Letter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Edit Mark Site Designation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create Letter' })).toBeTruthy();
   });
 
   /**
@@ -243,7 +282,7 @@ describe('MarkSiteDesignationViewPage', () => {
     // Wait for the record to render before asserting absence, so this cannot pass vacuously.
     await waitFor(() => expect(screen.getByText('Yes')).toBeTruthy());
 
-    expect(screen.queryByRole('button', { name: 'Edit Record' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Mark Site Designation' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Create Letter' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'View Letter' })).toBeNull();

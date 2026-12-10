@@ -232,7 +232,7 @@ const SCALING_MANAGER_NAV: NavExpectation = {
 
 const SCALER_TABS_NO_RISK = [
   'Summary',
-  'Address',
+  // Address is no longer a tab of its own: its Contact Info and Address cards are on Summary (2026-12-03).
   'Authorizations',
   'Check Scales',
   'Summary Check Scales',
@@ -274,7 +274,7 @@ export type ControlVerdict = ControlRow & { visible: boolean };
 
 /** Every in-page write control the role suites know about, across both records. */
 export const ALL_WRITE_CONTROLS: readonly ControlRow[] = [
-  { record: 'scaler', tab: 'Summary', control: 'Edit Record' },
+  { record: 'scaler', tab: 'Summary', control: 'Edit Summary' },
   { record: 'scaler', tab: 'Authorizations', control: 'Add Authorization' },
   { record: 'scaler', tab: 'Check Scales', control: 'Add Check Scale' },
   { record: 'scaler', tab: 'Exams / Upgrades', control: 'Add Exam / Upgrade' },
@@ -282,7 +282,7 @@ export const ALL_WRITE_CONTROLS: readonly ControlRow[] = [
   { record: 'scaler', tab: 'Performance Remarks', control: 'Add Performance Remark' },
   // SCALER_LICENCE_CANCEL — the licence suspend/cancel form, NOT a scaler edit
   { record: 'scaler', tab: 'Performance Remarks', control: 'Save Record' },
-  { record: 'site', tab: 'Summary', control: 'Edit Record' },
+  { record: 'site', tab: 'Summary', control: 'Edit Summary' },
   { record: 'site', tab: 'Contacts', control: 'Add Primary Contact' },
   { record: 'site', tab: 'Contacts', control: 'Add Site Contact' },
   { record: 'site', tab: 'Site Authorizations', control: 'Add Authorization' },

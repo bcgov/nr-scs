@@ -19,7 +19,8 @@ export class ScaleSiteSoftwarePage {
     this.page = page;
     this.softwareTab = page.getByRole('tab', { name: 'Software' });
     this.table = page.getByRole('table', { name: 'Scale site software' });
-    this.emptyState = page.getByText('No software found');
+    // The empty list is a sentence in the Software card (record-card__empty).
+    this.emptyState = page.getByText('This scale site does not have any software history.');
   }
 
   /** Log in, navigate to the site view, and open the Software tab (its query is lazy — loads on activate). */

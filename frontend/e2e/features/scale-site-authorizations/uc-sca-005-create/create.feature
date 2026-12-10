@@ -1,6 +1,6 @@
 # Re-grounded happy-path slices for Create Scale Site Authorization. The legacy Gherkin targets a two-PAGE
 # Struts flow (.createScaleSiteAuthorization P060/P061); the new React screen is /scale-site-authorizations/
-# create — a single route with a two-STEP reveal (basics → "Add Conditions" → "Save Record"). Success is
+# create — "Add Scale Site Authorization", ONE step (basics + Conditions together → "Save"). Success is
 # proven by an API read-back of the persisted record, NOT the redirect. The create form has no
 # licence/district/job-function (those belong to the Scaler Authorization); it centres on Scale Site # +
 # dates + Expected Annual Scale Volume + optional conditions.
@@ -29,3 +29,11 @@ Feature: Create Scale Site Authorization
     When I create a scale site authorization with a condition
     Then the scale site authorization is created
     And the created scale site authorization includes condition "462"
+
+  # The Scale Site record's Site Authorizations tab no longer opens a dialog: "Add Authorization" navigates
+  # to this page with the site prefilled (?scaleSiteIdNmbr=) and the breadcrumb leading back. Nothing saved.
+  @S01 @p1
+  Scenario: Add Authorization on the Scale Site record opens the create page prefilled with the site
+    When I click Add Authorization on the scale site Site Authorizations tab
+    Then the Add Scale Site Authorization page opens prefilled with the scale site
+    And no scale site authorization should be created

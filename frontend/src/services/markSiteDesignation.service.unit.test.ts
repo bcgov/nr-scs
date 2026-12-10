@@ -100,16 +100,46 @@ describe('MarkSiteDesignationService', () => {
     );
   });
 
-  it('calls the timber-mark search endpoint with the timberMark param', async () => {
-    axiosGet.mockResolvedValue({ data: [{ haulingMarkAuthorizationId: 1, timberMark: 'GE5412' }] });
+  it('asks the timber-mark search for one page, with its sort as repeated parameters', async () => {
+    const page = {
+      content: [{ haulingMarkAuthorizationId: 1, timberMark: 'GE5412' }],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 2,
+      pageSize: 50,
+    };
+    axiosGet.mockResolvedValue({ data: page });
 
-    const result = await service.searchMarkSiteDesignationsByTimberMark('GE5412', 'token');
+    const result = await service.searchMarkSiteDesignationsPage(
+      'GE5412',
+      { pageNumber: 2, pageSize: 50, sortBy: ['EXPIRY_DATE', 'TIMBER_MARK'], sortDirection: ['DESC', 'ASC'] },
+      'token',
+    );
 
-    expect(result).toEqual([{ haulingMarkAuthorizationId: 1, timberMark: 'GE5412' }]);
+    expect(result).toEqual(page);
     expect(axiosGet).toHaveBeenCalledWith(
       expect.stringMatching(/\/mark-site-designations\/search$/),
-      expect.objectContaining({ params: { timberMark: 'GE5412' } }),
+      expect.objectContaining({
+        params: {
+          timberMark: 'GE5412',
+          pageNumber: 2,
+          pageSize: 50,
+          sortBy: ['EXPIRY_DATE', 'TIMBER_MARK'],
+          sortDirection: ['DESC', 'ASC'],
+        },
+        // Repeated keys (sortBy=A&sortBy=B), not axios' bracket notation.
+        paramsSerializer: { indexes: null },
+      }),
     );
+  });
+
+  it('sends no sort parameters for the default order', async () => {
+    axiosGet.mockResolvedValue({ data: { content: [], totalElements: 0, totalPages: 0, pageNumber: 0, pageSize: 20 } });
+
+    await service.searchMarkSiteDesignationsPage('GE5412', { pageNumber: 0, pageSize: 20 }, 'token');
+
+    const config = axiosGet.mock.calls[0]?.[1] as { params: Record<string, unknown> };
+    expect(config.params).toEqual({ timberMark: 'GE5412', pageNumber: 0, pageSize: 20 });
   });
 
   it('calls the timber-mark holder lookup endpoint with the timberMark param', async () => {

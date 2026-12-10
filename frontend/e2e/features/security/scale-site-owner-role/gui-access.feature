@@ -69,7 +69,7 @@ Feature: Scale Site Owner — GUI access
 
     Examples:
       | tab                | control                    |
-      | summary            | Edit Record                |
+      | summary            | Edit Summary               |
       | contacts           | Add Primary Contact        |
       | contacts           | Add Site Contact           |
       | authorizations     | Add Authorization          |
@@ -87,7 +87,7 @@ Feature: Scale Site Owner — GUI access
 
     Examples:
       | tab                | control                    |
-      | summary            | Edit Record                |
+      | summary            | Edit Summary               |
       | contacts           | Add Primary Contact        |
       | contacts           | Add Site Contact           |
       | authorizations     | Add Authorization          |

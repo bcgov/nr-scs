@@ -1,6 +1,8 @@
 # Re-grounded from the legacy Inspection # sub-flow. Legacy: the Inspection # field was permission-gated
 # (scaleSiteInspectionView) and its errors were SERVER-side field errors on the search form. New app: the
-# "OR enter inspection #" accordion is always present (single-role mock auth), and the branch behaves as:
+# Inspection # is a field of the search form (it was an "OR enter inspection #" accordion until the nr-cbr
+# layout, 2026-12-02); filled in, Search runs the lookup and ignores the other criteria. It is present for
+# the mock user (single-role mock auth), and the branch behaves as:
 #  - S04 valid + CIMS-viewable id  -> navigate straight to the inspection view (/scale-sites/{id}/inspections/view/{id})
 #  - S05 non-numeric id            -> CLIENT-side rejection ("Inspection id must be a positive whole number.");
 #                                     NO lookup request is dispatched (re-grounds the legacy OAValidator.isLong() field error)

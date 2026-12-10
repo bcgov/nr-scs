@@ -11,7 +11,7 @@ matrix) + `UC-MSD-004-technical.md` (STA/CNF/ERR catalog), against the app's act
 MSD and its children, gated by three blocking rules (scale-sites-present advisory, letter-exists advisory,
 server-side letter guard) plus the `markSiteDelete` permission. The **new app has no hard delete**: the View
 screen's "Delete" button pops a `window.confirm` and, on accept, does a **soft workbench-remove** (sets the
-expiry-notification indicator) then navigates to `/welcome` — with **no** letter/scale-site/role gating. So
+expiry-notification indicator) then navigates to `/dashboard` — with **no** letter/scale-site/role gating. So
 the legacy delete operation + its S03/S04/S05 blocking rules have **no new-app equivalent** (filed as
 defects.md Divergence #1, suspected-intentional — this UC owns the deferral flagged in UC-MSD-003 Divergence
 #1). S01 API-seeds its own letterless / no-scale-site MSD (self-cleaning at the DB; no DELETE endpoint) and
@@ -20,9 +20,9 @@ S02 opens a discovered real record read-only (cancel mutates nothing). Ground-tr
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| Delete via `/markSiteDelete` (S01, BR-MSD-004-01) | slices.md S01; technical.md:151-155 | re-grounded: `handleDelete` → `POST …/workbench/remove` → /welcome | delete.feature `@S01 @p1` (workbench-remove sent + on /welcome) | covered | Divergence #1 (soft-remove ≠ hard delete) |
+| Delete via `/markSiteDelete` (S01, BR-MSD-004-01) | slices.md S01; technical.md:151-155 | re-grounded: `handleDelete` → `POST …/workbench/remove` → /dashboard | delete.feature `@S01 @p1` (workbench-remove sent + on /dashboard) | covered | Divergence #1 (soft-remove ≠ hard delete) |
 | Confirm dialog text (CNF-001) | slices.md S01/S02; technical.md:75 | `handleDelete` `globalThis.confirm('Are you sure you want to delete this record?')` | delete.feature `@S01 @S02` (asserted verbatim) | covered | — |
-| Success → navigate to welcome (SUC-001) | slices.md S01; technical.md:79 | `handleDelete` `navigate('/welcome')` | delete.feature `@S01` | covered | — |
+| Success → navigate to welcome (SUC-001) | slices.md S01; technical.md:79 | `handleDelete` `navigate('/dashboard')` | delete.feature `@S01` | covered | — |
 | Record + children removed / cascade delete | slices.md S01; technical.md:157 | (none — workbench-remove is a soft flag flip; record persists) | delete.feature `@S01` asserts the record STILL EXISTS | divergence | Divergence #1 (log-only) |
 | Cancel the confirm dialog (S02) | slices.md S02; technical.md:139-145 | `globalThis.confirm` returns false → `handleDelete` early-returns (no POST) | delete.feature `@S02 @p2` (no workbench-remove + stay on view) | covered | — |
 | Delete blocked — scale sites present, advisory alert (S03 · STA-004) | slices.md S03; technical.md:73 | (none — Delete is unconditional; no scale-site gate) | — | not-applicable | Divergence #1 (no new-app equivalent) |

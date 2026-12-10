@@ -15,12 +15,12 @@ import { type Page, type Locator, expect } from '@playwright/test';
  */
 export async function loginAsMockScsUser(page: Page): Promise<void> {
   const idirButton = page.getByTestId('landing-button__idir');
-  // The Vite dev server can be slow — or occasionally fail — to paint /welcome on a cold start under
+  // The Vite dev server can be slow — or occasionally fail — to paint /dashboard on a cold start under
   // heavy parallel load, flaking the login for ANY UC that logs in. Load and wait web-first (no fixed
   // sleep), and reload ONCE if the landing button never paints, so a single cold-start blip is absorbed
   // rather than turned into a spurious red. This is the ONE home for the login dance — every page object
   // reuses it, so hardening here hardens the whole suite.
-  await page.goto('/welcome');
+  await page.goto('/dashboard');
   try {
     await expect(idirButton).toBeVisible({ timeout: 20_000 });
   } catch {

@@ -5,6 +5,7 @@ import {
   absentAuthorizationId,
 } from '../../fixtures/msd/msd-test-data';
 import { type VIEW_FIELD_ID } from '../../pages/msd/MarkSiteDesignationViewPage';
+import { onView } from './markSiteDesignationRoutes';
 
 /**
  * UC-MSD-003 — View Mark Site Designation (read-only). Steps drive the MarkSiteDesignationViewPage
@@ -79,9 +80,9 @@ Then(
 );
 
 /** Resolve an action-button label to its page-object locator (all four view-screen buttons). */
-function actionButton(pageObj: { editRecordButton: unknown; deleteButton: unknown; createLetterButton: unknown; viewLetterButton: unknown }, label: string) {
+function actionButton(pageObj: { editButton: unknown; deleteButton: unknown; createLetterButton: unknown; viewLetterButton: unknown }, label: string) {
   const map: Record<string, unknown> = {
-    'Edit Record': pageObj.editRecordButton,
+    'Edit Mark Site Designation': pageObj.editButton,
     Delete: pageObj.deleteButton,
     'Create Letter': pageObj.createLetterButton,
     'View Letter': pageObj.viewLetterButton,
@@ -112,13 +113,26 @@ Then('no MSD record fields are shown', async ({ markSiteDesignationViewPage }) =
 
 // --- Navigation from the view screen (the action buttons actually navigate, not merely render) --------
 
-When('I click the MSD Edit Record button', async ({ markSiteDesignationViewPage }) => {
-  await markSiteDesignationViewPage.clickEditRecord();
+When('I click the MSD Edit Mark Site Designation button', async ({ markSiteDesignationViewPage }) => {
+  await markSiteDesignationViewPage.clickEdit();
 });
 
-Then('I land on the mark site designation edit screen', async ({ page }) => {
+// Edit in place: the record's own page, its cards turned into the editor — no separate edit screen.
+Then('the mark site designation editor opens in place', async ({ page, markSiteDesignationEditPage }) => {
+  await expect(page).toHaveURL(onView);
+  await markSiteDesignationEditPage.waitReady();
+  await expect(markSiteDesignationEditPage.editButton).toBeHidden();
+});
+
+When('I open the rich sample record at the old MSD edit address', async ({ markSiteDesignationEditPage }) => {
+  await markSiteDesignationEditPage.gotoEditRoute(richViewMsdId);
+});
+
+Then('the mark site designation editor is open', async ({ page, markSiteDesignationEditPage }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/edit\/\d+/);
-  await expect(page.getByRole('heading', { name: 'Mark Site Designation - Edit' })).toBeVisible();
+  await markSiteDesignationEditPage.waitReady();
+  // MSD # can't change: the editor shows it as a read-only value (a ReadOnlyField), not an input.
+  await expect(markSiteDesignationEditPage.form.locator('#msd-number')).toHaveText(richViewMsdId);
 });
 
 When('I click the MSD Create Letter button', async ({ markSiteDesignationViewPage }) => {
@@ -127,7 +141,11 @@ When('I click the MSD Create Letter button', async ({ markSiteDesignationViewPag
 
 Then('I land on the mark site designation letter options screen', async ({ page }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/\d+\/letter/);
-  await expect(page.getByRole('heading', { name: 'Mark Site Designation Letter Options' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Mark Site Designation ${richViewMsdId} Letter` }),
+  ).toBeVisible();
+  // The breadcrumb leads back to the designation it was opened from.
+  await expect(page.getByRole('link', { name: `Mark Site Designation ${richViewMsdId}` })).toBeVisible();
 });
 
 // --- Empty child sections (a designation with no scale sites / no species) ----------------------------

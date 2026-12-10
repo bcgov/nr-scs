@@ -1,8 +1,11 @@
 package ca.bc.gov.nrs.scs.backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -11,7 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSitePriorityCode;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchCriteria;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.GlobalApiExceptionHandler;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
@@ -20,6 +22,10 @@ import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummarySiteType;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteTombstone;
+import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSortColumn;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
+import ca.bc.gov.nrs.scs.backend.service.ScaleSiteSearchService;
 import ca.bc.gov.nrs.scs.backend.service.ScaleSiteService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -37,12 +43,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class ScaleSiteControllerTest {
 
   private ScaleSiteService scaleSiteService;
+  private ScaleSiteSearchService scaleSiteSearchService;
   private MockMvc mockMvc;
   private ObjectMapper objectMapper;
 
   @BeforeEach
   void setUp() {
     scaleSiteService = mock(ScaleSiteService.class);
+    scaleSiteSearchService = mock(ScaleSiteSearchService.class);
 
     objectMapper = new ObjectMapper()
         .registerModule(new JsonNullableModule())
@@ -53,19 +61,24 @@ class ScaleSiteControllerTest {
     converter.setObjectMapper(objectMapper);
 
     mockMvc = MockMvcBuilders
-        .standaloneSetup(new ScaleSiteController(scaleSiteService))
+        .standaloneSetup(new ScaleSiteController(scaleSiteService, scaleSiteSearchService))
         .setControllerAdvice(new GlobalApiExceptionHandler())
         .setMessageConverters(converter)
         .build();
   }
 
   @Test
-  void searchScaleSites_returns200() throws Exception {
-    when(scaleSiteService.searchScaleSites(any(ScaleSiteSearchCriteria.class)))
-        .thenReturn(List.of(new ScaleSiteSearchResult()
-            .scaleSiteIdNmbr("SITE001")
-            .siteName("MAIN YARD")
-            .region("South Coast Natural Resource Region")));
+  void searchScaleSites_passesCriteriaPagingAndSortAndReturnsThePage() throws Exception {
+    when(scaleSiteSearchService.search(any(ScaleSiteSearchService.Criteria.class), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ScaleSiteSearchPage()
+            .content(List.of(new ScaleSiteSearchResult()
+                .scaleSiteIdNmbr("SITE001")
+                .siteName("MAIN YARD")
+                .region("South Coast Natural Resource Region")))
+            .totalElements(1L)
+            .totalPages(1)
+            .pageNumber(2)
+            .pageSize(50));
 
     mockMvc.perform(get("/scale-sites/search")
             .param("scaleSiteIdNmbr", "SITE001")
@@ -74,11 +87,46 @@ class ScaleSiteControllerTest {
             .param("ownerClientNumber", "12345678")
             .param("ownerClientLocnCode", "00")
             .param("methodTypes", "W", "P")
-            .param("primarySort", "1")
-            .param("secondarySort", "0")
+            .param("pageNumber", "2")
+            .param("pageSize", "50")
+            .param("sortBy", "REGION", "SITE_NAME")
+            .param("sortDirection", "DESC", "ASC")
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString("SITE001")));
+        .andExpect(content().string(Matchers.containsString("\"scaleSiteIdNmbr\":\"SITE001\"")))
+        .andExpect(content().string(Matchers.containsString("\"totalElements\":1")));
+
+    verify(scaleSiteSearchService).search(
+        new ScaleSiteSearchService.Criteria("SITE001", 100L, "%MAIN%", "12345678", "00", List.of("W", "P")),
+        2,
+        50,
+        List.of(ScaleSiteSortColumn.REGION, ScaleSiteSortColumn.SITE_NAME),
+        List.of(SortDirection.DESC, SortDirection.ASC));
+  }
+
+  @Test
+  void searchScaleSites_withoutPaging_asksForTheFirstPageOfTwenty() throws Exception {
+    when(scaleSiteSearchService.search(any(ScaleSiteSearchService.Criteria.class), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ScaleSiteSearchPage().content(List.of()).totalElements(0L).totalPages(0).pageNumber(0).pageSize(20));
+
+    mockMvc.perform(get("/scale-sites/search").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    verify(scaleSiteSearchService)
+        .search(any(ScaleSiteSearchService.Criteria.class), eq(0), eq(20), any(), any());
+  }
+
+  @Test
+  void suggestScaleSites_passesTheTermAndReturnsTheList() throws Exception {
+    when(scaleSiteSearchService.suggest("6s"))
+        .thenReturn(List.of(new ScaleSiteSearchResult().scaleSiteIdNmbr("6SL").siteName("BARRETT").district("RCB")));
+
+    mockMvc.perform(get("/scale-sites/suggest").param("term", "6s").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(content().string(Matchers.containsString("\"scaleSiteIdNmbr\":\"6SL\"")))
+        .andExpect(content().string(Matchers.containsString("\"district\":\"RCB\"")));
+
+    verify(scaleSiteSearchService).suggest("6s");
   }
 
   @Test

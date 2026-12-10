@@ -1,6 +1,8 @@
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { SpeciesProductGradeXref, StaticLov } from '@/services/lov.service';
+import { checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { dateOnlyFieldError } from '@/utils/dateOnly';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 import type {
   SummaryCheckScaleReturnType,
   SummaryCheckScaleSpgRowRequest,
@@ -120,6 +122,16 @@ export const isSpecialForestProduct = (returnType: ReturnTypeLabel): boolean =>
   returnType === 'Special Forest Product';
 
 export const partialLoadVisible = (returnType: ReturnTypeLabel): boolean => isSpecialForestProduct(returnType);
+
+/** Partial Load is asked (and required) only for a Special Forest Product return. */
+export const isPartialLoadRequired = (returnType: ReturnTypeLabel): boolean => isSpecialForestProduct(returnType);
+
+/** Product is required only for a Special Forest Product return (LT/SLT rows carry no product). */
+export const isProductRequired = (returnType: ReturnTypeLabel): boolean => isSpecialForestProduct(returnType);
+
+/** The SPG row's selects as FormSelect options, "code - description" as legacy showed them. */
+export const toSpgSelectOptions = (lov: readonly StaticLov[]): SelectOption[] =>
+  lov.filter((option) => option.code).map((option) => ({ value: String(option.code), text: codeDescLabel(option) }));
 
 // Product/Grade gating (legacy createSummaryCheckScale.jsp): Product enables for SFP once a species
 // is chosen; Grade enables for LT/SLT, or for SFP only when the product is XM.
@@ -294,6 +306,10 @@ const SERVER_FIELD_TO_FORM: Record<string, string> = {
   timberMark: 'timberMark',
   scaleSiteIdNmbr: 'scaleSiteNumber',
   checkScaleTypeCode: 'checkScaleType',
+  // An SPG row's codes (create's single row, update's add-row), refused when no longer in effect.
+  scaleSpeciesCode: 'speciesCode',
+  scaleProductCode: 'productCode',
+  scaleGradeCode: 'gradeCode',
   // Without this the backend's 4000-character message fell through to the unmapped-field banner at the
   // top of the page, which named no field. It belongs under the textarea like every other rule.
   chkScalerCommentTxt: 'checkScalerComment',
@@ -362,27 +378,22 @@ const precisionError = (value: string, label: string, intDigits: number, decDigi
   return null;
 };
 
-/** Validates the editable header fields (shared by create + update header save). */
-export const validateHeader = (h: SummaryCheckScaleHeaderValues): ValidationResult => {
-  const errors: Record<string, string> = {};
-  const required = (key: string, ok: boolean, message: string) => {
-    if (!ok) {
-      errors[key] = message;
-    }
-  };
+export interface ValidateHeaderOptions {
+  /**
+   * The CHECK_SCALE_TYPE_CODE rows in effect. A stored type not among them fails "… is no longer
+   * available"; omit or pass an empty list while loading (only "required" is checked then).
+   */
+  checkScaleTypeOptions?: readonly StaticLov[];
+}
 
-  required('checkScaleType', h.checkScaleType.trim().length > 0, 'Check Scale Type is required.');
-  required('checkScalerLicence', h.checkScalerLicence.trim().length > 0, 'Check Scaler Licence # is required.');
-  required('originalScalerLicence', h.originalScalerLicence.trim().length > 0, 'Original Scaler Licence # is required.');
-  required('timberMark', h.timberMark.trim().length > 0, 'Timber Mark is required.');
-  required('scaleSiteNumber', h.scaleSiteNumber.trim().length > 0, 'Scale Site # is required.');
-  required('followedGoodPractices', h.followedGoodPractices === 'Yes' || h.followedGoodPractices === 'No', 'Followed Good Practices is required.');
-  required('originalWithinStandard', h.originalWithinStandard === 'Yes' || h.originalWithinStandard === 'No', 'Original within Standard is required.');
-  required('checkReplacesOriginal', h.checkReplacesOriginal === 'Yes' || h.checkReplacesOriginal === 'No', 'Check Replaces Original is required.');
-  if (isSpecialForestProduct(h.returnType)) {
-    required('partialLoad', h.partialLoad === 'Yes' || h.partialLoad === 'No', 'Partial Load is required.');
-  }
-
+/**
+ * Load Arrival # / Weigh Slip #: exactly one is required (legacy XOR). Adds the field errors to `errors`
+ * and returns the form-level message, or null.
+ */
+const validateLoadArrivalOrWeighSlip = (
+  h: SummaryCheckScaleHeaderValues,
+  errors: Record<string, string>,
+): string | null => {
   const hasLoadArrival = h.loadArrivalNumber.trim().length > 0;
   const hasWeighSlip = h.weighSlipNumber.trim().length > 0;
   let formError: string | null = null;
@@ -399,37 +410,73 @@ export const validateHeader = (h: SummaryCheckScaleHeaderValues): ValidationResu
   if (hasWeighSlip && !hasLoadArrival && !isInt(h.weighSlipNumber)) {
     errors.weighSlipNumber = 'Weigh Slip # must be a number.';
   }
+  return formError;
+};
+
+/**
+ * A scale date's calendar validity, then the legacy "not in the future" rule, unless the field already
+ * has an error (required). Calendar validity first: `isFutureDate` parses with `new Date(...T00:00:00)`,
+ * which rolls a day overflow over instead of rejecting it, so `2026-02-30` was read as 2 March and
+ * compared against today without ever being questioned. Checking validity before the future rule lets
+ * the more specific message win. The future rule shows inline on the field (the backend enforces it too).
+ */
+const validateScaleDate = (errors: Record<string, string>, key: string, value: string, label: string) => {
+  const dateError = dateOnlyFieldError(value, label);
+  if (!errors[key] && dateError) {
+    errors[key] = dateError;
+  }
+  if (!errors[key] && isFutureDate(value)) {
+    errors[key] = 'Scale dates cannot be in the future.';
+  }
+};
+
+/**
+ * Legacy rejected a non-numeric return number outright; the rebuild only checked presence, so "test"
+ * sailed through to the DB. Message wording is legacy's.
+ */
+const validateScaleReturnNumber = (errors: Record<string, string>, key: string, value: string) => {
+  if (!errors[key] && !isInt(value)) {
+    errors[key] = 'Scale Return # must be an integer.';
+  }
+};
+
+/** Validates the editable header fields (shared by create + update header save). */
+export const validateHeader = (
+  h: SummaryCheckScaleHeaderValues,
+  { checkScaleTypeOptions = [] }: ValidateHeaderOptions = {},
+): ValidationResult => {
+  const errors: Record<string, string> = {};
+  const required = (key: string, ok: boolean, message: string) => {
+    if (!ok) {
+      errors[key] = message;
+    }
+  };
+
+  const typeError = checkScaleTypeError(h.checkScaleType, checkScaleTypeOptions);
+  if (typeError) {
+    errors.checkScaleType = typeError;
+  }
+  required('checkScalerLicence', h.checkScalerLicence.trim().length > 0, 'Check Scaler Licence # is required.');
+  required('originalScalerLicence', h.originalScalerLicence.trim().length > 0, 'Original Scaler Licence # is required.');
+  required('timberMark', h.timberMark.trim().length > 0, 'Timber Mark is required.');
+  required('scaleSiteNumber', h.scaleSiteNumber.trim().length > 0, 'Scale Site # is required.');
+  required('followedGoodPractices', h.followedGoodPractices === 'Yes' || h.followedGoodPractices === 'No', 'Followed Good Practices is required.');
+  required('originalWithinStandard', h.originalWithinStandard === 'Yes' || h.originalWithinStandard === 'No', 'Original within Standard is required.');
+  required('checkReplacesOriginal', h.checkReplacesOriginal === 'Yes' || h.checkReplacesOriginal === 'No', 'Check Replaces Original is required.');
+  if (isPartialLoadRequired(h.returnType)) {
+    required('partialLoad', h.partialLoad === 'Yes' || h.partialLoad === 'No', 'Partial Load is required.');
+  }
+
+  const formError = validateLoadArrivalOrWeighSlip(h, errors);
 
   required('originalDateOfScale', h.originalDateOfScale.trim().length > 0, 'Original Date of Scale is required.');
   required('checkDateOfScale', h.checkDateOfScale.trim().length > 0, 'Check Date of Scale is required.');
-  // Calendar validity first: `isFutureDate` parses with `new Date(...T00:00:00)`, which rolls a day
-  // overflow over instead of rejecting it, so `2026-02-30` was read as 2 March and compared against today
-  // without ever being questioned. Check validity before the future rule so the more specific message wins.
-  const originalDateError = dateOnlyFieldError(h.originalDateOfScale, 'Original Date of Scale');
-  if (!errors.originalDateOfScale && originalDateError) {
-    errors.originalDateOfScale = originalDateError;
-  }
-  const checkDateError = dateOnlyFieldError(h.checkDateOfScale, 'Check Date of Scale');
-  if (!errors.checkDateOfScale && checkDateError) {
-    errors.checkDateOfScale = checkDateError;
-  }
-  // Surface the legacy "not in the future" rule inline on the date field (backend enforces it too).
-  if (!errors.originalDateOfScale && isFutureDate(h.originalDateOfScale)) {
-    errors.originalDateOfScale = 'Scale dates cannot be in the future.';
-  }
-  if (!errors.checkDateOfScale && isFutureDate(h.checkDateOfScale)) {
-    errors.checkDateOfScale = 'Scale dates cannot be in the future.';
-  }
+  validateScaleDate(errors, 'originalDateOfScale', h.originalDateOfScale, 'Original Date of Scale');
+  validateScaleDate(errors, 'checkDateOfScale', h.checkDateOfScale, 'Check Date of Scale');
   required('originalScaleReturn', h.originalScaleReturn.trim().length > 0, 'Original Scale Return is required.');
   required('checkScaleReturn', h.checkScaleReturn.trim().length > 0, 'Check Scale Return is required.');
-  // Legacy rejected a non-numeric return number outright; the rebuild only checked presence, so "test"
-  // sailed through to the DB. Message wording is legacy's.
-  if (!errors.originalScaleReturn && !isInt(h.originalScaleReturn)) {
-    errors.originalScaleReturn = 'Scale Return # must be an integer.';
-  }
-  if (!errors.checkScaleReturn && !isInt(h.checkScaleReturn)) {
-    errors.checkScaleReturn = 'Scale Return # must be an integer.';
-  }
+  validateScaleReturnNumber(errors, 'originalScaleReturn', h.originalScaleReturn);
+  validateScaleReturnNumber(errors, 'checkScaleReturn', h.checkScaleReturn);
   // Checked here as well as server-side so an over-long comment is caught before the round trip; the
   // textarea also caps typing at the same length.
   if (h.checkScalerComment.length > COMMENT_MAX_LENGTH) {
@@ -440,8 +487,27 @@ export const validateHeader = (h: SummaryCheckScaleHeaderValues): ValidationResu
   return { ok: Object.keys(errors).length === 0, errors, formError };
 };
 
+export interface ValidateSpgRowOptions {
+  /**
+   * The current species / product / grade lists, once loaded, and the xref that narrows them. A code
+   * not among its (narrowed) list fails "… is no longer available"; omit while loading.
+   */
+  speciesLov?: readonly StaticLov[];
+  productLov?: readonly StaticLov[];
+  gradeLov?: readonly StaticLov[];
+  xrefIndex?: SpeciesXrefIndex;
+}
+
+/** The current options for one SPG select, or undefined (skip the currency check) while loading. */
+const currentOrUndefined = (lov: readonly StaticLov[] | undefined): SelectOption[] | undefined =>
+  lov && lov.length > 0 ? toSpgSelectOptions(lov) : undefined;
+
 /** Validates one SPG row's input fields (shared by create + update add-row). */
-export const validateSpgRow = (returnType: ReturnTypeLabel, r: SummaryCheckScaleSpgRowValues): ValidationResult => {
+export const validateSpgRow = (
+  returnType: ReturnTypeLabel,
+  r: SummaryCheckScaleSpgRowValues,
+  { speciesLov, productLov, gradeLov, xrefIndex }: ValidateSpgRowOptions = {},
+): ValidationResult => {
   const errors: Record<string, string> = {};
   const intField = (key: string, value: string, label: string) => {
     if (value.trim().length === 0) {
@@ -467,14 +533,28 @@ export const validateSpgRow = (returnType: ReturnTypeLabel, r: SummaryCheckScale
     }
   };
 
-  if (r.speciesCode.trim().length === 0) {
-    errors.speciesCode = 'Species is required.';
+  const speciesError = selectFieldError(r.speciesCode, currentOrUndefined(speciesLov), { label: 'Species' });
+  if (speciesError) {
+    errors.speciesCode = speciesError;
   }
-  if (isSpecialForestProduct(returnType) && r.productCode.trim().length === 0) {
-    errors.productCode = 'Product is required.';
+  // Product / Grade are checked against the lists narrowed to the species (the options the row shows).
+  const products =
+    productLov && xrefIndex ? filterProductOptions([...productLov], xrefIndex, r.speciesCode) : productLov;
+  if (isProductRequired(returnType)) {
+    const productError = selectFieldError(r.productCode, currentOrUndefined(products), { label: 'Product' });
+    if (productError) {
+      errors.productCode = productError;
+    }
   }
-  if (gradeEnabled(returnType, r.speciesCode, r.productCode) && r.gradeCode.trim().length === 0) {
-    errors.gradeCode = 'Grade is required.';
+  if (gradeEnabled(returnType, r.speciesCode, r.productCode)) {
+    const grades =
+      gradeLov && xrefIndex
+        ? filterGradeOptions([...gradeLov], xrefIndex, returnType, r.speciesCode, r.productCode)
+        : gradeLov;
+    const gradeError = selectFieldError(r.gradeCode, currentOrUndefined(grades), { label: 'Grade' });
+    if (gradeError) {
+      errors.gradeCode = gradeError;
+    }
   }
   intField('originalPieces', r.originalPieces, 'Original Pieces');
   intField('checkPieces', r.checkPieces, 'Check Scale Pieces');

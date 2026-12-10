@@ -1,9 +1,11 @@
+import { Template } from '@carbon/icons-react';
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { useAuth } from '@/context/auth/useAuth';
@@ -11,9 +13,11 @@ import { useSortableTable } from '@/hooks/useSortableTable';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthTemplate, ScaleAuthTemplateSaveRequest } from '@/services/scaleAuthTemplates.service';
+import { extractFieldErrors } from '@/utils/extractApiError';
 import { toPageableResponse } from '@/utils/toPageableResponse';
 
 import TemplatesModal from './TemplatesModal';
+import type { TemplateFieldErrors } from './validate';
 
 import './index.scss';
 
@@ -46,6 +50,7 @@ const TemplatesAdminPage: React.FC = () => {
   const [formValues, setFormValues] = useState<FormValues>(emptyForm());
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [serverFieldErrors, setServerFieldErrors] = useState<TemplateFieldErrors | undefined>(undefined);
 
   const typeCodesQuery = useQuery<StaticLov[], Error>({
     queryKey: ['static-lov', 'SCALE_CONDITION_CLASS_CODE'],
@@ -84,7 +89,8 @@ const TemplatesAdminPage: React.FC = () => {
       const token = await userToken();
       return API.scaleAuthTemplates.getTemplate(selectedTemplate!.scaleAuthTemplateId!, token);
     },
-    enabled: selectedTemplate?.scaleAuthTemplateId != null && modalMode === 'view',
+    // Edit too: a row's Edit opens the form without passing through the view.
+    enabled: selectedTemplate?.scaleAuthTemplateId != null && (modalMode === 'view' || modalMode === 'edit'),
     staleTime: 0,
   });
 
@@ -102,15 +108,39 @@ const TemplatesAdminPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['scale-auth-templates'] });
       // Drop the cached detail rather than seeding it with the save response,
       // which may omit `conditions` — the view refetches the full record (with a
-      // skeleton) instead of briefly showing an incomplete conditions list.
-      queryClient.removeQueries({ queryKey: ['scale-auth-template', saved.scaleAuthTemplateId] });
-      setSelectedTemplate(saved);
+      // skeleton) instead of briefly showing an incomplete conditions list. Dropped as the dialog switches
+      // to the view, not before: the detail query also runs in edit mode, and would otherwise refetch
+      // (and skeleton the form) during the pause below.
       setBannerError(null);
+      setServerFieldErrors(undefined);
       const elapsed = Date.now() - (saveStartRef.current ?? 0);
       const delay = Math.max(0, 400 - elapsed);
-      setTimeout(() => setModalMode('view'), delay);
+      setTimeout(() => {
+        queryClient.removeQueries({ queryKey: ['scale-auth-template', saved.scaleAuthTemplateId] });
+        setSelectedTemplate(saved);
+        setModalMode('view');
+      }, delay);
     },
-    onError: (e) => setBannerError(e.message ?? 'Save failed.'),
+    onError: (e) => {
+      // A 400 VALIDATION_ERROR (ReferenceDataValidator: an obsolete Reg / Dist, a retired Type) names its
+      // fields: show each under its input, and only what has no input in the banner.
+      const fieldKeys = new Set(['scaleAuthTemplateName', 'scaleConditionClassCode', 'orgUnitNo']);
+      const fieldErrors: TemplateFieldErrors = {};
+      const unplaced: string[] = [];
+      extractFieldErrors(e).forEach(({ field, message }) => {
+        if (fieldKeys.has(field)) {
+          fieldErrors[field as keyof TemplateFieldErrors] = message;
+        } else {
+          unplaced.push(message);
+        }
+      });
+      if (Object.keys(fieldErrors).length > 0) {
+        setServerFieldErrors(fieldErrors);
+        setBannerError(unplaced.length > 0 ? unplaced.join(' ') : null);
+        return;
+      }
+      setBannerError(e.message ?? 'Save failed.');
+    },
   });
 
   const deleteMutation = useMutation<void, Error, number>({
@@ -204,6 +234,20 @@ const TemplatesAdminPage: React.FC = () => {
     setModalMode('view');
   };
 
+  // A row's Edit: straight into the edit form, which fills itself from the detail once it loads.
+  const openEditRow = (row: ScaleAuthTemplate) => {
+    setBannerError(null);
+    setSelectedTemplate(row);
+    setModalMode('edit');
+  };
+
+  // A row's Delete: the shared confirmation, with no record dialog behind it.
+  const openDeleteRow = (row: ScaleAuthTemplate) => {
+    setBannerError(null);
+    setSelectedTemplate(row);
+    setDeleteModalOpen(true);
+  };
+
   const handleFieldChange = (field: keyof FormValues, value: string) =>
     setFormValues((prev) => ({ ...prev, [field]: value }));
 
@@ -219,6 +263,15 @@ const TemplatesAdminPage: React.FC = () => {
     saveStartRef.current = Date.now();
     saveMutation.mutate(req);
   };
+
+  // §J gives the district and regional scaling managers "Maintain Template" CRU — authored, never
+  // deleted — so the row's Delete is the administrator's alone.
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: openEditRow,
+    onDelete: openDeleteRow,
+    editPermission: PERMISSIONS.MAINTAIN_TEMPLATES_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_TEMPLATES_DELETE,
+  });
 
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     {
@@ -246,6 +299,7 @@ const TemplatesAdminPage: React.FC = () => {
       sortable: true,
       renderAs: (value) => districtDescription(value as number | null),
     },
+    ...rowActions,
   ];
 
   const filter = (
@@ -261,11 +315,9 @@ const TemplatesAdminPage: React.FC = () => {
   return (
     <MaintenanceListPage
       title="Maintain Templates"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Templates', path: '/maintenance/templates' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Templates"
+      cardIcon={Template}
       error={templatesQuery.isError ? templatesQuery.error?.message ?? 'Error loading templates' : null}
       errorTitle="Error loading templates"
       bannerNotification={
@@ -299,11 +351,12 @@ const TemplatesAdminPage: React.FC = () => {
         detailQueryLoading={detailQuery.isLoading}
         typeCodes={typeCodes}
         regionDistricts={regionDistricts}
+        listsReady={typeCodesQuery.isSuccess && regionDistrictQuery.isSuccess}
+        serverFieldErrors={serverFieldErrors}
         formValues={formValues}
         handleFieldChange={handleFieldChange}
         handleSave={handleSave}
         savePending={saveMutation.isPending}
-        setDeleteModalOpen={setDeleteModalOpen}
       />
       <ConfirmDeleteModal
         open={deleteModalOpen}

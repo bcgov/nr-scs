@@ -7,8 +7,8 @@
 #  - The questionnaire answers are Carbon <Select id="question-<questionId>"> dropdowns, NOT the legacy
 #    radios; a computed rating must land inside a defined risk range (template 6: 18-141) or the row is
 #    invisible to every read path — the in-range answer set (fixtures/rsk) is chosen accordingly.
-#  - S02 "Cancel Assessment" re-grounds to Back: the new app never persists until Save, so Back = discard.
-#    There is no Cancel button and no cancel/delete endpoint. S02 runs on site 525 (nothing creates on it)
+#  - S02 "Cancel Assessment" maps to the create page's Cancel (Cancel + Save are its only page actions):
+#    the new app never persists until Save, so Cancel = discard. There is no cancel/delete endpoint. S02 runs on site 525 (nothing creates on it)
 #    so the empty-list + no-write assertions are parallel-safe; the happy path mutates only site 520.
 
 @rsk @UC-RSK-007
@@ -49,10 +49,10 @@ Feature: Complete Scale Site Risk Assessment — Create
     Then the assessment is listed on the site's Risk Rating tab
 
   @S02 @p1
-  Scenario: District Scaling Manager backs out of a new assessment without saving
+  Scenario: District Scaling Manager cancels a new assessment without saving
     Given I am on the Scale Site Risk Assessment create screen for scale site "525"
     And I answer every risk question with the in-range answer set
-    When I go back from the assessment form
+    When I cancel the new assessment
     Then I am returned to the Risk Rating tab for scale site "525"
     And the Risk Rating list is empty
     And no risk assessment create request should be sent

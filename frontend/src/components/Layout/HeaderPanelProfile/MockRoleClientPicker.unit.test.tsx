@@ -64,14 +64,14 @@ describe('MockRoleClientPicker', () => {
     expect(container.textContent ?? '').toContain('Dev only');
   });
 
-  it('accepts a typed client number, and Reset restores the default role', async () => {
+  // The picker itself has no reset. This used to click "Reset" and pass only because it found the
+  // client-search dialog's button, which Carbon keeps mounted while the dialog is closed.
+  it('accepts a typed client number and keeps the default role', async () => {
     const { container } = setup();
 
     const client = container.querySelector('#mock-dev-client') as HTMLInputElement;
     await userEvent.type(client, '00012345');
     expect(client).toHaveValue('00012345');
-
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
 
     await waitFor(() => expect(container.textContent ?? '').toContain('SCS_SYS_ADMIN'));
   });

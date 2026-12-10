@@ -8,7 +8,7 @@ import {
 
 /**
  * SCL steps for Update Scaler Appointment (UC-SCL-005) — the Appointments tab row "Edit" → the shared
- * "Scaler Appointment - Edit" modal (PUT /api/scalers/{no}/appointments/{id}). DOM in ScalerAppointmentsPage
+ * "Edit Appointment" modal (PUT /api/scalers/{no}/appointments/{id}). DOM in ScalerAppointmentsPage
  * (shared with add). Every slice SEEDS its own scaler+appointment and operates on it — the happy path edits
  * it IN PLACE (no new row); the validation slices open its edit modal and are blocked client-side (no PUT).
  * Seeding (not a real anchor's pre-existing appointment) keeps these robust to DB drift. The CORE validation
@@ -32,7 +32,7 @@ Given('I open the scaler appointment for editing', async ({ scalerAppointmentsPa
 
 When('I change the appointment expiry date and save', async ({ scalerAppointmentsPage }) => {
   await scalerAppointmentsPage.setExpiryDate(updatedExpiryDate);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // --- When: validation negatives (client-side; no PUT) --------------------------------------------
@@ -40,13 +40,13 @@ When('I change the appointment expiry date and save', async ({ scalerAppointment
 // S04 — representative core check: clear a required field on the edit form.
 When('I clear the appointment effective date and save', async ({ scalerAppointmentsPage }) => {
   await scalerAppointmentsPage.clearEffectiveDate();
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // S07 — cancellation reason without a cancellation date (pair incomplete).
 When('I enter a cancellation reason without a cancellation date and save', async ({ scalerAppointmentsPage }) => {
   await scalerAppointmentsPage.setCancellationReason(cancellationReasonText);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
 // S08 — a cancellation date before the appointment effective date (effective/expiry overridden to a known
@@ -56,12 +56,12 @@ When('I enter a cancellation date outside the appointment window and save', asyn
   await scalerAppointmentsPage.setExpiryDate(cancellationOutOfRangeDates.expiryDate);
   await scalerAppointmentsPage.setCancellationDate(cancellationOutOfRangeDates.cancellationDate);
   await scalerAppointmentsPage.setCancellationReason(cancellationReasonText);
-  await scalerAppointmentsPage.clickSaveRecord();
+  await scalerAppointmentsPage.clickSave();
 });
 
-// S11 — open the edit form then leave via Back.
-When('I open the appointment edit form and click Back', async ({ scalerAppointmentsPage }) => {
-  await scalerAppointmentsPage.clickBack();
+// S11 — open the edit form then leave via Cancel (the legacy Back).
+When('I open the appointment edit form and click Cancel', async ({ scalerAppointmentsPage }) => {
+  await scalerAppointmentsPage.clickCancel();
 });
 
 // --- Then ----------------------------------------------------------------------------------------
@@ -83,7 +83,8 @@ Then('the appointment reads back with the new expiry date', async ({ page, world
 });
 
 Then('I should see the appointment update error {string}', async ({ scalerAppointmentsPage }, message) => {
-  await expect(scalerAppointmentsPage.modal.getByText(message, { exact: true }).first()).toBeVisible();
+  // Client-side validation: under the field, with no banner.
+  await scalerAppointmentsPage.expectFieldError(message);
 });
 
 Then('no appointment update request is sent', async ({ updateAppointmentCalls }) => {

@@ -1,10 +1,5 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.filterByWildcardId;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.parseRiskQuestionnaireId;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.resolveSort;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.upperOrNull;
-
 import ca.bc.gov.nrs.scs.backend.domain.riskassessment.RiskAssessmentCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.riskassessment.RiskAssessmentUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.dto.ActiveTemplateRow;
@@ -19,25 +14,20 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRiskAssessmentRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
-import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.service.mapper.RiskAssessmentApiMapper;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.util.List;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Composes the scaler risk assessment detail and search results. The data-driven questionnaire
+ * Composes the scaler risk assessment detail. The data-driven questionnaire
  * structure (sections, questions, answers, risk levels) and the response/comment save are handled
  * by the shared {@link RiskQuestionnaireService}; this service only adds the scaler-specific header
- * (licence, client, region/district) and search.
+ * (licence, client, region/district). The search is {@link ScalerRiskAssessmentSearchService}.
  */
 @Service
 public class ScalerRiskAssessmentService {
-
-  private static final Set<Integer> PRIMARY_SORTS = Set.of(1, 3, 4, 8, 14, 16, 17);
-  private static final Set<Integer> SECONDARY_SORTS = Set.of(0, 1, 3, 4, 8, 14, 16, 17);
 
   // A new scaler assessment always binds to the active scaler template type (the Consequences (C) /
   // Likelihood (L) format). Legacy Constants.TEMPLATE_TYPE_SCALER_2.
@@ -57,46 +47,6 @@ public class ScalerRiskAssessmentService {
     this.riskQuestionnaireService = riskQuestionnaireService;
     this.scalerRepository = scalerRepository;
     this.clientScopeGuard = clientScopeGuard;
-  }
-
-  public List<ScalerRiskAssessmentSearchResult> searchScalerRiskAssessments(
-      String riskQuestionnaireIdInput,
-      String riskTypeCode,
-      String completeInd,
-      String scalerLicenceNo,
-      Long orgUnitNo,
-      String clientNumber,
-      String scalerLicenceTypeCode,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    var parsed = parseRiskQuestionnaireId(riskQuestionnaireIdInput);
-    Long exactId = parsed.exactId();
-    String wildcardPattern = parsed.wildcardPattern();
-
-    // Client-restricted external users see only their own forest client, so the request's client value
-    // is ignored — the same override ScalerService.searchScalers applies. No external role reaches this
-    // search today (the Industry Scaler was given _ASSESSMENT_READ without _ASSESSMENT_QUERY on
-    // 2026-09-03, so it works from the scaler record instead), but the override stays: it is the
-    // precondition for granting the permission, and removing it would silently re-open the hole.
-    // Internal users search what they asked for.
-    String effectiveClientNumber = SecurityContextUtils.isClientRestricted()
-        ? SecurityContextUtils.currentUserClientNumber()
-        : upperOrNull(clientNumber);
-
-    List<ScalerRiskAssessmentSearchResult> results =
-        scalerRiskAssessmentRepository.searchScalerRiskAssessments(
-            exactId,
-            upperOrNull(riskTypeCode),
-            upperOrNull(completeInd),
-            upperOrNull(scalerLicenceNo),
-            orgUnitNo,
-            effectiveClientNumber,
-            upperOrNull(scalerLicenceTypeCode),
-            resolveSort(primarySort, PRIMARY_SORTS, 1),
-            resolveSort(secondarySort, SECONDARY_SORTS, 0));
-
-    return filterByWildcardId(results, wildcardPattern, ScalerRiskAssessmentSearchResult::getRiskQuestionnaireId);
   }
 
   /**

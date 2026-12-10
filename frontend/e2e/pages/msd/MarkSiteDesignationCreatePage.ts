@@ -5,15 +5,17 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
 /**
  * Page object for the new single-page Mark Site Designation CREATE screen
  * (route /mark-site-designations/create). All DOM selectors for MSD create live here; steps call
- * these methods. The screen has two stages on one route: the always-visible "MSD Authorization"
- * basics, and an advanced section (Scale Sites / Species / Exceptions / Conditions) revealed by
- * "Add Conditions" once the basics validate. The ONLY write (POST /api/mark-site-designations) fires
- * from "Save Record"; "Add Conditions" validates client-side and never POSTs.
+ * these methods. One step: every section renders on load — the "MSD Authorization" basics, Scale Sites
+ * (District Wide = No only), Species Content, Exemptions and Conditions (whose mandatory conditions load
+ * on mount). The title "Add Mark Site Designation" carries Cancel and Save; there is no Back or Reset.
+ * Save validates the whole form in one pass (errors inline, no banner) and is the ONLY write
+ * (POST /api/mark-site-designations).
  *
  * Field ids are the app's stable Carbon ids (index.tsx): #timber-mark, #effective-date, #expiry-date,
  * #district (Reg/Dist), #district-wide, #estimated-volume, #estimated-truck-loads. The Scale Sites
  * section renders ONLY when District Wide = No (ScaleSitesSection returns null otherwise); its input is
- * #scale-site-number.
+ * #scale-site-number, a type-ahead combo box (ScaleSiteCombo): `fill()` + "Add" adds a site # typed in
+ * full; picking a suggestion adds it straight away. There is no Search button.
  */
 
 export type MarkSiteBasics = {
@@ -54,7 +56,6 @@ export class MarkSiteDesignationCreatePage {
   readonly errorBanner: Locator;
   readonly timberMark: Locator;
   readonly updateMarkButton: Locator;
-  readonly addConditionsButton: Locator;
   readonly saveRecordButton: Locator;
   readonly scaleSiteInput: Locator;
   readonly scaleSiteAddButton: Locator;
@@ -69,20 +70,18 @@ export class MarkSiteDesignationCreatePage {
   readonly scaleSitesTable: Locator;
   readonly conditionsTable: Locator;
   readonly templateSelect: Locator;
-  readonly conditionSearchButton: Locator;
   readonly applyTemplateButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Mark Site Designation - Create' });
+    this.heading = page.getByRole('heading', { name: 'Add Mark Site Designation' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.timberMark = page.locator('#timber-mark');
     this.updateMarkButton = page.getByRole('button', { name: 'Update Timber Mark' });
-    this.addConditionsButton = page.getByRole('button', { name: 'Add Conditions' });
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
+    this.saveRecordButton = page.getByRole('button', { name: 'Save', exact: true });
     this.scaleSiteInput = page.locator('#scale-site-number');
-    // Several "Add" buttons exist on the advanced section; scope each to its own row (exact name so
-    // "Add" never matches "Add Conditions"/"Adding...").
+    // Several "Add" buttons exist on the form; scope each to its own row (exact name so "Add" never
+    // matches "Adding...").
     this.scaleSiteAddButton = page
       .locator('.scale-sites-section__button-group')
       .getByRole('button', { name: 'Add', exact: true });
@@ -91,16 +90,17 @@ export class MarkSiteDesignationCreatePage {
     this.speciesAddButton = page
       .locator('.mark-site-designation-create__species-input-field--add')
       .getByRole('button', { name: 'Add', exact: true });
-    // Conditions live in the shared AuthorizationConditionsSection; its add-by-number input is
-    // #condition-id and its Add button sits in the .authorization-conditions__input-row (exact "Add"
-    // so it never matches the section's "Search" or the page's other Add buttons).
+    // Conditions live in the shared AuthorizationConditionsSection; its condition type-ahead is
+    // #condition-id (a whole number typed + Add, or part of a number/title and pick a suggestion) and
+    // its Add button sits in the .authorization-conditions__input-row (exact "Add" so it never matches
+    // the page's other Add buttons).
     this.conditionIdInput = page.locator('#condition-id');
     this.conditionAddButton = page
       .locator('.authorization-conditions__input-row')
       .getByRole('button', { name: 'Add', exact: true });
     this.markHolderName = page.locator('#mark-holder-name');
     this.markStatus = page.locator('#mark-status');
-    // Scope the two child tables by a column header unique to each (the advanced section renders a Species
+    // Scope the two child tables by a column header unique to each (the form renders a Species
     // table and, for District Wide=No, a Scale Sites table — mirrors MarkSiteDesignationViewPage).
     this.speciesTable = page
       .getByRole('table')
@@ -109,18 +109,14 @@ export class MarkSiteDesignationCreatePage {
       .getByRole('table')
       .filter({ has: page.getByRole('columnheader', { name: 'Site #', exact: true }) });
     // The shared AuthorizationConditionsSection (conditionClassCode="MSD"): its table has a "Condition #"
-    // header; its add-by-id row (#condition-id + Add + Search) is `.authorization-conditions__input-row`;
+    // header; its add row (#condition-id type-ahead + Add) is `.authorization-conditions__input-row`;
     // its template controls (#template-select + Apply) are `.authorization-conditions__template-controls`.
-    // Anchor to the create FORM: the condition Search modal portals its own "Condition #" table to
-    // document.body (outside the form), so an unscoped getByRole('table') would match both.
+    // Anchored to the create FORM so no other "Condition #" table on the page can match.
     this.conditionsTable = page
       .locator('.mark-site-designation-create-form')
       .getByRole('table')
       .filter({ has: page.getByRole('columnheader', { name: 'Condition #', exact: true }) });
     this.templateSelect = page.locator('#template-select');
-    this.conditionSearchButton = page
-      .locator('.authorization-conditions__input-row')
-      .getByRole('button', { name: 'Search', exact: true });
     this.applyTemplateButton = page
       .locator('.authorization-conditions__template-controls')
       .getByRole('button', { name: 'Apply', exact: true });
@@ -140,9 +136,8 @@ export class MarkSiteDesignationCreatePage {
     return this.page.getByRole('button', { name: `Remove condition ${id}` });
   }
 
-  /** Reveal the advanced section AND wait for the mandatory conditions to finish loading (no race with add). */
-  async openConditionsSection(): Promise<void> {
-    await this.clickAddConditions();
+  /** Wait for the conditions section's mandatory conditions to finish loading (no race with add). */
+  async waitForConditionsLoaded(): Promise<void> {
     await expect(this.conditionRowByTitle('DIRECT TRANSPORTATION')).toBeVisible();
   }
 
@@ -156,10 +151,13 @@ export class MarkSiteDesignationCreatePage {
     await this.applyTemplateButton.click();
   }
 
-  /** Open the condition Search modal and select a condition by its id (its Condition # is a click button). */
-  async addConditionFromSearch(id: string): Promise<void> {
-    await this.conditionSearchButton.click();
-    await this.page.locator('.scs__condition-search-table').getByRole('button', { name: id, exact: true }).click();
+  /**
+   * Type part of a condition's number or title into the #condition-id type-ahead and click the suggestion
+   * for condition `id` (each reads "{id} · {title}"); picking adds it to the table straight away.
+   */
+  async addConditionFromSuggestions(id: string, term: string): Promise<void> {
+    await this.conditionIdInput.fill(term);
+    await this.page.getByRole('option', { name: new RegExp(`^${id} · `) }).click();
   }
 
   /** Assert the mark-holder fields populated after a successful "Update Timber Mark" lookup. */
@@ -246,10 +244,6 @@ export class MarkSiteDesignationCreatePage {
     await this.updateMarkButton.click();
   }
 
-  async clickAddConditions(): Promise<void> {
-    await this.addConditionsButton.click();
-  }
-
   async clickSaveRecord(): Promise<void> {
     await this.saveRecordButton.click();
   }
@@ -295,12 +289,12 @@ export class MarkSiteDesignationCreatePage {
   }
 
   /**
-   * Happy-path create: fill basics, reveal the advanced section, optionally add a scale site (District
-   * Wide=No), then Save. On success the app navigates to the view route.
+   * Happy-path create: fill basics, wait for the mandatory conditions to load, optionally add a scale site
+   * (District Wide=No), then Save. On success the app navigates to the view route.
    */
   async createRecord(values: Partial<MarkSiteBasics>, scaleSiteId?: string): Promise<void> {
     await this.fillBasics(values);
-    await this.clickAddConditions();
+    await this.waitForConditionsLoaded();
     if (scaleSiteId) {
       await this.addScaleSite(scaleSiteId);
       // Adding a site is async (search → append row). WAIT web-first for the row before Save, else Save

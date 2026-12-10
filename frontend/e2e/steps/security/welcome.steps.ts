@@ -1,23 +1,16 @@
 import { Given, When, Then, expect } from '../fixtures';
 
 import {
-  INDUSTRY_SCALER_ROLE,
-  SCALE_SITE_OWNER_ROLE,
   WMSG_KEY,
   benignNewsPayload,
-  expectedFallbackOrganization,
-  expectedInternalOrganization,
-  expectedOwnerOrganization,
   newsPayloadFor,
-  ownerClientNumber,
   roundTripNewsPayload,
-  unresolvableClientNumber,
 } from '../../fixtures/security/welcome-test-data';
 
 /**
  * SEC-1 / UC-SYS-004 — the welcome page, asserted as a page rather than as a destination.
  *
- * **The gap this closes.** Eleven role suites assert `/welcome` is REACHABLE and stop at the URL; the
+ * **The gap this closes.** Eleven role suites assert `/dashboard` is REACHABLE and stop at the URL; the
  * chrome-boundaries suite asserts where a user who cannot reach it lands instead. Nothing asked what
  * the page renders once an authorized user arrives — and one of the things it renders is
  * administrator-authored HTML, injected with `dangerouslySetInnerHTML`.
@@ -36,14 +29,6 @@ import {
 // with a forest client` (chrome-boundaries steps) are reused rather than restated — a near-duplicate
 // phrase for the same seeded session is how two suites end up asserting different users while reading
 // as though they assert the same one.
-
-Given('I am signed in as an owner whose client resolves to a company name', async ({ roleSession }) => {
-  await roleSession.signInAs([SCALE_SITE_OWNER_ROLE], [ownerClientNumber]);
-});
-
-Given('I am signed in as an external user whose client has no company name', async ({ roleSession }) => {
-  await roleSession.signInAs([INDUSTRY_SCALER_ROLE], [unresolvableClientNumber]);
-});
 
 // ---------------------------------------------------------------- arranging Current News
 
@@ -102,7 +87,7 @@ Given(
 // ---------------------------------------------------------------- acting
 
 When('I open the welcome page', async ({ roleSession, welcome }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
   await roleSession.waitForRouteDecision();
   await welcome.waitForSummary();
 });
@@ -116,62 +101,6 @@ When('I read the welcome summary from the API', async ({ request, world }) => {
   expect(response.ok(), `[sec] GET /api/welcome answered HTTP ${response.status()}`).toBeTruthy();
   const summary = (await response.json()) as { currentNews?: string | null };
   world.newsFromApi = summary.currentNews ?? '';
-});
-
-// ---------------------------------------------------------------- the welcome grid
-
-Then('the Organization should name the company and its client number', async ({ welcome }) => {
-  expect(
-    await welcome.fieldValue('Organization:'),
-    'an external user\'s Organization is `{companyName} - {clientNumber}` (SEC-1 / UC-SEC-001-S02). ' +
-      'This is the resolving half of the pair — its partner asserts the fallback, and without both ' +
-      'either one passes on a build that always, or never, resolves a name',
-  ).toBe(expectedOwnerOrganization);
-});
-
-Then('the Organization should fall back to the bare client number', async ({ welcome }) => {
-  expect(
-    await welcome.fieldValue('Organization:'),
-    'when the client is absent from the supported client view, `resolveClientOrganization` falls back ' +
-      'to the number. Not a defect — SCS display views are lossy, and this client genuinely is not in ' +
-      'SCS_CLIENT_VW (1550 rows, none of them this one)',
-  ).toBe(expectedFallbackOrganization);
-});
-
-/**
- * defects.md D1 — pinned as today's behaviour, expected to go red when it is fixed.
- *
- * UC-SYS-004's goal is "view the current system message AND user org-unit". The backend resolves an
- * internal user's org unit from an `orgUnitNo` request parameter that the frontend never sends, so the
- * cell renders empty for every internal user. The capability exists — `/api/welcome?orgUnitNo=1`
- * answers a real org unit — it is simply never invoked.
- */
-Then('the Organization should be empty', async ({ welcome }) => {
-  expect(
-    await welcome.fieldValue('Organization:'),
-    'an internal user\'s org unit is never displayed: the frontend calls getWelcomeSummary(token) ' +
-      'with no orgUnitNo, so the backend resolves nothing. UC-SYS-004 names the org unit as part of ' +
-      'the page. Pinned so this reddens the day the frontend has an org unit to pass',
-  ).toBe(expectedInternalOrganization);
-});
-
-Then('the Roles should name the signed-in role', async ({ welcome }) => {
-  const roles = await welcome.fieldValue('Roles:');
-  expect(
-    roles,
-    'the grid reads the roles straight off the session, so this is the page\'s own evidence that it ' +
-      'rendered for the identity the scenario seeded rather than a cached earlier one',
-  ).not.toBe('');
-});
-
-Then('the environment details should be shown', async ({ welcome }) => {
-  for (const label of ['Version:', 'Environment:', 'Server:']) {
-    expect(
-      await welcome.fieldValue(label),
-      `"${label}" comes from the backend's own configuration; an empty cell means the welcome summary ` +
-        'resolved but carried nothing',
-    ).not.toBe('');
-  }
 });
 
 // ---------------------------------------------------------------- Current News

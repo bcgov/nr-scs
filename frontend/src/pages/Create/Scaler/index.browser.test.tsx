@@ -8,22 +8,20 @@ import type { AuthContextType } from '../../../context/auth/AuthContext';
 import * as authModule from '../../../context/auth/useAuth';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as lovOptionsModule from '../../../hooks/useLovOptions';
+import { REGION_DISTRICT_LOV } from '../../../hooks/useCurrentDistricts';
+import { GRADING_CODE_APPOINTMENT_TYPE_LOV } from '../../../utils/lovCache';
 
 import ScalerCreatePage from './index';
 
-type ClientLocSearchMockProps = {
-  labelText?: ReactNode;
-  client: string;
-  loc: string;
-  onClientChange: (value: string) => void;
-  onLocChange: (value: string) => void;
-  clientId?: string;
-  locId?: string;
-  clientInvalid?: boolean;
-  clientInvalidText?: string;
-  locInvalid?: boolean;
-  locInvalidText?: string;
-  rowInvalidText?: string;
+type ClientLocComboMockProps = {
+  id: string;
+  titleText?: ReactNode;
+  clientNumber: string;
+  clientLocnCode: string;
+  onChange: (clientNumber: string, clientLocnCode: string) => void;
+  fixedLocnCode?: string;
+  invalid?: boolean;
+  invalidText?: string;
 };
 
 type DateInputMockProps = {
@@ -75,48 +73,45 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/pages/Queries/Client', () => ({
   default: () => <div>Client Search</div>,
 }));
 
-vi.mock('@/components/core/ClientLocSearch', () => ({
+// The client type-ahead, as a plain box; a fixed location is what every change reports.
+vi.mock('@/components/core/ClientLocCombo', () => ({
   default: ({
-    labelText,
-    client,
-    loc,
-    onClientChange,
-    onLocChange,
-    clientId = 'client',
-    locId = 'loc',
-    clientInvalid,
-    clientInvalidText,
-    locInvalid,
-    locInvalidText,
-    rowInvalidText,
-  }: ClientLocSearchMockProps) => (
+    id,
+    titleText,
+    clientNumber,
+    clientLocnCode,
+    onChange,
+    fixedLocnCode,
+    invalid,
+    invalidText,
+  }: ClientLocComboMockProps) => (
     <div>
-      <div>{labelText}</div>
+      <div>{titleText}</div>
       <input
-        id={clientId}
+        id={id}
         aria-label="Scaler Client"
-        value={client}
-        onChange={(e) => onClientChange(e.target.value)}
-        aria-invalid={rowInvalidText || clientInvalid ? 'true' : 'false'}
+        value={clientNumber}
+        onChange={(e) => onChange(e.target.value, fixedLocnCode ?? clientLocnCode)}
+        aria-invalid={invalid ? 'true' : 'false'}
       />
-      {clientInvalidText ? <div>{clientInvalidText}</div> : null}
-      <input
-        id={locId}
-        aria-label="Scaler Location"
-        value={loc}
-        onChange={(e) => onLocChange(e.target.value)}
-        aria-invalid={rowInvalidText || locInvalid ? 'true' : 'false'}
-      />
-      {locInvalidText ? <div>{locInvalidText}</div> : null}
-      {rowInvalidText ? <div>{rowInvalidText}</div> : null}
+      <output aria-label="Scaler Location" data-fixed={fixedLocnCode}>
+        {clientLocnCode}
+      </output>
+      {invalidText ? <div>{invalidText}</div> : null}
     </div>
   ),
 }));
@@ -156,7 +151,6 @@ vi.mock('@/components/core/DistrictSelect', () => ({
 }));
 
 describe('ScalerCreatePage', () => {
-  let useLovOptionsCallCount = 0;
   const mockUseAuth = vi.mocked(authModule.useAuth);
   const mockUseLovOptions = vi.mocked(lovOptionsModule.useLovOptions);
   const createAuthContextValue = (): AuthContextType => ({
@@ -171,17 +165,19 @@ describe('ScalerCreatePage', () => {
   });
 
   beforeEach(() => {
-    useLovOptionsCallCount = 0;
     mockNavigate.mockReset();
     mockCreateScaler.mockReset();
     mockCreateScaler.mockResolvedValue({ scalerLicenceNo: '1234' });
 
     mockUseAuth.mockReturnValue(createAuthContextValue());
 
-    mockUseLovOptions.mockImplementation(() => {
-      useLovOptionsCallCount += 1;
+    mockUseLovOptions.mockImplementation((_loader, opts) => {
+      // The current districts (useCurrentDistricts), which the form validates Reg / Dist against.
+      if (opts?.cacheKey === REGION_DISTRICT_LOV) {
+        return { data: [{ code: '1', description: 'District 1' }], isLoading: false, error: null };
+      }
 
-      if (useLovOptionsCallCount % 2 === 1) {
+      if (opts?.cacheKey === GRADING_CODE_APPOINTMENT_TYPE_LOV) {
         return {
           data: [
             {
@@ -232,12 +228,14 @@ describe('ScalerCreatePage', () => {
   it('keeps location fixed at 00', () => {
     renderPage();
 
-    const locationInput = screen.getByLabelText('Scaler Location') as HTMLInputElement;
-    expect(locationInput.value).toBe('00');
+    const location = screen.getByLabelText('Scaler Location');
+    expect(location).toHaveTextContent('00');
+    // Only location-00 clients are suggested, and the location stays 00 whatever is picked or typed.
+    expect(location).toHaveAttribute('data-fixed', '00');
 
-    fireEvent.change(locationInput, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Scaler Client'), { target: { value: '12345678' } });
 
-    expect(locationInput.value).toBe('00');
+    expect(screen.getByLabelText('Scaler Location')).toHaveTextContent('00');
   });
 
   it('highlights the missing appointment field and saves once the appointment path is complete', async () => {
@@ -247,7 +245,7 @@ describe('ScalerCreatePage', () => {
     fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect(mockCreateScaler).not.toHaveBeenCalled();
     expect(screen.getAllByText('Province Wide is required.').length).toBeGreaterThan(0);
@@ -260,7 +258,7 @@ describe('ScalerCreatePage', () => {
       expect(screen.queryByText('Please fix the errors below.')).toBeNull();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => {
       expect(mockCreateScaler).toHaveBeenCalledWith(
@@ -288,6 +286,36 @@ describe('ScalerCreatePage', () => {
     });
   });
 
+  it('shows the appointment-or-exam rule in its section, with no banner', async () => {
+    renderPage();
+    fillCoreFields();
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Completed By'), { target: { value: '2025-01-15' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+
+    const sectionError = await screen.findByTestId('scaler-form-section-error');
+    expect(sectionError).toHaveTextContent('not both');
+    expect(screen.getByTestId('scaler-form-qualification')).toContainElement(sectionError);
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
+    expect(mockCreateScaler).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed save that names no field in the banner', async () => {
+    mockCreateScaler.mockRejectedValue({ response: { status: 500, data: { message: 'ORA-01234 boom' } } });
+    renderPage();
+    fillCoreFields();
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
+    fireEvent.change(document.getElementById('province-wide') as HTMLSelectElement, { target: { value: 'Yes' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByText('ORA-01234 boom')).toBeInTheDocument();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+  });
+
   it('highlights the client field when the server reports the client already has a scaler', async () => {
     mockCreateScaler.mockRejectedValue({
       response: {
@@ -306,14 +334,15 @@ describe('ScalerCreatePage', () => {
     fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
     fireEvent.change(document.getElementById('province-wide') as HTMLSelectElement, { target: { value: 'Yes' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(mockCreateScaler).toHaveBeenCalledTimes(1));
-    // Field-scoped message on the client input; the banner keeps its standard behavior
+    // Field-scoped message on the client input, and no banner: the error was placed.
     await waitFor(() =>
       expect(screen.getAllByText('A scaler already exists for this client.').length).toBeGreaterThan(0),
     );
-    expect(screen.getByText('Please fix the errors below.')).toBeInTheDocument();
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
+    expect(document.querySelector('.cds--inline-notification--error')).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

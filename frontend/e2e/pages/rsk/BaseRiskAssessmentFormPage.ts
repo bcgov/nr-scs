@@ -1,6 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
+import { previousCrumb } from '../common/breadcrumb';
 
 /**
  * Per-subject routing + header config injected into {@link BaseRiskAssessmentFormPage}. The scaler and
@@ -21,16 +22,27 @@ export interface RiskFormRoutes {
   headerFieldId: string;
   /** URL predicate proving a rejected edit-save did NOT navigate back to the list. */
   editUrlPattern(assessmentId: string): RegExp;
+  /** URL predicate for the read-only view an edit in place returns to (Cancel / Save changes). */
+  viewUrlPattern(assessmentId: string): RegExp;
 }
 
 /**
  * Shared page object for the Risk Assessment FORM (create / edit / view), which the scaler and scale-site
  * subjects both render from `components/Form/RiskAssessment`. All selectors, the login+client-side-nav
  * dance, questionnaire actions, and assertions live here ONCE; the two subjects supply only their routes
- * + header field via {@link RiskFormRoutes}. The questionnaire renders each answer as a Carbon
- * `Select id="question-<questionId>"` (a native <select>, blank option = "no answer"); Comments is
- * `#comments` (TextArea, maxLength 4000); the read-only totals are `#risk-rating` (product-rule grand
- * total) / `#max-risk-rating`.
+ * + header field via {@link RiskFormRoutes}. While editing or creating, the questionnaire renders each
+ * answer as a Carbon `Select id="question-<questionId>"` (a native <select>, blank option = "no answer")
+ * and Comments as `#comments` (TextArea, maxLength 4000). The read-only VIEW shows the same ids as text:
+ * each answer a `<span>`, Comments a ReadOnlyField ("—" when empty). The header fields, the Risk
+ * Assessment ID and the totals `#risk-rating` (product-rule grand total) / `#max-risk-rating` are
+ * ReadOnlyField text in every mode, so they are read with `toHaveText`, never `toHaveValue`.
+ *
+ * View and edit are one page, edited in place (nr-cbr's pattern): "Edit Risk Assessment" in the page's
+ * title bar opens the whole-page editor (`data-testid="risk-assessment-edit-form"`), and while it is open
+ * the title bar (`.page-title-actions`) shows only Cancel / Save changes; the `/edit/:id` route opens the
+ * view with that editor already open, and both buttons return to the view. The view has no Back button (nr-cbr): the breadcrumb is the way back.
+ * Create has two page actions:
+ * Cancel (leaves for the record's Risk Rating tab, nothing saved) and Save.
  */
 export abstract class BaseRiskAssessmentFormPage {
   constructor(
@@ -45,24 +57,49 @@ export abstract class BaseRiskAssessmentFormPage {
   private answerSelect(questionId: number): Locator {
     return this.page.locator(`#question-${questionId}`);
   }
-  /** Every rendered answer <Select>, in section/question order. */
+  /** Every rendered answer <Select>, in section/question order (edit / create). */
   private get answerSelects(): Locator {
     return this.page.locator('select[id^="question-"]');
+  }
+  /** Every answer in the read-only view: the chosen answer as text, under the select's id. */
+  private get viewAnswers(): Locator {
+    return this.page.locator('span[id^="question-"]');
   }
   private get commentsInput(): Locator {
     return this.page.locator('#comments');
   }
+  /** The in-place editor of an existing assessment (view → Edit Risk Assessment, or the /edit/ route). */
+  private get editForm(): Locator {
+    return this.page.getByTestId('risk-assessment-edit-form');
+  }
+  /** Create's page actions: Save, and Cancel (which leaves the page). */
+  private get createSaveButton(): Locator {
+    return this.page.getByRole('button', { name: 'Save', exact: true });
+  }
+  private get createCancelButton(): Locator {
+    return this.page.getByRole('button', { name: 'Cancel', exact: true });
+  }
+  /** The page's title-bar actions: Edit in view mode; Cancel / Save changes while editing. */
+  private get titleActions(): Locator {
+    return this.page.locator('.page-title-actions');
+  }
+  /** The edit in place's save, in the title bar. */
+  private get editSaveButton(): Locator {
+    return this.titleActions.getByRole('button', { name: 'Save changes', exact: true });
+  }
+  private get editCancelButton(): Locator {
+    return this.titleActions.getByRole('button', { name: 'Cancel', exact: true });
+  }
+  /** Whichever save the open surface offers: Save (create) or Save changes (edit in place). */
   private get saveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save Assessment' });
+    return this.page.getByRole('button', { name: /^(Save|Save changes)$/ });
   }
+  /** A Back button, if one were rendered — the view / edit page has none (asserted absent). */
   private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
-  }
-  private get resetButton(): Locator {
-    return this.page.getByRole('button', { name: 'Reset' });
+    return this.page.getByRole('button', { name: 'Back', exact: true });
   }
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit' });
+    return this.titleActions.getByRole('button', { name: 'Edit Risk Assessment', exact: true });
   }
   private get errorBanner(): Locator {
     return this.page.locator('.cds--inline-notification--error');
@@ -74,21 +111,24 @@ export abstract class BaseRiskAssessmentFormPage {
   async openCreate(subjectId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, this.routes.createPath(subjectId));
-    await expect(this.field(this.routes.headerFieldId)).toHaveValue(subjectId);
+    await expect(this.field(this.routes.headerFieldId)).toHaveText(subjectId);
   }
 
-  /** Edit surface for an existing assessment; ready when the Risk Assessment ID field shows the id. */
+  /**
+   * Edit surface for an existing assessment — the view with its editor open; ready when the Risk
+   * Assessment ID field shows the id.
+   */
   async openEdit(assessmentId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, this.routes.editPath(assessmentId));
-    await expect(this.field('risk-questionnaire-id')).toHaveValue(assessmentId);
+    await expect(this.field('risk-questionnaire-id')).toHaveText(assessmentId);
   }
 
   /** Read-only view surface for an existing assessment; ready when the Risk Assessment ID shows. */
   async openView(assessmentId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(this.page, this.routes.viewPath(assessmentId));
-    await expect(this.field('risk-questionnaire-id')).toHaveValue(assessmentId);
+    await expect(this.field('risk-questionnaire-id')).toHaveText(assessmentId);
   }
 
   // ---- questionnaire actions ----
@@ -161,14 +201,21 @@ export abstract class BaseRiskAssessmentFormPage {
   async clickSave(): Promise<void> {
     await this.saveButton.click();
   }
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
+  /** Leave the view / edit page by the breadcrumb crumb for the page the user came from. */
+  async clickBreadcrumbBack(): Promise<void> {
+    await previousCrumb(this.page).click();
   }
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  /** Leave the create surface without saving (create's Cancel; there is no Back or Reset there). */
+  async clickCreateCancel(): Promise<void> {
+    await this.createCancelButton.click();
   }
   async clickEdit(): Promise<void> {
     await this.editButton.click();
+    await expect(this.editForm).toBeVisible();
+  }
+  /** Leave the edit in place without saving (replaces the old page-level Reset). */
+  async clickCancel(): Promise<void> {
+    await this.editCancelButton.click();
   }
 
   // ---- assertions ----
@@ -179,17 +226,17 @@ export abstract class BaseRiskAssessmentFormPage {
   /**
    * The client-side computed totals shown above Comments: `#risk-rating` is the grand total (the PRODUCT
    * of each section's summed answer weights — the same product rule the backend applies) and
-   * `#max-risk-rating` its ceiling. Retrying `toHaveValue`, not an `inputValue()` snapshot: the total is
+   * `#max-risk-rating` its ceiling, both ReadOnlyField text. Retrying `toHaveText`, not a snapshot: the total is
    * recomputed from React state on every answer change, so a bare read can land before the re-render.
    */
   async expectComputedTotals(total: string, maxTotal: string): Promise<void> {
-    await expect(this.field('risk-rating')).toHaveValue(total);
-    await expect(this.field('max-risk-rating')).toHaveValue(maxTotal);
+    await expect(this.field('risk-rating')).toHaveText(total);
+    await expect(this.field('max-risk-rating')).toHaveText(maxTotal);
   }
 
   /** The header field naming the subject (scaler licence / scale site id) shows the expected value. */
   async expectHeaderSubject(subjectId: string): Promise<void> {
-    await expect(this.field(this.routes.headerFieldId)).toHaveValue(subjectId);
+    await expect(this.field(this.routes.headerFieldId)).toHaveText(subjectId);
   }
 
   /**
@@ -199,46 +246,60 @@ export abstract class BaseRiskAssessmentFormPage {
    */
   async expectHeaderFields(fields: readonly { id: string; value: string }[]): Promise<void> {
     for (const { id, value } of fields) {
-      await expect(this.field(id)).toHaveValue(value);
+      await expect(this.field(id)).toHaveText(value);
     }
   }
 
   async expectAssessmentId(assessmentId: string): Promise<void> {
-    await expect(this.field('risk-questionnaire-id')).toHaveValue(assessmentId);
+    await expect(this.field('risk-questionnaire-id')).toHaveText(assessmentId);
   }
 
-  /** Proves the read-only view: every answer <Select> and the Comments box are disabled. */
+  /**
+   * Proves the read-only view: every answer and the Comments read as text (ReadOnlyField / span, "—"
+   * when empty), with no answer <select> and no Comments box at all.
+   */
   async expectAllControlsReadOnly(): Promise<void> {
-    await this.expectQuestionnaireRendered(); // same paint race as clearAllAnswers — wait, don't count blind
-    const count = await this.answerSelects.count();
-    for (let i = 0; i < count; i += 1) {
-      await expect(this.answerSelects.nth(i)).toBeDisabled();
-    }
-    await expect(this.commentsInput).toBeDisabled();
+    // Wait for the answers to paint (the header is loaded by a different query) — don't count blind.
+    await expect(this.viewAnswers.first(), 'expected the questionnaire to render its answers').toBeVisible();
+    await expect(this.answerSelects).toHaveCount(0);
+    await expect(this.commentsInput).toBeVisible();
+    await expect(this.page.locator('textarea#comments')).toHaveCount(0);
   }
 
-  /** View mode shows Back + Edit (no Save/Reset). */
+  /** View mode shows Edit Risk Assessment (no editor, no Save) and no Back: the breadcrumb leads back. */
   async expectViewActions(): Promise<void> {
-    await expect(this.backButton).toBeVisible();
+    await expect(this.backButton).toHaveCount(0);
+    await expect(previousCrumb(this.page)).toBeVisible();
     await expect(this.editButton).toBeVisible();
+    await expect(this.editForm).toHaveCount(0);
     await expect(this.saveButton).toHaveCount(0);
   }
 
-  /** Edit mode shows Back + Reset + Save (no Edit). */
+  /** Edit in place shows its editor with Cancel + Save changes in the title bar (Edit Risk Assessment hidden). */
   async expectEditActions(): Promise<void> {
-    await expect(this.saveButton).toBeVisible();
-    await expect(this.resetButton).toBeVisible();
+    await expect(this.editForm).toBeVisible();
+    await expect(this.editSaveButton).toBeVisible();
+    await expect(this.editCancelButton).toBeVisible();
     await expect(this.editButton).toHaveCount(0);
   }
 
-  /** Still on the edit form (a rejected save did NOT navigate to the tab). */
+  /** Still in the edit form (a rejected save did NOT close the editor or leave the edit route). */
   async expectStillOnEditForm(assessmentId: string): Promise<void> {
     await expect(this.page).toHaveURL(this.routes.editUrlPattern(assessmentId));
+    await expect(this.editForm).toBeVisible();
+  }
+
+  /** Back on the read-only view after Cancel / Save changes: the view address, the editor closed. */
+  async expectBackOnView(assessmentId: string): Promise<void> {
+    await expect(this.page).toHaveURL(this.routes.viewUrlPattern(assessmentId));
+    await expect(this.field('risk-questionnaire-id')).toHaveText(assessmentId);
+    await expect(this.editForm).toHaveCount(0);
+    await expect(this.editButton).toBeVisible();
   }
 
   /** On the create form (used after clicking Add, and to prove a blocked save did not navigate away). */
   async expectOnCreateForm(): Promise<void> {
     await expect(this.page).toHaveURL(/\/risk-assessments\/create$/);
-    await expect(this.saveButton).toBeVisible();
+    await expect(this.createSaveButton).toBeVisible();
   }
 }

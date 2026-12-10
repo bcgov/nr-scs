@@ -1,15 +1,20 @@
-import { Column, Form, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Column, Grid, TextArea } from '@carbon/react';
 import type React from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { FormErrors } from '@/hooks/useMaintenanceCrud';
 import type { ExamUpgrade } from '@/services/examUpgrades.service';
 import type { StaticLov } from '@/services/lov.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
 
-const yesNoOptions = [
-  { value: 'Y', label: 'Yes' },
-  { value: 'N', label: 'No' },
+import { lovOptions } from '../lovOptions';
+
+const yesNoOptions: SelectOption[] = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
 ];
 
 export type ExamUpgradeFormState = {
@@ -29,52 +34,38 @@ const licenceAccreditLabel = (value?: string | null) =>
 
 type ViewProps = { selected: ExamUpgrade | null; classCodeTypes: StaticLov[] };
 
-/** Read-only field layout shown in the view modal (reads the fetched detail record). */
+/** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const ExamUpgradesViewFields = ({ selected, classCodeTypes }: ViewProps) => {
   if (!selected) {
     return null;
   }
   return (
-    <Form className="scs__form">
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput id="view-exam-upgrade-id" labelText="Exam / Upgrade #" value={selected.scalerTrainingTypeId ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-exam-upgrade-type"
-            labelText="Type"
-            value={classCodeLabelFor(classCodeTypes, selected.scalerTrainingClassCode)}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-exam-upgrade-effective-date" labelText="Effective Date" value={selected.effectiveDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-exam-upgrade-expiry-date" labelText="Expiry Date" value={selected.expiryDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-exam-upgrade-licence-accredit"
-            labelText="Licence Accredit?"
-            value={licenceAccreditLabel(selected.licenceAccreditInd)}
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={16} md={8} sm={4}>
-          <TextArea id="view-exam-upgrade-description" labelText="Description" value={selected.description ?? ''} readOnly rows={4} />
-        </Column>
-      </Grid>
-    </Form>
+    <div className="scs-dialog__fields">
+      <ReadOnlyField label="Exam / Upgrade #" valueId="view-exam-upgrade-id" value={selected.scalerTrainingTypeId ?? ''} />
+      <ReadOnlyField
+        label="Type"
+        valueId="view-exam-upgrade-type"
+        value={classCodeLabelFor(classCodeTypes, selected.scalerTrainingClassCode)}
+      />
+      <ReadOnlyField label="Effective Date" valueId="view-exam-upgrade-effective-date" value={selected.effectiveDate ?? ''} />
+      <ReadOnlyField label="Expiry Date" valueId="view-exam-upgrade-expiry-date" value={selected.expiryDate ?? ''} />
+      <ReadOnlyField
+        label="Licence Accredit?"
+        valueId="view-exam-upgrade-licence-accredit"
+        value={licenceAccreditLabel(selected.licenceAccreditInd)}
+      />
+      <div className="scs-dialog__wide record-card__comment">
+        <ReadOnlyField label="Description" valueId="view-exam-upgrade-description" value={selected.description ?? ''} />
+      </div>
+    </div>
   );
 };
 
 type FormFieldsProps = {
   selected: ExamUpgrade | null;
   classCodeTypes: StaticLov[];
+  /** False while the class codes load: a Type not yet among them is not called retired. */
+  classCodesReady?: boolean;
   formState: ExamUpgradeFormState;
   formErrors: FormErrors;
   onFieldChange: (patch: Partial<ExamUpgradeFormState>) => void;
@@ -86,6 +77,7 @@ type FormFieldsProps = {
 export const ExamUpgradesFormFields = ({
   selected,
   classCodeTypes,
+  classCodesReady = true,
   formState,
   formErrors,
   onFieldChange,
@@ -95,30 +87,37 @@ export const ExamUpgradesFormFields = ({
   <>
     <h4>Details</h4>
     <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-        <TextInput
-          id="exam-upgrade-id"
-          labelText="Exam / Upgrade #"
-          value={isEdit ? (selected?.scalerTrainingTypeId ?? '') : ''}
-          disabled
-        />
-      </Column>
+      {/* The number is assigned on save: shown once the record exists, never entered. */}
+      {isEdit ? (
+        <Column lg={8} md={8} sm={4}>
+          <ReadOnlyField label="Exam / Upgrade #" valueId="exam-upgrade-id" value={selected?.scalerTrainingTypeId ?? ''} />
+        </Column>
+      ) : null}
 
-      <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
-        <Select
-          id="exam-upgrade-type"
-          labelText={requiredLabel('Type', 'scs__required')}
-          value={formState.scalerTrainingClassCode}
-          onChange={(e) => onFieldChange({ scalerTrainingClassCode: e.target.value })}
-          invalid={Boolean(formErrors.scalerTrainingClassCode)}
-          invalidText={formErrors.scalerTrainingClassCode}
-          disabled={isSubmitting || isEdit}
-        >
-          <SelectItem value="" text="" />
-          {classCodeTypes.map((item) => (
-            <SelectItem key={item.code ?? item.description} value={item.code ?? ''} text={item.description ?? ''} />
-          ))}
-        </Select>
+      <Column lg={8} md={8} sm={4}>
+        {/*
+          The Type is part of the record's key, so it is chosen on create only. A retired Type is shown
+          as "(no longer available)" while creating; once the record exists it is shown as stored.
+        */}
+        {isEdit ? (
+          <ReadOnlyField
+            label="Type"
+            valueId="exam-upgrade-type"
+            value={classCodeLabelFor(classCodeTypes, formState.scalerTrainingClassCode)}
+          />
+        ) : (
+          <FormSelect
+            id="exam-upgrade-type"
+            labelText={requiredLabel('Type', 'scs__required')}
+            value={formState.scalerTrainingClassCode}
+            onChange={(value) => onFieldChange({ scalerTrainingClassCode: value })}
+            options={lovOptions(classCodeTypes)}
+            optionsReady={classCodesReady}
+            invalid={Boolean(formErrors.scalerTrainingClassCode)}
+            invalidText={formErrors.scalerTrainingClassCode}
+            disabled={isSubmitting}
+          />
+        )}
       </Column>
 
       <Column lg={8} md={8} sm={4}>
@@ -152,20 +151,16 @@ export const ExamUpgradesFormFields = ({
       </Column>
 
       <Column lg={8} md={8} sm={4}>
-        <Select
+        <FormSelect
           id="exam-upgrade-licence-accredit"
           labelText={requiredLabel('Licence Accredit?', 'scs__required')}
           value={formState.licenceAccreditInd}
-          onChange={(e) => onFieldChange({ licenceAccreditInd: e.target.value })}
+          onChange={(value) => onFieldChange({ licenceAccreditInd: value })}
+          options={yesNoOptions}
           invalid={Boolean(formErrors.licenceAccreditInd)}
           invalidText={formErrors.licenceAccreditInd}
           disabled={isSubmitting}
-        >
-          <SelectItem value="" text="" />
-          {yesNoOptions.map((option) => (
-            <SelectItem key={option.value} value={option.value} text={option.label} />
-          ))}
-        </Select>
+        />
       </Column>
 
       <Column lg={16} md={8} sm={4}>

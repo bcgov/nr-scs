@@ -23,7 +23,7 @@ commit-independent; re-verify on any DB re-extract).
 - **Expected vs actual (per legacy):** Expected — confirming Delete removes the MSD + children; and Delete
   is refused when scale sites (S03) or a letter (S04 client advisory, S05 server guard) are present. Actual
   — confirming Delete calls `POST /api/mark-site-designations/{id}/workbench/remove` (sets
-  `expiry_notification_ind='Y'`), navigates to `/welcome`, and leaves the record in place; none of the
+  `expiry_notification_ind='Y'`), navigates to `/dashboard`, and leaves the record in place; none of the
   three blocking rules exist.
 - **How we caught it:** `View/MarkSiteDesignation/index.tsx:195-214` (`handleDelete`) →
   `removeMarkSiteDesignationFromWorkbench` with a single unconditional `globalThis.confirm`, no

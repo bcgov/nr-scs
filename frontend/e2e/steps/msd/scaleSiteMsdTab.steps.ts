@@ -51,5 +51,5 @@ Then('I am taken to the mark site designation list for that timber mark', async 
 
 Then('I am taken to the Create Mark Site Designation screen', async ({ page }) => {
   await expect(page).toHaveURL(/\/mark-site-designations\/create/);
-  await expect(page.getByRole('heading', { name: 'Mark Site Designation - Create' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add Mark Site Designation' })).toBeVisible();
 });

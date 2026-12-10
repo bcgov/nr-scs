@@ -2,13 +2,17 @@ import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
 import { escapeRegExp } from '../common/urlMatch';
+import { previousCrumb } from '../common/breadcrumb';
 import { SCREEN_READY_TIMEOUT_MS } from '../common/readiness';
 
 /**
  * Page object for the read-only Site Inspection VIEW screen
  * (nr-scs `pages/View/ScaleSiteInspection`, route `/scale-sites/:id/inspections/view/:inspectionId`).
  * Renders the ScaleSiteInspectionDetails (mode="view") + ScaleSiteInspectionQuestions (mode="view")
- * with Back / Edit Record / Delete actions. All display fields are read-only TextInputs with stable ids.
+ * with the title-bar actions "Edit Site Inspection" (first — it opens the whole-page edit in place, see
+ * ScaleSiteInspectionEditPage), Send / View Report and Delete (no Back: the breadcrumb is the way back, as
+ * nr-cbr). While editing, the title bar shows only Cancel / Save changes. Every display value is text (a label-over-value
+ * field in a record card) under a stable id — the id the read-only input carried — so values are read as text.
  */
 export class ScaleSiteInspectionViewPage {
   constructor(private readonly page: Page) {}
@@ -20,7 +24,7 @@ export class ScaleSiteInspectionViewPage {
     return this.page.locator('.scale-site-inspection-questions__question-table');
   }
   private get editButton(): Locator {
-    return this.page.getByRole('button', { name: 'Edit Record' });
+    return this.page.locator('.page-title-actions').getByRole('button', { name: 'Edit Site Inspection' });
   }
   private get deleteButton(): Locator {
     return this.page.getByRole('button', { name: 'Delete' });
@@ -42,37 +46,37 @@ export class ScaleSiteInspectionViewPage {
   /** Wait for the loaded view (the Inspection # display carries the id). */
   async expectLoaded(inspectionId: string): Promise<void> {
     // Data-gated on the detail query — shared generous bound (see pages/common/readiness.ts).
-    await expect(this.field('inspection-id')).toHaveValue(inspectionId, {
+    await expect(this.field('inspection-id')).toHaveText(inspectionId, {
       timeout: SCREEN_READY_TIMEOUT_MS,
     });
   }
 
   async fieldValue(id: string): Promise<string> {
-    return this.field(id).inputValue();
+    return (await this.field(id).textContent())?.trim() ?? '';
   }
 
   async expectScaleSiteNumber(value: string): Promise<void> {
-    await expect(this.field('inspection-scale-site-number')).toHaveValue(value);
+    await expect(this.field('inspection-scale-site-number')).toHaveText(value);
   }
 
   async expectInspector(value: string): Promise<void> {
-    await expect(this.field('inspector')).toHaveValue(value);
+    await expect(this.field('inspector')).toHaveText(value);
   }
 
   async expectSiteOperatorPresent(description: string): Promise<void> {
-    await expect(this.field('site-operator-present')).toHaveValue(description);
+    await expect(this.field('site-operator-present')).toHaveText(description);
   }
 
   async expectInspectionType(description: string): Promise<void> {
-    await expect(this.field('inspection-type-description')).toHaveValue(description);
+    await expect(this.field('inspection-type-description')).toHaveText(description);
   }
 
   async expectSiteName(value: string): Promise<void> {
-    await expect(this.field('inspection-scale-site-name')).toHaveValue(value);
+    await expect(this.field('inspection-scale-site-name')).toHaveText(value);
   }
 
   async expectComments(value: string): Promise<void> {
-    await expect(this.field('inspection-comments')).toHaveValue(value);
+    await expect(this.field('inspection-comments')).toHaveText(value);
   }
 
   async questionCount(): Promise<number> {
@@ -87,8 +91,8 @@ export class ScaleSiteInspectionViewPage {
 
   /**
    * Proves BR-INS-002-01 (the view is entirely read-only): within the view content there are NO
-   * dropdowns and NO editable text inputs/areas — every field carries the `readonly` attribute.
-   * Buttons (Back / Edit / Delete) are not inputs, so they don't count as editable controls.
+   * dropdowns and NO editable text inputs/areas — the values are text, and any input carries `readonly`.
+   * Buttons (Edit / Delete) are not inputs, so they don't count as editable controls.
    */
   async expectAllFieldsReadOnly(): Promise<void> {
     const editable = this.page.locator(
@@ -99,22 +103,20 @@ export class ScaleSiteInspectionViewPage {
     await expect(editable).toHaveCount(0);
   }
 
+  /** Edit and Delete are offered; there is no Back button (the breadcrumb leads back, as nr-cbr). */
   async expectActionsVisible(): Promise<void> {
-    await expect(this.backButton).toBeVisible();
     await expect(this.editButton).toBeVisible();
     await expect(this.deleteButton).toBeVisible();
+    await expect(this.page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+    await expect(previousCrumb(this.page)).toBeVisible();
   }
 
-  private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
+  /** Click the breadcrumb crumb for the page before this one; opened directly, that is the scale site. */
+  async clickBreadcrumbBack(): Promise<void> {
+    await previousCrumb(this.page).click();
   }
 
-  /** Click Back; the app client-side navigates to the scale site's Inspections tab. */
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
-  }
-
-  /** After Back, the scale site view is shown on the inspections tab (Add Inspection is present). */
+  /** After leaving by the breadcrumb (or a delete), the scale site view is shown on the inspections tab (Add Inspection is present). */
   async expectReturnedToInspectionsTab(scaleSiteIdNmbr: string): Promise<void> {
     await expect(this.page).toHaveURL(
       new RegExp(`/scale-sites/view/${escapeRegExp(scaleSiteIdNmbr)}\\?tab=inspections$`),
@@ -137,17 +139,17 @@ export class ScaleSiteInspectionViewPage {
     await expect(this.page.getByText('Could not load inspection')).toBeVisible();
   }
 
-  // ---- Edit Record hop -------------------------------------------------------------------------
+  // ---- Edit in place ---------------------------------------------------------------------------
 
-  /** Click "Edit Record" — the app client-side navigates to this inspection's edit route. */
-  async clickEditRecord(): Promise<void> {
+  /** Click "Edit Site Inspection" — the record's cards turn into the edit form, in place. */
+  async clickEditSiteInspection(): Promise<void> {
     await this.editButton.click();
   }
 
   // ---- Delete + its confirm modal --------------------------------------------------------------
   //
-  // Delete is a two-step gesture: the danger Button only OPENS a Carbon <Modal danger>; the record is
-  // removed by the modal's primary action. A test that clicks only "Delete" proves nothing — which is
+  // Delete is a two-step gesture: the danger Button only OPENS the "Delete Inspection" confirm dialog
+  // (the sentence, then Cancel / Delete); the record is removed by the dialog's Delete. A test that clicks only "Delete" proves nothing — which is
   // exactly the "hidden danger button" trap the role-probe suites hit — so the modal is modelled
   // explicitly here and every delete step goes through it.
 
@@ -155,9 +157,9 @@ export class ScaleSiteInspectionViewPage {
     return this.page.locator('.cds--modal.is-visible');
   }
   private get confirmDeleteButton(): Locator {
-    // Carbon prefixes a danger modal's primary-action accessible name with "danger " in some releases,
-    // so match on the visible text rather than an exact accessible name.
-    return this.deleteConfirmModal.getByRole('button', { name: /Confirm Delete/ });
+    // Carbon prefixes a danger button's accessible name with "danger ", so match on the visible text
+    // rather than an exact accessible name. Scoped to the dialog, so the page's own Delete never matches.
+    return this.deleteConfirmModal.getByRole('button', { name: /Delete/ });
   }
   private get cancelDeleteButton(): Locator {
     return this.deleteConfirmModal.getByRole('button', { name: /^Cancel$/ });

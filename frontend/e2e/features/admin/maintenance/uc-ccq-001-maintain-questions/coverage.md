@@ -18,7 +18,7 @@ All slice mappings below are re-grounded onto that shape.
 | S01/S03 "forwards to the question view" after save | slices.md S01 Expected Outcome | `saveMutation.onSuccess` now seeds the detail cache + `setModalMode('view')` (fixed 2026-07) — forwards to the read-only view | `create.feature @S01`, `update.feature @S03`/`@S07` | covered | Divergence #1 (resolved) |
 | S02 View existing question | slices.md S02 | `openView` → `GET /api/inspection-questions/{id}` | `view.feature @S02 @p0` | covered | — |
 | S03 Update (not used) | slices.md S03 | `saveMutation` (edit) → `PUT /api/inspection-questions/{id}` | `update.feature @S03 @p0` | covered | — |
-| S04 Delete (not used) | slices.md S04 | `deleteMutation` → `DELETE /api/inspection-questions/{id}` | `delete.feature @S04 @p0` | covered | — |
+| S04 Delete (not used) | slices.md S04 | row Delete → ConfirmDeleteModal → `DELETE /api/inspection-questions/{id}` | `delete.feature @S04 @p0` | covered | — |
 | S04 Cancel the delete confirmation | slices.md S04 (mirror arm); shared `ConfirmDeleteModal` | each page wires its OWN `onCancel`/`onConfirm` into the shared modal, so the Templates equivalent cannot vouch for this one | `delete.feature` "Cancelling the delete confirmation keeps the question" @S04 @p2 | covered | — |
 | S05 Required: Question blank (ERR-002) | slices.md S05 | client `validateForm` (`questionText`) | `create.feature @S05a @p1` (outline row) | covered | — |
 | S05 Required: Sort Order blank (ERR-003) | slices.md S05 | client `validateForm` (`sortOrderNo`) | `create.feature @S05a @p1` (outline row) | covered | — |
@@ -32,7 +32,7 @@ All slice mappings below are re-grounded onto that shape.
 | At-least-one Scaling Method (same gap) | ″ | client + server, same mechanism | `create.feature @S05b @p1` (outline row) | covered (+ spec-gap) | Spec gap #1 |
 | At-least-**two** Valid Responses (same gap, but new app requires 2, not 1) | ″ | client + server (`validResponseCodes.size() < 2`) | `create.feature @S05b @p1` (outline row) | covered (+ spec-gap) | Spec gap #1 |
 | Expiry before Effective date (technical.md Gaps: "no cross-field date-order validation found... excluded pending live app confirmation") | slices.md Deliberately-excluded list | **confirmed now enforced**: client `validateForm` (expiry >= effective) + server `SCSUtils.requireDateOrder` | `create.feature @S06-order @p1` | covered (+ spec-gap) | Spec gap #2 |
-| S07 Update blocked — used question (STA-002, partial edit) | slices.md S07 | `QuestionsModal isReadOnly` (fields disabled) + server `updateQuestion` forces non-Sort-Order/Expiry fields to existing values; `deleteQuestion`/`isQuestionUsed` via `INSPECTION_RESPONSE` | `update.feature @S07 @p1` | covered | — |
+| S07 Update blocked — used question (STA-002, partial edit) | slices.md S07 | `QuestionsModal isReadOnly` (locked fields shown as ReadOnlyFields, asserted "read-only") + server `updateQuestion` forces non-Sort-Order/Expiry fields to existing values; `deleteQuestion`/`isQuestionUsed` via `INSPECTION_RESPONSE` | `update.feature @S07 @p1` | covered | — |
 | S08 Delete blocked — used question (ERR-001) | slices.md S08 | server `deleteQuestion` → `BadRequestException` when `questionUsed=true` | `delete.feature @S08 @p1` | covered | — |
 | S09 Non-administrator denied (ERR-008) | slices.md S09 | `@RequiresPermission(MAINTAIN_QUESTIONS_*)` on every handler (`@IsScsEditor` no longer exists) + the route guard on `/maintenance/questions` | `features/security/*/api-access.feature` + `*/url-access.feature` (per role) | covered elsewhere | Coverage gap #1 — CLOSED 2026-09-08 |
 | Legacy per-button permission-hiding (STA-003/STA-004: Edit/Delete hidden when lacking WebADE permission) | slices.md S02 | **now exists** — `Questions/index.tsx:194,215,216` passes `addPermission`/`editPermission`/`deletePermission` into `MaintenanceListPage`/`MaintenanceFormModal` | `features/security/maintenance-controls/maintenance-control-sweep.feature` (the Questions rows) | covered elsewhere | Coverage gap #2 — CLOSED 2026-09-08 |
@@ -84,3 +84,14 @@ are tagged `@UC-CCQ-002` as well as `@UC-CCQ-001`; the accounting for them is in
 - The Valid-Responses **minimum of two** (not one) is a new-app-only rule with no legacy precedent to
   diverge from (legacy source never confirmed a minimum-count enforcement for this group at all) — logged
   as new coverage, not a divergence.
+
+## Row actions (2026-12-03)
+
+Delete moved out of the record dialog onto the list row (nr-cbr's monitoring items table): each row's
+Actions column has a ghost **Edit** (opens the dialog straight into the edit form) and a danger-ghost
+**Delete** (opens the shared ConfirmDeleteModal). The dialog's view now offers Edit only. The scenarios
+in `update.feature`, `delete.feature` and the Reset arm of `navigation.feature` now use the row's actions (`I open the question edit form from its row`, `I delete the question from its row and confirm|cancel`); every outcome assertion is unchanged.
+`view.feature` @S02 now asserts the view offers Edit Record and **no** Delete, with Edit and Delete on the
+question's row. The Back arm of `navigation.feature` (@S06) still opens the view, then Edit Record:
+it is about Cancel returning to that view, which only applies when the form was opened from it (a row
+Edit's Cancel closes the dialog). S08's refused delete is reported in the list's error banner.

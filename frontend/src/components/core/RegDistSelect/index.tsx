@@ -1,10 +1,11 @@
-import { Select, SelectItem } from '@carbon/react';
 import { type FC, type ReactNode, useCallback, useEffect, useMemo } from 'react';
 
+import FormSelect from '@/components/core/FormSelect';
 import { useAuth } from '@/context/auth/useAuth';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import type { RegionDistrictRollupLov } from '@/services/lov.service';
+import { retiredOrgUnitText } from '@/utils/selectOptions';
 
 interface Props {
   id?: string;
@@ -12,7 +13,17 @@ interface Props {
   onChange: (value: string) => void;
   hideLabel?: boolean;
   labelText?: ReactNode;
-  emptyText?: string;
+  /**
+   * The blank option's text. Defaults to "All": most callers are report / list filters, where blank
+   * means "no filter". A form where Reg / Dist must be chosen passes "Select…".
+   */
+  placeholder?: string;
+  /**
+   * The record's org unit name, for a value no longer in the list (an obsolete org unit): it shows as a
+   * disabled "{name} (no longer available)" option with a warning (FormSelect). An "OBSOLETE - " prefix
+   * is dropped. Without it the option shows the raw value.
+   */
+  retiredText?: string | null;
   invalid?: boolean;
   invalidText?: string;
   disabled?: boolean;
@@ -51,7 +62,8 @@ const RegDistSelect: FC<Props> = ({
   onChange,
   hideLabel = true,
   labelText = '',
-  emptyText = 'All',
+  placeholder,
+  retiredText,
   invalid,
   invalidText,
   disabled = false,
@@ -256,25 +268,21 @@ const RegDistSelect: FC<Props> = ({
   }, [onChange, persistSelection, storageKey]);
 
   return (
-    <Select
+    <FormSelect
       id={id}
       value={value}
-      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleChange(e.target.value)}
+      onChange={handleChange}
+      options={apiOptions}
+      placeholder={placeholder ?? 'All'}
+      retiredText={retiredOrgUnitText(retiredText)}
+      // A value outside the list is only "no longer available" once the list has actually loaded.
+      optionsReady={!useApi || (!isLoadingApi && apiOptions.length > 0)}
       disabled={disabled || (useApi && isLoadingApi)}
       labelText={labelText}
       hideLabel={hideLabel}
       invalid={invalid}
       invalidText={invalidText}
-    >
-      <SelectItem value="" text={emptyText} />
-      {apiOptions.map((opt) => (
-        <SelectItem
-          key={opt.value}
-          value={opt.value}
-          text={opt.text}
-        />
-      ))}
-    </Select>
+    />
   );
 };
 

@@ -6,12 +6,14 @@ import ca.bc.gov.nrs.scs.backend.domain.appointment.ScalerAppointmentCommand;
 import ca.bc.gov.nrs.scs.backend.domain.appointment.ScalerAppointmentRecord;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAppointmentDetail;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerAppointmentRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerAppointmentApiMapper;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -22,13 +24,19 @@ public class ScalerAppointmentService {
 
   private final ScalerAppointmentRepository scalerAppointmentRepository;
   private final ScalerRepository scalerRepository;
+  private final ReferenceDataValidator referenceData;
+  private final LovService lovService;
 
   public ScalerAppointmentService(
       ScalerAppointmentRepository scalerAppointmentRepository,
-      ScalerRepository scalerRepository
+      ScalerRepository scalerRepository,
+      ReferenceDataValidator referenceData,
+      LovService lovService
   ) {
     this.scalerAppointmentRepository = scalerAppointmentRepository;
     this.scalerRepository = scalerRepository;
+    this.referenceData = referenceData;
+    this.lovService = lovService;
   }
 
   public List<ScalerAppointmentDetail> getScalerAppointments(String scalerLicenceNo) {
@@ -93,6 +101,7 @@ public class ScalerAppointmentService {
    */
   private void validateCommand(ScalerAppointmentCommand command) {
     validateProvinceWideAndDistrict(command.provinceWideInd(), command.orgUnitNo());
+    validateReferenceData(command);
     requireDateOrder(
         command.issuedDate(),
         command.expiryDate(),
@@ -101,6 +110,36 @@ public class ScalerAppointmentService {
         command.scalerAppointmentType(),
         command.issuedDate(),
         command.expiryDate());
+  }
+
+  /**
+   * The appointment and its district must be current choices (ReferenceDataValidator's rule): the
+   * type / grading-system pair one of the Appointment dropdown's rows ({@code scs_sgcd_sapt_lov_vw},
+   * which lists only pairs whose type and grading system are both in effect), and a non-province-wide
+   * appointment's org unit one of the current districts. Both errors are collected and thrown once.
+   */
+  private void validateReferenceData(ScalerAppointmentCommand command) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    if (!isCurrentAppointment(command.scalerAppointmentType(), command.scaleGradingSystemCode())) {
+      errors.add(new FieldErrorDetail(
+          "scalerAppointmentType",
+          command.scalerAppointmentType() == null || command.scaleGradingSystemCode() == null
+              ? "Appointment is required."
+              : "Appointment is no longer available. Choose a current appointment."));
+    }
+    if (command.provinceWideInd() == YesNo.N) {
+      referenceData.checkCurrentDistrict(command.orgUnitNo(), "orgUnitNo", "Reg / Dist")
+          .ifPresent(errors::add);
+    }
+    ReferenceDataValidator.throwIfAny(errors);
+  }
+
+  private boolean isCurrentAppointment(String scalerAppointmentType, String scaleGradingSystemCode) {
+    if (scalerAppointmentType == null || scaleGradingSystemCode == null) {
+      return false;
+    }
+    return lovService.getGradingCodeAppointmentTypeLovMap().containsKey(
+        LovService.gradingLovKey(scaleGradingSystemCode.trim(), scalerAppointmentType.trim()));
   }
 
   /** Cancellation date/reason pairing and ordering — only reachable on update. */

@@ -53,6 +53,21 @@ class GlobalApiExceptionHandlerTest {
   }
 
   @Test
+  void reportGenerationFailure_is502WithAMessageNamingTheReportServer_andNoInternals() {
+    org.springframework.mock.web.MockHttpServletRequest request =
+        new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/scaler-authorizations/1/letter");
+
+    ResponseEntity<Error> response = handler.handleReportGeneration(
+        new ReportGenerationException("Failed to login to Jasper server", new java.io.IOException("refused")), request);
+
+    assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+    assertEquals("REPORT_GENERATION_FAILED", response.getBody().getCode());
+    assertEquals(
+        "The document could not be produced. Please try again later.",
+        response.getBody().getMessage());
+  }
+
+  @Test
   void databaseProcedureException_returnsGenericBodyWithoutRawMessage() {
     DatabaseProcedureException ex =
         new DatabaseProcedureException("ORA-20001", LEAKY_ORACLE_MESSAGE);
@@ -123,29 +138,35 @@ class GlobalApiExceptionHandlerTest {
   }
 
   @Test
-  void noResourceFound_forwardsDeepSpaRouteToIndex() {
-    var ex = new org.springframework.web.servlet.resource.NoResourceFoundException(
-        org.springframework.http.HttpMethod.GET, "scale-sites/123/inspections/view/9/extra/deep");
+  void noResourceFound_isA404ForEveryPath_includingPageLikeOnes() {
+    // No SPA forward: the app is served by Caddy (Vite locally), which sends only /api* here.
     HttpServletRequest req = Mockito.mock(HttpServletRequest.class);
     Mockito.when(req.getMethod()).thenReturn("GET");
 
-    Object result = handler.handleNoResourceFoundException(ex, req);
-
-    assertEquals("forward:/index.html", result);
+    for (String path : new String[] {
+        "scale-sites/123/inspections/view/9/extra/deep", "api/v1/unknown", "assets/missing.js",
+        "favicon.ico"}) {
+      var ex = new org.springframework.web.servlet.resource.NoResourceFoundException(
+          org.springframework.http.HttpMethod.GET, path);
+      ResponseEntity<Error> result = handler.handleNoResourceFoundException(ex, req);
+      assertEquals(HttpStatus.NOT_FOUND, result.getStatusCode(), () -> "for '" + path + "'");
+      assertEquals("NOT_FOUND", result.getBody().getCode());
+    }
   }
 
   @Test
-  void noResourceFound_returns404ForApiAndFilePaths() {
+  void noHandlerFound_isA404_notTheGeneric500() {
+    // An API path missing its /api prefix (GET /clients/search) used to fall through to
+    // handleFallback and answer 500.
     HttpServletRequest req = Mockito.mock(HttpServletRequest.class);
     Mockito.when(req.getMethod()).thenReturn("GET");
+    var ex = new org.springframework.web.servlet.NoHandlerFoundException(
+        "GET", "/clients/search", new org.springframework.http.HttpHeaders());
 
-    for (String path : new String[] {"api/v1/unknown", "assets/missing.js", "favicon.ico"}) {
-      var ex = new org.springframework.web.servlet.resource.NoResourceFoundException(
-          org.springframework.http.HttpMethod.GET, path);
-      Object result = handler.handleNoResourceFoundException(ex, req);
-      assertTrue(result instanceof ResponseEntity,
-          () -> "expected 404 ResponseEntity for '" + path + "', got: " + result);
-    }
+    ResponseEntity<Error> result = handler.handleNoHandlerFoundException(ex, req);
+
+    assertEquals(HttpStatus.NOT_FOUND, result.getStatusCode());
+    assertEquals("NOT_FOUND", result.getBody().getCode());
   }
 
   // ---------------------------------------------------------------------------------------------

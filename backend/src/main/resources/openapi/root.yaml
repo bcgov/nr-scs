@@ -92,6 +92,8 @@ paths:
     $ref: ./paths/system-status.yaml
   /clients/search:
     $ref: ./paths/clients-search.yaml
+  /clients/suggest:
+    $ref: ./paths/clients-suggest.yaml
   /haul-mark-authorizations/search:
     $ref: ./paths/haul-mark-authorizations-search.yaml
   /timber-marks/exists:
@@ -180,6 +182,8 @@ paths:
     $ref: ./paths/summary-check-scales-spg-rows.yaml
   /scalers/search:
     $ref: ./paths/scalers-search.yaml
+  /scalers/suggest:
+    $ref: ./paths/scalers-suggest.yaml
   /scaler-risk-assessments/search:
     $ref: ./paths/scaler-risk-assessments-search.yaml
   /scaler-risk-assessments/{riskQuestionnaireId}:
@@ -194,6 +198,8 @@ paths:
     $ref: ./paths/scale-sites-create.yaml
   /scale-sites/search:
     $ref: ./paths/scale-sites-search.yaml
+  /scale-sites/suggest:
+    $ref: ./paths/scale-sites-suggest.yaml
   /scale-site-risk-assessments/search:
     $ref: ./paths/scale-site-risk-assessments-search.yaml
   /scale-site-risk-assessments/{riskQuestionnaireId}:
@@ -319,6 +325,16 @@ components:
       $ref: ./schemas/SystemStatus.yaml
     Client:
       $ref: ./schemas/Client.yaml
+    ClientSearchPage:
+      $ref: ./schemas/ClientSearchPage.yaml
+    ClientSortColumn:
+      $ref: ./schemas/ClientSortColumn.yaml
+    SortDirection:
+      $ref: ./schemas/SortDirection.yaml
+    ScalerSearchPage:
+      $ref: ./schemas/ScalerSearchPage.yaml
+    ScalerSortColumn:
+      $ref: ./schemas/ScalerSortColumn.yaml
     HaulMarkAuthorization:
       $ref: ./schemas/HaulMarkAuthorization.yaml
     TimberMarkExistsResponse:
@@ -433,6 +449,22 @@ components:
       $ref: ./schemas/RiskAssessmentResponseInput.yaml
     ScaleSiteSearchResult:
       $ref: ./schemas/ScaleSiteSearchResult.yaml
+    ScaleSiteSearchPage:
+      $ref: ./schemas/ScaleSiteSearchPage.yaml
+    ScaleSiteSortColumn:
+      $ref: ./schemas/ScaleSiteSortColumn.yaml
+    ScalerRiskAssessmentSearchPage:
+      $ref: ./schemas/ScalerRiskAssessmentSearchPage.yaml
+    ScalerRiskAssessmentSortColumn:
+      $ref: ./schemas/ScalerRiskAssessmentSortColumn.yaml
+    ScaleSiteRiskAssessmentSearchPage:
+      $ref: ./schemas/ScaleSiteRiskAssessmentSearchPage.yaml
+    ScaleSiteRiskAssessmentSortColumn:
+      $ref: ./schemas/ScaleSiteRiskAssessmentSortColumn.yaml
+    MarkSiteDesignationSearchPage:
+      $ref: ./schemas/MarkSiteDesignationSearchPage.yaml
+    MarkSiteDesignationSortColumn:
+      $ref: ./schemas/MarkSiteDesignationSortColumn.yaml
     ScaleSiteRiskAssessmentSearchResult:
       $ref: ./schemas/ScaleSiteRiskAssessmentSearchResult.yaml
     ScaleSiteRiskRatingSummary:

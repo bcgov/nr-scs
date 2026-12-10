@@ -1,10 +1,11 @@
-import { Column, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
-import type { ChangeEvent, FC } from 'react';
-import PermissionLink from '@/components/core/PermissionLink';
-import { PERMISSIONS } from '@/context/auth/permissions';
+import { Column, Grid, TextArea, TextInput } from '@carbon/react';
+import type { ChangeEvent, FC, ReactNode } from 'react';
 
 import DateInput from '@/components/core/DateInput';
-import { asText } from '@/pages/View/Scaler/utils';
+import FormSelect from '@/components/core/FormSelect';
+import PermissionLink from '@/components/core/PermissionLink';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import { PERMISSIONS } from '@/context/auth/permissions';
 import { requiredLabel } from '@/utils/requiredLabel';
 
 import { checkScaleViewPath } from './performanceRemarkDisplay';
@@ -14,6 +15,11 @@ import type {
   PerformanceRemarkFormValues,
   PerformanceRemarkIssueType,
 } from './performanceRemarkFormUtils';
+
+const ISSUE_TYPE_OPTIONS = [
+  { value: 'ACTION', text: 'Action' },
+  { value: 'OUTCOME', text: 'Outcome' },
+];
 
 type ChangeHandler = <K extends keyof PerformanceRemarkFormValues>(
   field: K,
@@ -27,18 +33,24 @@ interface CommonProps {
 }
 
 /**
- * Read-only variant: renders the same field grid as a disabled, non-editable view — the detail
- * screen reached from the summary tab. "Issue Type" collapses to a single field showing the
- * resolved description (`issueTypeDisplay`) so the detail matches the value in the summary table,
- * and the check-scale number becomes a link. The editable-only props are forbidden here so a
- * caller can't accidentally pass a no-op handler.
+ * Read-only variant: the detail screen reached from the summary tab, its values as `ReadOnlyField`s
+ * in the card's four-column grid. "Issue Type" collapses to a single field showing the resolved
+ * description (`issueTypeDisplay`) so the detail matches the value in the summary table, and the
+ * check-scale number is a link. The editable-only props are forbidden here so a caller can't
+ * accidentally pass a no-op handler.
  */
 interface ReadOnlyProps extends CommonProps {
   readOnly: true;
   /** Resolved Issue Type text (from `issueTypeLabel`); falls back to the raw code when omitted. */
   issueTypeDisplay?: string;
+  /** More fields at the end of the grid (the detail's audit fields). */
+  extraFields?: ReactNode;
   actionOptions?: never;
   outcomeOptions?: never;
+  actionRetiredText?: never;
+  outcomeRetiredText?: never;
+  actionOptionsReady?: never;
+  outcomeOptionsReady?: never;
   errors?: never;
   isSubmitting?: never;
   onChange?: never;
@@ -48,8 +60,15 @@ interface ReadOnlyProps extends CommonProps {
 interface EditableProps extends CommonProps {
   readOnly?: false;
   issueTypeDisplay?: never;
+  extraFields?: never;
   actionOptions: IssueTypeOption[];
   outcomeOptions: IssueTypeOption[];
+  /** The remark's Action / Outcome description, shown when its code is no longer offered. */
+  actionRetiredText?: string | null;
+  outcomeRetiredText?: string | null;
+  /** False while that list is loading (no "(no longer available)" flash). Default true. */
+  actionOptionsReady?: boolean;
+  outcomeOptionsReady?: boolean;
   errors: PerformanceRemarkFormErrors;
   isSubmitting?: boolean;
   onChange: ChangeHandler;
@@ -62,136 +81,162 @@ const PerformanceRemarksForm: FC<Props> = ({
   issueNumber = '',
   readOnly = false,
   issueTypeDisplay,
+  extraFields,
   actionOptions = [],
   outcomeOptions = [],
+  actionRetiredText,
+  outcomeRetiredText,
+  actionOptionsReady = true,
+  outcomeOptionsReady = true,
   errors = {},
   isSubmitting = false,
   onChange,
 }) => {
-  // Required markers only make sense on the editable form; the read-only view uses plain labels.
-  const label = (text: string) =>
-    readOnly ? text : requiredLabel(text, 'view-scaler__required');
+  // Required markers on the editable form (the read-only view has its own labels below).
+  const label = (text: string) => requiredLabel(text, 'view-scaler__required');
 
   // The single "Issue Type" shown read-only: the resolved description (so it matches the summary
   // table), falling back to the raw Action/Outcome code if a description wasn't supplied.
   const issueTypeCode =
-    values.issueType === 'OUTCOME'
-      ? values.scalerPerformanceOutcmCode
-      : values.scalerPerformanceActnCode;
+    values.issueType === 'OUTCOME' ? values.scalerPerformanceOutcmCode : values.scalerPerformanceActnCode;
   const issueTypeText = issueTypeDisplay ?? issueTypeCode;
 
-  // Read-only fields all render as the same disabled-looking Carbon text input so the detail view
-  // lines up with the editable grid; `asText` shows an em dash for empty values.
-  const readOnlyText = (id: string, labelText: string, value: string) => (
-    <TextInput id={id} labelText={labelText} value={asText(value)} readOnly />
-  );
+  // The detail view: every value a label over its text, "—" when empty, in the card's field grid.
+  if (readOnly) {
+    const checkScaleId = values.checkScaleId.trim();
+    return (
+      <div className="record-card__fields">
+        {issueNumber ? (
+          <ReadOnlyField label="Issue #" valueId="performance-remark-issue-number" value={issueNumber} />
+        ) : null}
+        <ReadOnlyField
+          label="Date of Incident"
+          valueId="performance-remark-logged-timestamp"
+          value={values.loggedTimestamp}
+        />
+        <ReadOnlyField label="Issue Type" valueId="performance-remark-issue-type" value={issueTypeText} />
+        <ReadOnlyField
+          label="Associated Check Scale #"
+          valueId="performance-remark-check-scale-id"
+          value={
+            checkScaleId ? (
+              <PermissionLink
+                permission={PERMISSIONS.CHECK_SCALE_QUERY}
+                className="cds--link"
+                to={checkScaleViewPath(Number(checkScaleId))}
+              >
+                {checkScaleId}
+              </PermissionLink>
+            ) : (
+              ''
+            )
+          }
+        />
+        <ReadOnlyField
+          label="Suspension Start Date"
+          valueId="performance-remark-suspend-start-date"
+          value={values.suspendStartDate}
+        />
+        <ReadOnlyField
+          label="Suspension End Date"
+          valueId="performance-remark-suspend-end-date"
+          value={values.suspendEndDate}
+        />
+        {extraFields}
+        <div className="record-card__field--wide record-card__comment">
+          <ReadOnlyField
+            label="Description"
+            valueId="performance-remark-description"
+            value={values.performanceRemarkDesc}
+          />
+        </div>
+        <div className="record-card__field--wide record-card__comment">
+          <ReadOnlyField
+            label="Outcome Description"
+            valueId="performance-remark-outcome-description"
+            value={values.outcomeDesc}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Grid className="scs__modal-grid">
+      {/* A new remark has no Issue # until it is saved, so the field shows only once there is one. */}
+      {issueNumber ? (
+        <Column lg={8} md={4} sm={4}>
+          <ReadOnlyField label="Issue #" valueId="performance-remark-issue-number" value={issueNumber} />
+        </Column>
+      ) : null}
+
       <Column lg={8} md={4} sm={4}>
-        <TextInput
-          id="performance-remark-issue-number"
-          labelText="Issue #"
-          value={issueNumber}
-          disabled={!readOnly}
-          readOnly
+        <DateInput
+          id="performance-remark-logged-timestamp"
+          value={values.loggedTimestamp}
+          onChange={(value) => onChange?.('loggedTimestamp', value)}
+          labelText={label('Date of Incident')}
+          hideLabel={false}
+          invalid={Boolean(errors.loggedTimestamp)}
+          invalidText={errors.loggedTimestamp}
+          disabled={isSubmitting}
         />
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        {readOnly ? (
-          readOnlyText(
-            'performance-remark-logged-timestamp',
-            'Date of Incident',
-            values.loggedTimestamp,
-          )
+        {/* Always Action or Outcome (no blank): it picks which code below is required. */}
+        <FormSelect
+          id="performance-remark-issue-type"
+          value={values.issueType}
+          options={ISSUE_TYPE_OPTIONS}
+          placeholder={null}
+          onChange={(value) => onChange?.('issueType', value as PerformanceRemarkIssueType)}
+          labelText={label('Issue Type')}
+          disabled={isSubmitting}
+        />
+      </Column>
+
+      <Column lg={8} md={4} sm={4}>
+        {values.issueType === 'ACTION' ? (
+          <FormSelect
+            id="performance-remark-action-code"
+            value={values.scalerPerformanceActnCode}
+            options={actionOptions}
+            retiredText={actionRetiredText}
+            optionsReady={actionOptionsReady}
+            onChange={(value) => onChange?.('scalerPerformanceActnCode', value)}
+            labelText={label('Action')}
+            invalid={Boolean(errors.scalerPerformanceActnCode)}
+            invalidText={errors.scalerPerformanceActnCode}
+            disabled={isSubmitting}
+          />
         ) : (
-          <DateInput
-            id="performance-remark-logged-timestamp"
-            value={values.loggedTimestamp}
-            onChange={(value) => onChange?.('loggedTimestamp', value)}
-            labelText={label('Date of Incident')}
-            hideLabel={false}
-            invalid={Boolean(errors.loggedTimestamp)}
-            invalidText={errors.loggedTimestamp}
+          <FormSelect
+            id="performance-remark-outcome-code"
+            value={values.scalerPerformanceOutcmCode}
+            options={outcomeOptions}
+            retiredText={outcomeRetiredText}
+            optionsReady={outcomeOptionsReady}
+            onChange={(value) => onChange?.('scalerPerformanceOutcmCode', value)}
+            labelText={label('Outcome')}
+            invalid={Boolean(errors.scalerPerformanceOutcmCode)}
+            invalidText={errors.scalerPerformanceOutcmCode}
             disabled={isSubmitting}
           />
         )}
       </Column>
 
-      {readOnly ? (
-        <Column lg={8} md={4} sm={4}>
-          {readOnlyText('performance-remark-issue-type', 'Issue Type', issueTypeText)}
-        </Column>
-      ) : (
-        <>
-          <Column lg={8} md={4} sm={4}>
-            <Select
-              id="performance-remark-issue-type"
-              value={values.issueType}
-              onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                onChange?.('issueType', event.target.value as PerformanceRemarkIssueType)
-              }
-              labelText={label('Issue Type')}
-              disabled={isSubmitting}
-            >
-              <SelectItem value="ACTION" text="Action" />
-              <SelectItem value="OUTCOME" text="Outcome" />
-            </Select>
-          </Column>
-
-          <Column lg={8} md={4} sm={4}>
-            {values.issueType === 'ACTION' ? (
-              <Select
-                id="performance-remark-action-code"
-                value={values.scalerPerformanceActnCode}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                  onChange?.('scalerPerformanceActnCode', event.target.value)
-                }
-                labelText={label('Action')}
-                invalid={Boolean(errors.scalerPerformanceActnCode)}
-                invalidText={errors.scalerPerformanceActnCode}
-                disabled={isSubmitting}
-              >
-                <SelectItem value="" text="" />
-                {actionOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value} text={option.text} />
-                ))}
-              </Select>
-            ) : (
-              <Select
-                id="performance-remark-outcome-code"
-                value={values.scalerPerformanceOutcmCode}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                  onChange?.('scalerPerformanceOutcmCode', event.target.value)
-                }
-                labelText={label('Outcome')}
-                invalid={Boolean(errors.scalerPerformanceOutcmCode)}
-                invalidText={errors.scalerPerformanceOutcmCode}
-                disabled={isSubmitting}
-              >
-                <SelectItem value="" text="" />
-                {outcomeOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value} text={option.text} />
-                ))}
-              </Select>
-            )}
-          </Column>
-        </>
-      )}
-
       <Column lg={16} md={8} sm={4}>
         <TextArea
           id="performance-remark-description"
           labelText={label('Description')}
-          value={readOnly ? asText(values.performanceRemarkDesc) : values.performanceRemarkDesc}
+          value={values.performanceRemarkDesc}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
             onChange?.('performanceRemarkDesc', event.target.value)
           }
           invalid={Boolean(errors.performanceRemarkDesc)}
           invalidText={errors.performanceRemarkDesc}
           disabled={isSubmitting}
-          readOnly={readOnly}
           rows={4}
           maxLength={4000}
         />
@@ -201,93 +246,55 @@ const PerformanceRemarksForm: FC<Props> = ({
         <TextArea
           id="performance-remark-outcome-description"
           labelText="Outcome Description"
-          value={readOnly ? asText(values.outcomeDesc) : values.outcomeDesc}
+          value={values.outcomeDesc}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
             onChange?.('outcomeDesc', event.target.value)
           }
           invalid={Boolean(errors.outcomeDesc)}
           invalidText={errors.outcomeDesc}
           disabled={isSubmitting}
-          readOnly={readOnly}
           rows={4}
           maxLength={4000}
         />
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        {readOnly ? (
-          readOnlyText(
-            'performance-remark-suspend-start-date',
-            'Suspension Start Date',
-            values.suspendStartDate,
-          )
-        ) : (
-          <DateInput
-            id="performance-remark-suspend-start-date"
-            value={values.suspendStartDate}
-            onChange={(value) => onChange?.('suspendStartDate', value)}
-            labelText="Suspension Start Date"
-            hideLabel={false}
-            invalid={Boolean(errors.suspendStartDate)}
-            invalidText={errors.suspendStartDate}
-            disabled={isSubmitting}
-          />
-        )}
+        <DateInput
+          id="performance-remark-suspend-start-date"
+          value={values.suspendStartDate}
+          onChange={(value) => onChange?.('suspendStartDate', value)}
+          labelText="Suspension Start Date"
+          hideLabel={false}
+          invalid={Boolean(errors.suspendStartDate)}
+          invalidText={errors.suspendStartDate}
+          disabled={isSubmitting}
+        />
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        {readOnly ? (
-          readOnlyText(
-            'performance-remark-suspend-end-date',
-            'Suspension End Date',
-            values.suspendEndDate,
-          )
-        ) : (
-          <DateInput
-            id="performance-remark-suspend-end-date"
-            value={values.suspendEndDate}
-            onChange={(value) => onChange?.('suspendEndDate', value)}
-            labelText="Suspension End Date"
-            hideLabel={false}
-            invalid={Boolean(errors.suspendEndDate)}
-            invalidText={errors.suspendEndDate}
-            disabled={isSubmitting}
-          />
-        )}
+        <DateInput
+          id="performance-remark-suspend-end-date"
+          value={values.suspendEndDate}
+          onChange={(value) => onChange?.('suspendEndDate', value)}
+          labelText="Suspension End Date"
+          hideLabel={false}
+          invalid={Boolean(errors.suspendEndDate)}
+          invalidText={errors.suspendEndDate}
+          disabled={isSubmitting}
+        />
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        {readOnly && values.checkScaleId.trim() ? (
-          <div className="cds--form-item">
-            <label className="cds--label" htmlFor="performance-remark-check-scale-id">
-              Associated Check Scale #
-            </label>
-            <div className="scs__tab-view__readonly-value">
-              <PermissionLink
-                permission={PERMISSIONS.CHECK_SCALE_QUERY}
-                id="performance-remark-check-scale-id"
-                className="scs__tab-view__table-link"
-                to={checkScaleViewPath(Number(values.checkScaleId))}
-              >
-                {asText(values.checkScaleId)}
-              </PermissionLink>
-            </div>
-          </div>
-        ) : (
-          <TextInput
-            id="performance-remark-check-scale-id"
-            labelText="Associated Check Scale #"
-            value={readOnly ? asText(values.checkScaleId) : values.checkScaleId}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              onChange?.('checkScaleId', event.target.value)
-            }
-            invalid={Boolean(errors.checkScaleId)}
-            invalidText={errors.checkScaleId}
-            disabled={isSubmitting}
-            readOnly={readOnly}
-            maxLength={15}
-          />
-        )}
+        <TextInput
+          id="performance-remark-check-scale-id"
+          labelText="Associated Check Scale #"
+          value={values.checkScaleId}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => onChange?.('checkScaleId', event.target.value)}
+          invalid={Boolean(errors.checkScaleId)}
+          invalidText={errors.checkScaleId}
+          disabled={isSubmitting}
+          maxLength={15}
+        />
       </Column>
     </Grid>
   );

@@ -149,6 +149,12 @@ describe('navigation', () => {
 
     const mismatched: string[] = [];
     for (const leaf of flatten(NAVIGATION_ITEMS)) {
+      // The dashboard route is open by design (it is also the sign-in screen) and gates itself on
+      // welcome access, which is what WELCOME_READ on its nav entry expresses.
+      if (leaf.path === '/dashboard') {
+        expect(leaf.permission).toBe(PERMISSIONS.WELCOME_READ);
+        continue;
+      }
       if (!routePermissions.has(leaf.path)) {
         mismatched.push(`${leaf.name} (${leaf.path}) has no route in routePaths.tsx`);
         continue;
@@ -174,10 +180,19 @@ describe('navigation', () => {
    * reach without ever touching the menu, so they need the check more, not less.
    */
   it('requires a permission on every route except the deliberately open ones', () => {
-    // The six routes that must stay open: the entry/redirect pair, the OAuth sign-in callback (the
+    // The routes that must stay open: the entry and its redirects (/, and /welcome from before the
+    // page was renamed), the dashboard (also the sign-in screen), the OAuth sign-in callback (the
     // session does not exist until it runs), the two error pages (a user sent to /unauthorized must
     // be able to render it), and the catch-all.
-    const openByDesign = new Set(['/', '/welcome', '/authCallback', '/unauthorized', '/error', '*']);
+    const openByDesign = new Set([
+      '/',
+      '/dashboard',
+      '/welcome',
+      '/authCallback',
+      '/unauthorized',
+      '/error',
+      '*',
+    ]);
 
     const routePermissions = routePermissionsByPath();
     expect(routePermissions.size).toBeGreaterThan(50);
@@ -229,7 +244,7 @@ describe('navigation', () => {
     // Keeps the allowlist honest: a route that gains a permission must leave `openByDesign`, or the
     // exemption silently outlives its reason and would wave through a later regression on that path.
     const routePermissions = routePermissionsByPath();
-    const stale = ['/', '/welcome', '/authCallback', '/unauthorized', '/error', '*'].filter(
+    const stale = ['/', '/dashboard', '/welcome', '/authCallback', '/unauthorized', '/error', '*'].filter(
       (path) => routePermissions.get(path) !== undefined,
     );
 
@@ -241,6 +256,7 @@ describe('navigation', () => {
     it('shows an administrator the whole tree', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_SYS_ADMIN'));
       expect(visible.map((item) => item.name)).toEqual([
+        'Dashboard',
         'Queries',
         'Reports',
         'Create',
@@ -255,12 +271,13 @@ describe('navigation', () => {
      */
     it('shows an Industry Scaler the Queries menu only', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_INDUSTRY_SCALER'));
-      expect(visible.map((item) => item.name)).toEqual(['Queries']);
+      expect(visible.map((item) => item.name)).toEqual(['Dashboard', 'Queries']);
     });
 
     it('shows an Industry Scaler only the query screens in their scope', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_INDUSTRY_SCALER'));
       expect(flatten(visible).map((leaf) => leaf.name)).toEqual([
+        'Dashboard',
         'Clients',
         'Scalers',
         'Mark Site Designations',
@@ -295,12 +312,13 @@ describe('navigation', () => {
      */
     it('shows a Scale Site Owner the Queries menu only', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_OWNER'));
-      expect(visible.map((item) => item.name)).toEqual(['Queries']);
+      expect(visible.map((item) => item.name)).toEqual(['Dashboard', 'Queries']);
     });
 
     it('shows a Scale Site Owner Clients, Scalers and Scale Sites', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_OWNER'));
       expect(flatten(visible).map((leaf) => leaf.name)).toEqual([
+        'Dashboard',
         'Clients',
         'Scalers',
         'Scale Sites',
@@ -330,6 +348,7 @@ describe('navigation', () => {
     it('shows a Check Scaler all four top-level menus', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CHECK_SCALER'));
       expect(visible.map((item) => item.name)).toEqual([
+        'Dashboard',
         'Queries',
         'Reports',
         'Create',
@@ -346,6 +365,7 @@ describe('navigation', () => {
     it('shows a Check Scaler the query, report, create and work bench screens it may use', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CHECK_SCALER'));
       expect(flatten(visible).map((leaf) => leaf.name)).toEqual([
+        'Dashboard',
         'Clients',
         'Scalers',
         'Scale Sites',
@@ -402,7 +422,7 @@ describe('navigation', () => {
      */
     it('shows a Clerical user the Queries, Reports and Administration menus — never Create', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CLERICAL'));
-      expect(visible.map((item) => item.name)).toEqual(['Queries', 'Reports', 'Administration']);
+      expect(visible.map((item) => item.name)).toEqual(['Dashboard', 'Queries', 'Reports', 'Administration']);
     });
 
     /**
@@ -413,6 +433,7 @@ describe('navigation', () => {
     it('shows a Clerical user the query, report and work bench screens it may read', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CLERICAL'));
       expect(flatten(visible).map((leaf) => leaf.name)).toEqual([
+        'Dashboard',
         'Clients',
         'Scalers',
         'Scale Sites',
@@ -461,7 +482,7 @@ describe('navigation', () => {
         const visible = filterNavigation(NAVIGATION_ITEMS, canFor(role));
         const clerical = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CLERICAL'));
 
-        expect(visible.map((item) => item.name)).toEqual(['Queries', 'Reports', 'Administration']);
+        expect(visible.map((item) => item.name)).toEqual(['Dashboard', 'Queries', 'Reports', 'Administration']);
         expect(flatten(visible).map((leaf) => leaf.path)).toEqual(
           flatten(clerical).map((leaf) => leaf.path),
         );
@@ -494,7 +515,7 @@ describe('navigation', () => {
      */
     it('shows a C&E Technician Maintenance → Questions, no Work Bench and no Create menu', () => {
       const visible = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_CE_TECHNICIAN'));
-      expect(visible.map((item) => item.name)).toEqual(['Queries', 'Reports', 'Administration']);
+      expect(visible.map((item) => item.name)).toEqual(['Dashboard', 'Queries', 'Reports', 'Administration']);
 
       const paths = flatten(visible).map((leaf) => leaf.path);
       expect(paths).toContain('/maintenance/questions');
@@ -516,6 +537,7 @@ describe('navigation', () => {
       const regional = filterNavigation(NAVIGATION_ITEMS, canFor('SCS_REGIONAL_SCALING_MANAGER'));
 
       expect(regional.map((item) => item.name)).toEqual([
+        'Dashboard',
         'Queries',
         'Reports',
         'Create',

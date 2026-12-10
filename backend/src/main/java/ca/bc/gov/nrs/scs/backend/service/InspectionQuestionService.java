@@ -1,6 +1,8 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.InspectionQuestionCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.InspectionQuestionDetail;
 import ca.bc.gov.nrs.scs.backend.model.InspectionQuestionSummary;
@@ -8,7 +10,13 @@ import ca.bc.gov.nrs.scs.backend.model.InspectionQuestionUpdateRequest;
 import ca.bc.gov.nrs.scs.backend.repository.InspectionQuestionRepository;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class InspectionQuestionService {
 
   private final InspectionQuestionRepository repository;
+  private final ReferenceDataValidator referenceData;
 
-  public InspectionQuestionService(InspectionQuestionRepository repository) {
+  public InspectionQuestionService(
+      InspectionQuestionRepository repository, ReferenceDataValidator referenceData) {
     this.repository = repository;
+    this.referenceData = referenceData;
   }
 
   public List<InspectionQuestionSummary> searchQuestions(
@@ -46,6 +57,8 @@ public class InspectionQuestionService {
   @Transactional
   public InspectionQuestionDetail createQuestion(InspectionQuestionCreateRequest request) {
     validateQuestionRequest(request);
+    validateReferenceData(request.getInspectionTypeCodes(), request.getScalingMethodTypeCodes(),
+        request.getValidResponseCodes(), null);
 
     var created = repository.createQuestion(request);
     if (created == null || created.getInspectionQuestionId() == null) {
@@ -82,6 +95,8 @@ public class InspectionQuestionService {
     }
 
     validateQuestionRequest(request);
+    validateReferenceData(request.getInspectionTypeCodes(), request.getScalingMethodTypeCodes(),
+        request.getValidResponseCodes(), existing);
 
     repository.updateQuestion(inspectionQuestionId, request);
     repository.replaceInspectionTypes(inspectionQuestionId, request.getInspectionTypeCodes());
@@ -167,6 +182,47 @@ public class InspectionQuestionService {
     if (validResponseCodes.size() < 2) {
       throw new BadRequestException("At least two valid responses are required.");
     }
+  }
+
+  /**
+   * Every code added to the question must still be current, as the multi-selects offer: inspection
+   * types (SCALE_SITE_INSPCTN_TYPE_CODE), scaling methods (SCALE_METHOD_TYPE_CODE) and valid responses
+   * (INSPECTION_ANSWER_CODE). A code the question already holds is kept as is — the multi-selects list
+   * only current codes, so a retired one could not be shown to be removed. One error per field,
+   * collected into one 400.
+   */
+  private void validateReferenceData(
+      List<String> inspectionTypeCodes,
+      List<String> scalingMethodTypeCodes,
+      List<String> validResponseCodes,
+      InspectionQuestionDetail existing) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    firstRetired(CodeTable.SCALE_SITE_INSPCTN_TYPE_CODE, inspectionTypeCodes,
+        existing == null ? null : existing.getInspectionTypeCodes(), "inspectionTypeCodes", "Inspection Type")
+        .ifPresent(errors::add);
+    firstRetired(CodeTable.SCALE_METHOD_TYPE_CODE, scalingMethodTypeCodes,
+        existing == null ? null : existing.getScalingMethodTypeCodes(), "scalingMethodTypeCodes", "Scaling Methods")
+        .ifPresent(errors::add);
+    firstRetired(CodeTable.INSPECTION_ANSWER_CODE, validResponseCodes,
+        existing == null ? null : existing.getValidResponseCodes(), "validResponseCodes", "Valid Responses")
+        .ifPresent(errors::add);
+    ReferenceDataValidator.throwIfAny(errors);
+  }
+
+  private Optional<FieldErrorDetail> firstRetired(
+      CodeTable table, List<String> codes, Collection<String> kept, String field, String label) {
+    if (codes == null) {
+      return Optional.empty();
+    }
+    Set<String> keptCodes = kept == null ? Set.of() : kept.stream()
+        .filter(code -> !SCSUtils.isBlank(code))
+        .map(code -> code.trim().toUpperCase(Locale.ROOT))
+        .collect(Collectors.toSet());
+    return codes.stream()
+        .filter(code -> !SCSUtils.isBlank(code) && !keptCodes.contains(code.trim().toUpperCase(Locale.ROOT)))
+        .map(code -> referenceData.checkCurrentCode(table, code, field, label))
+        .flatMap(Optional::stream)
+        .findFirst();
   }
 
   private void validateSortAndExpiry(Integer sortOrderNo, LocalDate expiryDate) {

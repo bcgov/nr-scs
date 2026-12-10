@@ -36,9 +36,9 @@ today-relative via `fixtures/common/dates.ts`.
 | Condition # required (ERR-015) | technical.md:146 | Add disabled while `#condition-id` blank → UI-unreachable | — | not-applicable | button-gated (defects.md Coverage gap #3) |
 | Expiry Notification required (ERR-017, internal BO) | technical.md:148 | (none — internal, no create-screen control) | — | not-applicable | internal BO field |
 | Template required (ERR-018) guard | technical.md:149 | Apply disabled without a template selection → UI-unreachable | — | not-applicable | button-gated (defects.md Coverage gap #3) |
-| Est. Volume integer (ERR-019) | technical.md:150 | index.tsx `onAddConditions` L820 | validation.feature `@S04` (Est. Volume) | covered | — |
-| Est. Truck Loads integer (ERR-020) | technical.md:151 | index.tsx `onAddConditions` L823 | validation.feature `@S04` (Est. Truck Loads) | covered | — |
-| Field max-length, 4 free-text areas | UC-MSD-002 technical.md:138-141 (not in this UC's ERR catalog — spec gap; the legacy `HaulingMarkAuthorizationValidator.checkFieldLengths` ran on create too) | `onAddConditions` / `validateMarkSiteSave` → shared `utils/markSiteDesignationLengths.ts`; mirrored server-side in `MarkSiteDesignationService` (**FIXED 2026-09-18**) | validation.feature `@S04 @ERR-019 @ERR-020 @ERR-021 @ERR-022` (+ the at-limit boundary) | covered | UC-MSD-002 defects.md Divergence #4 |
+| Est. Volume integer (ERR-019) | technical.md:150 | index.tsx `onSaveRecord` → `validateMarkSiteSave` | validation.feature `@S04` (Est. Volume) | covered | — |
+| Est. Truck Loads integer (ERR-020) | technical.md:151 | index.tsx `onSaveRecord` → `validateMarkSiteSave` | validation.feature `@S04` (Est. Truck Loads) | covered | — |
+| Field max-length, 4 free-text areas | UC-MSD-002 technical.md:138-141 (not in this UC's ERR catalog — spec gap; the legacy `HaulingMarkAuthorizationValidator.checkFieldLengths` ran on create too) | `onSaveRecord` / `validateMarkSiteSave` → shared `utils/markSiteDesignationLengths.ts`; mirrored server-side in `MarkSiteDesignationService` (**FIXED 2026-09-18**) | validation.feature `@S04 @ERR-019 @ERR-020 @ERR-021 @ERR-022` (+ the at-limit boundary) | covered | UC-MSD-002 defects.md Divergence #4 |
 | Not authorized (ERR-021) | technical.md:152 | `@IsScsEditor` (backend) | — | blocked | defects.md Coverage gap #2 (mock auth) |
 | Species required (species-content control) | slices.md control matrix | index.tsx `addSpeciesRow` L524 | advanced-validation.feature `@S02` (species) | covered | — |
 | Species content-required / integer (species control) | slices.md control matrix | index.tsx `addSpeciesRow` L525-529 | advanced-validation.feature `@S02` (no-content / non-integer) | covered | — |
@@ -76,7 +76,7 @@ Scaler/Scale-Site auth):
 | Condition not-found (ERR-014) | `onAddConditionById` → "Condition N was not found." | `conditions.feature` `@p1 @ERR-014` (999999) | covered |
 | Condition duplicate (ERR-015) | `onAddConditionById` rejects an already-listed condition; wording comes from the per-host `duplicateConditionMessage` prop, so MSD shows `errors.dup_condition` rather than the authorization default (**FIXED 2026-09-08**) | `conditions.feature` `@p1 @ERR-015` (re-add mandatory 185 — QA's repro) | covered |
 | Apply a condition template (S10 positive) | `onApplyTemplate` → `getScaleAuthTemplateConditions` | `conditions.feature` `@S10 @p1` (template 443 → 190,191) | covered |
-| Add a condition via the search modal | `openConditionSearch` → `ConditionSearchModal` → `handleConditionSelect` | `conditions.feature` `@p2` (194) | covered |
+| Add a condition from the type-ahead suggestions (replaced the search modal) | `ConditionCombo` (class list loaded once on first keystroke, filtered by number/title) → `handleConditionSelect` | `conditions.feature` `@p2` (194, typed "additional") | covered |
 
 This **closes** the S10 `deferred` row below and Coverage gap #3 (positive apply/remove) — and satisfies
 UC-MSD-002 Coverage gap #1 (ERR-014) + gap #3 (positive apply) for the shared component. This also closes

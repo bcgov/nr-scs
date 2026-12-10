@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP016" pageWidth="792" pageHeight="612" orientation="Landscape" whenNoDataType="AllSectionsNoDetail" columnWidth="768" leftMargin="12" rightMargin="12" topMargin="12" bottomMargin="12" uuid="eade4685-abc9-4d5c-a8c8-f743922414ab">
+	<parameter name="P_USERID" class="java.lang.String"/>
+	<parameter name="P_ORG_UNIT_CODE" class="java.lang.String"/>
+	<parameter name="P_FROM_DATE" class="java.lang.String"/>
+	<parameter name="P_TO_DATE" class="java.lang.String"/>
+	<parameter name="P_PRIMARY_SORT" class="java.lang.String"/>
+	<parameter name="P_SECONDARY_SORT" class="java.lang.String"/>
+	<field name="SCALE_DATE" class="java.sql.Timestamp"/>
+	<field name="PRIMARY_LICENSE_NUMBER" class="java.lang.String"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="FULL_NAME" class="java.lang.String"/>
+	<field name="EXCP_ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<field name="EXCP_ROLLUP_REGION_CODE" class="java.lang.String"/>
+	<field name="EXCP_MSG" class="java.lang.String"/>
+	<field name="SORT_ORDER" class="java.math.BigDecimal"/>
+	<variable name="CCF0_Param_OrgUnit" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_ORG_UNIT_CODE} == null || "".equals($P{P_ORG_UNIT_CODE}) ? ": All" : ($F{ORG_UNIT_NAME} != null ? ": " + $F{ORG_UNIT_NAME} : "")]]></variableExpression>
+	</variable>
+	<variable name="CCF1_RecordCount" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$V{REPORT_COUNT}.intValue() == 0 ? ($P{P_ORG_UNIT_CODE} == null || "".equals($P{P_ORG_UNIT_CODE}) ? "No Invoice-Site Warnings To Report This Month"
+    : "No Invoice-Site Warnings To Report This Month in :" + $P{P_ORG_UNIT_CODE}) : ""]]></variableExpression>
+	</variable>
+	<variable name="CCF2_Param_PrimarySortOrder" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_PRIMARY_SORT} == null || "".equals($P{P_PRIMARY_SORT}) ? ": Date of Scale" : ("1".equals($P{P_PRIMARY_SORT}) ? ": Date of Scale" : (
+    "2".equals($P{P_PRIMARY_SORT}) ? ": Scaler Licence #" : ("3".equals($P{P_PRIMARY_SORT}) ? ": Scale Site ID" : "")))]]></variableExpression>
+	</variable>
+	<variable name="CCF3_Param_SecondarySortOrder" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_SECONDARY_SORT} == null || "".equals($P{P_SECONDARY_SORT}) ? ": None" : ("1".equals($P{P_SECONDARY_SORT}) ? ": Date of Scale" : (
+    "2".equals($P{P_SECONDARY_SORT}) ? ": Scaler Licence #" : ("3".equals($P{P_SECONDARY_SORT}) ? ": Scale Site ID" : "")))]]></variableExpression>
+	</variable>
+	<variable name="CCF4_v_scale_date" class="java.sql.Timestamp" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_DATE}]]></variableExpression>
+	</variable>
+	<variable name="CCF5_v_scaler_name" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{FULL_NAME}]]></variableExpression>
+	</variable>
+	<variable name="CCF6_v_scl_license_no" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{PRIMARY_LICENSE_NUMBER}]]></variableExpression>
+	</variable>
+	<variable name="CCF7_v_scale_site_nmbr" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_SITE_ID_NMBR}]]></variableExpression>
+	</variable>
+	<variable name="CCF8_v_scale_site_nm" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SITE_NAME}]]></variableExpression>
+	</variable>
+	<variable name="CCF9_v_excp_msg" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{EXCP_MSG}]]></variableExpression>
+	</variable>
+	<variable name="CCF10_param_scale_from_date" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_FROM_DATE} == null || "".equals($P{P_FROM_DATE}) ? ": " : ": " + $P{P_FROM_DATE}.substring( 0, 4 ) 
+   + "-" + $P{P_FROM_DATE}.substring( 4, 6 ) + "-" + $P{P_FROM_DATE}.substring( 6, 8 )]]></variableExpression>
+	</variable>
+	<variable name="CCF11_param_scale_date_to" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_TO_DATE} == null || "".equals($P{P_TO_DATE}) ? ": " : ": " + $P{P_TO_DATE}.substring( 0, 4 ) 
+   + "-" + $P{P_TO_DATE}.substring( 4, 6 ) + "-" + $P{P_TO_DATE}.substring( 6, 8 )]]></variableExpression>
+	</variable>
+	<title>
+		<band height="74" splitType="Prevent">
+			<line>
+				<reportElement uuid="4f839d64-daa1-48d2-a309-cdc1cc89cb44" x="0" y="70" width="758" height="1"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="0ecfa9b0-50d5-4a16-9f0c-d4f3e51da33a" x="226" y="1" width="336" height="70" forecolor="#000000"/>
+				<textElement textAlignment="Center">
+					<font fontName="Arial" size="12" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Province of British Columbia
+
+Scale Administration and Control System
+
+Scaling Exception Report]]></text>
+			</staticText>
+			<image scaleImage="FillFrame">
+				<reportElement uuid="20211990-687c-4602-979a-bfb6b0aa0143" x="2" y="30" width="109" height="35"/>
+				<imageExpression><![CDATA["reports/images/bc-logo.png"]]></imageExpression>
+			</image>
+			<staticText>
+				<reportElement uuid="ab5d9f26-3251-4995-b1da-21420c3ff0fa" x="648" y="18" width="42" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Page:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="bc545b45-14a4-4849-ad0c-5799d2175491" x="648" y="27" width="42" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Rundate:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="34f170a6-d5bb-4b98-8ed3-3311c9c12390" x="648" y="36" width="42" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Runtime:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="944c7c85-a28e-42e3-b0c5-6e5f83145154" x="648" y="45" width="42" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Report Id:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="7cb001b7-d9d1-4bff-a5c8-7b5f12052cdf" x="648" y="54" width="42" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[User Id:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="74bc21f5-232e-4f7b-9ada-645cf63a9778" x="690" y="45" width="63" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[SCS-R016]]></text>
+			</staticText>
+			<textField pattern="yyyy-MM-dd">
+				<reportElement uuid="65ffb957-27ba-40c2-a7c2-87bca6b01b0a" x="690" y="27" width="63" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+			<textField evaluationTime="Report">
+				<reportElement uuid="6c9c2ecd-8917-4cb0-ac30-5db3f61b576c" x="690" y="36" width="63" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new SimpleDateFormat("hh:mm:ss a").format(new Date())]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="e237430a-3b1e-4878-b20f-baa1823f4381" x="690" y="54" width="63" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{P_USERID}]]></textFieldExpression>
+			</textField>
+			<textField evaluationTime="Report">
+				<reportElement uuid="6301b1ca-2e11-4844-86cb-08c97ec0e24c" x="741" y="18" width="25" height="12" isRemoveLineWhenBlank="true"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="5e20ad46-9546-470f-8842-bb34e6e00ca9" x="696" y="18" width="40" height="12" isRemoveLineWhenBlank="true"/>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " of "]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<pageHeader>
+		<band height="88">
+			<line>
+				<reportElement uuid="7197354b-dab7-42d0-be0a-963e4d7fa957" x="0" y="54" width="758" height="1" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="e5dcbcad-af7a-4e4c-a3e7-c61ad866e790" x="2" y="40" width="152" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="10" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Scaling Exception Report]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="ff0528b0-3cba-4fe5-b3af-6b5d4fa4b473" x="647" y="2" width="42" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Page:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="96a3d44e-8278-4437-89da-642a3d0e0826" x="647" y="11" width="42" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Rundate:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="ee46269a-3490-4bb3-aea3-6cfd25d4316d" x="647" y="22" width="42" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Runtime:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="2afebf35-08d9-441f-9d6a-350633eeae90" x="647" y="31" width="42" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Report Id:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="14217b66-1cf0-454f-af50-7b694a60d9b4" x="647" y="41" width="42" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[User Id:]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="11f76c95-56e1-4b6c-b0c8-fe86ab29750e" x="692" y="31" width="63" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[SCS-R016]]></text>
+			</staticText>
+			<textField pattern="yyyy-MM-dd">
+				<reportElement uuid="20b934b4-a8d9-41da-90e2-079fe19b79ef" x="692" y="11" width="63" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+			<textField evaluationTime="Report">
+				<reportElement uuid="2422b5b3-111b-4365-a669-be0ef0329f4a" x="692" y="22" width="63" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new SimpleDateFormat("hh:mm:ss a").format(new Date())]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="f3a4cf0d-a714-42f5-902f-0d0a94b4b726" x="692" y="41" width="63" height="12" isRemoveLineWhenBlank="true" forecolor="#000000">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{P_USERID}]]></textFieldExpression>
+			</textField>
+			<line>
+				<reportElement uuid="3daa171c-f265-41f8-8e3a-db387f469aa5" x="0" y="86" width="758" height="1"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="b5d55167-6f50-4200-b53b-e652c397a0dd" x="2" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Date of Scale]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="dd3b050f-4eda-4e24-be2c-53a29e5d295f" x="65" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Scaler Name]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="58763d86-e5ae-48b1-93eb-3c014ea8216e" x="217" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[License #]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="1decbfda-60b4-4405-8cf6-9f13d44e9283" x="270" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Scale Site #]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="021b449d-569f-4276-b544-ff2469d13d1c" x="334" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Scale Site Name]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="6d06500b-cd6d-4118-832a-4d4a7c06aa0a" x="494" y="74" width="84" height="12" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Exception Message]]></text>
+			</staticText>
+			<textField evaluationTime="Report">
+				<reportElement uuid="ceb427c6-cdbf-4fcb-abc4-62419d025f1c" x="741" y="2" width="25" height="12" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement uuid="c1aab06a-fb23-4a86-8d22-12ea7580c8df" x="696" y="2" width="40" height="12" isRemoveLineWhenBlank="true">
+					<printWhenExpression><![CDATA[!$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Right">
+					<font fontName="Arial" size="8"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER} + " of "]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageHeader>
+	<detail>
+		<band height="15" splitType="Prevent">
+			<textField pattern="yyyy-MM-dd" isBlankWhenNull="true">
+				<reportElement uuid="a5d0e163-0a82-4b21-b89d-537c090f77ab" x="5" y="2" width="77" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF4_v_scale_date}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement uuid="51d60c51-5e95-4a06-9100-8b81b6d132ba" x="65" y="1" width="144" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF5_v_scaler_name}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="84b96bde-1b55-48b8-8457-0efacf86c2f5" x="221" y="2" width="26" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF6_v_scl_license_no}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="0982a1d5-c821-465e-a8fd-aa1c1319f7ba" x="270" y="2" width="21" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF7_v_scale_site_nmbr}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="9e3f6040-a5ca-4e62-a977-882eaebfe27d" x="334" y="2" width="148" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF8_v_scale_site_nm}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="3e06d853-4507-40dc-b82a-6909d7523c76" x="495" y="1" width="266" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF9_v_excp_msg}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="45" splitType="Prevent">
+			<printWhenExpression><![CDATA[$V{PAGE_NUMBER}.equals(1)]]></printWhenExpression>
+			<line>
+				<reportElement uuid="593b8bec-3e3a-448d-84b1-ed6038579065" x="0" y="8" width="758" height="1"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<staticText>
+				<reportElement uuid="58c945ee-cc68-4a69-8750-4f83abb2acf5" x="8" y="16" width="77" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Reg / Dist]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="d47d9a1f-dccf-4f20-983b-e6769dfc8052" x="314" y="16" width="77" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[From Scale Date]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="0850d091-1643-4c9c-ab78-7e8743005e24" x="314" y="28" width="77" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[To Scale Date]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="fbfd2a0a-ba24-4f11-af06-0dbe2bcebac1" x="497" y="16" width="85" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Primary Sort Order]]></text>
+			</staticText>
+			<staticText>
+				<reportElement uuid="914a4596-0cae-43f9-ac86-88551a74c223" x="497" y="28" width="85" height="11" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<text><![CDATA[Secondary Sort Order]]></text>
+			</staticText>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="7d105a9f-310d-49f6-82ee-ec094a78cae3" x="50" y="16" width="251" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_Param_OrgUnit}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="04a565e8-2893-4ca7-8a2b-8827338bf155" x="587" y="16" width="94" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF2_Param_PrimarySortOrder}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="7292166f-af26-4261-b521-1f284c22488c" x="587" y="28" width="99" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF3_Param_SecondarySortOrder}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="8e47e8b0-7374-44bf-977b-59e8b3566c60" x="382" y="28" width="99" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF11_param_scale_date_to}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="3b27ae12-e2c9-4c85-842c-400a2feb7549" x="382" y="16" width="99" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF10_param_scale_from_date}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+	<summary>
+		<band height="23" splitType="Prevent">
+			<line>
+				<reportElement uuid="8b7171fd-3c2e-4dc8-bba2-cc3a5bb6e49d" x="0" y="7" width="758" height="1"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineStyle="Solid"/>
+				</graphicElement>
+			</line>
+			<textField isBlankWhenNull="true">
+				<reportElement uuid="0f1a7aff-6653-42b3-9dad-db3aadb2c8d8" x="6" y="12" width="289" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="true" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					<paragraph lineSpacing="Single"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF1_RecordCount}]]></textFieldExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

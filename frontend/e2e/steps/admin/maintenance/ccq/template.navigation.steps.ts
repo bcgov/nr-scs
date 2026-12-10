@@ -32,8 +32,10 @@ When('I open the template for view', async ({ templatesPage, world }) => {
   await templatesPage.openViewByName(world.templateBody.scaleConditionClassCode, world.templateBody.scaleAuthTemplateName);
 });
 
-When('I open the template edit form', async ({ templatesPage }) => {
-  await templatesPage.openEdit();
+// The row's Edit opens the template straight into its form — no view in between.
+When('I open the template edit form from its row', async ({ templatesPage, world }) => {
+  if (!world.templateBody) throw new Error('[step] no template in world — seed one first');
+  await templatesPage.openEditFromRow(world.templateBody.scaleConditionClassCode, world.templateBody.scaleAuthTemplateName);
 });
 
 When('I filter the templates to type {string}', async ({ templatesPage }, classCode: string) => {

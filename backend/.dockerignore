@@ -8,6 +8,7 @@ generated/*
 .env
 src/main/resources/application.properties
 src/main/resources/application-local.yml
+src/main/resources/cert
 .idea
 *.iml
 *.md

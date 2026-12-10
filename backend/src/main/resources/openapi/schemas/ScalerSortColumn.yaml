@@ -1,0 +1,10 @@
+type: string
+description: A column the scaler search can be ordered by (the results table's sortable headers).
+enum:
+  - LICENCE
+  - REG_DIST
+  - LAST_NAME
+  - FIRST_NAME
+  - MIDDLE_NAME
+  - LICENCE_TYPE
+  - SCALER_CLIENT_LOC

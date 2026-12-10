@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP005_SR3" pageWidth="792" pageHeight="612" orientation="Landscape" whenNoDataType="AllSectionsNoDetail" columnWidth="792" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="org_unit_name" class="java.lang.String"/>
+	<variable name="OrgUnitName" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$P{P_ORG_UNIT_CODE} == null || $P{P_ORG_UNIT_CODE}.trim().equals("") ? ": All" : ": " + $F{org_unit_name}]]></variableExpression>
+	</variable>
+	<title>
+		<band height="58">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<detail>
+		<band height="12" isSplitAllowed="false">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement x="2" y="0" width="198" height="12" isPrintWhenDetailOverflows="true"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[": ".concat($F{org_unit_name})]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="12" isSplitAllowed="false">
+			<textField isStretchWithOverflow="true" isBlankWhenNull="false">
+				<reportElement x="0" y="0" width="200" height="12" isPrintWhenDetailOverflows="true"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{OrgUnitName}]]></textFieldExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

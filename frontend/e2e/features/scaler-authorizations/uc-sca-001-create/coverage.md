@@ -4,9 +4,11 @@
 
 Sources reconciled: `gherkin/UC-SCA-001-S01..S08.feature` + `UC-SCA-001-slices.md` (control/message matrix)
 against the new app's write path (`pages/Create/ScalerAuthorization/index.tsx` client `validateBasics`/`validate`;
-`ScalerAuthorizationService.validateCreateRequest`; POST `/api/scaler-authorizations`). Single-page two-step
-reveal: basics → **Add Conditions** (client `validateBasics`, no POST) → advanced (Job Functions / SFP /
-Scale Sites / Conditions) → **Save Record** (POST → navigate `/scaler-authorizations/view/{id}`).
+`ScalerAuthorizationService.validateCreateRequest`; POST `/api/scaler-authorizations`). One-step page
+("Add Scaler Authorization"): basics, Job Functions / SFP, Scale Sites (District Wide = No only, live) and
+Conditions all render on load → **Save** runs the full client `validate` in one pass (errors inline, no
+banner), then POSTs → navigate `/scaler-authorizations/view/{id}`. The record tabs' "Add Authorization" open
+this page (Scaler tab with `?scalerLicenceNo=` prefilled) — see the two tab coverage files.
 
 **Data:** licence `8437` (real scaler), Reg/Dist `1831`, job function "Piece Scale" (P), scale site `520`,
 absent site `99999999`,
@@ -18,7 +20,7 @@ create + read back via the API and clean up via `DELETE /api/scaler-authorizatio
 |---|---|---|---|---|---|
 | S01 happy create → view (District Wide=Y) | S01; slices.md | `onSaveRecord` → POST → read-back | create.feature `@S01 @p0` | covered | — |
 | S01 create District Wide=N + ≥1 scale site | S01/S07 | POST incl. `scaleSites` | create.feature `@S01 @p0` (site 520, read-back incl. site) | covered | — |
-| S07 District Wide=Y hides Scale Sites panel | S07 | `ScaleSitesSection` returns null when `districtWideInd==='Y'` | validation.feature `@S07 @p1` | covered | — |
+| S07 Scale Sites panel follows District Wide (shown for N, hidden for Y) | S07 | `ScaleSitesSection` returns null unless `districtWideInd==='N'`, live as the select changes | validation.feature `@S07 @p1` (No → shown, then Yes → hidden) | covered | — |
 | S02 ERR-001 Licence # required | S02; ERR-001 | `validateBasics` L155 | validation.feature `@S02 @p1` (`Licence # is required`) | covered | wording re-grounded (no period) |
 | S02 ERR-002 Reg/Dist required | S02; ERR-002 | `validateBasics` | validation.feature `@S02 @p1` (`Reg / Dist is required.`) | covered | — |
 | S02 ERR-003 District Wide required | S02; ERR-003 | `validateBasics` | validation.feature `@S02 @p1` | covered | — |
@@ -37,8 +39,8 @@ create + read back via the API and clean up via `DELETE /api/scaler-authorizatio
 
 **Symmetry check:** District Wide Y (S01 no-site) / N (S01 + site) — both arms covered. Required-field matrix
 (licence/dates/reg-dist/district-wide) + date order all covered. The three business rules (job-function /
-scale-site / SFP) all covered. The two validators are exercised on both arms: `validateBasics` via Add
-Conditions (required + date order), `validate` via Save (business rules). Conditions section positive flow
+scale-site / SFP) all covered. Save's one-pass `validate` is exercised on both its
+halves: the header rules (required + date order) and the business rules. Conditions section positive flow
 is the shared `AuthorizationConditionsSection` (classCode `SCA`), already covered once for the component via
 UC-MSD-001 `conditions.feature` — not re-litigated per host.
 

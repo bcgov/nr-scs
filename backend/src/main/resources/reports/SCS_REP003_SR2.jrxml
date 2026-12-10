@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP003_SR2" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_LETTER_ID" class="java.lang.String"/>
+	<field name="SCALER_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="SCALE_SITE_ID_NMBR" class="java.lang.String"/>
+	<field name="SITE_NAME" class="java.lang.String"/>
+	<field name="DISTRICT_WIDE_IND" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<field name="DESCRIPTION" class="java.lang.String"/>
+	<variable name="CCF0_Site_ID_SiteName" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_SITE_ID_NMBR} + " (" + $F{SITE_NAME} + ")"]]></variableExpression>
+	</variable>
+	<variable name="CCF1_allSitesInDistrict" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) ? "at all " + $F{DESCRIPTION} + " sites within " + $F{ORG_UNIT_NAME} : ""]]></variableExpression>
+	</variable>
+	<group name="Group 0">
+		<groupExpression><![CDATA[$F{SCALE_SITE_ID_NMBR}]]></groupExpression>
+		<groupHeader>
+			<band height="13" isSplitAllowed="false">
+				<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			</band>
+		</groupHeader>
+		<groupFooter>
+			<band height="13" isSplitAllowed="false">
+				<printWhenExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) ? false : true]]></printWhenExpression>
+				<textField>
+					<reportElement x="47" y="2" width="299" height="11" forecolor="#000000">
+						<printWhenExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) ? false : true]]></printWhenExpression>
+					</reportElement>
+					<textElement lineSpacing="Single">
+						<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+					</textElement>
+					<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF0_Site_ID_SiteName}]]></textFieldExpression>
+				</textField>
+			</band>
+		</groupFooter>
+	</group>
+	<title>
+		<band height="50">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<staticText>
+				<reportElement x="42" y="41" width="183" height="9" forecolor="#000000"/>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Site_ID_SiteName]]></text>
+			</staticText>
+		</band>
+	</title>
+	<detail>
+		<band height="13">
+			<printWhenExpression><![CDATA[("Y".equals($F{DISTRICT_WIDE_IND}) || $V{REPORT_COUNT} != 1 ? false : true) || ("Y".equals($F{DISTRICT_WIDE_IND}))]]></printWhenExpression>
+			<textField>
+				<reportElement x="6" y="2" width="372" height="11" forecolor="#000000">
+					<printWhenExpression><![CDATA["N".equals($F{DISTRICT_WIDE_IND}) ? false : true]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF1_allSitesInDistrict}]]></textFieldExpression>
+			</textField>
+			<staticText>
+				<reportElement isPrintRepeatedValues="false" x="3" y="1" width="42" height="12" forecolor="#000000">
+					<printWhenExpression><![CDATA["Y".equals($F{DISTRICT_WIDE_IND}) || $V{REPORT_COUNT} != 1 ? false : true]]></printWhenExpression>
+				</reportElement>
+				<textElement textAlignment="Left" lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[at site(s) ]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="47" y="2" width="299" height="11" forecolor="#000000">
+					<printWhenExpression><![CDATA[false]]></printWhenExpression>
+				</reportElement>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$V{CCF0_Site_ID_SiteName}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="42">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</summary>
+</jasperReport>

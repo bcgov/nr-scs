@@ -1,4 +1,6 @@
+import { UserCertification } from '@carbon/icons-react';
 import {
+  InlineNotification,
   SkeletonText,
   Table,
   TableBody,
@@ -7,13 +9,15 @@ import {
   TableRow,
 } from '@carbon/react';
 import { type FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+
+import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { StatusFilterSelect } from '@/components/Form/StatusFilterSelect';
 import { useLazyTabQuery } from '@/hooks/useLazyTabQuery';
@@ -29,12 +33,15 @@ interface Props {
 }
 
 const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  const navigate = useNavigate();
+  // "Add Authorization" opens the Add Scaler Authorization page; its breadcrumbs (and Cancel) lead back
+  // to this record and tab.
+  const navigate = useTrailNavigate();
 
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
 
+  const listQueryKey = ['scale-site-authorized-scalers', normalizedScaleSiteIdNmbr];
   const authorizedScalersQuery = useLazyTabQuery<AuthorizedScalerSummary>(
-    ['scale-site-authorized-scalers', normalizedScaleSiteIdNmbr],
+    listQueryKey,
     (token) => API.scaleSiteAuthorizedScalers.getScaleSiteAuthorizedScalers(normalizedScaleSiteIdNmbr, token),
     isActive && normalizedScaleSiteIdNmbr.length > 0,
   );
@@ -45,127 +52,118 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
 
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(filteredAuthorizedScalers);
 
-  const renderAddAction = () => (
-    <div className="scs__view-tab-actions scs__view-tab-actions--top">
-      <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_CREATE}>
-        <Button
-          kind="primary"
-          type="button"
-          size="sm"
-          onClick={() => navigate('/scaler-authorizations/create')}
-        >
-          Add Authorization
-        </Button>
-      </PermissionGate>
-    </div>
+  // In the card's header, as nr-cbr's "Add …" buttons. Nothing is pre-filled: the page has no scale
+  // site parameter (the site is added in its Scale Sites section), and the legacy link carried none.
+  const addAction = (
+    <PermissionGate permission={PERMISSIONS.SCALER_AUTHORIZATION_CREATE}>
+      <Button kind="tertiary" type="button" size="sm" onClick={() => navigate('/scaler-authorizations/create')}>
+        Add Authorization
+      </Button>
+    </PermissionGate>
   );
 
   if (normalizedScaleSiteIdNmbr.length === 0) {
     return (
       <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No authorized scalers found"
-          description="No scale site number is available for this record."
-          whiteLayer
-        />
-      </div>
-    );
-  }
-
-  if (authorizedScalersQuery.isPending) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <SkeletonText paragraph lineCount={6} />
-      </div>
-    );
-  }
-
-  if (authorizedScalersQuery.isError) {
-    return (
-      <div className="scs__tab-view__panel">
-        {renderAddAction()}
-        <EmptySection
-          icon="WarningFilled"
-          title="Could not load authorized scalers"
-          description={
-            authorizedScalersQuery.error?.message ??
-            'The authorized scalers for this scale site could not be retrieved.'
-          }
-          whiteLayer
-        />
+        <RecordCard title="Authorized Scalers" icon={UserCertification}>
+          <p className="record-card__empty">No scale site number is available for this record.</p>
+        </RecordCard>
       </div>
     );
   }
 
   return (
     <div className="scs__tab-view__panel">
-      {renderAddAction()}
+      <RecordCard
+        title="Authorized Scalers"
+        icon={UserCertification}
+        testId="scale-site-section-authorized-scalers"
+        action={addAction}
+      >
+        {authorizedScalersQuery.isPending ? <SkeletonText paragraph lineCount={6} /> : null}
 
-      <StatusFilterSelect
-        id="scale-site-authorized-scalers-status-filter"
-        value={status}
-        onChange={setStatus}
-      />
+        {!authorizedScalersQuery.isPending && authorizedScalersQuery.isError ? (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            hideCloseButton
+            title="Could not load authorized scalers"
+            subtitle={
+              authorizedScalersQuery.error?.message ??
+              'The authorized scalers for this scale site could not be retrieved.'
+            }
+          />
+        ) : null}
 
-      {filteredAuthorizedScalers.length === 0 ? (
-        <EmptySection
-          icon="Information"
-          title="No authorized scalers found"
-          description="This scale site does not have any authorized scalers for the selected status."
-          whiteLayer
-        />
-      ) : (
-        <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Authorized scalers">
-          <TableHead>
-            <TableRow>
-              <SortableTableHeader label="Authorization #" sortKeyName="scalerAuthorizationId" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Licence #" sortKeyName="scalerLicenceNo" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Name" sortKeyName="clientName" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Status" sortKeyName="status" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Appointment" sortKeyName="scalerAppointmentTypes" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Effective Date" sortKeyName="authorizationEffectiveDate" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="Expiry Date" sortKeyName="authorizationExpiryDate" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-              <SortableTableHeader label="District Wide?" sortKeyName="districtWideInd" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortedRows.map((scaler) => {
-              const authorizationId = scaler.scalerAuthorizationId;
-              const licenceNo = scaler.scalerLicenceNo;
-              return (
-                <TableRow key={String(authorizationId ?? `${licenceNo}-${scaler.authorizationEffectiveDate}`)}>
-                  <TableCell>
-                    {authorizationId != null ? (
-                      <PermissionLink permission={PERMISSIONS.SCALER_AUTHORIZATION_READ} to={`/scaler-authorizations/view/${encodeURIComponent(String(authorizationId))}`}>
-                        {authorizationId}
-                      </PermissionLink>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {licenceNo ? (
-                      <PermissionLink permission={PERMISSIONS.SCALER_READ} to={`/scalers/view/${encodeURIComponent(licenceNo)}`}>
-                        {licenceNo}
-                      </PermissionLink>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
-                  <TableCell>{asText(scaler.clientName)}</TableCell>
-                  <TableCell>{asText(scaler.status)}</TableCell>
-                  <TableCell>{asText(scaler.scalerAppointmentTypes)}</TableCell>
-                  <TableCell>{asText(scaler.authorizationEffectiveDate)}</TableCell>
-                  <TableCell>{asText(scaler.authorizationExpiryDate)}</TableCell>
-                  <TableCell>{asText(scaler.districtWideInd)}</TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      )}
+        {!authorizedScalersQuery.isPending && !authorizedScalersQuery.isError ? (
+          <>
+            <div className="record-card__toolbar">
+              <StatusFilterSelect
+                id="scale-site-authorized-scalers-status-filter"
+                value={status}
+                onChange={setStatus}
+              />
+            </div>
+
+            {filteredAuthorizedScalers.length === 0 ? (
+              <p className="record-card__empty">
+                This scale site does not have any authorized scalers for the selected status.
+              </p>
+            ) : (
+              <div className="record-card__table-scroll">
+                <Table size="md" useZebraStyles aria-label="Authorized scalers">
+                  <TableHead>
+                    <TableRow>
+                      <SortableTableHeader label="Authorization #" sortKeyName="scalerAuthorizationId" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Licence #" sortKeyName="scalerLicenceNo" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Name" sortKeyName="clientName" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Status" sortKeyName="status" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Appointment" sortKeyName="scalerAppointmentTypes" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Effective Date" sortKeyName="authorizationEffectiveDate" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="Expiry Date" sortKeyName="authorizationExpiryDate" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      <SortableTableHeader label="District Wide?" sortKeyName="districtWideInd" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {sortedRows.map((scaler) => {
+                      const authorizationId = scaler.scalerAuthorizationId;
+                      const licenceNo = scaler.scalerLicenceNo;
+                      return (
+                        <TableRow key={String(authorizationId ?? `${licenceNo}-${scaler.authorizationEffectiveDate}`)}>
+                          <TableCell>
+                            {authorizationId != null ? (
+                              <PermissionLink permission={PERMISSIONS.SCALER_AUTHORIZATION_READ} to={`/scaler-authorizations/view/${encodeURIComponent(String(authorizationId))}`}>
+                                {authorizationId}
+                              </PermissionLink>
+                            ) : (
+                              '—'
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {licenceNo ? (
+                              <PermissionLink permission={PERMISSIONS.SCALER_READ} to={`/scalers/view/${encodeURIComponent(licenceNo)}`}>
+                                {licenceNo}
+                              </PermissionLink>
+                            ) : (
+                              '—'
+                            )}
+                          </TableCell>
+                          <TableCell>{asText(scaler.clientName)}</TableCell>
+                          <TableCell>{scaler.status ? <StatusTag status={scaler.status} /> : '—'}</TableCell>
+                          <TableCell>{asText(scaler.scalerAppointmentTypes)}</TableCell>
+                          <TableCell className="record-card__nowrap">{asText(scaler.authorizationEffectiveDate)}</TableCell>
+                          <TableCell className="record-card__nowrap">{asText(scaler.authorizationExpiryDate)}</TableCell>
+                          <TableCell>{asText(scaler.districtWideInd)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </>
+        ) : null}
+      </RecordCard>
     </div>
   );
 };

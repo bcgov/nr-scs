@@ -1,0 +1,13 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// The detail check scale's cards (View, Edit and Create step 2), and Create step 1's fields.
+
+// Starts a new row of the grid: Create step 1's Return Type stands alone on its row.
+.check-scale-form__row-start {
+  grid-column-start: 1;
+}
+
+// Edit in place: Cancel / Save changes under the original and check scale fields.
+.check-scale-form__edit-actions {
+  margin-block-start: $spacing-06;
+}

@@ -54,7 +54,7 @@ export class RoleSessionPage {
    * affordance was written against. That default is deliberate and unchanged: the IdP is invisible to
    * `RolePermissions`, `permissions.ts` and `navigation.ts` — they read `roles`, never the provider —
    * so no existing scenario's subject changes. It matters to exactly one thing in the app, and that is
-   * why the parameter exists: `WhoDidIt` gates on `user.idpProvider === 'IDIR'`, so the audit popup
+   * why the parameter exists: `AuditFields` gates on `user.idpProvider === 'IDIR'`, so the audit fields
    * renders for nobody in a BCeID-seeded session. Pass `'IDIR'` to drive an internal user as the IdP
    * they really arrive through (`features/security/audit-affordance/`).
    */
@@ -70,7 +70,7 @@ export class RoleSessionPage {
           JSON.stringify({
             // The IdP the session arrives through. Only its PRESENCE makes the mock "logged in", so for
             // most suites the value is immaterial — but naming a real provider keeps the seeded session
-            // shaped like the one it stands in for, and `WhoDidIt` reads it.
+            // shaped like the one it stands in for, and `AuditFields` reads it.
             provider,
             roles: r,
             client: (c as string[]).length ? { clientNumbers: c } : undefined,

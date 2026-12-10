@@ -25,6 +25,8 @@ When('I open the signatory for view', async ({ signatureBlocksPage, world }) => 
   await signatureBlocksPage.openView(world.signatoryId);
 });
 
-When('I open the signatory edit form', async ({ signatureBlocksPage }) => {
-  await signatureBlocksPage.openEdit();
+// The row's Edit opens the record straight into its form — no view in between.
+When('I open the signatory edit form from its row', async ({ signatureBlocksPage, world }) => {
+  if (!world.signatoryId) throw new Error('[step] no signatory id in world — seed one first');
+  await signatureBlocksPage.openEditFromRow(world.signatoryId);
 });

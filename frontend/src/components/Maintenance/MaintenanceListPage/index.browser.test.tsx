@@ -1,3 +1,4 @@
+import { List } from '@carbon/icons-react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,8 @@ const renderPage = (resetPageKey: string) =>
     <MaintenanceListPage
       title="Test"
       breadCrumbs={[]}
+      cardTitle="Test Records"
+      cardIcon={List}
       headers={headers}
       content={content}
       loading={false}
@@ -59,6 +62,8 @@ describe('MaintenanceListPage pagination', () => {
       <MaintenanceListPage
         title="Test"
         breadCrumbs={[]}
+        cardTitle="Test Records"
+        cardIcon={List}
         headers={headers}
         content={content}
         loading={false}

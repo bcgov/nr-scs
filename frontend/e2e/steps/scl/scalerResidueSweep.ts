@@ -127,7 +127,10 @@ export async function sweepScalerResidue(
       continue;
     }
 
-    const rows = (await found.json().catch(() => null)) as Array<{ scalerLicenceNo?: string }> | null;
+    // One page of results (2026-12-02: the search is paged in the database). A client holds at most
+    // one scaler (SCLR_UK), so the first page is every row.
+    const page = (await found.json().catch(() => null)) as { content?: Array<{ scalerLicenceNo?: string }> } | null;
+    const rows = page?.content;
     if (!Array.isArray(rows) || rows.length === 0) continue; // the healthy path
 
     for (const row of rows) {

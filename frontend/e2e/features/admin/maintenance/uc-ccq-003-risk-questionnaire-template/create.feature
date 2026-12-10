@@ -61,6 +61,6 @@ Feature: Maintain Templates — Create
     When I enter a valid template
     And I enter a template name of 101 characters
     And I save the template
-    Then a template save error should be shown
+    Then the Template Name field should show the save error
     And the template create form should still be shown
     And no template matching the entered name should exist

@@ -6,19 +6,25 @@ Sources reconciled: `gherkin/UC-CHK-006-S01..S10.feature` + `UC-CHK-006-slices.m
 matrix) + `UC-CHK-006-technical.md` (ERR-001..019 catalog), against the new app's write path:
 `pages/Update/SummaryCheckScale/index.tsx`, `components/Form/SummaryCheckScaleForm/summaryCheckScaleViewModel.ts`
 (`validateHeader` / `validateSpgRow`), and `services/summaryCheckScales.service.ts`
-(PUT `/{id}`, POST/DELETE `/{id}/spg-rows`, DELETE `/{id}`).
+(PUT `/{id}`, POST/DELETE `/{id}/spg-rows`, DELETE `/{id}`). The whole-record DELETE `/{id}` is no
+longer on the update page: it is the row action on the Scaler record's Summary Check Scales tab
+(`pages/View/Scaler/components/tabs/SummaryCheckScalesTab.tsx`), where the record is opened from.
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | Header edit + save persists | S01 | `updateSummaryCheckScale` PUT + read-back | update-header `@S01 @p0` | covered | — |
-| Reset discards unsaved edits | S05 | `onReset` refetch (index.tsx:333) | update-header `@S05 @p1` | covered | — |
+| Reset discards unsaved edits | S05 | title-bar Cancel (replaces Reset): drops the edits and returns to the read-only record; Edit re-seeds the form from the stored record | update-header `@S05 @p1` | covered | — |
 | Add a new SPG row | S02 | `addSpgRow` POST spg-rows | update-spg `@S02 @p1` | covered | — |
 | Delete an SPG row (2+ rows) | S03 | `deleteSpgRow` DELETE spg-rows — was **regressed** by PR #265's query-param trimming (blanked single-space grade bound as null before the handler ran); fixed by moving the composite key into the request body, verified green 2026-09-03 | update-spg `@S03 @p1` (regression guard for that fix) | covered | Bug #1 CLOSED |
 | Last SPG row cannot be deleted (STA-004) | S03 / STA-004 | `canDelete = rows>1` (index.tsx:176) | update-spg `@S03 @p2` | covered | — |
-| Delete whole record → create form | S04 | `deleteSummaryCheckScale` → nav `/create` | update-delete `@S04 @p1` | covered | — |
-| Return Type locked when rows exist (STA-003) | S01 / STA-003 | `returnTypeLocked` (index.tsx:181) | update-navigation `@S01 @p2` | covered | — |
-| Back gating by tombstone (STA-005) | S01 / STA-005 | `hasTombstone` (index.tsx:60) | update-navigation `@S01 @p2` (both arms) | covered | — |
-| Action row present (Reset/Save/Delete/Letter) | S01 controls | action row (index.tsx:472-494) | update-navigation `@S01 @p2` | covered | — |
+| Delete whole record (re-grounded: row Delete on the scaler's Summary Check Scales tab → confirm → row gone, record gone; legacy forwarded to `/create`) | S04 | `SummaryCheckScalesTab` row Delete → `deleteSummaryCheckScale` → list reload | update-delete `@S04 @p1` | covered | — |
+| Row offers Delete only (no row Edit since 2026-12-07); Check Scale # opens the record read-only and its title-bar Edit opens the form | S04 (placement) | `SummaryCheckScalesTab` `renderRowActions` (Delete); record page `PageEditActions` | update-delete `@S04 @p2` | covered | — |
+| Record opens read-only (view mode): header + SPG table as read-only values, Edit / Create Letter in the title bar | nr-cbr whole-page edit | `SummaryCheckScaleUpdatePage` `editing` state (default off without `{ editing: true }`) | update-navigation `@S01 @p2` (read-only scenario) | covered | — |
+| Save changes returns to the read-only record | S01 | `onSaveHeader` → `setEditing(false)` | update-header `@S01 @p0` | covered | — |
+| Return Type locked when rows exist (STA-003) — shown as a read-only value, not disabled radios | S01 / STA-003 | `returnTypeLocked` (Update/SummaryCheckScale/index.tsx; SummaryCheckScaleForm renders a ReadOnlyField `#return-type`) | update-navigation `@S01 @p2` | covered | — |
+| Back gating by tombstone (STA-005) | S01 / STA-005 | re-grounded: Cancel returns to the read-only record, whose breadcrumb leads back to `backTo` | update-navigation `@S01 @p2` | covered | — |
+| Title-bar actions (view: Edit / Create Letter; editing: only Cancel / Save changes; no Delete Record — it moved to the list row) | S01 controls | `PageTitle` `page-title-actions` (`PageEditActions` while editing) | update-navigation `@S01 @p2` (two scenarios) | covered | — |
+| Client-side validation raises no banner (messages under their fields; the Load Arrival / Weigh Slip rule under that pair); the "Action failed" banner is for API failures | S06 | `onSaveHeader` / `SummaryCheckScaleForm` `loadWeighError` | update-validation `@S06 @p1` (error text under the field) | covered | — |
 | Required blank — Check Scaler Licence (ERR-011) | S06 / technical:129 | `validateHeader` (viewModel:346) | update-validation `@S06 @p1` outline | covered | — |
 | Required blank — Original Scaler Licence (ERR-012) | technical:130 | `validateHeader` (viewModel:347) | update-validation `@S06 @p1` outline | covered (+ spec-gap) | spec gap #1 |
 | Required blank — Timber Mark (ERR-010) | S06 / technical:128 | `validateHeader` (viewModel:348) | update-validation `@S06 @p1` outline | covered | — |

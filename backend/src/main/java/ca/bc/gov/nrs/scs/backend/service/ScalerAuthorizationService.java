@@ -1,6 +1,8 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthCondition;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAuthorizationCreate;
@@ -12,9 +14,11 @@ import ca.bc.gov.nrs.scs.backend.repository.ScalerAuthorizationRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerAuthorizationApiMapper;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.isBlank;
@@ -30,14 +34,17 @@ public class ScalerAuthorizationService {
   private final ScalerAuthorizationRepository repository;
   private final ScalerRepository scalerRepository;
   private final ClientScopeGuard clientScopeGuard;
+  private final ReferenceDataValidator referenceData;
 
   public ScalerAuthorizationService(
       ScalerAuthorizationRepository scalerAuthorizationRepository,
       ScalerRepository scalerRepository,
-      ClientScopeGuard clientScopeGuard) {
+      ClientScopeGuard clientScopeGuard,
+      ReferenceDataValidator referenceData) {
     this.repository = scalerAuthorizationRepository;
     this.scalerRepository = scalerRepository;
     this.clientScopeGuard = clientScopeGuard;
+    this.referenceData = referenceData;
   }
 
   /**
@@ -63,6 +70,7 @@ public class ScalerAuthorizationService {
   @Transactional
   public ScalerAuthorizationDetail createScalerAuthorization(ScalerAuthorizationSaveRequest request) {
     validateCreateRequest(request);
+    validateReferenceData(request, null);
 
     if (request.getExpiryNotificationInd() == null || request.getExpiryNotificationInd().isBlank()) {
       request.setExpiryNotificationInd("N");
@@ -116,6 +124,7 @@ public class ScalerAuthorizationService {
     }
 
     validateUpdateRequest(request);
+    validateReferenceData(request, existing);
 
     ScalerAuthorizationRecord record = toUpdateRecord(existing, request);
     ScalerAuthorizationDetail updated = repository.updateScalerAuthorization(record);
@@ -192,6 +201,12 @@ public class ScalerAuthorizationService {
     if (!isYesNo(request.getDistrictWideInd())) {
       throw new BadRequestException("District Wide must be Y or N.");
     }
+    requireNotNull(request.getAuthorizationEffectiveDate(), "Effective Date is required.");
+    requireNotNull(request.getAuthorizationExpiryDate(), "Expiry Date is required.");
+    // The form requires one (legacy ERR "At least one Job Function"); the schema only requires the list.
+    if (request.getJobFunctions() == null || request.getJobFunctions().stream().allMatch(SCSUtils::isBlank)) {
+      throw new BadRequestException("At least one Job Function is required.");
+    }
 
     requireDateOrder(
         request.getAuthorizationEffectiveDate(),
@@ -210,6 +225,31 @@ public class ScalerAuthorizationService {
 
   private void validateUpdateRequest(ScalerAuthorizationSaveRequest request) {
     validateCreateRequest(request);
+  }
+
+  /**
+   * The Reg / Dist must be a current district, and each job function / special forest product must be
+   * in effect in its code table — collected, so every refused field comes back at once. The two lists
+   * are checked only for codes the save adds: the edit form keeps a saved code whose row has since
+   * expired (it has no current option to show it as), so it round-trips rather than blocking the save.
+   *
+   * @param existing the record being updated; null on create, where every code is new
+   */
+  private void validateReferenceData(
+      ScalerAuthorizationSaveRequest request, ScalerAuthorizationDetail existing) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    referenceData.checkCurrentDistrict(request.getOrgUnitNo(), "orgUnitNo", "Reg / Dist").ifPresent(errors::add);
+    errors.addAll(referenceData.checkAddedCodes(
+        CodeTable.SCALE_METHOD_TYPE_CODE,
+        request.getJobFunctions(),
+        existing == null ? null : existing.getJobFunctions(),
+        "jobFunctions", "Job Function", "job function"));
+    errors.addAll(referenceData.checkAddedCodes(
+        CodeTable.SCALE_PRODUCT_CODE,
+        request.getAuthForestProducts(),
+        existing == null ? null : existing.getAuthForestProducts(),
+        "authForestProducts", "Special Forest Product", "special forest product"));
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   private ScalerAuthorizationCreate toCreateRequest(ScalerAuthorizationSaveRequest request) {

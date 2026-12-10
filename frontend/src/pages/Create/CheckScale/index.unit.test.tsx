@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,11 +41,21 @@ describe('Create Check Scale — step one', () => {
     expect(controlById(container, 'ddv-orig')).toBeInTheDocument();
   });
 
-  it('offers Next and Reset', () => {
+  it('offers Cancel and Next, with no Reset', () => {
     renderPage();
 
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Next$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
+  });
+
+  it('labels each tally field', () => {
+    renderPage();
+
+    expect(screen.getByLabelText(/Check Scale DDN/)).toHaveAttribute('id', 'ddn-check');
+    expect(screen.getByLabelText(/Check Scale DDV/)).toHaveAttribute('id', 'ddv-check');
+    expect(screen.getByLabelText(/Original Scale DDN/)).toHaveAttribute('id', 'ddn-orig');
+    expect(screen.getByLabelText(/Original Scale DDV/)).toHaveAttribute('id', 'ddv-orig');
   });
 
   it('requires a return type before validating', async () => {
@@ -136,13 +146,14 @@ describe('Create Check Scale — step one', () => {
     expect(await screen.findByText(/Validation unavailable\./i)).toBeInTheDocument();
   });
 
-  it('clears the form on reset', async () => {
+  it('leaves the way the user came on Cancel, validating nothing', async () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'ddn-check'), { target: { value: 'C123' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
-    await waitFor(() => expect(controlById(container, 'ddn-check')).toHaveValue(''));
+    expect(navigate).toHaveBeenCalledWith(-1);
+    expect(apiMock.checkScale.validateCheckScale).not.toHaveBeenCalled();
   });
 
   it('does not create anything before validation succeeds', async () => {
@@ -193,15 +204,15 @@ describe('Create Check Scale — step two', () => {
     const { container } = renderPage();
 
     await toStepTwo(container);
-    expect(controlById(container, 'timber-mark')).toHaveValue('TM1234');
-    expect(controlById(container, 'scale-site')).toHaveValue('SS-1');
+    expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234');
+    expect(controlById(container, 'scale-site')).toHaveTextContent('SS-1');
   });
 
   it('refuses to create while the step two fields are incomplete', async () => {
     const { container } = renderPage();
 
     await toStepTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect((await screen.findAllByText(/is required/i)).length).toBeGreaterThan(0);
     expect(apiMock.checkScale.createCheckScale).not.toHaveBeenCalled();
@@ -213,7 +224,7 @@ describe('Create Check Scale — step two', () => {
 
     await toStepTwo(container);
     await fillStepTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(apiMock.checkScale.createCheckScale).toHaveBeenCalled());
     const [payload] = apiMock.checkScale.createCheckScale.mock.calls[0];
@@ -241,7 +252,7 @@ describe('Create Check Scale — step two', () => {
     await next();
     await waitFor(() => expect(container.querySelector('#check-scale-type')).not.toBeNull());
     await fillStepTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     await waitFor(() => expect(apiMock.checkScale.createCheckScale).toHaveBeenCalled());
     const [payload] = apiMock.checkScale.createCheckScale.mock.calls[0];
@@ -255,23 +266,44 @@ describe('Create Check Scale — step two', () => {
 
     await toStepTwo(container);
     await fillStepTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect((await screen.findAllByText(/Create refused\./i)).length).toBeGreaterThan(0);
     expect(container.querySelector('#check-scale-type')).not.toBeNull();
   });
 
-  it('returns to step one from Back', async () => {
+  it('offers Cancel and Save, with no Back or Reset', async () => {
     const { container } = renderPage();
 
     await toStepTwo(container);
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
 
-    await waitFor(() => expect(container.querySelector('#rt-log')).not.toBeNull());
+    expect(screen.getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Next$/i })).not.toBeInTheDocument();
+  });
+
+  it('lays the original and check scale values out as labelled fields', async () => {
+    const { container } = renderPage();
+
+    await toStepTwo(container);
+
+    expect(screen.getByTestId('check-scale-comparison').querySelector('table')).toBeNull();
+    // Read-only values (ReadOnlyField), not read-only inputs: only what can change is an input.
+    const comparison = screen.getByTestId('check-scale-comparison');
+    expect(within(comparison).getByText('Original Date of Scale')).toHaveClass('read-only-field__label');
+    expect(controlById(container, 'orig-date')).toHaveTextContent('2026-01-01');
+    expect(controlById(container, 'check-date')).toHaveTextContent('2026-01-02');
+    expect(controlById(container, 'orig-return').tagName).toBe('SPAN');
+    expect(controlById(container, 'check-return').tagName).toBe('SPAN');
+    expect(comparison.querySelectorAll('input')).toHaveLength(2);
+    expect(controlById(container, 'orig-net').tagName).toBe('INPUT');
+    expect(controlById(container, 'check-net').tagName).toBe('INPUT');
   });
 });
 
-describe('Create Check Scale — resetting and leaving', () => {
+describe('Create Check Scale — leaving', () => {
   const toStepTwo = async (container: HTMLElement) => {
     apiMock.checkScale.validateCheckScale.mockResolvedValue({ ok: true, checkScale: { timberMark: 'TM1234', speciesSummary: [] } });
     fireEvent.click(controlById(container, 'rt-log'));
@@ -283,26 +315,14 @@ describe('Create Check Scale — resetting and leaving', () => {
     await waitFor(() => expect(container.querySelector('#check-scale-type')).not.toBeNull());
   };
 
-  it('clears the step two entries on Reset without leaving step two', async () => {
+  it('leaves from step two on Cancel without creating anything', async () => {
     const { container } = renderPage();
 
     await toStepTwo(container);
     fireEvent.change(controlById(container, 'check-scaler-comment'), { target: { value: 'Looked fine' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
-    await waitFor(() => expect(controlById(container, 'check-scaler-comment')).toHaveValue(''));
-    expect(container.querySelector('#check-scale-type')).not.toBeNull();
-  });
-
-  it('leaves from step one via Back without validating anything', async () => {
-    renderPage();
-
-    const back = screen.queryByRole('button', { name: /^Back$/i });
-    if (back) {
-      await userEvent.click(back);
-    }
-
-    expect(apiMock.checkScale.validateCheckScale).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(-1);
     expect(apiMock.checkScale.createCheckScale).not.toHaveBeenCalled();
   });
 });

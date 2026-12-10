@@ -1,0 +1,13 @@
+// The Scale Site Authorization's edit in place (ScaleSiteAuthorizationEditForm): every card of the record
+// turned into its inputs on the grey pane (styles/_cbr-layout.scss), grey inputs on the white cards
+// (`.record-edit`, components/core/RecordCard). The field and button classes it shares are the create page's.
+
+.scale-site-authorization-edit {
+  // A bare grouping: the pane inside carries the layout.
+  &__fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

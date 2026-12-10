@@ -90,44 +90,85 @@ export type ScaleSiteSearchParams = {
   ownerClientNumber?: string;
   ownerClientLocnCode?: string;
   methodTypes?: string[];
-  primarySort?: number;
-  secondarySort?: number;
 };
 
-const serializeScaleSiteSearchParams = (params: ScaleSiteSearchParams): string => {
-  const query = new URLSearchParams();
+/** A column the scale site search can be ordered by (the results table's sortable headers). */
+export type ScaleSiteSortColumn =
+  | 'SITE_NUMBER'
+  | 'REGION'
+  | 'DISTRICT'
+  | 'SITE_TYPE'
+  | 'SITE_NAME'
+  | 'SITE_OWNER';
 
-  const append = (key: string, value?: string | number) => {
-    if (value === undefined || value === null || value === '') {
-      return;
-    }
-    query.append(key, String(value));
-  };
+/** One page of scale site results, and the total across all pages. `pageNumber` is zero-based. */
+export interface ScaleSiteSearchPage {
+  content: ScaleSiteSearchResult[];
+  totalElements: number;
+  totalPages: number;
+  pageNumber: number;
+  pageSize: number;
+}
 
-  append('scaleSiteIdNmbr', params.scaleSiteIdNmbr);
-  append('orgUnitNo', params.orgUnitNo);
-  append('siteName', params.siteName);
-  append('ownerClientNumber', params.ownerClientNumber);
-  append('ownerClientLocnCode', params.ownerClientLocnCode);
-  for (const methodType of params.methodTypes ?? []) {
-    append('methodTypes', methodType);
-  }
-  append('primarySort', params.primarySort);
-  append('secondarySort', params.secondarySort);
-
-  return query.toString();
+export type ScaleSiteSearchPaging = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: ScaleSiteSortColumn[];
+  sortDirection?: ('ASC' | 'DESC')[];
 };
+
+/** The most rows the search returns in one page (the API's bound). */
+export const SCALE_SITE_SEARCH_MAX_PAGE_SIZE = 200;
 
 export class ScaleSitesService {
-  async searchScaleSites(params: ScaleSiteSearchParams, token?: string): Promise<ScaleSiteSearchResult[]> {
-    const response = await axios.get<ScaleSiteSearchResult[]>(`${BackendApiConfig.BASE}/scale-sites/search`, {
-      params,
-      paramsSerializer: {
-        serialize: serializeScaleSiteSearchParams,
-      },
+  /**
+   * Calls GET /api/scale-sites/search — one page, paged and sorted in the database (as the scaler
+   * search). Blank criteria are dropped rather than sent as empty filters.
+   */
+  async searchScaleSitesPage(
+    params: ScaleSiteSearchParams,
+    paging: ScaleSiteSearchPaging,
+    token?: string,
+  ): Promise<ScaleSiteSearchPage> {
+    const criteria = Object.fromEntries(
+      Object.entries(params).filter(
+        ([, value]) => value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0),
+      ),
+    );
+    const response = await axios.get<ScaleSiteSearchPage>(`${BackendApiConfig.BASE}/scale-sites/search`, {
+      params: { ...criteria, ...paging },
+      // methodTypes=W&methodTypes=P / sortBy=A&sortBy=B, which Spring binds to a list (axios' default
+      // is methodTypes[]=W).
+      paramsSerializer: { indexes: null },
       headers: jsonHeaders(token),
     });
 
+    return response.data;
+  }
+
+  /**
+   * The first page of the search, as large as the API allows (200 rows, by site #): for the screens
+   * that look a site up by its number rather than list a search's results.
+   */
+  async searchScaleSites(params: ScaleSiteSearchParams, token?: string): Promise<ScaleSiteSearchResult[]> {
+    const page = await this.searchScaleSitesPage(
+      params,
+      { pageNumber: 0, pageSize: SCALE_SITE_SEARCH_MAX_PAGE_SIZE },
+      token,
+    );
+    return page?.content ?? [];
+  }
+
+  /**
+   * Calls GET /api/scale-sites/suggest — the Scale Site # type-ahead: a site # or site name starting
+   * with the term (a name containing it, from 3 characters), at most 50, by site #. A client-restricted
+   * caller only gets their own client's sites.
+   */
+  async suggestScaleSites(term: string, token?: string): Promise<ScaleSiteSearchResult[]> {
+    const response = await axios.get<ScaleSiteSearchResult[]>(`${BackendApiConfig.BASE}/scale-sites/suggest`, {
+      params: { term },
+      headers: jsonHeaders(token),
+    });
     return response.data;
   }
 
@@ -182,6 +223,5 @@ export class ScaleSitesService {
   }
 }
 
-export { serializeScaleSiteSearchParams };
 
 

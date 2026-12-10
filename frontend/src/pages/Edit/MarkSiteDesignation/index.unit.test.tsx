@@ -8,6 +8,8 @@ vi.mock('@/components/core/DateInput', () => import('@/config/tests/dateInputMoc
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
 
+import ViewMarkSiteDesignation from '@/pages/View/MarkSiteDesignation';
+
 import EditMarkSiteDesignation from './index';
 
 const record = (overrides: Record<string, unknown> = {}) => ({
@@ -62,10 +64,10 @@ describe('Edit Mark Site Designation', () => {
     const { container } = renderPage();
 
     await waitFor(() => {
-      expect(controlById(container, 'timber-mark')).toHaveValue('TM1234');
+      expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234');
     });
     expect(controlById(container, 'geographic-location')).toHaveValue('Somewhere');
-    expect(controlById(container, 'mark-holder-name')).toHaveValue('Acme Forestry');
+    expect(controlById(container, 'mark-holder-name')).toHaveTextContent('Acme Forestry');
   });
 
   it('shows the dates from the record', async () => {
@@ -89,16 +91,12 @@ describe('Edit Mark Site Designation', () => {
   it('refuses to save without an effective date', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     await userEvent.clear(controlById(container, 'effective-date'));
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    const save = within(actions).getAllByRole('button')
-      .find((b) => /save/i.test(b.textContent ?? ''));
-    if (!save) {
-      return;
-    }
-    await userEvent.click(save);
+    // Save changes is in the title bar now (the edit covers the whole page).
+    const actions = container.querySelector('.page-title-actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Effective Date is required.')).toBeInTheDocument();
     expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
@@ -112,46 +110,50 @@ describe('Edit Mark Site Designation', () => {
     await userEvent.clear(expiry);
     await userEvent.type(expiry, '2025-01-01');
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    const save = within(actions).getAllByRole('button')
-      .find((b) => /save/i.test(b.textContent ?? ''));
-    if (!save) {
-      return;
-    }
-    await userEvent.click(save);
+    // Save changes is in the title bar now (the edit covers the whole page).
+    const actions = container.querySelector('.page-title-actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
     });
   });
 
-  it('restores the loaded values on reset', async () => {
-    const { container } = renderPage();
+  it('drops what was typed on Cancel, and opening Edit again re-seeds from the record', async () => {
+    // Opened from the record's own page (not the old edit address), Cancel closes the editor in place.
+    const { container } = renderWithProviders(<ViewMarkSiteDesignation />, {
+      route: '/?haulingMarkAuthorizationId=55',
+    });
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Mark Site Designation' }));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     const input = controlById(container, 'geographic-location');
     await userEvent.clear(input);
     await userEvent.type(input, 'Elsewhere');
     expect(input).toHaveValue('Elsewhere');
 
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(actions).getByRole('button', { name: /^Reset$/i }));
+    const actions = container.querySelector('.page-title-actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: /^Cancel$/i }));
 
+    expect(screen.queryByTestId('msd-edit-form')).toBeNull();
+    expect(container.querySelector('#geographic-location')).toHaveTextContent('Somewhere');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Mark Site Designation' }));
     await waitFor(() => {
       expect(controlById(container, 'geographic-location')).toHaveValue('Somewhere');
     });
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
   });
 
-  it('goes back through history', async () => {
-    const back = vi.spyOn(globalThis.history, 'back').mockImplementation(() => undefined);
+  it('leaves the editor on Cancel when opened from the old edit address', async () => {
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    const actions = container.querySelector('.form-actions') as HTMLElement;
-    await userEvent.click(within(actions).getByRole('button', { name: /^Back$/i }));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    const actions = container.querySelector('.page-title-actions') as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: /^Cancel$/i }));
 
-    expect(back).toHaveBeenCalled();
-    back.mockRestore();
+    await waitFor(() => expect(screen.queryByTestId('msd-edit-form')).toBeNull());
+    expect(apiMock.markSiteDesignation.updateMarkSiteDesignation).not.toHaveBeenCalled();
   });
 
   it('locks the form once a letter has been issued', async () => {
@@ -160,18 +162,40 @@ describe('Edit Mark Site Designation', () => {
     );
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
-    // With a letter issued the designation is locked: the editable fields are disabled.
-    expect(controlById(container, 'population')).toBeDisabled();
-    expect(controlById(container, 'district-wide')).toBeDisabled();
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    // With a letter issued the designation is locked: every field but Expiry Date reads as a value
+    // (a ReadOnlyField with the field's id), not as a disabled input.
+    expect(container.querySelector('input#population, select#district-wide, input#effective-date')).toBeNull();
+    expect(controlById(container, 'population')).toHaveTextContent('P1');
+    expect(controlById(container, 'district-wide')).toHaveTextContent('Yes');
+    expect(controlById(container, 'effective-date')).toHaveTextContent('2026-01-01');
+    expect(controlById(container, 'geographic-location')).toHaveTextContent('Somewhere');
+    expect(controlById(container, 'mark-status')).toHaveTextContent(/active/i);
+    // Only the Expiry Date stays an input; the empty exemptions read as a sentence.
+    expect(container.querySelector('input#expiry-date')).not.toBeNull();
+    expect(screen.getByText('No exemptions recorded.')).toBeInTheDocument();
+  });
+
+  it('shows the values that never change as ReadOnlyFields, with an em dash when empty', async () => {
+    apiMock.markSiteDesignation.getMarkSiteDesignation.mockResolvedValue(record({ markHolderName: null }));
+    const { container } = renderPage();
+
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
+    for (const id of ['msd-number', 'timber-mark', 'mark-holder-client-loc', 'mark-holder-name', 'mark-status']) {
+      expect(container.querySelector(`input#${id}`)).toBeNull();
+      expect(controlById(container, id).closest('.read-only-field')).not.toBeNull();
+    }
+    expect(controlById(container, 'mark-holder-name')).toHaveTextContent('—');
+    // Without a letter the rest stay inputs.
+    expect(container.querySelector('input#population')).not.toBeNull();
   });
 });
 
 describe('Edit Mark Site Designation — through to save', () => {
-  const saveButton = () => screen.getByRole('button', { name: /Save Record/i });
+  const saveButton = () => screen.getByRole('button', { name: /Save changes/i });
 
   const loaded = async (container: HTMLElement) =>
-    waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
 
   it('saves the loaded record through the update endpoint', async () => {
     apiMock.markSiteDesignation.updateMarkSiteDesignation.mockResolvedValue({
@@ -272,7 +296,7 @@ describe('Edit Mark Site Designation — scale sites', () => {
     // Raised at add time on purpose (UC-MSD-002): gating it behind a save attempt hid the message.
     const { container } = renderSiteScoped();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     await userEvent.click(siteAdd(container));
 
     expect((await screen.findAllByText('Site # is required.')).length).toBeGreaterThan(0);
@@ -283,7 +307,7 @@ describe('Edit Mark Site Designation — scale sites', () => {
     apiMock.scaleSites.searchScaleSites.mockResolvedValue([]);
     const { container } = renderSiteScoped();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     fireEvent.change(siteInput(container), { target: { value: 'SS-404' } });
     await userEvent.click(siteAdd(container));
 
@@ -296,7 +320,7 @@ describe('Edit Mark Site Designation — scale sites', () => {
     ]);
     const { container } = renderSiteScoped();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     fireEvent.change(siteInput(container), { target: { value: 'SS-77' } });
     await userEvent.click(siteAdd(container));
 
@@ -311,7 +335,7 @@ describe('Edit Mark Site Designation — scale sites', () => {
     ]);
     const { container } = renderSiteScoped();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     fireEvent.change(siteInput(container), { target: { value: 'SS-77' } });
     await userEvent.click(siteAdd(container));
 
@@ -328,7 +352,7 @@ describe('Edit Mark Site Designation — species content rows', () => {
     return within(scope as HTMLElement).getByRole('button', { name: /^Add$/i });
   };
   const ready = async (container: HTMLElement) => {
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     await waitFor(() =>
       expect(controlById<HTMLSelectElement>(container, 'species-input').options.length).toBeGreaterThan(1),
     );
@@ -401,10 +425,10 @@ describe('Edit Mark Site Designation — sparse and fully populated records', ()
     });
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     expect(controlById(container, 'geographic-location')).toHaveValue('');
     expect(controlById(container, 'estimated-volume')).toHaveValue('');
-    expect(controlById(container, 'mark-holder-name')).toHaveValue('');
+    expect(controlById(container, 'mark-holder-name')).toHaveTextContent('—');
   });
 
   it('renders a record carrying every collection', async () => {
@@ -421,9 +445,10 @@ describe('Edit Mark Site Designation — sparse and fully populated records', ()
     );
     const { container } = renderPage();
 
-    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+    await waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
     expect(container.textContent ?? '').toContain('SS-77');
-    expect(container.textContent ?? '').toContain('No night hauling');
+    // The conditions table shows a placeholder while its default conditions load (at least 350 ms).
+    await waitFor(() => expect(container.textContent ?? '').toContain('No night hauling'));
     expect(controlById(container, 'estimated-volume')).toHaveValue('1000');
   });
 });

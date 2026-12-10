@@ -25,12 +25,18 @@ import { controlById, renderWithProviders } from '@/config/tests/renderWithProvi
 
 import QueriesMarkSiteDesignations from './index';
 
-const search = () => apiMock.markSiteDesignation.searchMarkSiteDesignationsByTimberMark;
+const search = () => apiMock.markSiteDesignation.searchMarkSiteDesignationsPage;
 
 beforeEach(() => {
   resetApiMock();
   navigate.mockClear();
-  search().mockResolvedValue([{ haulingMarkAuthorizationId: 9, timberMark: 'TM1234', markHolderName: 'Acme' }] as never);
+  search().mockResolvedValue({
+    content: [{ haulingMarkAuthorizationId: 9, timberMark: 'TM1234' }],
+    totalElements: 1,
+    totalPages: 1,
+    pageNumber: 0,
+    pageSize: 20,
+  } as never);
 });
 
 const renderPage = (route = '/') => renderWithProviders(<QueriesMarkSiteDesignations />, { route });
@@ -48,19 +54,19 @@ describe('Queries — Mark Site Designations — more', () => {
     expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument();
 
     submit(container);
-    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM12', expect.anything()));
+    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM12', expect.anything(), 'test-token'));
   });
 
   it('remembers the searched mark for the next visit', async () => {
     const first = renderPage('/?timberMark=TM1234');
-    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM1234', expect.anything()));
+    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM1234', expect.anything(), 'test-token'));
     first.unmount();
     search().mockClear();
 
     renderPage();
 
     // The remembered mark is pushed back into the URL, which re-runs the search.
-    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM1234', expect.anything()));
+    await waitFor(() => expect(search()).toHaveBeenCalledWith('TM1234', expect.anything(), 'test-token'));
   });
 
   it('offers to create a designation once a search has run', async () => {

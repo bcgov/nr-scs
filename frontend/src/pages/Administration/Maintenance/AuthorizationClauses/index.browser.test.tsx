@@ -45,6 +45,10 @@ const detail = { ...listRow, effectiveDate: '2020-01-01', expiryDate: null };
 
 const renderPage = () => render(<AuthorizationClausesAdminPage />, { wrapper: MemoryRouter });
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('AuthorizationClausesAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -116,7 +120,10 @@ describe('AuthorizationClausesAdminPage', () => {
 
     await waitFor(() => expect(mockGet).toHaveBeenCalledWith('WT', 10, 'token'));
     expect(await screen.findByText('Authorization Clause Detail')).toBeInTheDocument();
-    expect(await screen.findByDisplayValue('Clause text ABC')).toBeInTheDocument();
+    // Shown as a ReadOnlyField (label over value), not a read-only text area.
+    // (the list row shows the same text, so the value is found by its id).
+    await waitFor(() => expect(document.getElementById('view-clause-text')).toHaveTextContent('Clause text ABC'));
+    expect(document.getElementById('view-clause-expiry')).toHaveTextContent('—');
   });
 
   it('validates the create form', async () => {
@@ -125,20 +132,46 @@ describe('AuthorizationClausesAdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add Authorization Clause/ }));
     await screen.findByText('Maintain Authorization Clauses - Create');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Clause is required.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it('deletes a clause with its composite key through the confirm modal', async () => {
+  it('offers no Delete inside the record dialog', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '10' }));
     await screen.findByText('Authorization Clause Detail');
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+    expect(screen.getByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+  it('gives each row an Edit and a Delete in an Actions column', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '10' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    const row = within(rowOf('10'));
+    expect(row.getByTestId('maintenance-row-edit')).toHaveTextContent('Edit');
+    expect(row.getByTestId('maintenance-row-delete')).toHaveTextContent('Delete');
+  });
+
+  it("opens the row's Edit straight into the edit form", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '10' });
+    fireEvent.click(within(rowOf('10')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Maintain Authorization Clauses - Edit')).toBeInTheDocument();
+    expect(screen.queryByText('Authorization Clause Detail')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Save$/ })).toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '10' });
+    fireEvent.click(within(rowOf('10')).getByTestId('maintenance-row-delete'));
+
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    expect(mockDelete).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('WT', 10, 'token'));
     expect(mockSearch).toHaveBeenCalledTimes(2);
@@ -151,7 +184,7 @@ describe('AuthorizationClausesAdminPage', () => {
     await screen.findByText('Maintain Authorization Clauses - Create');
 
     fireEvent.change(container.querySelector('#clause-text')!, { target: { value: 'X'.repeat(201) } });
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Clause can not be greater than 200 characters.')).toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
@@ -183,7 +216,7 @@ describe('AuthorizationClausesAdminPage', () => {
     fillValid(container, 'X'.repeat(200));
     setDate(container, '#clause-effective-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.queryByText('Clause can not be greater than 200 characters.')).not.toBeInTheDocument();
@@ -197,7 +230,7 @@ describe('AuthorizationClausesAdminPage', () => {
     setDate(container, '#clause-effective-date', '2020-01-01');
     setDate(container, '#clause-expiry-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.queryByText('Expiry Date must be on or after Effective Date.')).not.toBeInTheDocument();
@@ -211,7 +244,7 @@ describe('AuthorizationClausesAdminPage', () => {
     setDate(container, '#clause-effective-date', '2020-01-01');
     // Expiry Date left empty.
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     const payload = mockCreate.mock.calls[0][0] as { expiryDate: unknown };
@@ -226,7 +259,7 @@ describe('AuthorizationClausesAdminPage', () => {
     setDate(container, '#clause-effective-date', '2020-01-01');
     setDate(container, '#clause-expiry-date', '2021-06-30');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     const payload = mockCreate.mock.calls[0][0] as { expiryDate: unknown };
@@ -240,7 +273,7 @@ describe('AuthorizationClausesAdminPage', () => {
     fillValid(container);
     setDate(container, '#clause-effective-date', '2020-01-01');
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Record/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect(await screen.findByText('Clause already exists.')).toBeInTheDocument();
     expect(screen.getByText('Maintain Authorization Clauses - Create')).toBeInTheDocument();

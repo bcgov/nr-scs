@@ -12,7 +12,6 @@ import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationCreateResponse;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationDetail;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationScaleSite;
-import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSpeciesContent;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationTimberMarkLookup;
 import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationUpdateRequest;
@@ -177,24 +176,6 @@ public final class MarkSiteDesignationApiMapper {
         speciesContent,
         conditions,
         exceptions);
-  }
-
-  public static MarkSiteDesignationSearchResult toSearchResult(
-      ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSearchResult domain) {
-    if (domain == null) return null;
-    MarkSiteDesignationSearchResult result = new MarkSiteDesignationSearchResult();
-    result.setHaulingMarkAuthorizationId(domain.haulingMarkAuthorizationId());
-    result.setTimberMark(domain.timberMark());
-    result.setEffectiveDate(domain.effectiveDate());
-    result.setExpiryDate(domain.expiryDate());
-    result.setOrgUnitName(domain.orgUnitName());
-    return result;
-  }
-
-  public static List<MarkSiteDesignationSearchResult> toSearchResults(
-      List<ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.MarkSiteDesignationSearchResult> domains) {
-    if (domains == null) return List.of();
-    return domains.stream().map(MarkSiteDesignationApiMapper::toSearchResult).toList();
   }
 
 }

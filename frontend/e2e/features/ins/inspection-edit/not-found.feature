@@ -6,7 +6,7 @@
 #     (Edit/ScaleSiteInspection/index.tsx:346-348) BEFORE any read is issued → "Inspection not available";
 #   - a WELL-FORMED but absent id does issue the read, which 404s → "Could not load inspection".
 #
-# The third is the app's SERVER-rejection branch (bannerMode="api", "Inspection update failed"). Every
+# The third is the app's SERVER-rejection branch (the banner, "Inspection update failed" — the only banner the form raises). Every
 # client-side rule blocks its own case before the PUT, so the only realistic way to reach that branch
 # through the UI is a record removed out-of-band while the form is still open — which is also a genuine
 # concurrency case. Confirmed by hand: PUT on a deleted id returns 404 NOT_FOUND.

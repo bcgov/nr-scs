@@ -6,6 +6,8 @@ import { PERMISSIONS } from '@/context/auth/permissions';
 interface Props {
   licenceNo?: string | null;
   className?: string;
+  /** Opens the scaler in a new tab, with the launch icon (as the check scale tables' licence columns do). */
+  newTab?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * refused per record by the data-scoping layer (an access-denied card on the scaler page), which is a
  * separate question from whether the route is reachable at all.
  */
-const ScalerLicenceLink: FC<Props> = ({ licenceNo, className = 'scs__tab-view__table-link' }) => {
+const ScalerLicenceLink: FC<Props> = ({ licenceNo, className = 'scs__tab-view__table-link', newTab = false }) => {
   const normalized = (licenceNo ?? '').trim();
   if (normalized.length === 0) {
     return <>—</>;
@@ -25,6 +27,7 @@ const ScalerLicenceLink: FC<Props> = ({ licenceNo, className = 'scs__tab-view__t
     <PermissionLink
       className={className}
       permission={PERMISSIONS.SCALER_READ}
+      newTab={newTab}
       to={`/scalers/view/${encodeURIComponent(normalized)}`}
     >
       {normalized}

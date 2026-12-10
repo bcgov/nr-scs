@@ -27,83 +27,8 @@ import ca.bc.gov.nrs.scs.backend.security.UserAccessScope;
 import ca.bc.gov.nrs.scs.backend.repository.HaulMarkAuthorizationRepository;
 import ca.bc.gov.nrs.scs.backend.repository.MarkSiteDesignationRepository;
 
-@ExtendWith(MockitoExtension.class)
-class ClientServiceTest {
-
-  @Mock private ClientRepository repository;
-
-  private ClientService service;
-
-  @BeforeEach
-  void setUp() {
-    service = new ClientService(repository);
-  }
-
-  @Test
-  void searchClients_uppercasesFreeTextThenDelegatesToRepository() {
-    // Free-text fields are uppercased so the (immutable) search package's UPPER()-based
-    // comparison is case-insensitive; phone numbers and the client number are left as-is
-    // (the client number is zero-padded downstream, not case-normalized).
-    List<Client> expected = List.of(new Client().client("A"));
-    when(repository.searchClients("A", "CO", "LAST", "FIRST", "CITY", "111", "222", "X@Y.COM", "1", "01", 1, 2))
-        .thenReturn(expected);
-
-    List<Client> result =
-        service.searchClients("a", "Co", "Last", "First", "City", "111", "222", "x@y.com", "1", "01", 1, 2);
-
-    assertEquals(expected, result);
-    verify(repository).searchClients("A", "CO", "LAST", "FIRST", "CITY", "111", "222", "X@Y.COM", "1", "01", 1, 2);
-  }
-
-  @AfterEach
-  void clearSecurityContext() {
-    SecurityContextHolder.clearContext();
-  }
-
-  private static void authenticateClientRestricted(String clientNumber) {
-    SecurityContextHolder.getContext().setAuthentication(
-        new ScsAuthenticationToken("guid", List.of(), UserAccessScope.ofClients(Set.of(clientNumber))));
-  }
-
-  @Test
-  void searchClients_clientRestrictedUser_overridesTheRequestedClientNumber() {
-    // The matrix limits "Queries – Clients – Results" for external roles, so their own client is
-    // substituted for whatever the request asked for — they cannot search another client's rows.
-    authenticateClientRestricted("00001074");
-    when(repository.searchClients(null, null, null, null, null, null, null, null, "00001074", null, 1, 0))
-        .thenReturn(List.of(new Client().clientNumber("00001074")));
-
-    service.searchClients(null, null, null, null, null, null, null, null, "00009999", null, 1, 0);
-
-    verify(repository)
-        .searchClients(null, null, null, null, null, null, null, null, "00001074", null, 1, 0);
-  }
-
-  @Test
-  void searchClients_clientRestrictedUser_wildcardCannotWidenTheScope() {
-    // "%" reaches the package's LIKE unpadded, so an unforced value would match every client.
-    authenticateClientRestricted("00001074");
-    when(repository.searchClients(null, null, null, null, null, null, null, null, "00001074", null, 1, 0))
-        .thenReturn(List.of());
-
-    service.searchClients(null, null, null, null, null, null, null, null, "%", null, 1, 0);
-
-    verify(repository)
-        .searchClients(null, null, null, null, null, null, null, null, "00001074", null, 1, 0);
-  }
-
-  @Test
-  void searchClients_internalUser_passesTheRequestedClientNumberThrough() {
-    // No authentication in the context => not client-restricted => whole register, as legacy did.
-    when(repository.searchClients(null, null, null, null, null, null, null, null, "00009999", null, 1, 0))
-        .thenReturn(List.of());
-
-    service.searchClients(null, null, null, null, null, null, null, null, "00009999", null, 1, 0);
-
-    verify(repository)
-        .searchClients(null, null, null, null, null, null, null, null, "00009999", null, 1, 0);
-  }
-}
+// The client search itself is tested against H2 in ClientSearchJpaTest (it is a JPA Specification
+// now, so a mocked repository cannot show what it matches).
 
 @ExtendWith(MockitoExtension.class)
 class HaulMarkAuthorizationServiceCoverageTest {
@@ -149,12 +74,13 @@ class HealthServiceCoverageTest {
 class MarkSiteDesignationServiceCoverageTest {
 
   @Mock private MarkSiteDesignationRepository repository;
+  @Mock private ReferenceDataValidator referenceData;
 
   private MarkSiteDesignationService service;
 
   @BeforeEach
   void setUp() {
-    service = new MarkSiteDesignationService(repository);
+    service = new MarkSiteDesignationService(repository, referenceData);
   }
 
   @Test

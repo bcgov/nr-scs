@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/config/tests/setup-env';
+import { publishTrail } from '@/context/breadcrumbTrail';
 import type { AuthContextType } from '@/context/auth/AuthContext';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as authModule from '@/context/auth/useAuth';
@@ -152,7 +153,7 @@ describe('ScaleSiteAuthorizationsTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no authorizations found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any authorizations for the selected status/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the list request fails', async () => {
@@ -163,14 +164,21 @@ describe('ScaleSiteAuthorizationsTab', () => {
     expect(await screen.findByText(/could not load authorizations/i)).toBeInTheDocument();
   });
 
-  it('navigates to the create page prefilled with the scale site number', async () => {
+  it('opens the Add Scale Site Authorization page prefilled with the scale site number, carrying the trail', async () => {
     mockListScaleSiteAuthorizations.mockResolvedValue([]);
+    // The record page's PageTitle publishes this; the tab's Add carries it so the page leads back.
+    const trail = [{ name: 'Queries' }, { name: 'Scale Site A12345', path: '/scale-sites/view/A12345?tab=authorizations' }];
+    publishTrail(trail);
 
     renderTab();
 
-    const addButton = await screen.findByRole('button', { name: /add authorization/i });
-    fireEvent.click(addButton);
+    fireEvent.click(await screen.findByRole('button', { name: /add authorization/i }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scale-site-authorizations/create?scaleSiteIdNmbr=A12345');
+    // A page of its own, not a dialog on this record.
+    expect(mockNavigate).toHaveBeenCalledWith('/scale-site-authorizations/create?scaleSiteIdNmbr=A12345', {
+      state: { trail },
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    publishTrail([]);
   });
 });

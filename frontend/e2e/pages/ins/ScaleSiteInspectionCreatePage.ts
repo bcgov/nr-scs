@@ -32,7 +32,8 @@ export async function expectInspectionCreateScreenReady(page: Page): Promise<voi
  *
  * Stage 1 ("Choose your inspection parameters"): Inspection Type <Select> + Site Type checkbox group,
  * then Next. Stage 2: the ScaleSiteInspectionDetails form + the ScaleSiteInspectionQuestions matrix,
- * then Save Record. Selectors are the stable ids the app renders; the mock-auth login + client-side nav
+ * then Save. Cancel sits beside Next / Save on both stages and leaves the page (there is no Back to
+ * Stage 1 and no Reset). Selectors are the stable ids the app renders; the mock-auth login + client-side nav
  * dances come from the shared cross-domain helper (reuse over duplication).
  */
 export class ScaleSiteInspectionCreatePage {
@@ -57,13 +58,11 @@ export class ScaleSiteInspectionCreatePage {
     return this.page.locator('#inspector');
   }
   private get saveButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save Record' });
+    return this.page.getByRole('button', { name: 'Save', exact: true });
   }
-  private get resetButton(): Locator {
-    return this.page.getByRole('button', { name: 'Reset' });
-  }
-  private get backButton(): Locator {
-    return this.page.getByRole('button', { name: 'Back' });
+  /** The page's Cancel, on either stage: leaves the create screen the way the user came. */
+  private get cancelButton(): Locator {
+    return this.page.getByRole('button', { name: 'Cancel', exact: true });
   }
   /** All per-question Answer <Select>s, in render order (ids are `question-answer-<questionId>`). */
   private get answerSelects(): Locator {
@@ -111,7 +110,7 @@ export class ScaleSiteInspectionCreatePage {
 
   async expectStageOne(): Promise<void> {
     // Prove we are on Stage 1 AND that Stage 2 did NOT load (the details form is absent) — so a blocked
-    // Next / a Back genuinely stayed on the parameters step rather than silently advancing.
+    // Next genuinely stayed on the parameters step rather than silently advancing.
     await expect(this.inspectionTypeSelect).toBeVisible();
     await expect(this.siteOperatorPresentSelect).toBeHidden();
   }
@@ -131,11 +130,6 @@ export class ScaleSiteInspectionCreatePage {
   }
   async inspectionTypeValue(): Promise<string> {
     return this.inspectionTypeSelect.inputValue();
-  }
-
-  /** Current value of any Stage 2 field by its element id (used by the Reset assertion). */
-  async fieldValueById(id: string): Promise<string> {
-    return this.page.locator(`#${id}`).inputValue();
   }
 
   // ---- Stage 2 actions ----
@@ -169,11 +163,8 @@ export class ScaleSiteInspectionCreatePage {
   async clickSave(): Promise<void> {
     await this.saveButton.click();
   }
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
-  }
-  async clickBack(): Promise<void> {
-    await this.backButton.click();
+  async clickCancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   /**

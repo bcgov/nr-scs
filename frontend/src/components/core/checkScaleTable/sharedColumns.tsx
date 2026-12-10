@@ -30,6 +30,10 @@ export const CHECK_SCALE_NUMERIC_SORT_KEYS = new Set<keyof CheckScaleVarianceRow
   'valueVariance',
 ]);
 
+/** The summary check scale update page: the list's Check Scale # link and its row Edit both open it. */
+export const summaryCheckScaleUpdatePath = (checkScaleId: number): string =>
+  `/summary-check-scales/${encodeURIComponent(String(checkScaleId))}/edit`;
+
 /** Resolves a CHECK_SCALE_TYPE_CODE to its description, falling back to the raw code. */
 export const checkScaleTypeLabel =
   (descriptions: Map<string, string>) =>
@@ -42,7 +46,7 @@ export const checkScaleTypeLabel =
     return descriptions.get(normalized) ?? normalized;
   };
 
-/** A licence-number column rendered as a link to the scaler record. */
+/** A licence-number column rendered as a link to the scaler record, opened in a new tab (launch icon). */
 export const licenceColumn = <T extends CheckScaleVarianceRow>(
   key: keyof T & string,
   header: string,
@@ -52,7 +56,7 @@ export const licenceColumn = <T extends CheckScaleVarianceRow>(
   header,
   selected: true,
   sortable: true,
-  renderAs: (_value, row) => <ScalerLicenceLink licenceNo={pick(row)} />,
+  renderAs: (_value, row) => <ScalerLicenceLink licenceNo={pick(row)} newTab />,
 });
 
 /**

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP004_SR1" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" uuid="051c8ae6-1950-4083-8b51-e3ba1642637b">
+	<parameter name="P_SCALE_SIGNATORY_BLOCK_ID" class="java.lang.String"/>
+	<field name="SCALE_SIGNATORY_BLOCK_ID" class="java.math.BigDecimal"/>
+	<field name="FIRST_NAME" class="java.lang.String"/>
+	<field name="MIDDLE_NAME" class="java.lang.String"/>
+	<field name="LAST_NAME" class="java.lang.String"/>
+	<field name="SIGNATURE_TITLE" class="java.lang.String"/>
+	<field name="ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<field name="STREET" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="PCODE" class="java.lang.String"/>
+	<variable name="CCF0_LetterSignedBy" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{MIDDLE_NAME} != null ? $F{FIRST_NAME} + " " + $F{MIDDLE_NAME} + " " + $F{LAST_NAME} + "\n" + $F{SIGNATURE_TITLE} + "\n" + $F{ORG_UNIT_NAME} :
+  $F{FIRST_NAME} + " " + $F{LAST_NAME} + "\n" + $F{SIGNATURE_TITLE} + "\n" + $F{ORG_UNIT_NAME}]]></variableExpression>
+	</variable>
+	<title>
+		<band height="30">
+			<textField isStretchWithOverflow="true">
+				<reportElement uuid="cb56de7c-a099-4a25-baaa-a6a23b59f764" x="1" y="4" width="386" height="23" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="10" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_LetterSignedBy}]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<detail>
+		<band height="26" splitType="Prevent">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</detail>
+	<summary>
+		<band height="42">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</summary>
+</jasperReport>

@@ -659,8 +659,15 @@ class ClientScopeInterceptorTest {
      */
     private static final Set<String> SCOPED_BY_SEARCH_OVERRIDE = Set.of(
         "GET /clients/search",
+        // The client type-ahead: ClientService.suggestClients limits a client-restricted caller to their
+        // own client number, as the search does (ClientSearchJpaTest pins it).
+        "GET /clients/suggest",
         "GET /scalers/search",
         "GET /scale-sites/search",
+        // The scaler and scale-site type-aheads: each applies its search's override to a
+        // client-restricted caller (ScalerSearchJpaTest / ScaleSiteServiceTest pin it).
+        "GET /scalers/suggest",
+        "GET /scale-sites/suggest",
         // Both override the client criterion with the caller's own, exactly as /scalers/search and
         // /scale-sites/search do — the searches behind the two external roles' risk-assessment read
         "GET /scaler-risk-assessments/search",

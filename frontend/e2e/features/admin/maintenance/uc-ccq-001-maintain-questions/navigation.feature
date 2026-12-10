@@ -5,10 +5,9 @@
 # the edit form) and S06 (navigate back without saving) act on Maintain Inspection Question. Its own
 # coverage.md carries the full mapping; both files are tagged @UC-CCQ-002 so a source-tag search finds them.
 #
-# WHY BOTH DRIVE THE EDIT FORM. Reset and Back both come from the shared MaintenanceFormModal, but they
-# are not offered in the same modes: Reset renders in create AND edit, Back ONLY in edit (the modal draws
-# it when `onBack` is supplied and modalMode === 'edit'). A create-mode Back scenario would have no
-# control to click, so the edit form is the one place both slices are reachable.
+# WHY BOTH DRIVE THE EDIT FORM. Reset and Back both come from the shared MaintenanceFormModal. Back is
+# its Cancel button, which only returns to the view in edit mode (it is wired to `onBack` there); in
+# create mode Cancel simply closes the dialog. So the edit form is the one place both slices are reachable.
 @ccq @UC-CCQ-001 @UC-CCQ-002
 Feature: Maintain Inspection Question — Reset and Back
 
@@ -16,8 +15,7 @@ Feature: Maintain Inspection Question — Reset and Back
   Scenario: Reset restores the edited question's saved values
     Given a disposable inspection question exists
     And I am on the Questions list
-    When I open the question for view
-    And I open the edit form
+    When I open the question edit form from its row
     And I set the question's "Sort Order" field to "987"
     And I reset the question form
     Then the question's "Sort Order" field should show its saved value

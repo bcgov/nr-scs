@@ -1,0 +1,18 @@
+type: string
+description: >-
+  A column the scale site risk assessment search can be ordered by (the results table's sortable
+  headers). RATING orders by rating then max rating, RESPONSES by responses then questions, RANGE by its
+  low then high value, LEVEL by the level's description (as the legacy sort), REG_DIST by the
+  "region code - district" text, SITE_OWNER by owner client # then location.
+enum:
+  - ASSESSMENT_ID
+  - RATING
+  - RESPONSES
+  - LEVEL
+  - RANGE
+  - VERSION
+  - SITE_NUMBER
+  - SITE_NAME
+  - REG_DIST
+  - SITE_TYPE
+  - SITE_OWNER

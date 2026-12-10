@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 import ca.bc.gov.nrs.scs.backend.domain.examupgrade.ScalerExamCommand;
 import ca.bc.gov.nrs.scs.backend.domain.examupgrade.ScalerExamRecord;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScalerExamDetail;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
@@ -109,25 +111,31 @@ class ScalerExamServiceTest {
     ScalerExamCommand request = examCommand(null, LocalDate.of(2025, 1, 10));
     when(scalerRepository.getScalerSummaryCore("1234")).thenReturn(existingScaler("1234"));
 
-    BadRequestException ex = assertThrows(
-        BadRequestException.class,
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class,
         () -> service.createScalerExam("1234", request));
 
-    assertEquals("scalerTrainingTypeId is required.", ex.getMessage());
+    assertEquals(
+        List.of(new FieldErrorDetail("scalerTrainingTypeId", "Exam / Upgrade is required.")),
+        ex.getFieldErrors());
     verify(scalerExamRepository, never()).insert(any(), any(), any(), any());
   }
 
   @Test
+  @DisplayName("create refuses a training type no longer in effect with a scalerTrainingTypeId field error")
   void createScalerExam_rejectsUnknownType() {
     ScalerExamCommand request = examCommand("NOPE", LocalDate.of(2025, 1, 10));
     when(scalerRepository.getScalerSummaryCore("1234")).thenReturn(existingScaler("1234"));
     stubTypeLov();
 
-    BadRequestException ex = assertThrows(
-        BadRequestException.class,
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class,
         () -> service.createScalerExam("1234", request));
 
-    assertEquals("Unknown exam / upgrade training type: NOPE", ex.getMessage());
+    assertEquals(
+        List.of(new FieldErrorDetail(
+            "scalerTrainingTypeId", "Exam / Upgrade is no longer available. Choose a current exam / upgrade.")),
+        ex.getFieldErrors());
     verify(scalerExamRepository, never()).insert(any(), any(), any(), any());
   }
 
@@ -210,5 +218,21 @@ class ScalerExamServiceTest {
 
     verify(scalerExamRepository).delete("1234", "SC", "SCEX");
     verify(scalerExamRepository, never()).delete("1234", "SC", "OTHR");
+  }
+
+  @Test
+  @DisplayName("update keeps a historical exam editable: a retired type's class code comes from the stored row")
+  void updateScalerExam_retiredTypeUsesStoredClassCode() {
+    ScalerExamCommand request = examCommand("OLDX", LocalDate.of(2025, 2, 1));
+    when(scalerRepository.getScalerSummaryCore("1234")).thenReturn(existingScaler("1234"));
+    stubTypeLov();
+    when(scalerExamRepository.findByScalerLicenceNo("1234"))
+        .thenReturn(List.of(examRecord("1234", "OC", "OLDX")));
+    when(scalerExamRepository.findById("1234", "OC", "OLDX")).thenReturn(examRecord("1234", "OC", "OLDX"));
+    when(scalerExamRepository.update("1234", "OC", "OLDX", LocalDate.of(2025, 2, 1)))
+        .thenReturn(examRecord("1234", "OC", "OLDX"));
+
+    assertNotNull(service.updateScalerExam("1234", "OLDX", request));
+    verify(scalerExamRepository).update("1234", "OC", "OLDX", LocalDate.of(2025, 2, 1));
   }
 }

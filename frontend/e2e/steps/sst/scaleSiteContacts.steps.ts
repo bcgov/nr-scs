@@ -8,8 +8,8 @@ import {
 } from '../../fixtures/sst/scale-site-test-data';
 
 /**
- * UC-SST-006 (Maintain Scale Site Contacts) — the Contacts tab on the scale-site view. Add/Edit/View
- * replace the tab inline; Delete uses a confirm modal. Each scenario seeds + DB-cleans its OWN site (and
+ * UC-SST-006 (Maintain Scale Site Contacts) — the Contacts tab on the scale-site view. Add and View
+ * replace the tab inline; Edit is in place in the detail's Site Contact card; Delete uses a confirm modal. Each scenario seeds + DB-cleans its OWN site (and
  * any contact), a dedicated mutable key that is parallel-safe. A contact links the site to a REAL
  * `SI`-type client contact (`siClientContactId`); the create/update forms validate client-side, so the
  * negatives prove `no create-contact/update-contact request should be sent`. Success is PROVEN by an API
@@ -91,7 +91,7 @@ Then('the contact reads back as the primary contact', async ({ scaleSiteContacts
 When('I edit the contact and change its role', async ({ scaleSiteContactsPage }) => {
   await scaleSiteContactsPage.openEdit(siClientContactName);
   await scaleSiteContactsPage.fillContactForm({ role: updatedContactRole });
-  await scaleSiteContactsPage.saveExpectingReturnToList();
+  await scaleSiteContactsPage.saveEditExpectingReturnToView();
 });
 
 Then('the contact reads back with the updated role', async ({ scaleSiteContactsPage, request }) => {
@@ -134,12 +134,13 @@ Then('the contact detail shows its role', async ({ page }) => {
   await expect(page.getByText(contactRole).first()).toBeVisible();
 });
 
-// --- reset ----------------------------------------------------------------------------------------------
+// --- cancel (was Reset: the add form now has Cancel / Save changes; Add again starts empty) ---------------
 
-When('I open the add site contact form and reset it', async ({ scaleSiteContactsPage }) => {
+When('I open the add site contact form, cancel it and add again', async ({ scaleSiteContactsPage }) => {
   await scaleSiteContactsPage.clickAddSiteContact();
   await scaleSiteContactsPage.fillContactForm({ role: 'temporary role' });
-  await scaleSiteContactsPage.clickReset();
+  await scaleSiteContactsPage.clickCancel();
+  await scaleSiteContactsPage.clickAddSiteContact();
 });
 
 Then('the contact role field is cleared', async ({ scaleSiteContactsPage }) => {

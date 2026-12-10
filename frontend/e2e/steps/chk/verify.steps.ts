@@ -10,8 +10,14 @@ import { Given, Then, expect } from '../fixtures';
 const CREATE_ENDPOINT = '**/api/summary-check-scales/create';
 const onEdit = /\/summary-check-scales\/(\d+)\/edit$/;
 
+// The banner is an API failure's (a server error on save); client-side validation never raises it.
 Then('the error banner should be visible', async ({ createPage }) => {
   await expect(createPage.errorBanner).toBeVisible();
+});
+
+// A client-side validation failure: each message under its field, and no banner over the form.
+Then('no error banner should be shown', async ({ createPage }) => {
+  await expect(createPage.errorBanner).toHaveCount(0);
 });
 
 // Prove the negative: a client-side-validation block must NOT have sent the create request.

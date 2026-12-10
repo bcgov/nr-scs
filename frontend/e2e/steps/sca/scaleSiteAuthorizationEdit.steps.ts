@@ -3,8 +3,8 @@ import { daysAhead } from '../../fixtures/common/dates';
 
 /**
  * UC-SCA-006 — Update Scale Site Authorization. Each scenario reuses the "a scale site authorization exists"
- * seed (view steps), opens the edit screen, and edits. Save (shared "I click Save Record") → PUT
- * /api/scale-site-authorizations/{id}. Negatives PROVE no write (scaleSiteAuthUpdateCalls === 0). The
+ * seed (view steps), opens the view and its edit in place ("Edit Scale Site Authorization"), and edits. Save
+ * ("Save changes" in the title bar) → PUT /api/scale-site-authorizations/{id}. Negatives PROVE no write (scaleSiteAuthUpdateCalls === 0). The
  * letter-lock branch is deferred — no letterExists=true record obtainable (see defects.md). DOM lives in
  * pages/sca/ScaleSiteAuthorizationEditPage.
  */
@@ -30,8 +30,13 @@ When('I clear the scale site auth expiry date', async ({ scaleSiteAuthorizationE
   await scaleSiteAuthorizationEditPage.clearExpiryDate();
 });
 
+When('I save the scale site authorization changes', async ({ scaleSiteAuthorizationEditPage }) => {
+  await scaleSiteAuthorizationEditPage.clickSave();
+});
+
+// There is no Reset in the edit in place: Cancel drops what was typed, Edit again re-seeds from the record.
 When('I reset the scale site authorization form', async ({ scaleSiteAuthorizationEditPage }) => {
-  await scaleSiteAuthorizationEditPage.clickReset();
+  await scaleSiteAuthorizationEditPage.reset();
 });
 
 Then('the updated scale site authorization reads back the new expiry', async ({ page, world }) => {
@@ -63,7 +68,8 @@ Then('the updated scale site authorization still includes condition {string}', a
 
 Then('the scale site auth expiry field is restored', async ({ scaleSiteAuthorizationEditPage, world }) => {
   await scaleSiteAuthorizationEditPage.expectExpiryValue(world.scaOrigExpiry as string);
-  // Reset restores loaded values — it must not blank unrelated fields; the (disabled) site # stays populated.
+  // Reset (Cancel, then Edit again) restores loaded values — it must not blank unrelated fields; the site #
+  // stays populated.
   await expect(scaleSiteAuthorizationEditPage.scaleSiteNumber).not.toHaveValue('');
 });
 

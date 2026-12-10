@@ -16,8 +16,7 @@ Feature: Maintain Inspection Question — Update
   Scenario: Administrator updates a question that has not been used in an inspection
     Given a disposable inspection question exists
     And I am on the Questions list
-    When I open the question for view
-    And I open the edit form
+    When I open the question edit form from its row
     And I set the question's "Question" field to "Updated E2E CCQ question text"
     And I save the question
     Then the question should be shown in the view
@@ -27,8 +26,7 @@ Feature: Maintain Inspection Question — Update
   Scenario: Update is blocked when a required field is cleared (create/update parity)
     Given a disposable inspection question exists
     And I am on the Questions list
-    And I open the question for view
-    And I open the edit form
+    And I open the question edit form from its row
     When I clear the question's "Question" field
     And I save the question
     Then I should see the error "Question is required."
@@ -45,15 +43,14 @@ Feature: Maintain Inspection Question — Update
     Given a disposable inspection question exists
     And the question has been used in an inspection
     And I am on the Questions list
-    When I open the question for view
-    And I open the edit form
+    When I open the question edit form from its row
     Then an info banner should explain only Sort Order and Expiry Date can be updated
-    And the "Question" field should be disabled
-    And the "Inspection Type" field should be disabled
-    And the "Scaling Methods" field should be disabled
-    And the "Valid Responses" field should be disabled
-    And the "Comment Required" field should be disabled
-    And the "Effective Date" field should be disabled
+    And the "Question" field should be read-only
+    And the "Inspection Type" field should be read-only
+    And the "Scaling Methods" field should be read-only
+    And the "Valid Responses" field should be read-only
+    And the "Comment Required" field should be read-only
+    And the "Effective Date" field should be read-only
     When I set the question's "Sort Order" field to "777"
     And I set the Expiry Date to 3650 days in the future
     And I save the question

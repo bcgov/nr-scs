@@ -29,6 +29,9 @@ class AuthorizationClauseServiceTest {
   @Mock
   private AuthorizationClauseRepository repository;
 
+  @Mock
+  private ReferenceDataValidator referenceData;
+
   @InjectMocks
   private AuthorizationClauseService service;
 

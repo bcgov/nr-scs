@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,6 +50,8 @@ beforeEach(() => {
   apiMock.lov.getStaticLov.mockResolvedValue([{ code: 'INS', description: 'Routine' }]);
   apiMock.lov.getScaleMethodTypeLov.mockResolvedValue([{ code: 'WT', description: 'Weight' }]);
   apiMock.scaleSiteInspections.getScaleSiteInspectionEdit.mockResolvedValue(detail());
+  // The edit route renders the inspection's view with the edit open, so the view's read loads too.
+  apiMock.scaleSiteInspections.getScaleSiteInspectionDetail.mockResolvedValue(detail() as never);
 });
 
 const renderPage = () =>
@@ -60,7 +62,7 @@ const renderPage = () =>
 
 const loaded = async (container: HTMLElement) =>
   waitFor(() =>
-    expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1'),
+    expect(controlById(container, 'inspection-scale-site-number')).toHaveTextContent('SS-1'),
   );
 
 describe('Edit Scale Site Inspection', () => {
@@ -76,8 +78,41 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(controlById(container, 'inspection-scale-site-number')).toHaveValue('SS-1');
-    expect(controlById(container, 'inspection-scale-site-name')).toBeInTheDocument();
+    expect(controlById(container, 'inspection-scale-site-number')).toHaveTextContent('SS-1');
+    expect(controlById(container, 'inspection-scale-site-name')).toHaveTextContent('North Yard');
+  });
+
+  it('shows the values the edit cannot change as ReadOnlyFields, with an em dash when empty', async () => {
+    const { container } = renderPage();
+
+    await loaded(container);
+    const card = screen.getByTestId('inspection-report-details');
+    // Plain text in the card's field grid, not read-only inputs.
+    for (const id of [
+      'inspection-id',
+      'inspection-scale-site-number',
+      'inspection-scale-site-name',
+      'inspection-scale-site-location',
+      'inspection-scale-site-owner',
+      'inspection-type-description',
+      'inspection-site-type-display',
+      'previous-inspection-id',
+      'recipient',
+    ]) {
+      const value = controlById(card, id);
+      expect(value.tagName).toBe('SPAN');
+      expect(value).toHaveClass('read-only-field__value');
+    }
+    expect(within(card).queryAllByRole('textbox', { name: /Scale Site|Inspection Type|Site Type/ })).toHaveLength(0);
+    expect(controlById(card, 'inspection-id')).toHaveTextContent('7');
+    expect(controlById(card, 'recipient')).toHaveTextContent('R');
+    // No follow-up inspection and no owner on this record: each reads as an em dash, not an empty box.
+    expect(controlById(card, 'previous-inspection-id')).toHaveTextContent('—');
+    expect(controlById(card, 'inspection-scale-site-owner')).toHaveTextContent('—');
+    // What the edit can change stays an input.
+    expect(controlById(card, 'inspector').tagName).toBe('INPUT');
+    expect(controlById(card, 'site-operator-present').tagName).toBe('SELECT');
+    expect(controlById(card, 'inspection-comments').tagName).toBe('TEXTAREA');
   });
 
   it('shows the site location and owner', async () => {
@@ -105,13 +140,21 @@ describe('Edit Scale Site Inspection', () => {
     expect(controlById(container, 'site-operator-present')).toBeInTheDocument();
   });
 
-  it('offers Back, Reset and Save Record', async () => {
+  it('offers Cancel and Save changes in the title bar in place of Reset and Save Record', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Back$/i })).toBeInTheDocument();
+    const titleActions = document.querySelector('.page-title-actions') as HTMLElement;
+    expect(within(titleActions).getByRole('button', { name: /Save changes/i })).toBeInTheDocument();
+    expect(within(titleActions).getByRole('button', { name: /^Cancel$/i })).toBeInTheDocument();
+    // The old edit route opens in the title-bar edit state: only Cancel / Save changes there.
+    expect(within(titleActions).getAllByRole('button')).toHaveLength(2);
+    // None under the form any more.
+    const form = screen.getByTestId('inspection-edit-form');
+    expect(within(form).queryByRole('button', { name: /Save changes/i })).not.toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: /^Cancel$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reset$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save Record/i })).not.toBeInTheDocument();
   });
 
   it('updates nothing merely by loading', async () => {
@@ -130,14 +173,14 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Save changes/i })).toBeDisabled();
   });
 
   it('enables Save once there is a question to answer', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    expect(screen.getByRole('button', { name: /Save Record/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Save changes/i })).toBeEnabled();
   });
 
   it('saves the inspection through the update endpoint', async () => {
@@ -145,7 +188,7 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).toHaveBeenCalled(),
@@ -157,7 +200,7 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).toHaveBeenCalled(),
@@ -175,7 +218,7 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).toHaveBeenCalled(),
@@ -189,7 +232,7 @@ describe('Edit Scale Site Inspection', () => {
 
     await loaded(container);
     fireEvent.change(controlById(container, 'inspector'), { target: { value: 'Jane Smith' } });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect((await screen.findAllByText('Inspector must be a valid user GUID.')).length).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
@@ -202,7 +245,7 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect((await screen.findAllByText('Answer is required.')).length).toBeGreaterThan(0);
     expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
@@ -215,7 +258,7 @@ describe('Edit Scale Site Inspection', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect(
       (await screen.findAllByText('Action Required is required when follow-up is required.'))
@@ -224,17 +267,22 @@ describe('Edit Scale Site Inspection', () => {
     expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
   });
 
-  it('restores the loaded values on reset', async () => {
-    const { container } = renderPage();
+  it('drops what was typed on Cancel, and Edit starts again from the loaded values', async () => {
+    // One route pattern for the edit and view addresses, so Cancel's move to the view stays rendered.
+    const { container } = renderWithProviders(<EditScaleSiteInspection />, {
+      route: '/scale-sites/SS-1/inspections/edit/7',
+      path: '/scale-sites/:scaleSiteIdNmbr/inspections/:mode/:inspectionId',
+    });
 
     await loaded(container);
     const inspector = controlById(container, 'inspector');
     fireEvent.change(inspector, { target: { value: 'Someone Else' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Site Inspection' }));
 
-    await waitFor(() =>
-      expect(controlById(container, 'inspector')).not.toHaveValue('Someone Else'),
-    );
+    await loaded(container);
+    expect(controlById(container, 'inspector')).toHaveValue('F5E59074276C40558FF6A17CF1AB3EC2');
+    expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
   });
 
   it('renders the questions the inspection carries', async () => {
@@ -338,7 +386,7 @@ describe('Edit Scale Site Inspection — server field errors', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect((await screen.findAllByText('Inspection date is before the previous inspection.')).length).toBeGreaterThan(0);
     expect(controlById(container, 'inspection-date')).toBeInTheDocument();
@@ -346,11 +394,11 @@ describe('Edit Scale Site Inspection — server field errors', () => {
 });
 
 describe('Edit Scale Site Inspection — navigating back', () => {
-  it('Back leaves the page without saving', async () => {
+  it('has no Back button (the breadcrumb leads back) and saves nothing on its own', async () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /^Back$/i }));
+    expect(screen.queryByRole('button', { name: /^Back$/i })).not.toBeInTheDocument();
 
     expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).not.toHaveBeenCalled();
   });
@@ -374,7 +422,7 @@ describe('Edit Scale Site Inspection — character limits', () => {
     fireEvent.change(controlById(container, 'inspection-comments'), {
       target: { value: 'x'.repeat(2001) },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect(
       (await screen.findAllByText('General Comments must be 2000 characters or fewer.')).length,
@@ -390,7 +438,7 @@ describe('Edit Scale Site Inspection — character limits', () => {
     fireEvent.change(controlById(container, 'inspection-comments'), {
       target: { value: 'x'.repeat(2000) },
     });
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() =>
       expect(apiMock.scaleSiteInspections.updateScaleSiteInspection).toHaveBeenCalled(),
@@ -405,7 +453,7 @@ describe('Edit Scale Site Inspection — character limits', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect(
       (await screen.findAllByText('Comments must be 4000 characters or fewer.')).length,
@@ -429,7 +477,7 @@ describe('Edit Scale Site Inspection — character limits', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect(
       (await screen.findAllByText('Action Required must be 4000 characters or fewer.')).length,
@@ -442,7 +490,7 @@ describe('Edit Scale Site Inspection — character limits', () => {
     const { container } = renderPage();
 
     await loaded(container);
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 
     expect((await screen.findAllByText('General Comments is too long.')).length).toBeGreaterThan(0);
     expect(controlById(container, 'inspection-comments')).toHaveAttribute('aria-invalid', 'true');

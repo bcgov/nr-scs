@@ -11,16 +11,14 @@ Feature: Maintain Templates — Delete
   Scenario: Administrator deletes a template
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I delete the template and confirm
+    When I delete the template from its row and confirm
     Then the template should no longer exist
 
   @S07 @p2
   Scenario: Cancelling the delete confirmation keeps the template
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I delete the template and cancel
+    When I delete the template from its row and cancel
     Then the template should still exist
 
   # S03's slice is "delete a template AND its condition bindings", but the scenario above deletes an
@@ -32,7 +30,6 @@ Feature: Maintain Templates — Delete
   Scenario: Deleting a template also removes its condition bindings
     Given a disposable template with a bound condition exists
     And I am on the Templates list
-    When I open the template for view
-    And I delete the template and confirm
+    When I delete the template from its row and confirm
     Then the template should no longer exist
     And no condition bindings should remain for the deleted template

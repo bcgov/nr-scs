@@ -15,7 +15,6 @@ import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Types;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,8 +47,8 @@ class ScaleSiteRiskAssessmentRepositoryTest {
   }
 
   @Test
-  @DisplayName("maps all named result columns from the cursor into the result object")
-  void search_mapsAllResultColumns() throws Exception {
+  @DisplayName("maps all named result columns from the cursor into the header")
+  void get_mapsAllResultColumns() throws Exception {
     ResultSet rs = mock(ResultSet.class, withSettings().strictness(Strictness.LENIENT));
     stubExecute(rs);
 
@@ -79,12 +78,9 @@ class ScaleSiteRiskAssessmentRepositoryTest {
     when(rs.getString("site_name")).thenReturn("Coastal Mill Site");
     when(rs.getString("district")).thenReturn("DCC");
 
-    List<ScaleSiteRiskAssessmentSearchResult> results = repository.searchScaleSiteRiskAssessments(
-        101L, "MEDIUM", "Y", "SITE001", null, 7L,
-        true, false, false, "00012345", "00", "Coastal%", 1, 0);
+    ScaleSiteRiskAssessmentSearchResult r = repository.getScaleSiteRiskAssessment(101L);
 
-    assertEquals(1, results.size());
-    ScaleSiteRiskAssessmentSearchResult r = results.get(0);
+    assertNotNull(r);
     assertEquals(101L, r.getRiskQuestionnaireId().get());
     assertEquals("SITE001", r.getScaleSiteIdNmbr().get());
     assertEquals(0, BigDecimal.valueOf(3.5).compareTo(r.getRiskRating().get()));
@@ -101,33 +97,20 @@ class ScaleSiteRiskAssessmentRepositoryTest {
   }
 
   @Test
-  @DisplayName("returns an empty list when the cursor has no rows")
-  void search_emptyResultSet_returnsEmptyList() throws Exception {
+  @DisplayName("binds only the id: every other criterion is null, sorted by assessment id")
+  void get_bindsOnlyTheId() throws Exception {
     ResultSet rs = mock(ResultSet.class, withSettings().strictness(Strictness.LENIENT));
     stubExecute(rs);
     when(rs.next()).thenReturn(false);
 
-    List<ScaleSiteRiskAssessmentSearchResult> results = repository.searchScaleSiteRiskAssessments(
-        null, null, null, null, null, null,
-        false, false, false, null, null, null, 1, 0);
+    repository.getScaleSiteRiskAssessment(42L);
 
-    assertEquals(0, results.size());
-  }
-
-  @Test
-  @DisplayName("passes null to the SP for optional params that are not provided")
-  void search_nullOptionalParams_setsNullsOnStatement() throws Exception {
-    ResultSet rs = mock(ResultSet.class, withSettings().strictness(Strictness.LENIENT));
-    stubExecute(rs);
-    when(rs.next()).thenReturn(false);
-
-    repository.searchScaleSiteRiskAssessments(
-        null, null, null, null, null, null,
-        false, false, false, null, null, null, 1, 0);
-
-    verify(callableStatement).setNull(2, Types.NUMERIC);  // riskQuestionnaireId
-    verify(callableStatement).setNull(3, Types.NUMERIC);  // risk_rating (always null)
-    verify(callableStatement).setNull(15, Types.NUMERIC); // org_unit_no
+    verify(callableStatement).setLong(2, 42L);              // riskQuestionnaireId
+    verify(callableStatement).setNull(4, Types.VARCHAR);    // scale_site_id_nmbr
+    verify(callableStatement).setNull(15, Types.NUMERIC);   // org_unit_no
+    verify(callableStatement).setNull(22, Types.VARCHAR);   // site_name
+    verify(callableStatement).setInt(24, 1);                // primary sort
+    verify(callableStatement).setInt(25, 0);                // secondary sort
   }
 
   @Test

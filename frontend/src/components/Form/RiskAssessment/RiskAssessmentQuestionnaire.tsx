@@ -1,8 +1,5 @@
+import { Analytics, Calculator, Chat, ListChecked, WarningAlt } from '@carbon/icons-react';
 import {
-  Column,
-  Grid,
-  Select,
-  SelectItem,
   Table,
   TableBody,
   TableCell,
@@ -10,10 +7,14 @@ import {
   TableHeader,
   TableRow,
   TextArea,
-  TextInput,
 } from '@carbon/react';
 import DOMPurify from 'dompurify';
 import { useMemo, type ChangeEvent, type FC } from 'react';
+
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import RecordCard from '@/components/core/RecordCard';
+import SectionError from '@/components/core/SectionError';
 
 import type {
   RiskAssessmentRiskRating,
@@ -50,12 +51,22 @@ interface Props {
   riskRatings: RiskAssessmentRiskRating[];
   selections: Selections;
   comments: string;
-  /** Editable controls are disabled outside edit/create mode and while loading/saving. */
+  /**
+   * The read-only view: each answer and the comments read as text, not disabled controls. The
+   * Risk Assessment ID and the totals are text in every mode (nothing the user enters).
+   */
+  readOnly?: boolean;
+  /** Editable controls (edit / create) are disabled while loading or saving. */
   disabled: boolean;
   onSelect: (questionId: number, value: string) => void;
   onCommentsChange: (value: string) => void;
   /** Value for the read-only "Risk Assessment ID" field; omit/empty on create (no id yet). */
   assessmentId?: string;
+  /**
+   * The "every question answered" rule's message, after a save found unanswered questions: shown over
+   * the questions, and each unanswered question's Response is marked. Client-side, so no banner.
+   */
+  unansweredError?: string | null;
 }
 
 /**
@@ -69,10 +80,12 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
   riskRatings,
   selections,
   comments,
+  readOnly = false,
   disabled,
   onSelect,
   onCommentsChange,
   assessmentId,
+  unansweredError,
 }) => {
   const grandTotal = useMemo(
     () => computeGrandTotal(sections, selections),
@@ -80,117 +93,125 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
   );
   const maxTotal = useMemo(() => computeMaxTotal(sections), [sections]);
 
+  // One card per question group (nr-cbr's layout); the questions themselves are unchanged.
   return (
     <>
-      <h4 className="scs__form__section-title">Risk Assessment</h4>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={4} sm={4}>
-          <TextInput
-            id="risk-questionnaire-id"
-            labelText="Risk Assessment ID"
+      <RecordCard title="Risk Assessment" icon={Analytics} testId="risk-assessment-id">
+        <div className="record-card__fields">
+          <ReadOnlyField
+            label="Risk Assessment ID"
+            valueId="risk-questionnaire-id"
             value={assessmentId ?? ''}
-            onChange={() => undefined}
-            readOnly
           />
-        </Column>
-      </Grid>
+        </div>
+      </RecordCard>
+
+      {unansweredError ? <SectionError message={unansweredError} testId="risk-assessment-unanswered-error" /> : null}
 
       {sections.map((section) => (
-        <div key={section.sectionId ?? section.sectionDescription}>
-          <div className="scs__form__divider" />
-          <h4 className="scs__form__section-title">{section.sectionDescription}</h4>
-          <Table className="risk-assessment__table">
-            <TableHead>
-              <TableRow>
-                <TableHeader className="risk-assessment__col-question">Question</TableHeader>
-                <TableHeader className="risk-assessment__col-response">Response</TableHeader>
-                <TableHeader className="risk-assessment__col-weight">Answer Weighting</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(section.questions ?? []).map((question) => {
-                const questionId = question.questionId;
-                if (questionId == null) {
-                  return null;
-                }
-                const selected = selections[questionId];
-                const weight = selectedWeight(section, questionId, selections);
-                return (
-                  <TableRow key={questionId}>
-                    <TableCell>
-                      <span
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(question.questionText) }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        id={`question-${questionId}`}
-                        labelText={toPlainText(question.questionText)}
-                        hideLabel
-                        disabled={disabled}
-                        value={selected != null ? String(selected) : ''}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                          onSelect(questionId, e.target.value)
-                        }
-                      >
-                        <SelectItem value="" text="" />
-                        {(question.answers ?? []).map((answer) => (
-                          <SelectItem
-                            key={answer.answerId ?? ''}
-                            value={answer.answerId != null ? String(answer.answerId) : ''}
-                            text={toPlainText(answer.answerText)}
+        <RecordCard
+          key={section.sectionId ?? section.sectionDescription}
+          title={section.sectionDescription ?? ''}
+          icon={ListChecked}
+        >
+          <div className="record-card__table-scroll">
+            <Table
+              className="risk-assessment__table"
+              size="md"
+              useZebraStyles
+              aria-label={toPlainText(section.sectionDescription)}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableHeader className="risk-assessment__col-question">Question</TableHeader>
+                  <TableHeader className="risk-assessment__col-response">Response</TableHeader>
+                  <TableHeader className="risk-assessment__col-weight">Answer Weighting</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {(section.questions ?? []).map((question) => {
+                  const questionId = question.questionId;
+                  if (questionId == null) {
+                    return null;
+                  }
+                  const selected = selections[questionId];
+                  const weight = selectedWeight(section, questionId, selections);
+                  const answers = (question.answers ?? []).filter((answer) => answer.answerId != null);
+                  const selectedAnswer = answers.find((answer) => answer.answerId === selected);
+                  return (
+                    <TableRow key={questionId}>
+                      <TableCell>
+                        <span
+                          dangerouslySetInnerHTML={{ __html: sanitizeHtml(question.questionText) }}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {readOnly ? (
+                          // The view: the chosen answer as text (an em dash when none), under the id its
+                          // select carries while editing.
+                          <span id={`question-${questionId}`} className="risk-assessment__answer">
+                            {selectedAnswer ? toPlainText(selectedAnswer.answerText) || '—' : '—'}
+                          </span>
+                        ) : (
+                          <FormSelect
+                            id={`question-${questionId}`}
+                            labelText={toPlainText(question.questionText)}
+                            hideLabel
+                            disabled={disabled}
+                            value={selected != null ? String(selected) : ''}
+                            options={answers.map((answer) => ({
+                              value: String(answer.answerId),
+                              text: toPlainText(answer.answerText),
+                            }))}
+                            onChange={(value) => onSelect(questionId, value)}
+                            invalid={Boolean(unansweredError) && selected == null}
+                            invalidText="An answer is required."
                           />
-                        ))}
-                      </Select>
-                    </TableCell>
-                    <TableCell className="risk-assessment__weight-cell">
-                      {weight != null ? weight : ''}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              <TableRow className="risk-assessment__total-row">
-                <TableCell colSpan={2}>
-                  <strong>Total:</strong>
-                </TableCell>
-                <TableCell className="risk-assessment__weight-cell">
-                  <strong>{sectionTotal(section, selections)}</strong>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="risk-assessment__weight-cell">
+                        {weight != null ? weight : ''}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                <TableRow className="risk-assessment__total-row">
+                  <TableCell colSpan={2}>
+                    <strong>Total:</strong>
+                  </TableCell>
+                  <TableCell className="risk-assessment__weight-cell">
+                    <strong>{sectionTotal(section, selections)}</strong>
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        </RecordCard>
       ))}
 
-      <div className="scs__form__divider" />
-
-      <h4 className="scs__form__section-title">Risk Assessment Total</h4>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={4} sm={4}>
-          <TextInput
-            id="risk-rating"
-            labelText="Total"
+      <RecordCard title="Risk Assessment Total" icon={Calculator} testId="risk-assessment-total">
+        <div className="record-card__fields">
+          <ReadOnlyField
+            label="Total"
+            valueId="risk-rating"
             value={grandTotal != null ? String(grandTotal) : ''}
-            onChange={() => undefined}
-            readOnly
           />
-        </Column>
-        <Column lg={8} md={4} sm={4}>
-          <TextInput
-            id="max-risk-rating"
-            labelText="Maximum Total"
+          <ReadOnlyField
+            label="Maximum Total"
+            valueId="max-risk-rating"
             value={maxTotal != null ? String(maxTotal) : ''}
-            onChange={() => undefined}
-            readOnly
           />
-        </Column>
-      </Grid>
+        </div>
+      </RecordCard>
 
-      <div className="scs__form__divider" />
-
-      <Grid className="scs__form__grid risk-assessment__comments-risk-row">
-        <Column lg={8} md={8} sm={4} className="risk-assessment__comments-col">
-          <h4 className="scs__form__section-title">Comments</h4>
+      <RecordCard title="Comments" icon={Chat} testId="risk-assessment-comments">
+        {readOnly ? (
+          <div className="record-card__fields">
+            <div className="record-card__field--wide record-card__comment">
+              <ReadOnlyField label="Comments" valueId="comments" value={comments} />
+            </div>
+          </div>
+        ) : (
           <TextArea
             id="comments"
             labelText="Comments"
@@ -200,10 +221,17 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
             value={comments}
             onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onCommentsChange(e.target.value)}
           />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <h4 className="scs__form__section-title">Risk Levels</h4>
-          <Table className="risk-assessment__table risk-assessment__risk-levels-table">
+        )}
+      </RecordCard>
+
+      <RecordCard title="Risk Levels" icon={WarningAlt} testId="risk-assessment-risk-levels">
+        <div className="record-card__table-scroll">
+          <Table
+            className="risk-assessment__table risk-assessment__risk-levels-table"
+            size="md"
+            useZebraStyles
+            aria-label="Risk levels"
+          >
             <TableHead>
               <TableRow>
                 <TableHeader>Risk Range</TableHeader>
@@ -227,8 +255,8 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
               ))}
             </TableBody>
           </Table>
-        </Column>
-      </Grid>
+        </div>
+      </RecordCard>
     </>
   );
 };

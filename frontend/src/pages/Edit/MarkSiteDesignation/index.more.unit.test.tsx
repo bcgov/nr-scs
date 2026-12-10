@@ -61,10 +61,10 @@ const renderPage = (route = '/administration/mark-site-designation/55/edit') =>
   });
 
 const loaded = async (container: HTMLElement) =>
-  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveValue('TM1234'));
+  waitFor(() => expect(controlById(container, 'timber-mark')).toHaveTextContent('TM1234'));
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(controlById(container, id), { target: { value } });
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /Save changes/i }));
 const siteInput = (container: HTMLElement) => container.querySelector('#scale-site-number') as HTMLInputElement;
 const siteAdd = (container: HTMLElement) =>
   within(container.querySelector('.scale-sites-section__button-group') as HTMLElement).getByRole('button', { name: /^Add$/ });
@@ -73,7 +73,7 @@ describe('Edit Mark Site Designation — route guard', () => {
   it('refuses an authorization id that is not a number', async () => {
     renderPage('/administration/mark-site-designation/abc/edit');
 
-    expect(await screen.findByText('A valid authorization id was not provided.')).toBeInTheDocument();
+    expect(await screen.findByText('A valid mark site designation id was not provided.')).toBeInTheDocument();
     expect(apiMock.markSiteDesignation.getMarkSiteDesignation).not.toHaveBeenCalled();
   });
 });

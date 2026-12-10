@@ -1,6 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 
 import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
+import { ScalerAuthorizationCreatePage } from './ScalerAuthorizationCreatePage';
 
 /**
  * Page object for the Scale Site view's "Authorized Scalers" tab (UC-SCA tabs, Tier 3).
@@ -9,8 +10,9 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * Scale Site tab strip). Backed by GET /api/scale-sites/{id}/authorized-scalers (lazy).
  *
  * DISPLAY + NAVIGATION only. It renders (when the site loads):
- *  - an "Add Authorization" button -> navigate('/scaler-authorizations/create') (NO licence prefill — unlike
- *    the Scaler view's Authorizations tab),
+ *  - an "Add Authorization" button -> navigates to the "Add Scaler Authorization" page
+ *    (/scaler-authorizations/create, NO licence prefill — unlike the Scaler view's Authorizations tab —
+ *    carrying the breadcrumb trail back to this site),
  *  - a #scale-site-authorized-scalers-status-filter (All/Active/Cancelled/Expired; default All),
  *  - a table (aria-label "Authorized scalers") whose Authorization # cell links to
  *    /scaler-authorizations/view/{id} and whose Licence # cell links to /scalers/view/{lic}, OR an
@@ -25,6 +27,7 @@ export class ScaleSiteAuthorizedScalersTabPage {
   readonly statusFilter: Locator;
   readonly table: Locator;
   readonly emptyForStatus: Locator;
+  readonly createPage: ScalerAuthorizationCreatePage;
 
   constructor(page: Page) {
     this.page = page;
@@ -32,6 +35,7 @@ export class ScaleSiteAuthorizedScalersTabPage {
     this.statusFilter = page.locator('#scale-site-authorized-scalers-status-filter');
     this.table = page.getByRole('table', { name: 'Authorized scalers' });
     this.emptyForStatus = page.getByText('This scale site does not have any authorized scalers for the selected status.');
+    this.createPage = new ScalerAuthorizationCreatePage(page);
   }
 
   async open(scaleSiteIdNmbr: string): Promise<void> {

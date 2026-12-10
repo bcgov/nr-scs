@@ -27,7 +27,7 @@ PK and never collide. The legacy server-guard probe seeds its own record and fli
 at the DB (`seedLegacyDetailCheckScale`) rather than touching the pinned legacy anchor — the delete
 genuinely goes through and destroys its target, and that must not be an anchor. S02 (cancel) and S07 (legacy button state) open
 **permanent real** loaded records read-only — 146803 (SFPSCS, non-legacy, Delete enabled) and 145842
-(LGCS, Delete disabled) — and never mutate, so they stay safe to share. Ids are pinned in
+(LGCS, Delete not offered) — and never mutate, so they stay safe to share. Ids are pinned in
 `fixtures/chk/chk-test-data.ts`; this file cites the fixture, not the numbers.
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
@@ -42,13 +42,13 @@ genuinely goes through and destroys its target, and that must not be an anchor. 
 | Record not found on view (ERR-004) | S05 / technical:86 | view shows "Could not retrieve check scale data." (View index.tsx:162-170) | **covered by UC-CHK-003** `check-scale-view-navigation @S06` (same view, same record-not-found path) | covered elsewhere | — |
 | Lacks delete permission → Delete button hidden (STA-001) | S06 / technical:78 | **no control gating on this screen** — CHK pages call no `hasPermission`, so Delete renders for every role that can read the record | — (GUI); endpoint denial `sec/check-scaler-role/api-access` "Deleting a detail check scale is refused…" `@p0` | not-applicable (GUI) · covered elsewhere (endpoint) | Coverage gap #3 (rescoped) |
 | Endpoint refuses delete for a role without `CHECK_SCALE_DELETE` | technical:78 (re-grounded to the permission layer) | `@RequiresPermission(CHECK_SCALE_DELETE)`; granted to NO column but `ADM` (`RolePermissions`) | `sec/check-scaler-role/api-access` `@p0` outline, detail + summary arms (403 + record survives) | covered elsewhere | — |
-| Legacy record → Delete button disabled (STA-002) | S07 / technical:79 | `disabled={ckscType==='LGCS'}` on the Delete `<Button>` (View index.tsx:288-294) | check-scale-delete `@S07 @p1` | covered | — |
+| Legacy record → Delete button disabled (STA-002) | S07 / technical:79 | Delete not rendered when `ckscType==='LGCS'`, with a "Legacy record" tag + notice (View index.tsx) | check-scale-delete `@S07 @p1` (asserts Delete hidden + the tag/notice) | covered (re-ground) | legacy disabled the button; the new app hides it and says why (2026-12-07) |
 | Legacy record → what the **server** does with the delete | S07 / technical:79 (the rule's server half) | no `cksc_type` guard — `DELETE` on an LGCS record returns 204, and **legacy did the same** (`CheckScaleAction.delete` deleted by id with no load or validation) | check-scale-delete `@S07 @p1` (asserts the accepted delete + the record is gone) | covered (re-ground) | Divergence #2 RETRACTED — legacy parity; hardening question in UC-CHK-002 defects.md |
 | Lacks view permission → list row links not rendered (STA-003) | S08 / technical:80 | no control gating — the row link always renders; the read-side denial is at the route/endpoint | — (GUI); `sec/read-only-internal-roles` (view/edit/letter routes + search refused) | not-applicable (GUI) · covered elsewhere (endpoint) | Coverage gap #4 (rescoped) |
 | Add Check Scale hidden w/o create permission (STA-004) | technical:81 | no control gating (Add Check Scale always renders) | — (no equivalent) | not-applicable | (folded into Coverage gap #3) |
 
 **Symmetry check:** the legacy read-only rule covers **both** Edit Record and Delete for an `LGCS` row
-(technical:64,67), and each now has **two** arms — the disabled control and the server's answer. Control:
+(technical:64,67), and each now has **two** arms — the hidden control and the server's answer. Control:
 Edit = UC-CHK-002 S04, Delete = S07 here. Server: update = UC-CHK-002 S04, delete = S07 here — both assert
 legacy PARITY (the write is accepted) and both are green, after the legacy source showed no server-side
 `ckscType` guard ever existed on either path. The confirm/cancel pair is complete (S01 confirm green, S02 cancel

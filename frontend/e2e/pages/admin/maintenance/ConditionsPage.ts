@@ -8,7 +8,7 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Single route: list + Carbon Modal (create/edit/view; `ConditionsAdminPage` + `ConditionsModal`) + the
  * shared ConfirmDeleteModal. Record key is COMPOSITE (scaleConditionClassCode + server-generated
  * scaleAuthConditionId). The main modal carries its entity class `conditions__modal`; the ConfirmDeleteModal
- * carries `scs__modal--lg` — disjoint classes, so each locator matches exactly one modal.
+ * carries `data-testid="confirm-delete-dialog"` — so each locator matches exactly one modal.
  *
  * The Conditions list is large (~159 rows). To reach a specific row deterministically under
  * `fullyParallel`, `narrowToClass()` applies the class filter (server-side reload to that class only) AND
@@ -39,7 +39,8 @@ export class ConditionsPage {
   readonly resetButton: Locator;
   readonly backButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   readonly confirmDeleteModal: Locator;
   readonly confirmDeleteButton: Locator;
@@ -52,15 +53,16 @@ export class ConditionsPage {
     this.filterSelect = page.locator('#condition-filter');
 
     this.modal = page.locator('.cds--modal.conditions__modal');
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Condition', exact: true });
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
+
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -83,9 +85,44 @@ export class ConditionsPage {
 
   /** Filter to `classCode`, enlarge the page, then click the condition's # link to open its View modal. */
   async openViewInClass(classCode: string, id: string): Promise<void> {
-    await this.narrowToClass(classCode);
-    await this.page.getByRole('button', { name: id, exact: true }).click();
+    const row = await this.revealRowInClass(classCode, id);
+    await row.getByRole('button', { name: id, exact: true }).click();
     await expect(this.modal.getByText('Maintain Conditions - Details')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Filter to `classCode`, enlarge the page, and return the condition's row once it is listed. */
+  private async revealRowInClass(classCode: string, id: string): Promise<Locator> {
+    await this.narrowToClass(classCode);
+    await expect(this.page.getByRole('button', { name: id, exact: true })).toBeVisible({ timeout: 20_000 });
+    return this.rowFor(id);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(classCode: string, id: string): Promise<void> {
+    const row = await this.revealRowInClass(classCode, id);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Maintain Conditions - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(classCode: string, id: string): Promise<void> {
+    const row = await this.revealRowInClass(classCode, id);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
+  }
+
+  /**
+   * Click the row's Delete on a record WITH dependents: `requestDeleteRow` runs `checkDependents` and,
+   * finding children, opens the "Cannot delete" dialog instead of the confirmation.
+   */
+  async clickRowDelete(classCode: string, id: string): Promise<void> {
+    const row = await this.revealRowInClass(classCode, id);
+    await row.getByTestId('maintenance-row-delete').click();
   }
 
   async openEdit(): Promise<void> {
@@ -162,11 +199,6 @@ export class ConditionsPage {
   }
 
   /** Delete happy path: open the ConfirmDeleteModal, then confirm. */
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.confirmDeleteButton.click();
   }
@@ -175,24 +207,20 @@ export class ConditionsPage {
     await this.cancelDeleteButton.click();
   }
 
-  /**
-   * Click Delete on a record WITH dependents: `requestDelete` runs `checkDependents`, sets `deleteBlocked`,
-   * and the view swaps the Delete button for a "Cannot delete" warning — no confirm dialog appears.
-   */
-  async clickDelete(): Promise<void> {
-    await this.deleteButton.click();
-  }
-
   /** Read the server-assigned Condition # from the view (forwarded to on create success). */
   async readCreatedConditionId(): Promise<string> {
     const field = this.page.locator('#view-condition-id');
-    await expect(field).not.toHaveValue('', { timeout: 10_000 });
-    return (await field.inputValue()).trim();
+    // A ReadOnlyField: its text, once it holds a number rather than the empty field's "—".
+    await expect(field).not.toHaveText(/^\s*—?\s*$/, { timeout: 10_000 });
+    return ((await field.textContent()) ?? '').trim();
   }
 
-  /** Assert a read-only view field's value. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
-    await expect(this.page.locator(id)).toHaveValue(value);
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   async expectModalClosed(): Promise<void> {

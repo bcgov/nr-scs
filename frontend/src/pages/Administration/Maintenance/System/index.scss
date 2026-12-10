@@ -1,0 +1,12 @@
+@use '@carbon/react/scss/spacing' as *;
+
+// Maintain - System: the setting's form in one RecordCard on the grey pane.
+.system-settings-page .record-card .cds--inline-notification {
+  margin-block: 0 $spacing-05;
+}
+
+.system-settings-page .form-actions {
+  justify-content: flex-end;
+  gap: $spacing-03;
+  margin-block: $spacing-06 0;
+}

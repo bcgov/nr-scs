@@ -58,17 +58,29 @@ describe('ScalerRiskAssessmentsService', () => {
     );
   });
 
-  it('searches with the params object rather than a hand-built query string', async () => {
-    const params = { scalerLicenceNo: 'S1234' } as never;
-    axiosGet.mockResolvedValue({ data: [{ riskQuestionnaireId: 1 }] });
+  it('searches one page, sending the criteria with the paging and sort, repeated keys unindexed', async () => {
+    const page = { content: [{ riskQuestionnaireId: 1 }], totalElements: 1, totalPages: 1, pageNumber: 0, pageSize: 20 };
+    axiosGet.mockResolvedValue({ data: page });
 
-    const result = await service.searchScalerRiskAssessments(params);
+    const result = await service.searchScalerRiskAssessmentsPage(
+      { scalerLicenceNo: 'S1234', clientNumber: '' },
+      { pageNumber: 1, pageSize: 50, sortBy: ['LEVEL', 'CLIENT_NAME'], sortDirection: ['DESC', 'ASC'] },
+    );
 
     expect(axiosGet).toHaveBeenCalledWith(
       '/api/scaler-risk-assessments/search',
-      expect.objectContaining({ params }),
+      expect.objectContaining({
+        params: {
+          scalerLicenceNo: 'S1234',
+          pageNumber: 1,
+          pageSize: 50,
+          sortBy: ['LEVEL', 'CLIENT_NAME'],
+          sortDirection: ['DESC', 'ASC'],
+        },
+        paramsSerializer: { indexes: null },
+      }),
     );
-    expect(result).toHaveLength(1);
+    expect(result.content).toHaveLength(1);
   });
 
   it('reads the risk ratings for a scaler, escaping the licence number', async () => {

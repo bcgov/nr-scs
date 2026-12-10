@@ -1,10 +1,9 @@
-import { Column, Grid, SkeletonText } from '@carbon/react';
+import { Column, Grid, InlineNotification, SkeletonText } from '@carbon/react';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
 import PageTitle from '@/components/core/PageTitle';
 import { useAuth } from '@/context/auth/useAuth';
 import { PERMISSIONS } from '@/context/auth/permissions';
@@ -15,8 +14,8 @@ import { isForbiddenError } from '@/utils/extractApiError';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleSiteSummary, ScaleSiteTombstone } from '@/services/scaleSites.service';
 
-import ScaleSiteHeader from './components/ScaleSiteHeader';
 import ScaleSiteTabs from './components/ScaleSiteTabs';
+import ScaleSiteTombstoneCard from './components/ScaleSiteTombstoneCard';
 import { SCALE_SITE_TABS } from './components/scaleSiteTabDefinitions';
 import { firstErrorMessage } from './utils';
 
@@ -78,21 +77,30 @@ const ScaleSiteViewPage: React.FC = () => {
     },
     enabled: hasValidScaleSiteId && canReadSummary,
   });
-  const canQuerySites = can(PERMISSIONS.SCALE_SITE_QUERY);
-  const breadCrumbs = [
-    { name: 'Scale Sites', ...(canQuerySites ? { path: '/scale-sites' } : {}) },
-    { name: normalizedScaleSiteIdNmbr ? `Scale Site ${normalizedScaleSiteIdNmbr}` : 'Scale Site' },
-  ];
+  // As nr-cbr's Structure page: the section, then the search that leads here. A role without the
+  // scale site search reaches the record from elsewhere, so it gets no trail to a page it cannot open.
+  const breadCrumbs = can(PERMISSIONS.SCALE_SITE_QUERY)
+    ? [
+        { name: 'Queries', path: '/client' },
+        { name: 'Scale Site Search', path: '/scale-sites' },
+      ]
+    : undefined;
+  const title = normalizedScaleSiteIdNmbr ? `Scale Site ${normalizedScaleSiteIdNmbr}` : 'Scale Site';
+
+  // Laid out as nr-cbr's Structure page: title over icon tabs, the tabs over a grey pane that runs to
+  // the page's edges, each section a white card on it.
   if (!hasValidScaleSiteId) {
     return (
-      <Grid className="view-scale-site">
-        <PageTitle title="Scale Site Record" breadCrumbs={breadCrumbs} />
-        <Column lg={16} md={8} sm={4}>
-          <EmptySection
-            icon="WarningFilled"
+      <Grid fullWidth className="default-grid view-scale-site">
+        <PageTitle title={title} breadCrumbs={breadCrumbs} />
+        <Column sm={4} md={8} lg={16}>
+          <InlineNotification
+            kind="warning"
+            lowContrast
+            hideCloseButton
             title="Scale site not available"
-            description="A valid scale site number was not provided in the route."
-            whiteLayer
+            subtitle="A valid scale site number was not provided in the route."
+            data-testid="scale-site-view-error"
           />
         </Column>
       </Grid>
@@ -107,11 +115,11 @@ const ScaleSiteViewPage: React.FC = () => {
 
   if (recordPending) {
     return (
-      <Grid className="view-scale-site">
-        <PageTitle title="Scale Site Record" breadCrumbs={breadCrumbs} />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scs__tab-view__panel">
-            <SkeletonText paragraph lineCount={8} />
+      <Grid fullWidth className="default-grid view-scale-site">
+        <PageTitle title={title} breadCrumbs={breadCrumbs} />
+        <Column sm={4} md={8} lg={16}>
+          <div data-testid="scale-site-view-loading">
+            <SkeletonText paragraph lineCount={10} />
           </div>
         </Column>
       </Grid>
@@ -120,43 +128,49 @@ const ScaleSiteViewPage: React.FC = () => {
   if (recordFailed) {
     const denied = isForbiddenError(recordError);
     return (
-      <Grid className="view-scale-site">
-        <PageTitle title="Scale Site Record" breadCrumbs={breadCrumbs} />
-        <Column lg={16} md={8} sm={4}>
-          <EmptySection
-            icon="WarningFilled"
+      <Grid fullWidth className="default-grid view-scale-site">
+        <PageTitle title={title} breadCrumbs={breadCrumbs} />
+        <Column sm={4} md={8} lg={16}>
+          <InlineNotification
+            kind={denied ? 'warning' : 'error'}
+            lowContrast
+            hideCloseButton
             title="Could not load scale site"
-            description={
+            subtitle={
               denied
                 ? 'You do not have access to this record.'
                 : firstErrorMessage(summaryQuery.error, tombstoneQuery.error)
             }
-            whiteLayer
+            data-testid="scale-site-view-error"
+          />
+          <Button
+            kind="secondary"
+            type="button"
+            className="view-scale-site__error-back"
+            onClick={() => navigate(-1)}
           >
-            <Button kind="secondary" type="button" onClick={() => navigate(-1)}>
-              Back
-            </Button>
-          </EmptySection>
+            Back
+          </Button>
         </Column>
       </Grid>
     );
   }
   return (
-    <Grid className="view-scale-site">
-      <PageTitle title="Scale Site Record" breadCrumbs={breadCrumbs} />
-      <Column lg={16} md={8} sm={4} className="scs__tab-view__header-band">
-        <ScaleSiteHeader
-          summary={summaryQuery.data ?? null}
-          tombstone={tombstoneQuery.data ?? null}
-          onSearch={() => navigate('/scale-sites')}
-        />
-      </Column>
-      <Column lg={16} md={8} sm={4} className="scs__tab-view__tabs-col">
+    <Grid fullWidth className="default-grid view-scale-site">
+      <PageTitle title={title} breadCrumbs={breadCrumbs} />
+      {/* The Summary tab carries the record's header fields; a role without it still sees them. */}
+      {canReadSummary ? null : (
+        <Column sm={4} md={8} lg={16} className="view-scale-site__tombstone">
+          <ScaleSiteTombstoneCard tombstone={tombstoneQuery.data ?? null} />
+        </Column>
+      )}
+      <Column sm={4} md={8} lg={16}>
         <ScaleSiteTabs
           activeTabIndex={activeTabIndex}
           onTabChange={onTabChange}
           scaleSiteIdNmbr={normalizedScaleSiteIdNmbr}
           summary={summaryQuery.data ?? null}
+          tombstone={tombstoneQuery.data ?? null}
           priorityLovs={siteTypeLovsQuery.data?.priorityLovs ?? []}
           scaleMethodTypeLovs={siteTypeLovsQuery.data?.scaleMethodTypeLovs ?? []}
           tabs={visibleTabs}

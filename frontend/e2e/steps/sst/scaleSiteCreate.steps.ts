@@ -26,15 +26,16 @@ Given('I am on the Scale Site create form', async ({ scaleSiteCreatePage }) => {
 
 Given('I have run a scale site search', async ({ scaleSiteSearchPage }) => {
   await scaleSiteSearchPage.goto();
-  // Search by the pinned owner (deterministic 1 real row) so the results region — and its "Create Scale
-  // Site" button (rendered only after a search resolves) — appear. The search is READ-ONLY and idempotent;
-  // under heavy parallel load it can be slow or rate-limited (Bucket4j SEARCH), so retry it up to 3× until
-  // the button renders rather than flaking on a single slow/throttled response.
+  // Search by the pinned owner (deterministic 1 real row) so the results region appears ("Create Scale
+  // Site" is a page action beside the title since the nr-cbr layout, so the results' count heading is what
+  // proves the search resolved). The search is READ-ONLY and idempotent; under heavy parallel load it can be
+  // slow or rate-limited (Bucket4j SEARCH), so retry it up to 3× until the results render rather than
+  // flaking on a single slow/throttled response.
   await scaleSiteSearchPage.clientInput.fill(validOwner.clientNumber);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await scaleSiteSearchPage.clickSearch();
     try {
-      await expect(scaleSiteSearchPage.createScaleSiteButton).toBeVisible({ timeout: 15_000 });
+      await expect(scaleSiteSearchPage.resultsTotal).toBeVisible({ timeout: 15_000 });
       return;
     } catch (err) {
       if (attempt === 3) throw err;
@@ -89,9 +90,9 @@ Then(
 // --- negative: client-side validation (no write leaves the browser) -------------------------------------
 
 When('I submit the create form with all required fields blank', async ({ scaleSiteCreatePage }) => {
-  // The form defaults Owner Loc to '00'; clear it so its "required" rule is exercised too. Everything
-  // else starts blank, so a bare Save surfaces every required error.
-  await scaleSiteCreatePage.ownerLoc.fill('');
+  // The form defaults the owner location to '00'; emptying the owner type-ahead blanks it too, so its
+  // "required" rule is exercised. Everything else starts blank, so a bare Save surfaces every required error.
+  await scaleSiteCreatePage.clearOwner();
   await scaleSiteCreatePage.clickSave();
 });
 

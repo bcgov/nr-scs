@@ -27,16 +27,16 @@ Feature: Search Scale Sites — Multi-Result Happy Path
     And the scale site row for "520" shows name "TEMBEC - CANAL FLATS", region "Kootenay-Boundary Natural Resource Region", district "Rocky Mountain Natural Resource District", site type "Piece Scale, Weight Scale" and owner "00001402/00"
     And the Create Scale Site button is available
 
-  # S01 calls out an editable "Site Owner (Client / Loc)" search field (ClientLocSearch,
-  # pages/Queries/ScaleSites/index.tsx:305/343). The client half is a free-text editable input
-  # (id ownerClientNumber); the loc half is read-only (populated via the client picker). This asserts the
-  # field is actually rendered editable.
+  # S01 calls out an editable "Site Owner (Client / Loc)" search field (pages/Queries/ScaleSites/index.tsx):
+  # one client type-ahead (id ownerClientNumber) that takes the client number and its location, picked or
+  # typed ("00105328-00"). This asserts the field is actually rendered editable.
   @S01 @p2
   Scenario: The Site Owner (Client / Loc) search field is present and editable
     Given I am on the Scale Site Search page
     Then the scale site owner "Site Owner (Client / Loc)" field allows entering a client number
 
-  # New-app control (no legacy equivalent in these slices): Reset clears the form + results.
+  # New-app control (no legacy equivalent in these slices): Reset (the "Clear" button since the nr-cbr
+  # layout) clears the form + results.
   @S01 @p2
   Scenario: Reset clears the results after a scale site search
     Given I am on the Scale Site Search page

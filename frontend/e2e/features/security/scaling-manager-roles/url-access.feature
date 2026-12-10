@@ -30,7 +30,7 @@ Feature: Scaling manager column — URL access
 
     Examples: general and queries
       | route                        |
-      | /welcome                     |
+      | /dashboard                     |
       | /workbench                   |
       | /client                      |
       | /scalers                     |
@@ -112,7 +112,7 @@ Feature: Scaling manager column — URL access
 
     Examples:
       | route                                 |
-      | /welcome                              |
+      | /dashboard                              |
       | /workbench                            |
       | /scalers/create                       |
       | /scaler-risk-assessments              |

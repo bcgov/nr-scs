@@ -1,5 +1,7 @@
 # Re-grounded from UC-SCA-002 S01 (edit + save), S02 (required-field validation), S06 (reset discards
-# edits), S10 (District Wide toggle shows/hides Scale Sites). Route /scaler-authorizations/edit/{id}; write
+# edits), S10 (District Wide toggle shows/hides Scale Sites). Editing is in place on the view
+# (/scaler-authorizations/view/{id}, "Edit Scaler Authorization"; the old /edit/{id} route opens it the
+# same way): one Cancel / Save changes, in the title bar, for the whole record; Reset is Cancel then Edit again. Write
 # path PUT /api/scaler-authorizations/{id}. Each scenario API-SEEDS its own record (licence 8437, District
 # Wide=Y) then edits it (independent + self-cleaning via DELETE teardown). Success is PROVEN by a full API
 # read-back; negatives PROVE no PUT fired (scalerAuthUpdateCalls === 0). The letter-lock branch (S07 —
@@ -13,7 +15,7 @@ Feature: Update Scaler Authorization
     Given a scaler authorization exists
     When I open it for scaler authorization editing
     And I change the scaler auth expiry date to "2028-01-15"
-    And I click Save Record
+    And I save the scaler authorization changes
     Then the updated scaler authorization reads back expiry "2028-01-15"
 
   @S06 @p2
@@ -30,7 +32,7 @@ Feature: Update Scaler Authorization
     Given a scaler authorization exists
     When I open it for scaler authorization editing
     And I clear the scaler auth expiry date
-    And I click Save Record
+    And I save the scaler authorization changes
     Then I should see the error "Expiry Date is required."
     And no scaler authorization update should be sent
 

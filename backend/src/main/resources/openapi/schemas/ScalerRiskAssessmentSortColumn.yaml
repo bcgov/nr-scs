@@ -1,0 +1,17 @@
+type: string
+description: >-
+  A column the scaler risk assessment search can be ordered by (the results table's sortable headers).
+  RATING orders by rating then max rating, RESPONSES by responses then questions, RANGE by its low then
+  high value, LEVEL by the level's description (as the legacy sort), SCALER_CLIENT by the scaler's
+  client number.
+enum:
+  - ASSESSMENT_ID
+  - RATING
+  - RESPONSES
+  - LEVEL
+  - RANGE
+  - VERSION
+  - LICENCE_NUMBER
+  - SCALER_CLIENT
+  - REG_DIST
+  - CLIENT_NAME

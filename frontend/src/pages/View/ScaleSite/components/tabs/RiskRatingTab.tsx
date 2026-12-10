@@ -1,3 +1,5 @@
+import { WarningAlt } from "@carbon/icons-react";
+
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { type FC } from "react";
 
@@ -24,6 +26,7 @@ const RiskRatingTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => (
     }
     emptyMessage="No risk assessments found for this scale site."
     notificationClassName="scs__notification"
+    cardIcon={WarningAlt}
     createPath={`/scale-sites/${encodeURIComponent(scaleSiteIdNmbr)}/risk-assessments/create`}
   />
 );

@@ -3,8 +3,8 @@
 # Scale-Site authorization screens; per the "cover once" convention this satisfies the deferred items in
 # UC-MSD-001 coverage.md CG#3 and UC-MSD-002 CG#1/#3). Only the negative numeric guard (@S10 @ERR-016) was
 # previously covered. These exercise: the mandatory-condition auto-load + mandatory-remove-block, add-by-id
-# (valid) + remove, add-by-id not-found (ERR-014), apply-template (S10 positive), and the condition search
-# modal. All are CLIENT-side (no POST — Save is never clicked) → no seed, no cleanup, parallel-safe.
+# (valid) + remove, add-by-id not-found (ERR-014), apply-template (S10 positive), and picking a condition
+# from the type-ahead's suggestions. All are CLIENT-side (no POST — Save is never clicked) → no seed, no cleanup, parallel-safe.
 #
 # Data ground-truthed 2026-08-04 against class MSD (GET /api/scaler-authorizations/conditions?scaleConditionClassCode=MSD):
 #   mandatory (auto-loaded): 185 DIRECT TRANSPORTATION … ; non-mandatory: 190 TRANSPORTATION CUT-OFF,
@@ -17,7 +17,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Mandatory conditions auto-load and cannot be removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     Then the conditions table lists condition titled "DIRECT TRANSPORTATION"
     And the remove button for condition "185" is disabled
     And no mark site designation should be created
@@ -26,7 +26,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: A valid condition can be added by number and then removed
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I add a condition numbered "190"
     Then the conditions table lists condition titled "TRANSPORTATION CUT-OFF"
     When I remove the condition titled "TRANSPORTATION CUT-OFF"
@@ -37,7 +37,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Adding an unknown condition number reports it was not found
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I add a condition numbered "999999"
     Then I should see the conditions error "Condition 999999 was not found."
     And no mark site designation should be created
@@ -54,7 +54,7 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Adding a condition that is already listed reports the duplicate
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     Then the conditions table lists condition titled "DIRECT TRANSPORTATION"
     When I add a condition numbered "185"
     Then I should see the conditions error "Condition already exists for Mark Site Designation."
@@ -65,17 +65,17 @@ Feature: Create Mark Site Designation — Conditions Section (shared component)
   Scenario: Applying a condition template appends its conditions
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
+    And the conditions section has loaded
     And I apply the condition template "443"
     Then the conditions table lists condition titled "TRANSPORTATION CUT-OFF"
     And the conditions table lists condition titled "PRE-TRANSPORT LETTER DISTRIBUTION"
     And no mark site designation should be created
 
   @p2
-  Scenario: A condition can be added via the condition search modal
+  Scenario: A condition can be added by picking it from the condition suggestions
     Given I am on the Mark Site Designation create form
     When I fill valid mark site basics with District Wide "Yes"
-    And I open the conditions section
-    And I add condition "194" from the condition search
+    And the conditions section has loaded
+    And I pick condition "194" from the condition suggestions for "additional"
     Then the conditions table lists condition titled "ADDITIONAL CONDITIONS"
     And no mark site designation should be created

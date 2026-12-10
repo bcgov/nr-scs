@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/config/tests/setup-env';
+import { publishTrail } from '@/context/breadcrumbTrail';
 import type { AuthContextType } from '@/context/auth/AuthContext';
 import { SYS_ADMIN_ROLE } from '@/context/auth/types';
 import * as authModule from '@/context/auth/useAuth';
@@ -123,7 +124,7 @@ describe('AuthorizedScalersTab', () => {
 
     renderTab();
 
-    expect(await screen.findByText(/no authorized scalers found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/does not have any authorized scalers/i)).toBeInTheDocument();
   });
 
   it('shows an error state when the request fails', async () => {
@@ -134,14 +135,17 @@ describe('AuthorizedScalersTab', () => {
     expect(await screen.findByText(/could not load authorized scalers/i)).toBeInTheDocument();
   });
 
-  it('navigates to the scaler authorization create page from Add Authorization', async () => {
+  it('opens the Add Scaler Authorization page, with nothing pre-filled, carrying the trail', async () => {
     mockGetScaleSiteAuthorizedScalers.mockResolvedValue([]);
+    const trail = [{ name: 'Queries' }, { name: 'Scale Site A12345', path: '/scale-sites/view/A12345?tab=scalers' }];
+    publishTrail(trail);
 
     renderTab();
 
-    const addButton = await screen.findByRole('button', { name: /add authorization/i });
-    fireEvent.click(addButton);
+    fireEvent.click(await screen.findByRole('button', { name: /add authorization/i }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create');
+    expect(mockNavigate).toHaveBeenCalledWith('/scaler-authorizations/create', { state: { trail } });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    publishTrail([]);
   });
 });

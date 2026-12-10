@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP011_SR2" pageWidth="612" pageHeight="792" columnWidth="612" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" uuid="6e667307-ea34-4ec3-9d7c-cca2f6baee45">
+	<parameter name="P_LETTER_ID" class="java.lang.String"/>
+	<field name="HAULING_MARK_AUTHORIZATION_ID" class="java.math.BigDecimal"/>
+	<field name="SCALE_AUTH_CONDITION_TITLE" class="java.lang.String"/>
+	<field name="SCALE_AUTH_CONDITION_DESC" class="java.lang.String"/>
+	<field name="ROWNUM" class="java.math.BigDecimal"/>
+	<variable name="CCF0_Rownum" class="java.lang.Integer" resetType="None">
+		<variableExpression><![CDATA[$V{REPORT_COUNT}]]></variableExpression>
+	</variable>
+	<variable name="CCF1_v_condition_title" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_AUTH_CONDITION_TITLE}]]></variableExpression>
+	</variable>
+	<variable name="CCF2_v_condition_desc" class="java.lang.String" resetType="None">
+		<variableExpression><![CDATA[$F{SCALE_AUTH_CONDITION_DESC}]]></variableExpression>
+	</variable>
+	<title>
+		<band height="50">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<staticText>
+				<reportElement uuid="81e34ac4-83f0-4b1d-87c5-bb17165227ec" x="0" y="41" width="38" height="9" forecolor="#000000"/>
+				<textElement textAlignment="Left">
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="true" isStrikeThrough="false"/>
+				</textElement>
+				<text><![CDATA[Rownum]]></text>
+			</staticText>
+			<textField pattern="yyyy-MM-dd">
+				<reportElement uuid="c1f42957-924b-497b-841e-b8b087cbd34b" x="157" y="24" width="41" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<detail>
+		<band height="38">
+			<textField>
+				<reportElement uuid="19d5b20a-f7c7-4089-bd3d-b68afe5a164a" x="0" y="8" width="38" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF0_Rownum}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true">
+				<reportElement uuid="c0cf54d4-e5cb-46d5-9350-a9dd95b05dce" x="40" y="8" width="451" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF1_v_condition_title}]]></textFieldExpression>
+			</textField>
+			<textField isStretchWithOverflow="true">
+				<reportElement uuid="389540d1-dfe3-48d3-8ebb-648611426aed" x="39" y="24" width="452" height="11" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{CCF2_v_condition_desc}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="42">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+			<textField>
+				<reportElement uuid="ffcb7621-3a21-4882-8e00-0f958400dd3f" x="382" y="33" width="39" height="9" forecolor="#000000"/>
+				<textElement>
+					<font fontName="Arial" size="8" isBold="false" isItalic="false" isUnderline="false" isStrikeThrough="false"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{PAGE_NUMBER}]]></textFieldExpression>
+				<patternExpression><![CDATA[((DecimalFormat) NumberFormat.getNumberInstance()).toPattern()]]></patternExpression>
+			</textField>
+		</band>
+	</summary>
+</jasperReport>

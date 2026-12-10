@@ -1,12 +1,16 @@
 @use '@carbon/type';
 
 .scale-site-inspection-questions {
+  // The questions sit in a record card (components/core/RecordCard), which draws the box; on a narrow
+  // screen the fixed-layout tables scroll inside it rather than the page.
   &__panel {
-    background: var(--cds-layer);
-    border: 1px solid var(--cds-border-subtle-01);
-    border-radius: 0.25rem;
-    padding: 1.5rem;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  // Under the questions in their card: the record's Cancel / Save changes when it is edited in place.
+  &__footer {
+    margin-block-start: 1.5rem;
   }
 
   &__question-list {
@@ -16,7 +20,8 @@
   }
 
   &__question-table {
-    @include type.type-style('body-compact-01');
+    // A plain <table>, not DataTable, so it takes the larger page size (team standard).
+    @include type.type-style('body-compact-02');
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;

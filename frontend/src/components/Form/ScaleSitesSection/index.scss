@@ -9,9 +9,23 @@
   min-width: 0;
 }
 
+.scale-sites-section__input-row > .cds--list-box__wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .scale-sites-section__button-group {
   display: flex;
   gap: 0.5rem;
   align-items: stretch;
   margin-top: 1.5rem;
+}
+// Card layout (`asCard`): the site # and its buttons above the table.
+.scale-sites-section__card-controls {
+  margin-block-end: 1.5rem;
+
+  .scale-sites-section__input-row .cds--form-item {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }

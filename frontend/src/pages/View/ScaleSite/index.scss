@@ -1,9 +1,20 @@
 @use '@carbon/react/scss/spacing' as *;
 
-// Page-specific styles for the Scale Site View page. Shared "view a record with tabs"
-// styles live in src/styles/_tab-view.scss under the .scs__tab-view__* namespace.
+// The Scale Site record, laid out as nr-cbr's Structure page (StructureDetail/structureDetail.scss):
+// title, icon tabs over a grey pane (styles/_cbr-layout.scss), each section a card
+// (components/core/RecordCard). Only what is particular to this record lives here.
 
 .view-scale-site {
+  &__error-back {
+    margin-block-start: $spacing-05;
+  }
+
+  // The header fields for a role without the Summary tab, above the tabs.
+  &__tombstone {
+    margin-block-end: $spacing-06;
+  }
+
+  // A contact's name: a button (it opens the contact in place) drawn as a link.
   &__table-link {
     appearance: none;
     padding: 0;
@@ -19,48 +30,17 @@
     }
   }
 
-  &__site-location .cds--text-area {
-    background: var(--cds-field);
-    border: 1px solid var(--cds-border-subtle-01);
-  }
-
-  &__site-location .cds--text-area {
-    background: var(--cds-field-disabled);
-    border: 1px solid var(--cds-border-disabled);
-  }
-
-  &__section + &__section {
-    margin-top: $spacing-06;
-  }
-
-  &__section-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: $spacing-05;
-    margin-bottom: $spacing-04;
-
-    .view-scale-site__section-title {
-      margin-bottom: 0;
-    }
-  }
-
-  &__section-title {
-    margin-bottom: $spacing-04;
-    margin-top: 0;
-  }
-
-  &__table-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-03;
+  // A form's Back / Reset / Save row at the foot of its card.
+  &__card-actions {
+    margin-block-start: $spacing-06;
   }
 
   // The Primary Site Contact and Additional Site Contacts tables are separate HTML
   // tables that share the same columns. Fix the layout and pin per-column widths so
   // both tables compute identical columns and line up with each other regardless of
-  // each table's own content.
-  &__contacts-table {
+  // each table's own content. Nested under the page so it outranks the card's
+  // whole-word cell wrapping (`record-card__table-scroll`).
+  .view-scale-site__contacts-table {
     table-layout: fixed;
     width: 100%;
 

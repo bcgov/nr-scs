@@ -29,9 +29,9 @@ export const MULTISELECT_IDS: Record<string, string> = {
 
 /**
  * When a question has been used (`isReadOnly` in QuestionsModal.tsx), Question/Inspection Type/Scaling
- * Methods/Valid Responses swap to a DIFFERENT, `-readonly`-suffixed disabled TextInput/TextArea (their
- * interactive control disappears entirely); Comment Required/Effective Date keep their normal id and
- * just gain the `disabled` attribute. Sort Order and Expiry Date are never disabled by `isReadOnly`.
+ * Methods/Valid Responses swap to a ReadOnlyField whose value carries a DIFFERENT, `-readonly`-suffixed
+ * id (their interactive control disappears entirely); Comment Required/Effective Date become a
+ * ReadOnlyField whose value keeps their normal id. Sort Order and Expiry Date stay inputs.
  */
 const READONLY_SWAP_IDS: Record<string, string> = {
   Question: '#question-text-readonly',
@@ -53,7 +53,8 @@ export class QuestionsPage {
   readonly resetButton: Locator;
   readonly saveButton: Locator;
   readonly editRecordButton: Locator;
-  readonly deleteButton: Locator;
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   // Delete confirmation (shared ConfirmDeleteModal component)
   readonly confirmDeleteModal: Locator;
@@ -69,23 +70,19 @@ export class QuestionsPage {
     this.addQuestionButton = page.getByRole('button', { name: 'Add Question' });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The Questions screen now renders through the shared MaintenanceFormModal, so its main modal ALSO
-    // carries `scs__modal--no-footer` (same as the ConfirmDeleteModal) — the two can no longer be told
-    // apart by that class. Both can be mounted OPEN simultaneously (clicking Delete on the view modal
-    // opens ConfirmDeleteModal alongside it), so split them by the confirm modal's unique body text: the
-    // main modal is the one that does NOT contain it, the confirm modal is the one that does. This keeps
+    // The Questions screen renders through the shared MaintenanceFormModal. Both it and the
+    // ConfirmDeleteModal can be mounted OPEN simultaneously (clicking Delete on the view modal opens
+    // ConfirmDeleteModal alongside it), so each is located by its own test id. This keeps
     // each locator matching exactly one element (no Playwright strict-mode violation).
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal').filter({ hasNot: deleteConfirmText });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record|Saving…$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.editRecordButton = this.modal.getByRole('button', { name: 'Edit Record' });
-    // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
 
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal').filter({ has: deleteConfirmText });
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -108,6 +105,18 @@ export class QuestionsPage {
    * every row fits, then fall back to the next page if the link still isn't on the current page.
    */
   async openView(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByRole('button', { name: questionId, exact: true }).click();
+    await expect(this.modal.getByText('Inspection Question - Details')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Bring the question's row onto the visible page of the list (see `openView`) and return it. */
+  private async revealRow(questionId: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const link = this.page.getByRole('button', { name: questionId, exact: true });
     // Walk the client-side pages until the row appears (poll absorbs the re-render after each nav). At
@@ -123,8 +132,21 @@ export class QuestionsPage {
         { timeout: 20_000, message: `question ${questionId} not found in the list (any page)` },
       )
       .toBe(true);
-    await link.click();
-    await expect(this.modal.getByText('Inspection Question - Details')).toBeVisible();
+    return this.rowFor(questionId);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Maintain Questions - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(questionId: string): Promise<void> {
+    const row = await this.revealRow(questionId);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   /** Set the list pager to `n` items/page (Carbon pager options are [10, 25, 50]) so a seeded row isn't
@@ -137,7 +159,7 @@ export class QuestionsPage {
     }
   }
 
-  /** From the View modal, open Edit. */
+  /** From the View modal, open Edit (the row's Edit is `openEditFromRow`). */
   async openEdit(): Promise<void> {
     await this.editRecordButton.click();
     await expect(this.modal.getByText('Maintain Questions - Edit')).toBeVisible();
@@ -224,11 +246,6 @@ export class QuestionsPage {
     await this.backButton.click();
   }
 
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.confirmDeleteButton.click();
   }
@@ -238,14 +255,20 @@ export class QuestionsPage {
   }
 
   /**
-   * Assert a field is disabled when the question is "used" (S07) — either its readonly-swapped
-   * TextInput/TextArea (Question/Inspection Type/Scaling Methods/Valid Responses) or, for
-   * Comment Required/Effective Date, its normal control now carrying `disabled`.
+   * Assert a field is read-only when the question is "used" (S07): shown as a ReadOnlyField (label over
+   * value text), not an input — by its readonly-swapped id (Question/Inspection Type/Scaling
+   * Methods/Valid Responses) or, for Comment Required/Effective Date, its normal id.
    */
-  async expectFieldDisabledWhenUsed(label: string): Promise<void> {
+  async expectFieldReadOnlyWhenUsed(label: string): Promise<void> {
     const readonlyId = READONLY_SWAP_IDS[label];
     const locator = this.page.locator(readonlyId ?? this.fieldId(label));
-    await expect(locator).toBeDisabled();
+    await expect(locator).toBeVisible();
+    await expect(locator).toHaveClass(/\bread-only-field__value\b/);
+  }
+
+  /** Assert a read-only view field's text (a ReadOnlyField; an empty one reads "—"). */
+  async expectViewValue(id: string, value: string): Promise<void> {
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /** The info banner shown when editing a "used" question (STA-002, re-grounded text). */

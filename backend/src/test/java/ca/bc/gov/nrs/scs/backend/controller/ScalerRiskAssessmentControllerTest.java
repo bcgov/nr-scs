@@ -2,7 +2,7 @@ package ca.bc.gov.nrs.scs.backend.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +21,10 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerRiskAssessmentDetail;
 import ca.bc.gov.nrs.scs.backend.model.RiskAssessmentResponseInput;
 import ca.bc.gov.nrs.scs.backend.model.RiskAssessmentSaveRequest;
 import ca.bc.gov.nrs.scs.backend.model.ScalerRiskAssessmentSearchResult;
+import ca.bc.gov.nrs.scs.backend.model.ScalerRiskAssessmentSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.ScalerRiskAssessmentSortColumn;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
+import ca.bc.gov.nrs.scs.backend.service.ScalerRiskAssessmentSearchService;
 import ca.bc.gov.nrs.scs.backend.service.ScalerRiskAssessmentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -40,12 +44,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class ScalerRiskAssessmentControllerTest {
 
   private ScalerRiskAssessmentService service;
+  private ScalerRiskAssessmentSearchService searchService;
   private MockMvc mockMvc;
   private ObjectMapper objectMapper;
 
   @BeforeEach
   void setUp() {
     service = mock(ScalerRiskAssessmentService.class);
+    searchService = mock(ScalerRiskAssessmentSearchService.class);
 
     objectMapper = new ObjectMapper()
         .registerModule(new JsonNullableModule())
@@ -56,7 +62,7 @@ class ScalerRiskAssessmentControllerTest {
     converter.setObjectMapper(objectMapper);
 
     mockMvc = MockMvcBuilders
-        .standaloneSetup(new ScalerRiskAssessmentController(service))
+        .standaloneSetup(new ScalerRiskAssessmentController(service, searchService))
         .setControllerAdvice(new GlobalApiExceptionHandler())
         .setMessageConverters(converter)
         .build();
@@ -86,11 +92,15 @@ class ScalerRiskAssessmentControllerTest {
   }
 
   @Test
-  void searchScalerRiskAssessments_smoke_returns200() throws Exception {
-    when(service.searchScalerRiskAssessments(
-            eq("100%"), eq("MEDIUM"), eq("Y"), eq("LIC001"), eq(10L),
-            eq("12345678"), eq("SCS"), eq(1), eq(0)))
-        .thenReturn(List.of(stubSearchResult(100L)));
+  void searchScalerRiskAssessments_passesCriteriaPagingAndSortAndReturnsThePage() throws Exception {
+    when(searchService.search(
+            any(ScalerRiskAssessmentSearchService.Criteria.class), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ScalerRiskAssessmentSearchPage()
+            .content(List.of(stubSearchResult(100L)))
+            .totalElements(1L)
+            .totalPages(1)
+            .pageNumber(2)
+            .pageSize(50));
 
     mockMvc.perform(get("/scaler-risk-assessments/search")
             .param("riskQuestionnaireId", "100%")
@@ -100,26 +110,48 @@ class ScalerRiskAssessmentControllerTest {
             .param("orgUnitNo", "10")
             .param("clientNumber", "12345678")
             .param("scalerLicenceTypeCode", "SCS")
-            .param("primarySort", "1")
-            .param("secondarySort", "0")
+            .param("pageNumber", "2")
+            .param("pageSize", "50")
+            .param("sortBy", "LEVEL", "CLIENT_NAME")
+            .param("sortDirection", "DESC", "ASC")
             .accept(MediaType.APPLICATION_JSON))
         .andDo(print())
         .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString("LIC-100")));
+        .andExpect(content().string(Matchers.containsString("LIC-100")))
+        .andExpect(content().string(Matchers.containsString("\"totalElements\":1")));
+
+    verify(searchService).search(
+        new ScalerRiskAssessmentSearchService.Criteria(
+            "100%", "MEDIUM", "Y", "LIC001", 10L, "12345678", "SCS"),
+        2,
+        50,
+        List.of(ScalerRiskAssessmentSortColumn.LEVEL, ScalerRiskAssessmentSortColumn.CLIENT_NAME),
+        List.of(SortDirection.DESC, SortDirection.ASC));
   }
 
   @Test
-  void searchScalerRiskAssessments_noParams_returns200WithEmptyList() throws Exception {
-    when(service.searchScalerRiskAssessments(
-            isNull(), isNull(), isNull(), isNull(), isNull(),
-            isNull(), isNull(), eq(1), eq(0)))
-        .thenReturn(List.of());
+  void searchScalerRiskAssessments_withoutPaging_asksForTheFirstPageOfTwenty() throws Exception {
+    when(searchService.search(
+            any(ScalerRiskAssessmentSearchService.Criteria.class), anyInt(), anyInt(), any(), any()))
+        .thenReturn(new ScalerRiskAssessmentSearchPage()
+            .content(List.of()).totalElements(0L).totalPages(0).pageNumber(0).pageSize(20));
 
     mockMvc.perform(get("/scaler-risk-assessments/search")
             .accept(MediaType.APPLICATION_JSON))
-        .andDo(print())
         .andExpect(status().isOk())
-        .andExpect(content().string("[]"));
+        .andExpect(content().string(Matchers.containsString("\"content\":[]")));
+
+    verify(searchService).search(
+        new ScalerRiskAssessmentSearchService.Criteria(null, null, null, null, null, null, null),
+        0, 20, null, null);
+  }
+
+  @Test
+  void searchScalerRiskAssessments_unknownSortColumn_returns400() throws Exception {
+    mockMvc.perform(get("/scaler-risk-assessments/search")
+            .param("sortBy", "NOT_A_COLUMN")
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

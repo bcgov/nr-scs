@@ -1,12 +1,17 @@
-import { Column, Form, Grid, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Column, Grid, TextArea, TextInput } from '@carbon/react';
 import type React from 'react';
 
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { FormErrors } from '@/hooks/useMaintenanceCrud';
 import type { ScaleAuthConditionDetail } from '@/services/conditions.service';
 import type { ScaleMethodTypeLov, StaticLov } from '@/services/lov.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
+
+import { lovOptions } from '../lovOptions';
 
 export type ConditionFormState = {
   scaleConditionClassCode: string;
@@ -19,9 +24,9 @@ export type ConditionFormState = {
   siteMethodTypeCodes: string[];
 };
 
-const yesNoOptions = [
-  { value: 'Y', label: 'Yes' },
-  { value: 'N', label: 'No' },
+const yesNoOptions: SelectOption[] = [
+  { value: 'Y', text: 'Yes' },
+  { value: 'N', text: 'No' },
 ];
 
 const mandatoryLabel = (value?: string | null) => (value === 'Y' ? 'Yes' : value === 'N' ? 'No' : '');
@@ -30,81 +35,55 @@ const isSia = (classCode?: string | null) => String(classCode ?? '').trim().toUp
 
 type ViewProps = { selected: ScaleAuthConditionDetail | null; conditionTypes: StaticLov[] };
 
-/** Read-only field layout shown in the view modal (reads the fetched detail record). */
+const typeLabel = (conditionTypes: StaticLov[], code?: string | null) =>
+  conditionTypes.find((l) => l.code === code)?.description ?? code ?? '';
+
+/** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const ConditionsViewFields = ({ selected, conditionTypes }: ViewProps) => {
   if (!selected) {
     return null;
   }
   const showSiteType = isSia(selected.scaleConditionClassCode);
   return (
-    <Form className="scs__form">
-      <Grid className="conditions__grid scs__grid--tight">
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput
-            id="view-condition-id"
-            labelText="Condition #"
-            value={String(selected.scaleAuthConditionId ?? '')}
-            className="scs__disabled-plain-input"
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-condition-type"
-            labelText="Type"
-            value={
-              conditionTypes.find((l) => l.code === selected.scaleConditionClassCode)?.description ??
-              selected.scaleConditionClassCode ??
-              ''
-            }
-            readOnly
-            disabled
-          />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-condition-title" labelText="Title" value={selected.scaleAuthConditionTitle ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-condition-mandatory" labelText="Mandatory?" value={mandatoryLabel(selected.ministryStandardInd)} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-condition-effective" labelText="Effective Date" value={selected.effectiveDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-condition-expiry" labelText="Expiry Date" value={selected.expiryDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput
-            id="view-condition-sort"
-            labelText="Sort Order"
-            value={selected.sortOrderNo != null ? String(selected.sortOrderNo) : ''}
-            readOnly
-            disabled
-          />
-        </Column>
-        {showSiteType ? (
-          <Column lg={8} md={8} sm={4} className="conditions__site-type">
-            <TextInput
-              id="view-condition-site-types"
-              labelText="Site Type"
-              value={(selected.siteMethodTypeCodes ?? []).join(', ')}
-              readOnly
-              disabled
-            />
-          </Column>
-        ) : null}
-        <Column lg={16} md={8} sm={4}>
-          <TextArea id="view-condition-text" labelText="Condition Text" value={selected.scaleAuthConditionDesc ?? ''} readOnly rows={4} />
-        </Column>
-      </Grid>
-    </Form>
+    <div className="scs-dialog__fields">
+      <ReadOnlyField label="Condition #" valueId="view-condition-id" value={String(selected.scaleAuthConditionId ?? '')} />
+      <ReadOnlyField
+        label="Type"
+        valueId="view-condition-type"
+        value={typeLabel(conditionTypes, selected.scaleConditionClassCode)}
+      />
+      <ReadOnlyField label="Title" valueId="view-condition-title" value={selected.scaleAuthConditionTitle ?? ''} />
+      <ReadOnlyField
+        label="Mandatory?"
+        valueId="view-condition-mandatory"
+        value={mandatoryLabel(selected.ministryStandardInd)}
+      />
+      <ReadOnlyField label="Effective Date" valueId="view-condition-effective" value={selected.effectiveDate ?? ''} />
+      <ReadOnlyField label="Expiry Date" valueId="view-condition-expiry" value={selected.expiryDate ?? ''} />
+      <ReadOnlyField
+        label="Sort Order"
+        valueId="view-condition-sort"
+        value={selected.sortOrderNo != null ? String(selected.sortOrderNo) : ''}
+      />
+      {showSiteType ? (
+        <ReadOnlyField
+          label="Site Type"
+          valueId="view-condition-site-types"
+          value={(selected.siteMethodTypeCodes ?? []).join(', ')}
+        />
+      ) : null}
+      <div className="scs-dialog__wide record-card__comment">
+        <ReadOnlyField label="Condition Text" valueId="view-condition-text" value={selected.scaleAuthConditionDesc ?? ''} />
+      </div>
+    </div>
   );
 };
 
 type FormFieldsProps = {
   selected: ScaleAuthConditionDetail | null;
   conditionTypes: StaticLov[];
+  /** False while the condition classes load: a Type not yet among them is not called retired. */
+  conditionTypesReady?: boolean;
   methodTypes: ScaleMethodTypeLov[];
   formState: ConditionFormState;
   formErrors: FormErrors;
@@ -117,6 +96,7 @@ type FormFieldsProps = {
 export const ConditionsFormFields = ({
   selected,
   conditionTypes,
+  conditionTypesReady = true,
   methodTypes,
   formState,
   formErrors,
@@ -130,30 +110,42 @@ export const ConditionsFormFields = ({
     <>
       <h4>Details</h4>
       <Grid className="conditions__grid scs__grid--tight">
-        <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
-          <TextInput id="condition-id" labelText="Condition #" value={selected?.scaleAuthConditionId ?? ''} disabled />
-        </Column>
+        {/* The number is assigned on save: shown once the record exists, never entered. */}
+        {isEdit ? (
+          <Column lg={8} md={8} sm={4}>
+            <ReadOnlyField label="Condition #" valueId="condition-id" value={String(selected?.scaleAuthConditionId ?? '')} />
+          </Column>
+        ) : null}
 
-        <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
-          <Select
-            id="condition-type"
-            labelText={requiredLabel('Type', 'scs__required')}
-            value={formState.scaleConditionClassCode}
-            onChange={(event) => {
-              const nextValue = event.target.value;
-              const normalizedCode =
-                conditionTypes.find((item) => item.code === nextValue || item.description === nextValue)?.code ?? nextValue;
-              onFieldChange({ scaleConditionClassCode: normalizedCode });
-            }}
-            invalid={Boolean(formErrors.scaleConditionClassCode)}
-            invalidText={formErrors.scaleConditionClassCode}
-            disabled={isSubmitting || Boolean(selected?.scaleAuthConditionId)}
-          >
-            <SelectItem value="" text="" />
-            {conditionTypes.map((item) => (
-              <SelectItem key={item.code ?? item.description} value={item.code ?? ''} text={item.description ?? ''} />
-            ))}
-          </Select>
+        <Column lg={8} md={8} sm={4}>
+          {/*
+            The Type is part of the condition's key, so it is chosen on create only: a retired Type is
+            called out while creating, and shown as stored once the record exists (read-only).
+          */}
+          {selected?.scaleAuthConditionId ? (
+            <ReadOnlyField
+              label="Type"
+              valueId="condition-type"
+              value={typeLabel(conditionTypes, formState.scaleConditionClassCode)}
+            />
+          ) : (
+            <FormSelect
+              id="condition-type"
+              labelText={requiredLabel('Type', 'scs__required')}
+              value={formState.scaleConditionClassCode}
+              onChange={(nextValue) => {
+                const normalizedCode =
+                  conditionTypes.find((item) => item.code === nextValue || item.description === nextValue)?.code ??
+                  nextValue;
+                onFieldChange({ scaleConditionClassCode: normalizedCode });
+              }}
+              options={lovOptions(conditionTypes)}
+              optionsReady={conditionTypesReady}
+              invalid={Boolean(formErrors.scaleConditionClassCode)}
+              invalidText={formErrors.scaleConditionClassCode}
+              disabled={isSubmitting}
+            />
+          )}
         </Column>
 
         <Column lg={8} md={8} sm={4}>
@@ -169,20 +161,16 @@ export const ConditionsFormFields = ({
         </Column>
 
         <Column lg={8} md={8} sm={4}>
-          <Select
+          <FormSelect
             id="condition-mandatory"
             labelText={requiredLabel('Mandatory?', 'scs__required')}
             value={formState.ministryStandardInd}
-            onChange={(event) => onFieldChange({ ministryStandardInd: event.target.value })}
+            onChange={(value) => onFieldChange({ ministryStandardInd: value })}
+            options={yesNoOptions}
             invalid={Boolean(formErrors.ministryStandardInd)}
             invalidText={formErrors.ministryStandardInd}
             disabled={isSubmitting}
-          >
-            <SelectItem value="" text="" />
-            {yesNoOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value} text={option.label} />
-            ))}
-          </Select>
+          />
         </Column>
 
         <Column lg={8} md={8} sm={4}>

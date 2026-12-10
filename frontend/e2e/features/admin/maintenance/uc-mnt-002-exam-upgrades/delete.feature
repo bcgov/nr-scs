@@ -16,15 +16,13 @@ Feature: Maintain Exam Upgrades — Delete
   Scenario: Administrator deletes an exam upgrade with no dependents
     Given a disposable exam upgrade exists
     And I am on the Exam Upgrades list
-    When I open the exam upgrade for view
-    And I delete the exam upgrade and confirm
+    When I delete the exam upgrade from its row and confirm
     Then the exam upgrade should no longer exist
 
   @S04 @p1
   Scenario: Deleting an exam upgrade with dependents is blocked with a meaningful message
     Given an exam upgrade with dependent records exists
     And I am on the Exam Upgrades list
-    When I open the exam upgrade for view
-    And I delete the exam upgrade and confirm
+    When I delete the exam upgrade from its row and confirm
     Then the exam upgrade should still exist
     And I should see the error "cannot be deleted"

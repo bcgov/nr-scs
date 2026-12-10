@@ -3,34 +3,54 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/authNav';
 
 /**
- * Page object for the Scale Site Authorization EDIT screen (route /scale-site-authorizations/edit/{id}).
- * The basics are always shown (no two-step reveal), plus Cancellation Date / Reason. When the record has a
- * letter (`letterExists`) every editable field except cancellation is disabled and validate() short-circuits
- * — the letter-lock branch is deferred here (no letterExists=true record obtainable; letters are env-blocked).
- * Save (shared "I click Save Record") → PUT /api/scale-site-authorizations/{id} → navigate
- * /scale-site-authorizations/view/{id}; Reset restores the loaded snapshot.
+ * Page object for editing a Scale Site Authorization. Editing is in place (nr-cbr's pattern): on the view
+ * (/scale-site-authorizations/view/{id}), "Edit Scale Site Authorization" in the page's title bar turns
+ * every card of the record into its inputs together (one PUT saves the whole record); while it is open the
+ * title bar shows only Cancel / Save changes. The old /scale-site-authorizations/edit/{id} route still
+ * opens the view with that edit showing. The fields are scoped to the in-place form
+ * (`scale-site-authorization-edit-form`), the buttons to the title bar (`.page-title-actions`).
+ *
+ * When the record has a letter (`letterExists`) every field except cancellation reads as a value (a
+ * ReadOnlyField with the field's id — read it with `toHaveText`, not `toHaveValue`) and
+ * validation short-circuits — the letter-lock branch is deferred here (no letterExists=true record
+ * obtainable; letters are env-blocked). Save changes → PUT /api/scale-site-authorizations/{id} → back to
+ * the values, fetched afresh. There is no Reset: Cancel drops what was typed and reopening Edit re-seeds
+ * the form from the record.
  */
 export class ScaleSiteAuthorizationEditPage {
   readonly page: Page;
+  readonly editButton: Locator;
+  readonly form: Locator;
   readonly scaleSiteNumber: Locator;
   readonly expiryDate: Locator;
-  readonly resetButton: Locator;
+  readonly saveButton: Locator;
+  readonly cancelButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.scaleSiteNumber = page.locator('#scale-site-number');
-    this.expiryDate = page.locator('#expiry-date');
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
+    const titleActions = page.locator('.page-title-actions');
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Scale Site Authorization' });
+    this.form = page.getByTestId('scale-site-authorization-edit-form');
+    this.scaleSiteNumber = this.form.locator('#scale-site-number');
+    this.expiryDate = this.form.locator('#expiry-date');
+    this.saveButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
   }
 
-  /** Log in (mock IDIR) then client-side navigate to the edit route; wait for the record to have loaded. */
+  /** Log in (mock IDIR), open the record's view and its edit in place; wait for the form to be seeded. */
   async goto(scaleSiteAuthorizationId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await clientSideNavigate(
       this.page,
-      `/scale-site-authorizations/edit/${encodeURIComponent(scaleSiteAuthorizationId)}`,
+      `/scale-site-authorizations/view/${encodeURIComponent(scaleSiteAuthorizationId)}`,
     );
-    // Loaded when the scale-site-number field has been populated from the record (disabled while loading).
+    await this.openEdit();
+  }
+
+  /** "Edit Scale Site Authorization": the cards turn into the form, seeded from the record. */
+  async openEdit(): Promise<void> {
+    // The view loads the record before its cards (and this button) render.
+    await this.editButton.click({ timeout: 30000 });
     await expect(this.scaleSiteNumber).not.toHaveValue('');
   }
 
@@ -42,8 +62,16 @@ export class ScaleSiteAuthorizationEditPage {
     await setDateField(this.page, '#expiry-date', '');
   }
 
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  async clickSave(): Promise<void> {
+    await expect(this.saveButton).toBeVisible();
+    await this.saveButton.click();
+  }
+
+  /** The old Reset: Cancel drops what was typed, then Edit again re-seeds the form from the record. */
+  async reset(): Promise<void> {
+    await this.cancelButton.click();
+    await expect(this.form).toHaveCount(0);
+    await this.openEdit();
   }
 
   async expectExpiryValue(value: string): Promise<void> {

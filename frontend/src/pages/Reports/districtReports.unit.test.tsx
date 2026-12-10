@@ -51,7 +51,7 @@ describe('District Check Scale Performance', () => {
     const submit = stubDownload('submitDistrictCheckScalePerformanceReport');
     renderWithProviders(<DistrictCheckScalePerformancePage />);
 
-    expect(screen.getByLabelText(/^From Date \*/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^From Date\s?\*/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /send/i }));
 
     await waitFor(() => expect(submit).not.toHaveBeenCalled());

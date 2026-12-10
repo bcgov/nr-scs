@@ -39,7 +39,7 @@ findings are data-independent and remain OPEN — re-repro on the current seed u
   concurrency-unsafety family as **UC-MSD-001 Bug #1** (spurious 409 on concurrent create). It is
   user-facing: a scaler viewing MSDs under load could be blocked from editing a letterless designation.
 - **Test-suite handling (not a mask):** the functional edit scenarios recover from a spurious lock by
-  re-logging-in through a fresh `/welcome` load (new connections → different pool connection) and
+  re-logging-in through a fresh `/dashboard` load (new connections → different pool connection) and
   re-opening, up to 8 attempts (`pages/msd/MarkSiteDesignationEditPage.openForEditingUnlocked`). This
   hardens the *functional* assertions around this filed bug (mirrors the login reload-once); it does not
   hide it — this entry + the evidence above are the tracking signal, and S04 still asserts that a **real**
@@ -162,7 +162,8 @@ findings are data-independent and remain OPEN — re-repro on the current seed u
     `errors.maxlength` message, so create and edit cannot drift apart. Lengths are measured on the
     **trimmed** value, which is what the payload sends.
   - Create (`pages/Create/MarkSiteDesignation/index.tsx`): the rule runs in the new shared
-    `validateMarkSiteOptionalFields`, so it fires at **"Add Conditions"** as well as Save — all four
+    `validateMarkSiteOptionalFields`, so it fires on Save (the create page's former **"Add Conditions"** step is
+    gone — the page is one step since 2026-12) — all four
     fields live in the first section, alongside the Est. Volume / Est. Truck Loads integer checks that
     already ran there. Each textarea now takes `invalid` / `invalidText`.
   - Edit (`pages/Edit/MarkSiteDesignation/index.tsx`): the rule joins `validateSave` **below** the

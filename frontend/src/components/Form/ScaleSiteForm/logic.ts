@@ -8,6 +8,8 @@ import type {
   SiteScalingMethodInput,
 } from '@/services/scaleSites.service';
 import { OUTSIDE_BRITISH_COLUMBIA_MESSAGE, isWithinBritishColumbia } from '@/utils/britishColumbiaBounds';
+import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 export type ScaleSiteFormMode = 'create' | 'edit';
 
@@ -220,8 +222,31 @@ export const toScaleSiteFormValues = (summary: ScaleSiteSummary): ScaleSiteFormV
   };
 };
 
+/** The site type LOV rows as select options (code → description). */
+export const toSiteTypeSelectOptions = (options: readonly ScaleSiteSiteTypeOption[]): SelectOption[] =>
+  options.map((opt) => ({ value: opt.code, text: opt.description }));
+
+/** The three site type slots: form key, label (as messages name it) and whether a value is required. */
+export const SITE_TYPE_SLOTS = [
+  { key: 'primarySiteType', label: 'Primary site type', required: true },
+  { key: 'secondarySiteType', label: 'Secondary site type', required: false },
+  { key: 'tertiarySiteType', label: 'Tertiary site type', required: false },
+] as const;
+
+export interface ValidateScaleSiteFormOptions {
+  /**
+   * The current districts (`useCurrentDistricts`), once loaded. A Reg / Dist not among them (a site held
+   * against a retired org unit) fails "Reg / Dist is no longer available. Choose a current district.".
+   * Undefined while loading or failed: only "required" is checked; the server still refuses it.
+   */
+  currentDistricts?: readonly SelectOption[];
+  /** The current site types (SCALE_METHOD_TYPE_CODE), once loaded; as `currentDistricts`. */
+  currentSiteTypes?: readonly SelectOption[];
+}
+
 export const validateScaleSiteForm = (
   values: ScaleSiteFormValues,
+  { currentDistricts, currentSiteTypes }: ValidateScaleSiteFormOptions = {},
 ): { ok: boolean; errors: ScaleSiteFormErrors } => {
   const errors: ScaleSiteFormErrors = {};
   const required = (key: string, ok: boolean, message: string) => {
@@ -229,17 +254,24 @@ export const validateScaleSiteForm = (
       errors[key] = message;
     }
   };
+  const select = (key: string, message: string | null) => {
+    if (message) {
+      errors[key] = message;
+    }
+  };
 
   required('scaleSiteName', values.scaleSiteName.trim().length > 0, 'Scale Site Name is required.');
   required('ownerClient', values.ownerClient.trim().length > 0, 'Owner client is required.');
   required('ownerLoc', values.ownerLoc.trim().length > 0, 'Owner loc is required.');
-  required('regDist', values.regDist.trim().length > 0, 'Reg / Dist is required.');
+  select('regDist', selectFieldError(values.regDist, currentDistricts, { label: 'Reg / Dist', noun: 'district' }));
   required(
     'siteLocation',
     values.siteLocationDescription.trim().length > 0,
     'Description of Site Location is required.',
   );
-  required('primarySiteType', values.primarySiteType.trim().length > 0, 'Primary site type is required.');
+  SITE_TYPE_SLOTS.forEach(({ key, label, required: slotRequired }) =>
+    select(key, selectFieldError(values[key], currentSiteTypes, { label, noun: 'site type', required: slotRequired })),
+  );
 
   const timberBrandTrimmed = values.timberBrand.trim();
   if (timberBrandTrimmed.length > 0) {
@@ -323,6 +355,38 @@ export const mapServerErrorToFormErrors = (
     };
   }
   return { fieldErrors: {}, formError: message };
+};
+
+/** Server `fieldErrors` fields (ScaleSiteService) → the form's keys. */
+const SERVER_FIELD_TO_FORM: Record<string, string> = {
+  orgUnitNo: 'regDist',
+  'scalingMethods[P]': 'primarySiteType',
+  'scalingMethods[S]': 'secondarySiteType',
+  'scalingMethods[T]': 'tertiarySiteType',
+};
+
+/**
+ * A failed save as form state: the server's `fieldErrors` (a retired Reg / Dist or site type, refused
+ * by ReferenceDataValidator) under their inputs, anything else through {@link mapServerErrorToFormErrors}.
+ */
+export const resolveScaleSiteServerErrors = (
+  error: unknown,
+  fallbackMessage: string,
+): { fieldErrors: ScaleSiteFormErrors; formError: string | null } => {
+  const fieldErrors: ScaleSiteFormErrors = {};
+  const banner: string[] = [];
+  extractFieldErrors(error).forEach(({ field, message }) => {
+    const key = SERVER_FIELD_TO_FORM[field];
+    if (key) {
+      fieldErrors[key] = message;
+    } else if (message) {
+      banner.push(message);
+    }
+  });
+  if (Object.keys(fieldErrors).length === 0 && banner.length === 0) {
+    return mapServerErrorToFormErrors(extractApiError(error, fallbackMessage));
+  }
+  return { fieldErrors, formError: banner.length > 0 ? banner.join(' ') : null };
 };
 
 export const buildUpdateRequest = (values: ScaleSiteFormValues): ScaleSiteUpdateRequest => ({

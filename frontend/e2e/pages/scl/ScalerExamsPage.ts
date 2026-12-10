@@ -3,12 +3,14 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate, setModalDateField } from '../common/authNav';
 
 /**
- * Page object for the Scaler → Exams / Upgrades tab and its create/edit modal (UC-SCL-007 / UC-SCL-008).
- * The tab (ExamUpgradesTab.tsx) lists a scaler's training rows; "Add Exam / Upgrade" opens the create modal
- * (POST /api/scalers/{no}/exams), and a row's "Edit" reopens the SAME modal with heading "…- Edit" (type
- * Select disabled, only the completion date editable → PUT .../exams/{typeId}).
+ * Page object for the Scaler → Exams / Upgrades tab and its create/edit dialog (UC-SCL-007 / UC-SCL-008).
+ * The tab (ExamUpgradesTab.tsx) lists a scaler's training rows; "Add Exam / Upgrade" opens the "Add Exam /
+ * Upgrade" dialog (Cancel / Add → POST /api/scalers/{no}/exams), and a row's "Edit" opens the SAME dialog as
+ * "Edit Exam / Upgrade" (type a read-only value, only the completion date editable; Cancel / Save → PUT
+ * .../exams/{typeId}). The dialogs are nr-cbr's: no Back / Reset (Cancel then Edit again re-seeds the form).
+ * They are mounted only while open.
  *
- * Create- and edit-mode selectors scope to their respective modal heading so they never cross; the list
+ * Create- and edit-mode selectors scope to their respective dialog heading so they never cross; the list
  * table is scoped to THIS tab's panel so a sibling tab's table can't be mistaken for it.
  */
 export class ScalerExamsPage {
@@ -22,18 +24,17 @@ export class ScalerExamsPage {
   readonly typeSelect: Locator;
   readonly completionDateInput: Locator;
   readonly saveButton: Locator;
-  readonly backButton: Locator;
+  readonly cancelButton: Locator;
   // Delete-confirm modal (UC-SCL-009) + its actions.
   readonly deleteConfirmModal: Locator;
   readonly confirmDeleteButton: Locator;
   readonly cancelDeleteButton: Locator;
-  // Edit-mode (UC-SCL-008): the SAME modal switches its heading to "…- Edit", so these scope to that heading
-  // — never "- Create" (substring filters don't cross). The type Select is disabled; only the date is editable.
+  // Edit-mode (UC-SCL-008): the SAME dialog is headed "Edit Exam / Upgrade", so these scope to that heading
+  // — never "Add …" (substring filters don't cross). The type is a read-only value; only the date is editable.
   readonly editModal: Locator;
   readonly editCompletionDateInput: Locator;
   readonly editSaveButton: Locator;
-  readonly editBackButton: Locator;
-  readonly editResetButton: Locator;
+  readonly editCancelButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -46,29 +47,29 @@ export class ScalerExamsPage {
       .filter({ has: page.locator('#exam-class-code-filter') });
     this.filter = page.locator('#exam-class-code-filter');
     this.table = this.panel.getByRole('table');
-    // The create modal, scoped by its heading. Closed Carbon modals stay in the DOM (hidden), so
-    // expectModalClosed asserts toBeHidden.
-    this.modal = page.locator('.cds--modal').filter({ hasText: 'Exams / Upgrades - Create' });
+    // The create dialog, scoped by its heading (the page's "Add Exam / Upgrade" button is outside any
+    // .cds--modal). The dialog is unmounted when closed, so expectModalClosed asserts toBeHidden.
+    this.modal = page.locator('.cds--modal').filter({ hasText: 'Add Exam / Upgrade' });
     this.typeSelect = this.modal.locator('#exam-training-type');
     this.completionDateInput = this.modal.locator('#exam-completion-date');
-    this.saveButton = this.modal.getByRole('button', { name: 'Save Record' });
-    this.backButton = this.modal.getByRole('button', { name: 'Back' });
+    this.saveButton = this.modal.getByRole('button', { name: 'Add', exact: true });
+    this.cancelButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     // Per-row Edit/Delete are built row-scoped in openEditForRow/deleteRow (via rowByText), so no page-level
     // .first() locators are kept here — a bare .first() would silently target the wrong row.
-    // Delete-confirm modal (CNF-001). Exams/Upgrades, Appointments and Performance Remarks each render an
-    // identical one in the DOM, so filter to the VISIBLE (open) one — only the active tab's modal shows.
+    // Delete-confirm dialog (CNF-001): "Are you sure you want to delete this record?", Cancel / Delete. Only the
+    // open one is mounted; the visible filter is kept as a guard.
     this.deleteConfirmModal = page
       .locator('.cds--modal')
       .filter({ hasText: 'Are you sure you want to delete this record?' })
       .filter({ visible: true });
-    this.confirmDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Confirm Delete' });
+    // Not exact: Carbon renders a danger button's accessible name as "danger Delete".
+    this.confirmDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Delete' });
     this.cancelDeleteButton = this.deleteConfirmModal.getByRole('button', { name: 'Cancel' });
-    // Edit modal (UC-SCL-008) — distinct from this.modal by heading; footer + date input scoped to it.
-    this.editModal = page.locator('.cds--modal').filter({ hasText: 'Exams / Upgrades - Edit' });
+    // Edit dialog (UC-SCL-008) — distinct from this.modal by heading; buttons + date input scoped to it.
+    this.editModal = page.locator('.cds--modal').filter({ hasText: 'Edit Exam / Upgrade' });
     this.editCompletionDateInput = this.editModal.locator('#exam-completion-date');
-    this.editSaveButton = this.editModal.getByRole('button', { name: 'Save Record' });
-    this.editBackButton = this.editModal.getByRole('button', { name: 'Back' });
-    this.editResetButton = this.editModal.getByRole('button', { name: 'Reset' });
+    this.editSaveButton = this.editModal.getByRole('button', { name: 'Save', exact: true });
+    this.editCancelButton = this.editModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
   /** Log in (mock IDIR) then client-side navigate to the scaler view and open the Exams / Upgrades tab. */
@@ -98,12 +99,13 @@ export class ScalerExamsPage {
     await this.saveButton.click();
   }
 
-  async back(): Promise<void> {
-    await this.backButton.click();
+  /** Leave the create dialog without saving (Cancel). */
+  async cancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   // --- edit mode (UC-SCL-008) -----------------------------------------------------------------------
-  /** Open the edit modal for the row matching a cell text: click its ghost "Edit" (exact), await "…- Edit". */
+  /** Open the edit dialog for the row matching a cell text: click its ghost "Edit" (exact), await the dialog. */
   async openEditForRow(rowText: string): Promise<void> {
     await this.rowByText(rowText).getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(this.editModal).toBeVisible();
@@ -128,13 +130,9 @@ export class ScalerExamsPage {
     await this.editSaveButton.click();
   }
 
-  async backEdit(): Promise<void> {
-    await this.editBackButton.click();
-  }
-
-  /** Revert the edit form to the originally-loaded record (resetEditorForm — no request). */
-  async resetEdit(): Promise<void> {
-    await this.editResetButton.click();
+  /** Leave the edit dialog without saving (Cancel — closeEditor, no request). */
+  async cancelEdit(): Promise<void> {
+    await this.editCancelButton.click();
   }
 
   async expectEditModalOpen(): Promise<void> {
@@ -190,8 +188,20 @@ export class ScalerExamsPage {
   }
 
   /** The create-modal error text (exact) — used for both the client required error and a surfaced server error. */
+  /** The save-failure banner's text (an API rejection, e.g. the duplicate-key 400). */
   errorText(message: string): Locator {
     return this.modal.getByText(message, { exact: true }).first();
+  }
+
+  /**
+   * A client-side validation failure: the message under its field (Carbon's `.cds--form-requirement`), and
+   * no error banner in the dialog — the banner is kept for a failed save from the API.
+   */
+  async expectFieldError(message: string): Promise<void> {
+    await expect(
+      this.modal.locator('.cds--form-requirement').filter({ hasText: message }).first(),
+    ).toBeVisible();
+    await expect(this.modal.locator('.cds--inline-notification--error')).toHaveCount(0);
   }
 
   async expectModalOpen(): Promise<void> {

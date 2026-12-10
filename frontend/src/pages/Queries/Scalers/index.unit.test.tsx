@@ -21,6 +21,10 @@ beforeEach(() => {
 
 const renderPage = () => renderWithProviders(<QueriesScalers />);
 
+/** A page of results, as GET /scalers/search returns it. */
+const pageOf = (content: unknown[], totalElements = content.length) =>
+  ({ content, totalElements, totalPages: 1, pageNumber: 0, pageSize: 20 }) as never;
+
 /**
  * The page keeps a client-search modal mounted, which puts `cds--body--with-modal-open` on the
  * body; userEvent refuses to click through that, so this file drives the DOM with fireEvent.
@@ -35,20 +39,20 @@ describe('Queries — Scalers', () => {
     expect(controlById(container, 'orgUnitNo')).toBeInTheDocument();
   });
 
-  it('offers both the parameter search and the check scale # search', () => {
-    renderPage();
-
-    // The embedded client query contributes a second panel with the same heading.
-    expect(screen.getAllByText('Choose your search parameters.').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('OR enter check scale #').length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^Search$/i }).length).toBeGreaterThan(1);
-  });
-
-  it('renders the sort order controls', () => {
+  it('offers the criteria and the check scale # together, with no accordion', () => {
     const { container } = renderPage();
 
-    expect(controlById(container, 'primary-sort')).toBeInTheDocument();
-    expect(controlById(container, 'secondary-sort')).toBeInTheDocument();
+    expect(controlById(container, 'scalerLicenceNo')).toBeInTheDocument();
+    expect(controlById(container, 'checkScaleIdDisplay')).toBeInTheDocument();
+    expect(screen.queryByText('OR enter check scale #')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Search$/i }).length).toBeGreaterThan(0);
+  });
+
+  it('offers no sort fields: the results are sorted by their column headers', () => {
+    const { container } = renderPage();
+
+    expect(container.querySelector('#primary-sort')).toBeNull();
+    expect(container.querySelector('#secondary-sort')).toBeNull();
   });
 
   it('keeps what is typed into the licence field', () => {
@@ -64,7 +68,7 @@ describe('Queries — Scalers', () => {
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Reset$/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Clear$/i })[0]);
 
     await waitFor(() => expect(controlById(container, 'scalerLicenceNo')).toHaveValue(''));
   });
@@ -78,7 +82,7 @@ describe('Queries — Scalers', () => {
   it('shows the page title', () => {
     renderPage();
 
-    expect(screen.getAllByText('Queries - Scalers').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Scaler Search').length).toBeGreaterThan(0);
   });
 });
 
@@ -90,7 +94,7 @@ describe('Queries — Scalers — searching', () => {
   const submit = (container: HTMLElement) => fireEvent.submit(container.querySelector('form')!);
 
   it('runs the search with the criteria that were entered', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([]);
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
@@ -102,7 +106,9 @@ describe('Queries — Scalers — searching', () => {
   });
 
   it('shows the rows the search returns', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([{ scalerLicenceNo: 'S1234', clientName: 'Acme Forestry', legalFirstName: 'Jane', legalLastName: 'Smith', orgUnitName: 'DCK' }]);
+    apiMock.scalers.searchScalers.mockResolvedValue(
+      pageOf([{ scalerLicenceNo: 'S1234', clientName: 'Acme Forestry', legalFirstName: 'Jane', orgUnitName: 'DCK' }]),
+    );
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'S1234' } });
@@ -112,7 +118,7 @@ describe('Queries — Scalers — searching', () => {
   });
 
   it('shows an empty result without crashing', async () => {
-    apiMock.scalers.searchScalers.mockResolvedValue([]);
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
     const { container } = renderPage();
 
     fireEvent.change(controlById(container, 'scalerLicenceNo'), { target: { value: 'NOPE' } });
@@ -134,11 +140,69 @@ describe('Queries — Scalers — searching', () => {
 
 });
 
+describe('Queries — Scalers — results', () => {
+  const rows = [
+    { scalerLicenceNo: '9', clientName: 'SMITH', legalFirstName: 'ALEX' },
+    { scalerLicenceNo: '10', clientName: 'BROWN', legalFirstName: 'SAM' },
+    { scalerLicenceNo: '100', clientName: 'BROWN', legalFirstName: 'JO' },
+  ];
+  const licences = (container: HTMLElement) =>
+    [...container.querySelectorAll('.scaler-search__cell-LICENCE')].map((cell) => cell.textContent);
+
+  it('titles the results with the database total, and asks for the first page in licence order', async () => {
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf(rows, 327));
+    const { container } = renderPage();
+    fireEvent.submit(container.querySelector('form')!);
+
+    const results = await screen.findByTestId('scaler-search-results');
+    expect(results.querySelector('.cds--data-table-header__title')).toHaveTextContent('Scalers — 327 matches');
+    expect(licences(container)).toEqual(['9', '10', '100']);
+    // No sortBy: the backend orders by licence # by default.
+    expect(apiMock.scalers.searchScalers.mock.lastCall?.[1]).toEqual({ pageNumber: 0, pageSize: 20 });
+  });
+
+  it('sorts by clicked headers in combination, as nr-cbr, in the database', async () => {
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf(rows));
+    const { container } = renderPage();
+    fireEvent.submit(container.querySelector('form')!);
+    const header = async (column: string) => screen.findByTestId(`scaler-search-sort-${column}`);
+    const lastPaging = () => apiMock.scalers.searchScalers.mock.lastCall?.[1];
+
+    // Last Name ascending, then Licence # added after it, then flipped to descending.
+    fireEvent.click(await header('LAST_NAME'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20, sortBy: ['LAST_NAME'], sortDirection: ['ASC'] }),
+    );
+    fireEvent.click(await header('LICENCE'));
+    fireEvent.click(await header('LICENCE'));
+    await waitFor(() =>
+      expect(lastPaging()).toEqual({
+        pageNumber: 0,
+        pageSize: 20,
+        sortBy: ['LAST_NAME', 'LICENCE'],
+        sortDirection: ['ASC', 'DESC'],
+      }),
+    );
+
+    // Clear sort returns to the default order (licence #).
+    fireEvent.click(await screen.findByTestId('scaler-search-clear-sort'));
+    await waitFor(() => expect(lastPaging()).toEqual({ pageNumber: 0, pageSize: 20 }));
+  });
+
+  it('shows "No scalers found." when nothing matches', async () => {
+    apiMock.scalers.searchScalers.mockResolvedValue(pageOf([]));
+    const { container } = renderPage();
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(await screen.findByText('No scalers found.')).toBeInTheDocument();
+  });
+});
+
 describe('Queries — Scalers — search by check scale #', () => {
   const searchByCheckScale = async (value: string) => {
     const view = renderPage();
     const { container } = view;
-    fireEvent.click(screen.getByRole('button', { name: /OR enter check scale #/i }));
+    // The check scale # is a field of the form now (no "OR enter check scale #" panel to open).
     await waitFor(() => expect(container.querySelector('#checkScaleIdDisplay')).not.toBeNull());
     fireEvent.change(controlById(container, 'checkScaleIdDisplay'), { target: { name: 'checkScaleIdDisplay', value } });
     fireEvent.submit(container.querySelector('form')!);
@@ -180,12 +244,12 @@ describe('Queries — Scalers — search by check scale #', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('clears the field error on Reset', async () => {
+  it('clears the field error on Clear', async () => {
     const { container } = await searchByCheckScale('ABC');
     await screen.findByText('Check Scale # must be a number.');
 
-    // The embedded client picker has its own Reset; use the page's action row.
-    fireEvent.click(within(container.querySelector<HTMLElement>('.scaler-search__actions')!).getByRole('button', { name: 'Reset' }));
+    // The embedded client picker has its own buttons; use the page's action row.
+    fireEvent.click(within(container.querySelector<HTMLElement>('.scaler-search__actions')!).getByRole('button', { name: 'Clear' }));
 
     await waitFor(() => expect(screen.queryByText('Check Scale # must be a number.')).not.toBeInTheDocument());
   });

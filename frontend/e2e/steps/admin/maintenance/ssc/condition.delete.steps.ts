@@ -1,14 +1,19 @@
 import { When } from '../../../fixtures';
 
-/** SSC delete flow — the shared ConfirmDeleteModal (happy) or the dependents-blocked warning path. */
+/**
+ * SSC delete flow — the condition's list-row Delete: the shared ConfirmDeleteModal (happy), or the
+ * dependents-blocked "Cannot delete" dialog.
+ */
 
-When('I delete the condition and confirm', async ({ conditionsPage }) => {
-  await conditionsPage.openDeleteConfirm();
+When('I delete the condition from its row and confirm', async ({ conditionsPage, world }) => {
+  if (!world.conditionClassCode || !world.conditionId) throw new Error('[step] no condition key in world — seed one first');
+  await conditionsPage.openDeleteConfirmFromRow(world.conditionClassCode, world.conditionId);
   await conditionsPage.confirmDelete();
 });
 
-// Dependent record: clicking Delete runs checkDependents, sets deleteBlocked, and swaps the Delete button
-// for a "Cannot delete" warning — no confirm dialog appears.
-When('I attempt to delete the dependent condition', async ({ conditionsPage }) => {
-  await conditionsPage.clickDelete();
+// Dependent record: the row's Delete runs checkDependents and, finding children, opens the "Cannot delete"
+// dialog — no confirm dialog appears.
+When('I attempt to delete the dependent condition from its row', async ({ conditionsPage, world }) => {
+  if (!world.conditionClassCode || !world.conditionId) throw new Error('[step] no condition key in world — seed one first');
+  await conditionsPage.clickRowDelete(world.conditionClassCode, world.conditionId);
 });

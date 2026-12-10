@@ -131,8 +131,8 @@ data-independent and remain OPEN — re-repro on the current seed uses `ES20R4`.
   identical gap and was fixed in the same change: Geographic Location (40), Timber Description (40),
   Transportation Date Desc (200) and Other Requirements (4000) had no length rule at all, so an
   over-length value produced only the generic "Please fix the errors below." banner, naming no field.
-- **Create-specific detail:** the gate is **"Add Conditions"**, not Save — all four fields sit in the
-  first section, so the rule joins the Est. Volume / Est. Truck Loads integer checks that already ran
+- **Create-specific detail:** the gate was originally **"Add Conditions"**; the create page is now one
+  step (2026-12), so the rule fires on **Save** — all four fields sit in the first section, and the rule joins the Est. Volume / Est. Truck Loads integer checks that already ran
   there (now sharing one `validateMarkSiteOptionalFields`). Both screens read their limits from
   `utils/markSiteDesignationLengths.ts` so they cannot drift.
 - **Tests:** `validation.feature` `@S04 @ERR-019..@ERR-022` plus an at-limit boundary scenario, and
@@ -235,7 +235,7 @@ data-independent and remain OPEN — re-repro on the current seed uses `ES20R4`.
 ### Coverage gap #4 — input-required/format guards — RESOLVED (CLOSED, 2026-07-22)
 - **Scale-site ERR-012 "Site # is required."** (blank Site # + Add) → **covered** by
   `advanced-validation.feature` `@S06 @ERR-012` (the symmetric partner of the covered ERR-013 not-found
-  guard; displays on create because "Add Conditions" has set `submitAttempted` — unlike the edit screen,
+  guard; displays on create because the add-time error is not submit-gated there — unlike the edit screen,
   where the same message is suppressed, UC-MSD-002 Divergence #2).
 - **Species "Content is required." / "Content must be an integer."** → **covered** by
   `advanced-validation.feature` `@S02` (select `AL` from the `SCALE_SPECIES_CODE` LOV, then blank /

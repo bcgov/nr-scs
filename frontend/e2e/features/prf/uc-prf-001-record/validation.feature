@@ -14,7 +14,7 @@ Feature: Record Scaler Performance Remark — validation
   Scenario Outline: Client-side validation blocks the save — <case>
     When I enter a valid performance remark
     And I <mutation>
-    And I click Save Record
+    And I save the performance remark
     Then I should see the error "<message>"
     And I should remain on the performance remark form
     And no performance-remark create request should be sent
@@ -35,7 +35,7 @@ Feature: Record Scaler Performance Remark — validation
   Scenario: Server rejects a non-existent Associated Check Scale #
     When I enter a valid performance remark
     And I link a non-existent check scale
-    And I click Save Record
+    And I save the performance remark
     Then I should see the error "A check scale could not be found for 1146996."
     And I should remain on the performance remark form
     And the create request should be rejected with nothing persisted

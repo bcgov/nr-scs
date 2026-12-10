@@ -6,16 +6,21 @@ import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/
  * Page object for the new single-page Scaler Authorization CREATE screen
  * (route /scaler-authorizations/create). All DOM selectors live here; steps call these methods.
  *
- * Two stages on one route (mirrors MSD create): the always-visible basics (Authorized Scaler Licence #,
- * Effective/Expiry dates, Reg/Dist, District Wide?), and an advanced section (Job Functions, Special Forest
- * Products, Scale Sites [only when District Wide=No], shared AuthorizationConditionsSection classCode 'SCA')
- * revealed by "Add Conditions" once the basics validate. The ONLY write (POST /api/scaler-authorizations)
- * fires from "Save Record"; "Add Conditions" runs client-side validateBasics and never POSTs.
+ * One step (mirrors MSD create): every section renders on load — the basics (Authorized Scaler Licence #,
+ * Effective/Expiry dates, Reg/Dist, District Wide?), Job Functions and Special Forest Products, Scale Sites
+ * (only while District Wide = No, live as the select changes) and the shared AuthorizationConditionsSection
+ * (classCode 'SCA'). The title "Add Scaler Authorization" carries Cancel and Save; Save validates the whole
+ * form in one pass (errors inline, no banner) and is the ONLY write (POST /api/scaler-authorizations).
+ * The record tabs' "Add Authorization" opens this page (the Scaler tab with ?scalerLicenceNo= prefilled).
  *
  * Field ids (index.tsx): #authorized-scaler-licence, #effective-date, #expiry-date (DateInput), #district
  * (DistrictSelect), #district-wide, #job-functions (FilterableMultiSelect), #sfp-products. Scale Sites use
  * the shared ScaleSitesSection (#scale-site-number). On success the app navigates to
  * /scaler-authorizations/view/{id}.
+ *
+ * #authorized-scaler-licence and #scale-site-number are type-ahead combo boxes (ScalerCombo /
+ * ScaleSiteCombo; no Search buttons or search dialogs). `fill()` types into the combo's input, which sets
+ * the value as typed — a number typed in full needs no pick — and the Scale Sites "Add" still adds it.
  */
 
 export type ScalerAuthBasics = {
@@ -38,7 +43,7 @@ export class ScalerAuthorizationCreatePage {
   readonly page: Page;
   readonly heading: Locator;
   readonly licence: Locator;
-  readonly addConditionsButton: Locator;
+  readonly cancelButton: Locator;
   readonly saveRecordButton: Locator;
   readonly jobFunctions: Locator;
   readonly scaleSiteInput: Locator;
@@ -48,10 +53,10 @@ export class ScalerAuthorizationCreatePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Scaler Authorization - Create' });
+    this.heading = page.getByRole('heading', { name: 'Add Scaler Authorization' });
     this.licence = page.locator('#authorized-scaler-licence');
-    this.addConditionsButton = page.getByRole('button', { name: 'Add Conditions' });
-    this.saveRecordButton = page.getByRole('button', { name: 'Save Record' });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
+    this.saveRecordButton = page.getByRole('button', { name: 'Save', exact: true });
     this.jobFunctions = page.locator('#job-functions');
     this.scaleSiteInput = page.locator('#scale-site-number');
     this.scaleSiteAddButton = page
@@ -80,10 +85,6 @@ export class ScalerAuthorizationCreatePage {
     if (values.districtWide !== undefined && values.districtWide !== '') {
       await this.page.selectOption('#district-wide', values.districtWide);
     }
-  }
-
-  async clickAddConditions(): Promise<void> {
-    await this.addConditionsButton.click();
   }
 
   async clickSaveRecord(): Promise<void> {
@@ -121,13 +122,12 @@ export class ScalerAuthorizationCreatePage {
   }
 
   /**
-   * Happy-path create: fill basics, reveal the advanced section, select a job function, optionally add a
-   * scale site (District Wide=No), then Save. On success the app navigates to the view route.
+   * Happy-path create: fill basics, select a job function, optionally add a scale site (District Wide=No),
+   * then Save. On success the app navigates to the view route.
    */
   async createRecord(values: Partial<ScalerAuthBasics>, jobFunction: string, scaleSiteId?: string): Promise<void> {
     await this.fillBasics(values);
-    await this.clickAddConditions();
-    await expect(this.jobFunctions).toBeVisible(); // advanced section revealed + LOVs loaded
+    await expect(this.jobFunctions).toBeVisible(); // rendered with the page; its LOV loads on mount
     await this.selectJobFunction(jobFunction);
     if (scaleSiteId) {
       await this.addScaleSite(scaleSiteId);

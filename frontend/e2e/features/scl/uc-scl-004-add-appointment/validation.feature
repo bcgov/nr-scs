@@ -1,4 +1,4 @@
-# Re-grounded validation slices for the "Scaler Appointment - Create" modal (ScalerAppointmentForm).
+# Re-grounded validation slices for the "Add Appointment" dialog (ScalerAppointmentForm).
 # Messages are the NEW form's copy (appointmentFormUtils.validateAppointmentForm 'create'). These need NO
 # serialisation: they open a REAL anchor scaler's Add modal READ-ONLY and are all blocked CLIENT-SIDE (no
 # POST fires — proven by the appointment spy === 0), so nothing persists and no seed is involved. Anchor
@@ -50,14 +50,14 @@ Feature: Add Scaler Appointment — Validation
   Scenario: Add is blocked when a non-province-wide appointment has no district
     Given I open the Appointments tab for the sample scaler
     When I try to add a non-province-wide appointment without a district
-    Then I should see the appointment error "District is required when the appointment is not province-wide."
+    Then I should see the appointment error "Reg / Dist is required."
     And no appointment request is sent
     And the add-appointment form is still open
 
-  # S09 — open the Add form then leave via Back; nothing is created.
+  # S09 — open the Add form then leave via Cancel (the legacy Back); nothing is created.
   @S09 @p2
-  Scenario: Leaving the add-appointment form via Back creates nothing
+  Scenario: Leaving the add-appointment form via Cancel creates nothing
     Given I open the Appointments tab for the sample scaler
-    When I open the add-appointment form and click Back
+    When I open the add-appointment form and click Cancel
     Then the add-appointment form is closed
     And no appointment request is sent

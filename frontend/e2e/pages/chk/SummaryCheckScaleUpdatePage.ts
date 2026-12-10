@@ -9,53 +9,92 @@ import {
 } from './summaryCheckScaleShared';
 
 /**
- * Page Object for the Summary Check Scale — Update screen (route: /summary-check-scales/:id/edit).
+ * Page Object for the Summary Check Scale record (route: /summary-check-scales/:id/edit).
+ *
+ * The page follows nr-cbr's whole-page edit (as the Scaler Authorization record): it opens READ-ONLY,
+ * with "Edit Summary Check Scale" and Create Letter in the title bar; Edit turns both cards into the form
+ * and the title bar then carries only Cancel and Save changes (Cancel replaced legacy's Back and Reset;
+ * both return to the read-only record). The Scaler tab's row Edit opens it already editing
+ * (`{ editing: true }` route state); the Check Scale # link opens it to read.
  *
  * Shares the header + SPG field ids and the login/date helpers with the Create page via
  * summaryCheckScaleShared.ts (both screens render the same form components). Adds the update-only
- * surface: the action row (Reset / Save Record / Delete Record / Create Letter / Back), the SPG
- * add-row + per-row delete, and the Carbon confirmation Modal.
+ * surface: the title-bar actions, the SPG add-row + per-row delete, and the Carbon confirmation
+ * Modal. There is no Delete Record here any more: the whole record is deleted from its row on the
+ * Scaler record's Summary Check Scales tab (ScalerSummaryCheckScalesTabPage).
  *
  * Mock-auth gotcha (see loginAsMockScsUser): a full page.goto() to the protected edit route bounces
- * to /welcome, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
+ * to /dashboard, so we log in then navigate CLIENT-SIDE (history.pushState + popstate) so the in-memory
  * session survives.
  */
 export class SummaryCheckScaleUpdatePage {
   readonly page: Page;
+  /** The read-only record's title-bar Edit: turns the page into the form. */
+  readonly editButton: Locator;
+  /** Title bar, while editing. */
   readonly saveButton: Locator;
-  readonly resetButton: Locator;
+  /** Title bar, while editing: drops what was typed and returns to the read-only record. */
+  readonly cancelButton: Locator;
+  /** The read-only record's panes (absent while editing). */
+  readonly view: Locator;
+  /** No longer rendered (Delete moved to the scaler tab's row); kept to assert its absence. */
   readonly deleteRecordButton: Locator;
   readonly createLetterButton: Locator;
-  readonly backButton: Locator;
   readonly addButton: Locator;
-  /** The form-level "Please fix the errors below." / "Action failed" error notification. */
+  /** The "Action failed" notification: an API failure only (client-side validation shows under the fields). */
   readonly errorBanner: Locator;
   /** Per-row trash buttons in the SPG summary table (iconDescription "Delete row"). */
   readonly rowDeleteButtons: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.saveButton = page.getByRole('button', { name: 'Save Record' });
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
-    // danger--tertiary; matched by visible text (Carbon may prefix the accessible name with "danger").
+    this.editButton = page.getByRole('button', { name: 'Edit Summary Check Scale' });
+    this.view = page.getByTestId('summary-check-scale-view');
+    this.saveButton = page.getByRole('button', { name: 'Save changes' });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
+    // Matched by visible text (Carbon prefixes a danger button's accessible name with "danger").
     this.deleteRecordButton = page.getByRole('button', { name: /Delete Record/ });
     this.createLetterButton = page.getByRole('button', { name: 'Create Letter' });
-    this.backButton = page.getByRole('button', { name: 'Back' });
     this.addButton = page.getByRole('button', { name: /^Add$/ });
     this.errorBanner = page.locator('.cds--inline-notification--error');
     this.rowDeleteButtons = page.getByRole('button', { name: /Delete row/ });
   }
 
-  /** Log in, then client-side navigate to the edit route for a specific record. */
+  /** Log in, open the record (read-only), then Edit: the form, with Cancel / Save changes in the title bar. */
   async goto(checkScaleId: string): Promise<void> {
+    await this.gotoView(checkScaleId);
+    await this.edit();
+  }
+
+  /** Log in and open the record read-only, as the Check Scale # link does. */
+  async gotoView(checkScaleId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await this.openRoute(checkScaleId, {});
   }
 
-  /** Open the edit form as if reached from a scaler context (seeds route state so Back renders). */
+  /** Open the record as if reached from a scaler context (its breadcrumb leads back there), then Edit. */
   async gotoWithBackContext(checkScaleId: string, scalerName: string, backTo: string): Promise<void> {
     await loginAsMockScsUser(this.page);
     await this.openRoute(checkScaleId, { scalerName, backTo });
+    await this.edit();
+  }
+
+  /** Open the form again after Cancel / Save (already on the read-only record): the title bar's Edit. */
+  async reopen(_checkScaleId: string): Promise<void> {
+    await this.edit();
+  }
+
+  /** The title bar's "Edit Summary Check Scale"; waits for the form's Save changes. */
+  async edit(): Promise<void> {
+    await this.editButton.click();
+    await expect(this.saveButton).toBeVisible();
+  }
+
+  /** The read-only record is showing (no form, Edit in the title bar). */
+  async expectViewMode(): Promise<void> {
+    await expect(this.editButton).toBeVisible();
+    await expect(this.view).toBeVisible();
+    await expect(this.saveButton).toHaveCount(0);
   }
 
   private async openRoute(
@@ -63,11 +102,12 @@ export class SummaryCheckScaleUpdatePage {
     state: { scalerName?: string; backTo?: string },
   ): Promise<void> {
     await clientSideNavigate(this.page, `/summary-check-scales/${checkScaleId}/edit`, state);
-    await expect(this.page.getByRole('heading', { name: 'Summary Check Scale - Update' })).toBeVisible();
-    // The heading also renders in the loading-skeleton branch, so wait for the loaded form itself
-    // (the action row's Save button only renders once the record has hydrated) before asserting on
-    // the SPG table / fields — otherwise a one-shot count() can race the skeleton.
-    await expect(this.saveButton).toBeVisible();
+    await expect(
+      this.page.getByRole('heading', { name: `Summary Check Scale ${checkScaleId}` }),
+    ).toBeVisible();
+    // The heading also renders in the loading-skeleton branch, so wait for the loaded record itself
+    // (the title bar's Edit only renders once the record has hydrated) before asserting on it.
+    await expect(this.editButton).toBeVisible();
   }
 
   // --- header + SPG field editing (delegates DOM to the shared field map) ---
@@ -85,13 +125,10 @@ export class SummaryCheckScaleUpdatePage {
   }
 
   /**
-   * Clear a text/date field to blank (dropdowns cannot be blanked — their empty option is disabled).
-   * Routes through setField so a date field's flatpickr onBlur commits the empty value to state.
+   * Clear a field to blank. A dropdown is blanked by choosing its "Select…" placeholder (FormSelect's
+   * enabled blank option); a date field routes through setField so flatpickr's onBlur commits it.
    */
   async clearField(label: string): Promise<void> {
-    if (SELECT_FIELD_LABELS.has(label)) {
-      throw new Error(`Cannot blank the "${label}" dropdown via the UI (its empty option is disabled).`);
-    }
     await this.setField(label, '');
   }
 
@@ -122,8 +159,8 @@ export class SummaryCheckScaleUpdatePage {
     await this.saveButton.click();
   }
 
-  async reset(): Promise<void> {
-    await this.resetButton.click();
+  async cancel(): Promise<void> {
+    await this.cancelButton.click();
   }
 
   async clickAdd(): Promise<void> {
@@ -136,16 +173,10 @@ export class SummaryCheckScaleUpdatePage {
     await this.confirmModal();
   }
 
-  /** Click "Delete Record", then confirm the modal. */
-  async deleteRecord(): Promise<void> {
-    await this.deleteRecordButton.click();
-    await this.confirmModal();
-  }
-
   /**
    * Confirm the Carbon danger Modal. Its primary button is a danger Button, so Carbon surfaces the
    * accessible name as "danger Delete" (not "Delete") — match by substring, scoped to the dialog so it
-   * can't collide with the page's "Delete Record" / per-row "Delete row" buttons.
+   * can't collide with the per-row "Delete row" buttons.
    */
   private async confirmModal(): Promise<void> {
     const dialog = this.page.getByRole('dialog');

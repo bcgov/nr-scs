@@ -1,23 +1,25 @@
-import { Reset as ResetIcon, Save as SaveIcon } from "@carbon/icons-react";
+import { Save as SaveIcon, Settings } from "@carbon/icons-react";
 import {
   Checkbox,
   Column,
   Form,
   Grid,
   InlineNotification,
-  Select,
-  SelectItem,
   SkeletonText,
 } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import EmptySection from "@/components/core/EmptySection";
 import Button from "@/components/core/Button";
+import FormSelect from "@/components/core/FormSelect";
 import PageTitle from "@/components/core/PageTitle";
+import RecordCard from "@/components/core/RecordCard";
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
-import { mapInspectionServerFieldErrors } from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
+import {
+  mapInspectionServerFieldErrors,
+  mergeQuestionAnswerErrors,
+} from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
 import {
   FOLLOW_UP_ACTION_MAX_LENGTH,
   INSPECTION_COMMENTS_MAX_LENGTH,
@@ -25,6 +27,10 @@ import {
   QUESTION_COMMENTS_MAX_LENGTH,
 } from "@/components/Form/ScaleSiteInspectionDetails/limits";
 import ScaleSiteInspectionQuestions from "@/components/Form/ScaleSiteInspectionQuestions";
+import {
+  answerFieldError,
+  normalizeAnswerOptions,
+} from "@/components/Form/ScaleSiteInspectionQuestions/answers";
 import { useAuth } from "@/context/auth/useAuth";
 import API from "@/services/APIs";
 import type { ScaleMethodTypeLov, StaticLov } from "@/services/lov.service";
@@ -36,10 +42,12 @@ import type {
   ScaleSiteInspectionRecipientOption,
 } from "@/services/scaleSiteInspections.service";
 import { isFutureDateOnly } from "@/utils/dateOnly";
+import { detached } from "@/utils/detached";
 import { extractApiError } from "@/utils/extractApiError";
 import { isInspectorGuid } from "@/utils/inspectorGuid";
 import { requiredLabel } from "@/utils/requiredLabel";
 import { scrollToError } from "@/utils/scrollToError";
+import { selectFieldError } from "@/utils/selectOptions";
 
 import "../../Edit/ScaleSiteInspection/index.scss";
 import "./index.scss";
@@ -73,6 +81,8 @@ type ScaleSiteInspectionFormQuestionResponse = {
   questionText: string;
   answerOptions: ScaleSiteInspectionAnswerOption[];
   inspectionAnswerCode: string;
+  /** The stored answer's name, shown as "(no longer available)" when the question no longer offers it. */
+  inspectionAnswerDescription?: string;
   commentsText: string;
   followUpRequiredInd: YesNoValue;
   followUpActionText: string;
@@ -116,7 +126,6 @@ type QuestionFieldKey =
   | "followUpDueDate"
   | "followUpCompletedInd";
 
-type BannerMode = "validation" | "api";
 
 const INSPECTION_TYPE_TABLE_KEY = "SCALE_SITE_INSPCTN_TYPE_CODE";
 const AUTOMATED_INSPECTION_TYPE_CODE = "AUT";
@@ -137,31 +146,6 @@ const isYesNoValue = (value: string): value is "Y" | "N" => {
 const toYesNoValue = (value: DisplayFieldValue): YesNoValue => {
   const normalized = textValue(value);
   return isYesNoValue(normalized) ? normalized : "";
-};
-
-const normalizeAnswerOptions = (
-  options: ScaleSiteInspectionAnswerOption[] | undefined,
-  selectedCode: string,
-  selectedDescription?: string | null,
-): ScaleSiteInspectionAnswerOption[] => {
-  const normalized = (options ?? [])
-    .filter((option) => textValue(option.code).length > 0)
-    .map((option) => ({
-      code: textValue(option.code),
-      description: textValue(option.description) || textValue(option.code),
-    }));
-
-  if (
-    selectedCode &&
-    !normalized.some((option) => option.code === selectedCode)
-  ) {
-    normalized.unshift({
-      code: selectedCode,
-      description: textValue(selectedDescription) || selectedCode,
-    });
-  }
-
-  return normalized;
 };
 
 const trimToNull = (value: string): string | null => {
@@ -220,12 +204,9 @@ const toFormQuestionResponse = (
   return {
     inspectionQuestionId: question.inspectionQuestionId,
     questionText: textValue(question.questionText),
-    answerOptions: normalizeAnswerOptions(
-      question.answerOptions,
-      selectedAnswerCode,
-      question.inspectionAnswerDescription,
-    ),
+    answerOptions: normalizeAnswerOptions(question.answerOptions),
     inspectionAnswerCode: selectedAnswerCode,
+    inspectionAnswerDescription: textValue(question.inspectionAnswerDescription),
     commentsText: textValue(question.commentsText),
     followUpRequiredInd: toYesNoValue(question.followUpRequiredInd),
     followUpActionText: textValue(question.followUpActionText),
@@ -282,11 +263,19 @@ const buildCreateRequest = (
   })),
 });
 
-const validateStageOneValues = (values: StageOneValues): StageOneErrors => {
+const validateStageOneValues = (
+  values: StageOneValues,
+  inspectionTypeOptions: InspectionTypeOption[] | undefined,
+): StageOneErrors => {
   const errors: StageOneErrors = {};
 
-  if (!values.inspectionTypeCode.trim()) {
-    errors.inspectionTypeCode = "Inspection Type is required.";
+  const inspectionTypeError = selectFieldError(
+    values.inspectionTypeCode,
+    inspectionTypeOptions?.map((option) => ({ value: option.code })),
+    { label: "Inspection Type" },
+  );
+  if (inspectionTypeError) {
+    errors.inspectionTypeCode = inspectionTypeError;
   }
 
   if (values.siteTypeCodes.length === 0) {
@@ -351,8 +340,9 @@ const validateFormValues = (
       (question) => {
         const rowErrors: ScaleSiteInspectionQuestionErrors = {};
 
-        if (!question.inspectionAnswerCode.trim()) {
-          rowErrors.inspectionAnswerCode = "Answer is required.";
+        const answerError = answerFieldError(question);
+        if (answerError) {
+          rowErrors.inspectionAnswerCode = answerError;
         }
 
         const commentsTextError = maxLengthError(
@@ -420,76 +410,55 @@ const hasValidationErrors = (
   );
 };
 
-const firstValidationError = (
-  errors: ScaleSiteInspectionFormErrors,
-): string => {
-  return (
-    errors.previousInspectionId ||
-    errors.siteOperatorPresentInd ||
-    errors.inspector ||
-    errors.inspectionDate ||
-    errors.comments ||
-    errors.questionResponses
-      ?.flatMap((question) => Object.values(question))
-      .find(Boolean) ||
-    "Please fix the errors below."
-  );
+/** The form's own fields, in scroll order, with their input ids. */
+const ROOT_FIELD_IDS: ReadonlyArray<
+  [Exclude<keyof ScaleSiteInspectionFormErrors, "questionResponses">, string]
+> = [
+  ["previousInspectionId", "previous-inspection-id"],
+  ["siteOperatorPresentInd", "site-operator-present"],
+  ["inspector", "inspector"],
+  ["inspectionDate", "inspection-date"],
+  ["comments", "inspection-comments"],
+];
+
+/** A question's fields, in scroll order, with the prefix of the input id (then the question's id). */
+const QUESTION_FIELD_ID_PREFIXES: ReadonlyArray<
+  [keyof ScaleSiteInspectionQuestionErrors, string]
+> = [
+  ["inspectionAnswerCode", "question-answer-"],
+  ["commentsText", "question-comments-"],
+  ["followUpRequiredInd", "question-follow-up-required-"],
+  ["followUpActionText", "question-follow-up-action-"],
+  ["followUpDueDate", "question-follow-up-due-date-"],
+  ["followUpCompletedInd", "question-follow-up-completed-"],
+];
+
+const firstInvalidQuestionFieldId = (
+  question: ScaleSiteInspectionFormQuestionResponse,
+  questionErrors: ScaleSiteInspectionQuestionErrors,
+): string | null => {
+  const match = QUESTION_FIELD_ID_PREFIXES.find(([key]) => questionErrors[key]);
+  return match ? `${match[1]}${question.inspectionQuestionId}` : null;
 };
 
 const firstInvalidFieldId = (
   errors: ScaleSiteInspectionFormErrors,
   values: ScaleSiteInspectionFormValues,
 ): string | null => {
-  if (errors.previousInspectionId) {
-    return "previous-inspection-id";
-  }
-
-  if (errors.siteOperatorPresentInd) {
-    return "site-operator-present";
-  }
-
-  if (errors.inspector) {
-    return "inspector";
-  }
-
-  if (errors.inspectionDate) {
-    return "inspection-date";
-  }
-
-  if (errors.comments) {
-    return "inspection-comments";
+  const rootMatch = ROOT_FIELD_IDS.find(([key]) => errors[key]);
+  if (rootMatch) {
+    return rootMatch[1];
   }
 
   for (let index = 0; index < values.questionResponses.length; index += 1) {
     const question = values.questionResponses[index];
     const questionErrors = errors.questionResponses?.[index];
 
-    if (!question || !questionErrors) {
-      continue;
-    }
-
-    if (questionErrors.inspectionAnswerCode) {
-      return `question-answer-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.commentsText) {
-      return `question-comments-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpRequiredInd) {
-      return `question-follow-up-required-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpActionText) {
-      return `question-follow-up-action-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpDueDate) {
-      return `question-follow-up-due-date-${question.inspectionQuestionId}`;
-    }
-
-    if (questionErrors.followUpCompletedInd) {
-      return `question-follow-up-completed-${question.inspectionQuestionId}`;
+    if (question && questionErrors) {
+      const fieldId = firstInvalidQuestionFieldId(question, questionErrors);
+      if (fieldId) {
+        return fieldId;
+      }
     }
   }
 
@@ -504,9 +473,320 @@ const buildReturnToScaleSitePath = (scaleSiteIdNmbr: string): string => {
   return `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections`;
 };
 
+/** The create-init query's key: the site, then the submitted step-one choices (blank before step one). */
+const createInitQueryKey = (
+  scaleSiteIdNmbr: string,
+  submitted: StageOneValues | null,
+) => [
+  "scale-site-inspection-create-init",
+  scaleSiteIdNmbr,
+  submitted?.inspectionTypeCode ?? "",
+  submitted?.siteTypeCodes.join("|") ?? "",
+];
+
+/** The message for a failed options load: the first query's error, else a generic one. */
+const optionsErrorMessage = (
+  inspectionTypesError: Error | null,
+  siteTypesError: Error | null,
+): string =>
+  inspectionTypesError?.message ??
+  siteTypesError?.message ??
+  "The inspection create options could not be retrieved.";
+
+const createPageTitle = (inspectionTypeName: string): string =>
+  inspectionTypeName
+    ? `Site Inspection - Create - ${inspectionTypeName}`
+    : "Site Inspection - Create";
+
+type CreateTitleActionsProps = {
+  isStageTwoLoaded: boolean;
+  isInitializingStageTwo: boolean;
+  isSubmitting: boolean;
+  onCancel: () => void;
+  onNext: () => void;
+  onSave: () => void;
+};
+
+/** The step's actions beside the title: Cancel, then Next (step one) or Save (step two). */
+const CreateTitleActions = ({
+  isStageTwoLoaded,
+  isInitializingStageTwo,
+  isSubmitting,
+  onCancel,
+  onNext,
+  onSave,
+}: CreateTitleActionsProps) => (
+  <div className="page-title-actions">
+    <Button
+      kind="secondary"
+      type="button"
+      onClick={onCancel}
+      disabled={isInitializingStageTwo || isSubmitting}
+      noIcon
+    >
+      Cancel
+    </Button>
+    {isStageTwoLoaded ? (
+      <Button
+        kind="primary"
+        type="button"
+        renderIcon={SaveIcon}
+        onClick={onSave}
+        disabled={isSubmitting}
+      >
+        {isSubmitting ? "Saving…" : "Save"}
+      </Button>
+    ) : (
+      <Button
+        kind="primary"
+        type="button"
+        onClick={onNext}
+        disabled={isInitializingStageTwo}
+      >
+        Next
+      </Button>
+    )}
+  </div>
+);
+
+type StageOneFormProps = {
+  /** The create-init load's error, or null when it has not failed. */
+  createInitError: Error | null;
+  stageOneValues: StageOneValues;
+  stageOneErrors: StageOneErrors;
+  inspectionTypeOptions: InspectionTypeOption[];
+  inspectionTypesReady: boolean;
+  siteTypeOptions: SiteTypeOption[];
+  isInitializingStageTwo: boolean;
+  isAutomatedInspection: boolean;
+  onInspectionTypeChange: (value: string) => void;
+  onSiteTypesChange: (code: string, checked: boolean) => void;
+};
+
+/** Step one: the inspection type and site types the create form is built for. */
+const StageOneForm = ({
+  createInitError,
+  stageOneValues,
+  stageOneErrors,
+  inspectionTypeOptions,
+  inspectionTypesReady,
+  siteTypeOptions,
+  isInitializingStageTwo,
+  isAutomatedInspection,
+  onInspectionTypeChange,
+  onSiteTypesChange,
+}: StageOneFormProps) => (
+  <Form
+    className="scale-site-inspection-edit__content scs__form record-page__pane"
+    onSubmit={(event) => event.preventDefault()}
+  >
+    {createInitError ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Could not load inspection create form"
+        subtitle={extractApiError(
+          createInitError,
+          "The inspection create form could not be loaded.",
+        )}
+        className="scale-site-inspection-edit__notification"
+      />
+    ) : null}
+
+    <RecordCard
+      title="Choose your inspection parameters"
+      icon={Settings}
+      testId="inspection-parameters"
+    >
+      <div className="criteria-grid">
+        <div>
+          <FormSelect
+            id="inspection-type-code"
+            labelText={requiredLabel(
+              "Inspection Type",
+              "scale-site-inspection-edit__required",
+            )}
+            value={stageOneValues.inspectionTypeCode}
+            options={inspectionTypeOptions.map((option) => ({
+              value: option.code,
+              text: option.description,
+            }))}
+            optionsReady={inspectionTypesReady}
+            onChange={onInspectionTypeChange}
+            invalid={Boolean(stageOneErrors.inspectionTypeCode)}
+            invalidText={stageOneErrors.inspectionTypeCode}
+            disabled={isInitializingStageTwo}
+          />
+        </div>
+
+        <div className="criteria-grid__wide scale-site-inspection-create__stage-one-site-type">
+          <SiteTypeFieldset
+            siteTypeOptions={siteTypeOptions}
+            selectedCodes={stageOneValues.siteTypeCodes}
+            error={stageOneErrors.siteTypeCodes}
+            disabled={isInitializingStageTwo || isAutomatedInspection}
+            isAutomatedInspection={isAutomatedInspection}
+            onSiteTypesChange={onSiteTypesChange}
+          />
+        </div>
+      </div>
+
+      {isInitializingStageTwo ? (
+        <section className="scale-site-inspection-create__stage-one-skeleton">
+          <SkeletonText paragraph lineCount={8} />
+        </section>
+      ) : null}
+    </RecordCard>
+  </Form>
+);
+
+type SiteTypeFieldsetProps = {
+  siteTypeOptions: SiteTypeOption[];
+  selectedCodes: string[];
+  error?: string;
+  disabled: boolean;
+  isAutomatedInspection: boolean;
+  onSiteTypesChange: (code: string, checked: boolean) => void;
+};
+
+/** Step one's Site Type checkboxes, with their error and the automated-inspection note. */
+const SiteTypeFieldset = ({
+  siteTypeOptions,
+  selectedCodes,
+  error,
+  disabled,
+  isAutomatedInspection,
+  onSiteTypesChange,
+}: SiteTypeFieldsetProps) => (
+  <fieldset
+    className="scale-site-inspection-create__stage-one-fieldset"
+    aria-invalid={Boolean(error)}
+    aria-describedby={error ? "site-type-codes-error" : undefined}
+  >
+    <legend className="scale-site-inspection-create__stage-one-legend">
+      {requiredLabel("Site Type", "scale-site-inspection-edit__required")}
+    </legend>
+
+    <div className="scale-site-inspection-create__stage-one-checkbox-group">
+      {siteTypeOptions.map((option) => (
+        <Checkbox
+          key={option.code}
+          id={`site-type-code-${option.code}`}
+          labelText={option.description}
+          checked={selectedCodes.includes(option.code)}
+          onChange={(_, data) => onSiteTypesChange(option.code, data.checked)}
+          disabled={disabled}
+        />
+      ))}
+    </div>
+
+    {error ? (
+      <p
+        id="site-type-codes-error"
+        className="scale-site-inspection-create__stage-one-error cds--form-requirement"
+      >
+        {error}
+      </p>
+    ) : null}
+
+    {isAutomatedInspection ? (
+      <p className="scale-site-inspection-create__stage-one-helper">
+        Automated inspections require Weight Scale and this
+        selection has been applied automatically.
+      </p>
+    ) : null}
+  </fieldset>
+);
+
+type StageTwoFormProps = {
+  createInit?: ScaleSiteInspectionCreateInitView;
+  scaleSiteIdNmbr: string;
+  formValues: ScaleSiteInspectionFormValues;
+  formErrors: ScaleSiteInspectionFormErrors;
+  bannerMessage: string | null;
+  recipientOptions: ScaleSiteInspectionRecipientOption[];
+  isSubmitting: boolean;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  onRootFieldChange: ComponentProps<typeof ScaleSiteInspectionDetails>["onFieldChange"];
+  onQuestionFieldChange: (index: number, field: QuestionFieldKey, value: string) => void;
+};
+
+/** Step two: the inspection's details and question responses. */
+const StageTwoForm = ({
+  createInit,
+  scaleSiteIdNmbr,
+  formValues,
+  formErrors,
+  bannerMessage,
+  recipientOptions,
+  isSubmitting,
+  onSubmit,
+  onRootFieldChange,
+  onQuestionFieldChange,
+}: StageTwoFormProps) => (
+  <Form
+    className="scale-site-inspection-edit__content scs__form record-page__pane"
+    onSubmit={onSubmit}
+  >
+    {bannerMessage ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Inspection create failed"
+        subtitle={bannerMessage}
+        className="scale-site-inspection-edit__notification"
+      />
+    ) : null}
+
+    <ScaleSiteInspectionDetails
+      mode="create"
+      displayValues={{
+        scaleSiteIdNmbr: createInit?.scaleSiteIdNmbr ?? scaleSiteIdNmbr,
+        siteName: createInit?.siteName,
+        siteLocation: createInit?.siteLocation,
+        siteOwnerName: createInit?.siteOwnerName,
+        inspectionTypeDescription: createInit?.inspectionTypeDescription,
+        siteTypeDisplay: createInit?.siteTypeDisplay,
+        inspectionId: "",
+      }}
+      formValues={{
+        previousInspectionId: formValues.previousInspectionId,
+        recipient: formValues.recipient,
+        siteOperatorPresentInd: formValues.siteOperatorPresentInd,
+        inspector: formValues.inspector,
+        inspectionDate: formValues.inspectionDate,
+        comments: formValues.comments,
+      }}
+      errors={{
+        previousInspectionId: formErrors.previousInspectionId,
+        siteOperatorPresentInd: formErrors.siteOperatorPresentInd,
+        inspector: formErrors.inspector,
+        inspectionDate: formErrors.inspectionDate,
+        comments: formErrors.comments,
+      }}
+      recipientOptions={recipientOptions}
+      disabled={isSubmitting}
+      requiredIndicatorClassName="scale-site-inspection-edit__required"
+      onFieldChange={onRootFieldChange}
+    />
+
+    <ScaleSiteInspectionQuestions
+      mode="edit"
+      questions={formValues.questionResponses}
+      errors={formErrors.questionResponses}
+      disabled={isSubmitting}
+      requiredIndicatorClassName="scale-site-inspection-edit__required"
+      emptyStateDescription="This inspection context does not require any question responses before save."
+      onFieldChange={onQuestionFieldChange}
+    />
+  </Form>
+);
+
 const ScaleSiteInspectionCreatePage = () => {
   const { scaleSiteIdNmbr } = useParams<{ scaleSiteIdNmbr: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo;
   const queryClient = useQueryClient();
   const { userToken } = useAuth();
 
@@ -525,13 +805,10 @@ const ScaleSiteInspectionCreatePage = () => {
     useState<StageOneValues | null>(null);
   const [formValues, setFormValues] =
     useState<ScaleSiteInspectionFormValues | null>(null);
-  const [initialValues, setInitialValues] =
-    useState<ScaleSiteInspectionFormValues | null>(null);
   const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>(
     {},
   );
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [bannerMode, setBannerMode] = useState<BannerMode | null>(null);
 
   const clearCreateInitCache = () => {
     queryClient.removeQueries({
@@ -566,12 +843,10 @@ const ScaleSiteInspectionCreatePage = () => {
   });
 
   const createInitQuery = useQuery<ScaleSiteInspectionCreateInitView, Error>({
-    queryKey: [
-      "scale-site-inspection-create-init",
+    queryKey: createInitQueryKey(
       normalizedScaleSiteIdNmbr,
-      submittedStageOneValues?.inspectionTypeCode ?? "",
-      submittedStageOneValues?.siteTypeCodes.join("|") ?? "",
-    ],
+      submittedStageOneValues,
+    ),
     queryFn: async () => {
       if (!submittedStageOneValues) {
         throw new Error("Inspection create options are not ready.");
@@ -611,11 +886,9 @@ const ScaleSiteInspectionCreatePage = () => {
     }
 
     const nextFormValues = toFormValues(createInitQuery.data);
-    setInitialValues(nextFormValues);
     setFormValues(cloneFormValues(nextFormValues));
     setFormErrors({});
     setBannerMessage(null);
-    setBannerMode(null);
   }, [createInitQuery.data]);
 
   const createMutation = useMutation({
@@ -642,15 +915,16 @@ const ScaleSiteInspectionCreatePage = () => {
       });
 
       if (inspectionId == null) {
-        setBannerMode("api");
         setBannerMessage(
           "Inspection was created but no inspection id was returned.",
         );
         return;
       }
 
-      navigate(
-        `/scale-sites/${encodeURIComponent(normalizedScaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(inspectionId))}`,
+      detached(
+        navigate(
+          `/scale-sites/${encodeURIComponent(normalizedScaleSiteIdNmbr)}/inspections/view/${encodeURIComponent(String(inspectionId))}`,
+        ),
       );
     },
     onError: (error: unknown) => {
@@ -661,13 +935,30 @@ const ScaleSiteInspectionCreatePage = () => {
 
       if (mapped.firstFieldId) {
         setFormErrors((previous) => ({ ...previous, ...mapped.errors }));
-        setBannerMode("validation");
-        setBannerMessage(mapped.firstMessage ?? "Please fix the highlighted fields.");
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
         scrollToError(mapped.firstFieldId);
         return;
       }
 
-      setBannerMode("api");
+      // An answer the question no longer offers: inline under that question's Answer.
+      const firstAnswerIndex = Object.keys(mapped.questionAnswerErrors).map(Number)[0];
+      if (firstAnswerIndex !== undefined && formValues) {
+        setFormErrors((previous) => ({
+          ...previous,
+          questionResponses: mergeQuestionAnswerErrors(
+            previous.questionResponses,
+            mapped.questionAnswerErrors,
+            formValues.questionResponses.length,
+          ),
+        }));
+        // Placed under its field, so no banner: the banner is for what cannot be placed.
+        setBannerMessage(null);
+        const question = formValues.questionResponses[firstAnswerIndex];
+        scrollToError(question ? `question-answer-${question.inspectionQuestionId}` : undefined);
+        return;
+      }
+
       setBannerMessage(
         mapped.unmapped.length > 0
           ? mapped.unmapped.join(" ")
@@ -701,10 +992,8 @@ const ScaleSiteInspectionCreatePage = () => {
   const resetStageTwoState = () => {
     setSubmittedStageOneValues(null);
     setFormValues(null);
-    setInitialValues(null);
     setFormErrors({});
     setBannerMessage(null);
-    setBannerMode(null);
   };
 
   const handleInspectionTypeChange = (value: string) => {
@@ -766,7 +1055,6 @@ const ScaleSiteInspectionCreatePage = () => {
       };
     });
     setBannerMessage(null);
-    setBannerMode(null);
     setFormErrors((previous) => ({
       ...previous,
       [field]: undefined,
@@ -811,7 +1099,6 @@ const ScaleSiteInspectionCreatePage = () => {
     });
 
     setBannerMessage(null);
-    setBannerMode(null);
 
     if (field === "inspectionAnswerCode") {
       clearQuestionError(index, "inspectionAnswerCode");
@@ -844,7 +1131,10 @@ const ScaleSiteInspectionCreatePage = () => {
   };
 
   const handleStageOneNext = () => {
-    const nextErrors = validateStageOneValues(stageOneValues);
+    const nextErrors = validateStageOneValues(
+      stageOneValues,
+      inspectionTypesQuery.isSuccess ? inspectionTypeOptions : undefined,
+    );
     setStageOneErrors(nextErrors);
 
     if (nextErrors.inspectionTypeCode || nextErrors.siteTypeCodes) {
@@ -856,22 +1146,12 @@ const ScaleSiteInspectionCreatePage = () => {
       siteTypeCodes: [...stageOneValues.siteTypeCodes],
     });
     setBannerMessage(null);
-    setBannerMode(null);
   };
 
-  const handleStageTwoBack = () => {
-    resetStageTwoState();
-  };
-
-  const handleReset = () => {
-    if (!initialValues) {
-      return;
-    }
-
-    setFormValues(cloneFormValues(initialValues));
-    setFormErrors({});
-    setBannerMessage(null);
-    setBannerMode(null);
+  // Cancel leaves the page from either step, the way the user came: the caller's `backTo`, else the
+  // scale site's Inspections tab.
+  const handleCancel = () => {
+    detached(navigate(backTo ?? returnToScaleSitePath));
   };
 
   const submitForm = () => {
@@ -883,14 +1163,13 @@ const ScaleSiteInspectionCreatePage = () => {
     setFormErrors(nextErrors);
 
     if (hasValidationErrors(nextErrors)) {
-      setBannerMode("validation");
-      setBannerMessage(firstValidationError(nextErrors));
+      // Under the fields only: the banner is for a failed save.
+      setBannerMessage(null);
       scrollToError(firstInvalidFieldId(nextErrors, formValues));
       return;
     }
 
     setBannerMessage(null);
-    setBannerMode(null);
     createMutation.mutate();
   };
 
@@ -910,331 +1189,102 @@ const ScaleSiteInspectionCreatePage = () => {
   const isStageTwoLoaded = Boolean(createInitQuery.data && formValues);
   const isSubmitting = createMutation.isPending;
 
+  const breadCrumbs = [
+    { name: "Scale Sites", path: "/scale-sites" },
+    ...(hasValidScaleSiteId
+      ? [{ name: `Scale Site ${normalizedScaleSiteIdNmbr}`, path: returnToScaleSitePath }]
+      : []),
+  ];
+
+  /** The page before the form can show: the title over a skeleton or a load error. */
+  const renderShell = (content: ReactNode) => (
+    <Grid fullWidth className="default-grid scale-site-inspection-edit scale-site-inspection-create">
+      <PageTitle title="Site Inspection - Create" breadCrumbs={breadCrumbs} />
+      <Column lg={16} md={8} sm={4}>
+        {content}
+      </Column>
+    </Grid>
+  );
+
   if (!hasValidScaleSiteId) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Inspection create not available"
-              description="A valid scale site number was not provided in the route."
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Inspection create not available"
+        subtitle="A valid scale site number was not provided in the route."
+      />,
     );
   }
 
   if (isOptionsLoading) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            {
-              name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-              path: returnToScaleSitePath,
-            },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <div className="scale-site-inspection-edit__panel">
-              <SkeletonText paragraph lineCount={10} />
-            </div>
-          </div>
-        </Column>
-      </Grid>
-    );
+    return renderShell(<SkeletonText paragraph lineCount={10} />);
   }
 
   if (isOptionsError) {
-    return (
-      <Grid className="scale-site-inspection-edit scale-site-inspection-create">
-        <PageTitle
-          title="Site Inspection - Create"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            {
-              name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-              path: returnToScaleSitePath,
-            },
-            { name: "Inspection Create" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-edit__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Could not load create options"
-              description={
-                inspectionTypesQuery.error?.message ??
-                siteTypesQuery.error?.message ??
-                "The inspection create options could not be retrieved."
-              }
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Could not load create options"
+        subtitle={optionsErrorMessage(
+          inspectionTypesQuery.error,
+          siteTypesQuery.error,
+        )}
+      />,
     );
   }
 
+  const stageTwoValues = createInitQuery.data ? formValues : null;
+
   return (
-    <Grid className="scale-site-inspection-edit scale-site-inspection-create">
+    // Laid out as nr-cbr's New Inspection: the title with the step's actions beside it, the form's
+    // sections as cards on a grey pane, grey inputs on the white cards.
+    <Grid fullWidth className="default-grid scale-site-inspection-edit scale-site-inspection-create">
       <PageTitle
-        title={`Site Inspection - Create${inspectionTypeName ? ` - ${inspectionTypeName}` : ""}`}
-        breadCrumbs={[
-          { name: "Scale Sites", path: "/scale-sites" },
-          {
-            name: `Scale Site ${normalizedScaleSiteIdNmbr}`,
-            path: returnToScaleSitePath,
-          },
-          { name: "Inspection Create" },
-        ]}
-      />
+        title={createPageTitle(inspectionTypeName)}
+        breadCrumbs={breadCrumbs}
+      >
+        <CreateTitleActions
+          isStageTwoLoaded={isStageTwoLoaded}
+          isInitializingStageTwo={isInitializingStageTwo}
+          isSubmitting={isSubmitting}
+          onCancel={handleCancel}
+          onNext={handleStageOneNext}
+          onSave={submitForm}
+        />
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        {!isStageTwoLoaded ? (
-          <Form
-            className="scale-site-inspection-edit__content scs__form"
-            onSubmit={(event) => event.preventDefault()}
-          >
-            {createInitQuery.isError ? (
-              <InlineNotification
-                kind="error"
-                lowContrast
-                title="Could not load inspection create form"
-                subtitle={extractApiError(
-                  createInitQuery.error,
-                  "The inspection create form could not be loaded.",
-                )}
-                className="scale-site-inspection-edit__notification"
-              />
-            ) : null}
-
-            <h4 className="scs__form__section-title">
-              Choose your inspection parameters
-            </h4>
-            <Grid className="scs__form__grid">
-              <Column lg={8} md={8} sm={4}>
-                <Select
-                  id="inspection-type-code"
-                  labelText={requiredLabel(
-                    "Inspection Type",
-                    "scale-site-inspection-edit__required",
-                  )}
-                  value={stageOneValues.inspectionTypeCode}
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                    handleInspectionTypeChange(event.target.value)
-                  }
-                  invalid={Boolean(stageOneErrors.inspectionTypeCode)}
-                  invalidText={stageOneErrors.inspectionTypeCode}
-                  disabled={isInitializingStageTwo}
-                >
-                  <SelectItem value="" text="Select" />
-                  {inspectionTypeOptions.map((option) => (
-                    <SelectItem
-                      key={option.code}
-                      value={option.code}
-                      text={option.description}
-                    />
-                  ))}
-                </Select>
-              </Column>
-
-              <Column
-                lg={8}
-                md={8}
-                sm={4}
-                className="scale-site-inspection-create__stage-one-site-type"
-              >
-                <fieldset
-                  className="scale-site-inspection-create__stage-one-fieldset"
-                  aria-invalid={Boolean(stageOneErrors.siteTypeCodes)}
-                  aria-describedby={
-                    stageOneErrors.siteTypeCodes
-                      ? "site-type-codes-error"
-                      : undefined
-                  }
-                >
-                  <legend className="scale-site-inspection-create__stage-one-legend">
-                    {requiredLabel(
-                      "Site Type",
-                      "scale-site-inspection-edit__required",
-                    )}
-                  </legend>
-
-                  <div className="scale-site-inspection-create__stage-one-checkbox-group">
-                    {siteTypeOptions.map((option) => (
-                      <Checkbox
-                        key={option.code}
-                        id={`site-type-code-${option.code}`}
-                        labelText={option.description}
-                        checked={stageOneValues.siteTypeCodes.includes(
-                          option.code,
-                        )}
-                        onChange={(_, data) =>
-                          handleSiteTypesChange(option.code, data.checked)
-                        }
-                        disabled={
-                          isInitializingStageTwo || isAutomatedInspection
-                        }
-                      />
-                    ))}
-                  </div>
-
-                  {stageOneErrors.siteTypeCodes ? (
-                    <p
-                      id="site-type-codes-error"
-                      className="scale-site-inspection-create__stage-one-error cds--form-requirement"
-                    >
-                      {stageOneErrors.siteTypeCodes}
-                    </p>
-                  ) : null}
-
-                  {isAutomatedInspection ? (
-                    <p className="scale-site-inspection-create__stage-one-helper">
-                      Automated inspections require Weight Scale and this
-                      selection has been applied automatically.
-                    </p>
-                  ) : null}
-                </fieldset>
-              </Column>
-            </Grid>
-
-            {isInitializingStageTwo ? (
-              <section className="scale-site-inspection-create__stage-one-skeleton">
-                <SkeletonText paragraph lineCount={8} />
-              </section>
-            ) : null}
-
-            <div className="scs__form__divider scs__form__divider--actions" />
-
-            <div className="form-actions">
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={() => navigate(returnToScaleSitePath)}
-                disabled={isInitializingStageTwo}
-              >
-                Back
-              </Button>
-              <Button
-                kind="primary"
-                type="button"
-                onClick={handleStageOneNext}
-                disabled={isInitializingStageTwo}
-              >
-                Next
-              </Button>
-            </div>
-          </Form>
-        ) : (
-          <Form
-            className="scale-site-inspection-edit__content scs__form"
+        {stageTwoValues ? (
+          <StageTwoForm
+            createInit={createInitQuery.data}
+            scaleSiteIdNmbr={normalizedScaleSiteIdNmbr}
+            formValues={stageTwoValues}
+            formErrors={formErrors}
+            bannerMessage={bannerMessage}
+            recipientOptions={recipientOptions}
+            isSubmitting={isSubmitting}
             onSubmit={handleSubmit}
-          >
-            {bannerMessage ? (
-              <InlineNotification
-                kind="error"
-                lowContrast
-                title={
-                  bannerMode === "api"
-                    ? "Inspection create failed"
-                    : "Please fix the highlighted fields"
-                }
-                subtitle={bannerMessage}
-                className="scale-site-inspection-edit__notification"
-              />
-            ) : null}
-
-            <ScaleSiteInspectionDetails
-              mode="create"
-              displayValues={{
-                scaleSiteIdNmbr:
-                  createInitQuery.data?.scaleSiteIdNmbr ??
-                  normalizedScaleSiteIdNmbr,
-                siteName: createInitQuery.data?.siteName,
-                siteLocation: createInitQuery.data?.siteLocation,
-                siteOwnerName: createInitQuery.data?.siteOwnerName,
-                inspectionTypeDescription:
-                  createInitQuery.data?.inspectionTypeDescription,
-                siteTypeDisplay: createInitQuery.data?.siteTypeDisplay,
-                inspectionId: "",
-              }}
-              formValues={{
-                previousInspectionId: formValues.previousInspectionId,
-                recipient: formValues.recipient,
-                siteOperatorPresentInd: formValues.siteOperatorPresentInd,
-                inspector: formValues.inspector,
-                inspectionDate: formValues.inspectionDate,
-                comments: formValues.comments,
-              }}
-              errors={{
-                previousInspectionId: formErrors.previousInspectionId,
-                siteOperatorPresentInd: formErrors.siteOperatorPresentInd,
-                inspector: formErrors.inspector,
-                inspectionDate: formErrors.inspectionDate,
-                comments: formErrors.comments,
-              }}
-              recipientOptions={recipientOptions}
-              disabled={isSubmitting}
-              requiredIndicatorClassName="scale-site-inspection-edit__required"
-              onFieldChange={handleRootFieldChange}
-            />
-
-            <div className="scs__form__divider" />
-
-            <ScaleSiteInspectionQuestions
-              mode="edit"
-              questions={formValues.questionResponses}
-              errors={formErrors.questionResponses}
-              disabled={isSubmitting}
-              requiredIndicatorClassName="scale-site-inspection-edit__required"
-              emptyStateDescription="This inspection context does not require any question responses before save."
-              onFieldChange={handleQuestionFieldChange}
-            />
-
-            <div className="scale-site-inspection-edit__actions form-actions">
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={handleStageTwoBack}
-                disabled={isSubmitting}
-              >
-                Back
-              </Button>
-              <Button
-                kind="secondary"
-                type="button"
-                renderIcon={ResetIcon}
-                onClick={handleReset}
-                disabled={isSubmitting || !initialValues}
-              >
-                Reset
-              </Button>
-              <Button
-                kind="primary"
-                type="button"
-                renderIcon={SaveIcon}
-                onClick={submitForm}
-                disabled={isSubmitting}
-              >
-                Save Record
-              </Button>
-            </div>
-          </Form>
+            onRootFieldChange={handleRootFieldChange}
+            onQuestionFieldChange={handleQuestionFieldChange}
+          />
+        ) : (
+          <StageOneForm
+            createInitError={
+              createInitQuery.isError ? createInitQuery.error : null
+            }
+            stageOneValues={stageOneValues}
+            stageOneErrors={stageOneErrors}
+            inspectionTypeOptions={inspectionTypeOptions}
+            inspectionTypesReady={inspectionTypesQuery.isSuccess}
+            siteTypeOptions={siteTypeOptions}
+            isInitializingStageTwo={isInitializingStageTwo}
+            isAutomatedInspection={isAutomatedInspection}
+            onInspectionTypeChange={handleInspectionTypeChange}
+            onSiteTypesChange={handleSiteTypesChange}
+          />
         )}
       </Column>
     </Grid>

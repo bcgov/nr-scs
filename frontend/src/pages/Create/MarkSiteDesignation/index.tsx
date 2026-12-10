@@ -1,31 +1,40 @@
-import { Add, ArrowLeft, Edit, Save, Reset as ResetIcon } from '@carbon/icons-react';
-import { Column, Form, FormLabel, Grid, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
-import { type ChangeEvent, type Dispatch, type FC, type SetStateAction, useState } from 'react';
+import { Add, Edit, RuleCancelled, Save, Tag, Tree } from '@carbon/icons-react';
+import { Column, Form, FormLabel, Grid, InlineNotification, TextArea, TextInput } from '@carbon/react';
+import { type ChangeEvent, type Dispatch, type FC, type SetStateAction, useEffect, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
-import { useNavigate } from 'react-router-dom';
-
+import RecordCard from '@/components/core/RecordCard';
 import DateInput from '@/components/core/DateInput';
 import DistrictSelect from '@/components/core/DistrictSelect';
+import FormSelect from '@/components/core/FormSelect';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import ScaleSitesSection, { type SelectedScaleSite } from '@/components/Form/ScaleSitesSection';
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import TableResource from '@/components/Form/TableResource';
 import { type TableHeaderType } from '@/components/Form/TableResource/types';
-import ScaleSiteSearchModal from '@/components/Modal/ScaleSiteSearchModal';
 import { useAuth } from '@/context/auth/useAuth';
+import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import {
+  DISTRICT_WIDE_OPTIONS,
+  MARK_SITE_DESIGNATION_SERVER_FIELDS,
+  regDistFieldError,
+  resolveServerFieldErrors,
+} from '@/pages/authorizations/authorizationValidation';
+import { useCreatePageExit } from '@/pages/authorizations/useCreatePageExit';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
 import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
+import { detached } from '@/utils/detached';
 import { extractApiError } from '@/utils/extractApiError';
 import {
   type MarkSiteDesignationTextValues,
   validateMarkSiteDesignationTextLengths,
 } from '@/utils/markSiteDesignationLengths';
 import { requiredLabel } from '@/utils/requiredLabel';
+import type { SelectOption } from '@/utils/selectOptions';
 import { scrollToError } from '@/utils/scrollToError';
 
 import './index.scss';
@@ -75,7 +84,7 @@ type TimberMarkLookupDeps = {
   setFieldErrors: MarkSiteFieldSetter;
 };
 
-type SecondStageLookupDeps = {
+type PageLookupDeps = {
   userToken: () => Promise<string | undefined>;
   setSpeciesOptions: Dispatch<SetStateAction<StaticLov[]>>;
   setExemptionOptions: Dispatch<SetStateAction<StaticLov[]>>;
@@ -103,15 +112,14 @@ type SaveMarkSiteDeps = {
   navigate: (path: string) => void;
   setSubmitting: Dispatch<SetStateAction<boolean>>;
   setFormError: Dispatch<SetStateAction<string | null>>;
+  setFieldErrors: MarkSiteFieldSetter;
 };
 
-const validateMarkSiteBasics = ({
-  timberMark,
-  effectiveDate,
-  expiryDate,
-  regDist,
-  districtWideInd,
-}: MarkSiteBasicValues) => {
+const validateMarkSiteBasics = (
+  { timberMark, effectiveDate, expiryDate, regDist, districtWideInd }: MarkSiteBasicValues,
+  /** The current districts once loaded; undefined skips the currency check (the server still runs it). */
+  currentDistricts?: readonly SelectOption[],
+) => {
   const nextErrors: Record<string, string> = {};
   const required = (key: string, ok: boolean, message: string) => {
     if (!ok) {
@@ -122,7 +130,10 @@ const validateMarkSiteBasics = ({
   required('timberMark', timberMark.trim().length > 0, 'Timber Mark is required.');
   required('effectiveDate', effectiveDate.trim().length > 0, 'Effective Date is required.');
   required('expiryDate', expiryDate.trim().length > 0, 'Expiry Date is required.');
-  required('regDist', regDist.trim().length > 0, 'Reg / Dist is required.');
+  const regDistError = regDistFieldError(regDist, currentDistricts);
+  if (regDistError) {
+    nextErrors.regDist = regDistError;
+  }
   required('districtWideInd', districtWideInd === 'Y' || districtWideInd === 'N', 'District Wide is required.');
 
   if (effectiveDate && expiryDate && effectiveDate > expiryDate) {
@@ -135,10 +146,7 @@ const validateMarkSiteBasics = ({
 const WHOLE_NUMBER_RE = /^-?\d+$/;
 const NON_NEGATIVE_WHOLE_NUMBER_RE = /^\d+$/;
 
-/**
- * Format rules for the optional fields. Shared by both gates ("Add Conditions" and "Save Record")
- * because every field they cover lives in the first section, which is filled in before either.
- */
+/** Format rules for the optional fields of the MSD Authorization section, checked on Save. */
 const validateMarkSiteOptionalFields = (
   estimatedVolume: string,
   estimatedTruckLoads: string,
@@ -162,8 +170,9 @@ const validateMarkSiteSave = (
   estimatedVolume: string,
   estimatedTruckLoads: string,
   textValues: MarkSiteDesignationTextValues,
+  currentDistricts?: readonly SelectOption[],
 ) => {
-  const result = validateMarkSiteBasics(values);
+  const result = validateMarkSiteBasics(values, currentDistricts);
   const nextErrors = {
     ...result.nextErrors,
     ...validateMarkSiteOptionalFields(estimatedVolume, estimatedTruckLoads, textValues),
@@ -176,11 +185,12 @@ const validateMarkSiteSave = (
   return { ok: Object.keys(nextErrors).length === 0, nextErrors, formError: null as string | null };
 };
 
-const loadMarkSiteSecondStageLookups = async ({
+/** The Species Content and Exemptions choices, loaded with the page. */
+const loadMarkSiteLookups = async ({
   userToken,
   setSpeciesOptions,
   setExemptionOptions,
-}: SecondStageLookupDeps) => {
+}: PageLookupDeps) => {
   try {
     const token = await userToken();
     const [speciesLov, exemptionsLov] = await Promise.all([
@@ -296,6 +306,7 @@ const saveMarkSiteDesignation = async ({
   navigate,
   setSubmitting,
   setFormError,
+  setFieldErrors,
 }: SaveMarkSiteDeps) => {
   try {
     setSubmitting(true);
@@ -339,7 +350,13 @@ const saveMarkSiteDesignation = async ({
 
     setFormError('Mark Site Designation was created, but no identifier was returned.');
   } catch (error) {
-    setFormError(extractApiError(error, 'Could not create mark site designation.'));
+    const resolved = resolveServerFieldErrors(
+      error,
+      'Could not create mark site designation.',
+      MARK_SITE_DESIGNATION_SERVER_FIELDS,
+    );
+    setFieldErrors(resolved.fieldErrors);
+    setFormError(resolved.formError);
   } finally {
     setSubmitting(false);
   }
@@ -348,7 +365,6 @@ const saveMarkSiteDesignation = async ({
 const formatSpeciesLabel = (option: StaticLov): string => option.description ?? option.code ?? '';
 
 const MarkSiteBasicsSection: FC<{
-  msdNumber: string;
   timberMark: string;
   setTimberMark: (value: string) => void;
   markHolderClient: string;
@@ -366,7 +382,7 @@ const MarkSiteBasicsSection: FC<{
   regDist: string;
   setRegDist: (value: string) => void;
   districtWideInd: DistrictWideIndicator;
-  setDistrictWideInd: (value: '' | 'Y' | 'N') => void;
+  setDistrictWideInd: (value: DistrictWideIndicator) => void;
   estimatedVolume: string;
   setEstimatedVolume: (value: string) => void;
   estimatedTruckLoads: string;
@@ -382,7 +398,6 @@ const MarkSiteBasicsSection: FC<{
   showError: (key: string) => boolean;
   fieldErrors: Record<string, string>;
 }> = ({
-  msdNumber,
   timberMark,
   setTimberMark,
   markHolderClient,
@@ -416,14 +431,11 @@ const MarkSiteBasicsSection: FC<{
   showError,
   fieldErrors,
 }) => (
-  <>
-    <h4 className="scs__form__section-title">MSD Authorization</h4>
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
-        <TextInput id="msd-number" value={msdNumber} onChange={() => undefined} labelText="MSD #" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4} />
-      <Column lg={8} md={8} sm={4}>
+  <RecordCard title="MSD Authorization" icon={Tag} testId="msd-authorization">
+    <div className="criteria-grid">
+      <div>
+      </div>
+      <div className="criteria-grid__wide">
         <FormLabel style={{ marginBottom: '8px' }}>
           {requiredLabel('Timber Mark', 'scs__required')}
         </FormLabel>
@@ -450,22 +462,22 @@ const MarkSiteBasicsSection: FC<{
             Update
           </Button>
         </div>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <FormLabel style={{ marginBottom: '8px', marginTop: '4px' }}>Mark Holder (Client / Loc)</FormLabel>
         <div className="client-loc-row mark-site-designation-create__mark-holder-row" aria-label="Mark Holder (Client / Loc)">
           <TextInput id="mark-holder-client" value={markHolderClient} onChange={() => undefined} placeholder="Client" labelText="" disabled />
           <span className="slash">/</span>
           <TextInput id="mark-holder-loc" value={markHolderLoc} onChange={() => undefined} placeholder="Loc" labelText="" disabled />
         </div>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="mark-holder-name" value={markHolderName} onChange={() => undefined} labelText="Mark Holder Name" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="mark-status" value={markStatus} onChange={() => undefined} labelText="Mark Status" disabled />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DateInput
           id="effective-date"
           value={effectiveDate}
@@ -477,8 +489,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('effectiveDate')}
           invalidText={fieldErrors.effectiveDate}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DateInput
           id="expiry-date"
           value={expiryDate}
@@ -490,8 +502,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('expiryDate')}
           invalidText={fieldErrors.expiryDate}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <DistrictSelect
           value={regDist}
           onChange={setRegDist}
@@ -500,32 +512,28 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('regDist')}
           invalidText={fieldErrors.regDist}
         />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
-        <Select
+      </div>
+      <div>
+        <FormSelect
           id="district-wide"
           value={districtWideInd}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => setDistrictWideInd(e.target.value as '' | 'Y' | 'N')}
+          options={DISTRICT_WIDE_OPTIONS}
+          onChange={(value) => setDistrictWideInd(value as '' | 'Y' | 'N')}
           labelText={requiredLabel('District Wide?', 'scs__required')}
           invalid={showError('districtWideInd')}
           invalidText={fieldErrors.districtWideInd}
-        >
-          <SelectItem value="" text="" />
-          <SelectItem value="Y" text="Yes" />
-          <SelectItem value="N" text="No" />
-        </Select>
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+        />
+      </div>
+      <div>
         <TextInput id="population" value={population} onChange={(e: ChangeEvent<HTMLInputElement>) => setPopulation(e.target.value)} labelText="Population" maxLength={4} />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="estimated-volume" value={estimatedVolume} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedVolume(e.target.value)} labelText="Est. Volume" maxLength={6} invalid={showError('estimatedVolume')} invalidText={fieldErrors.estimatedVolume} />
-      </Column>
-      <Column lg={8} md={8} sm={4}>
+      </div>
+      <div>
         <TextInput id="estimated-truck-loads" value={estimatedTruckLoads} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedTruckLoads(e.target.value)} labelText="Est. Truck Loads" maxLength={6} invalid={showError('estimatedTruckLoads')} invalidText={fieldErrors.estimatedTruckLoads} />
-      </Column>
-      <Column lg={8} md={8} sm={4} />
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="geographic-location"
           value={geographicLocation}
@@ -535,8 +543,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('geographicLocation')}
           invalidText={fieldErrors.geographicLocation}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="timber-description"
           value={timberDescription}
@@ -546,8 +554,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('timberDescription')}
           invalidText={fieldErrors.timberDescription}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="transportation-date-desc"
           value={transportationDateDesc}
@@ -557,8 +565,8 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('transportationDateDesc')}
           invalidText={fieldErrors.transportationDateDesc}
         />
-      </Column>
-      <Column lg={16} md={8} sm={4}>
+      </div>
+      <div className="criteria-grid__wide">
         <TextArea
           id="other-requirements"
           value={otherRequirements}
@@ -568,9 +576,9 @@ const MarkSiteBasicsSection: FC<{
           invalid={showError('otherRequirements')}
           invalidText={fieldErrors.otherRequirements}
         />
-      </Column>
-    </Grid>
-  </>
+      </div>
+    </div>
+  </RecordCard>
 );
 
 const SpeciesContentSection: FC<{
@@ -632,29 +640,26 @@ const SpeciesContentSection: FC<{
   };
 
   return (
-    <>
-      <div className="scs__form__divider" />
-      <h4 className="scs__form__section-title">Species Content</h4>
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
+    <RecordCard title="Species Content" icon={Tree} testId="msd-species-content">
+      <div className="criteria-grid">
+        <div className="criteria-grid__wide">
           <div className="mark-site-designation-create__species-input-row">
             <div className="mark-site-designation-create__species-input-field mark-site-designation-create__species-input-field--species">
-              <Select
+              {/* The add row's draft: it only ever holds a listed species, so no retired handling. */}
+              <FormSelect
                 id="species-input"
                 value={speciesDraft.speciesCode}
-                onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                  setSpeciesDraft((prev) => ({ ...prev, speciesCode: e.target.value }));
+                options={speciesOptions
+                  .filter((option) => !selectedCodes.has(String(option.code ?? '')))
+                  .map((option) => ({ value: String(option.code ?? ''), text: formatSpeciesLabel(option) }))}
+                onChange={(value) => {
+                  setSpeciesDraft((prev) => ({ ...prev, speciesCode: value }));
                   clearFieldError('speciesCode');
                 }}
                 labelText="Species"
                 invalid={Boolean(fieldErrors.speciesCode)}
                 invalidText={fieldErrors.speciesCode}
-              >
-                <SelectItem value="" text="" />
-                {speciesOptions.filter((option) => !selectedCodes.has(String(option.code ?? ''))).map((option) => (
-                  <SelectItem key={`${option.code ?? ''}`} value={String(option.code ?? '')} text={formatSpeciesLabel(option)} />
-                ))}
-              </Select>
+              />
             </div>
             <div className="mark-site-designation-create__species-input-field mark-site-designation-create__species-input-field--content">
               <TextInput
@@ -677,43 +682,45 @@ const SpeciesContentSection: FC<{
               </Button>
             </div>
           </div>
-        </Column>
-      </Grid>
+        </div>
+      </div>
       {speciesRows.length > 0 ? (
-        <TableResource
-          headers={[
-            {
-              key: 'speciesCode',
-              header: 'Species',
-              selected: true,
-              renderAs: (_value: unknown, row: SpeciesContentRow) => speciesLabelByCode.get(row.speciesCode) ?? row.speciesCode,
-            },
-            { key: 'contentPercent', header: 'Content', selected: true, renderAs: (value: unknown) => `${value}%` },
-            {
-              key: 'remove',
-              header: '\u00A0',
-              selected: true,
-              renderAs: (_value: unknown, row: SpeciesContentRow) => (
-                <div style={{ textAlign: 'right' }}>
-                  <TableRemoveButton onClick={() => removeSpeciesRow(row.id)} />
-                </div>
-              ),
-            },
-          ] as TableHeaderType<SpeciesContentRow>[]}
-          content={{
-            content: speciesRows.map((row) => ({ ...row, id: row.id })),
-            page: {
-              size: Math.max(1, speciesRows.length),
-              number: 0,
-              totalElements: speciesRows.length,
-              totalPages: 1,
-            },
-          }}
-          loading={false}
-          error={false}
-        />
+        <div className="record-card__table-scroll mark-site-designation-create__table">
+          <TableResource
+            headers={[
+              {
+                key: 'speciesCode',
+                header: 'Species',
+                selected: true,
+                renderAs: (_value: unknown, row: SpeciesContentRow) => speciesLabelByCode.get(row.speciesCode) ?? row.speciesCode,
+              },
+              { key: 'contentPercent', header: 'Content', selected: true, renderAs: (value: unknown) => `${value}%` },
+              {
+                key: 'remove',
+                header: '\u00A0',
+                selected: true,
+                renderAs: (_value: unknown, row: SpeciesContentRow) => (
+                  <div style={{ textAlign: 'right' }}>
+                    <TableRemoveButton onClick={() => removeSpeciesRow(row.id)} />
+                  </div>
+                ),
+              },
+            ] as TableHeaderType<SpeciesContentRow>[]}
+            content={{
+              content: speciesRows.map((row) => ({ ...row, id: row.id })),
+              page: {
+                size: Math.max(1, speciesRows.length),
+                number: 0,
+                totalElements: speciesRows.length,
+                totalPages: 1,
+              },
+            }}
+            loading={false}
+            error={false}
+          />
+        </div>
       ) : null}
-    </>
+    </RecordCard>
   );
 };
 
@@ -722,11 +729,9 @@ const ExceptionsSection: FC<{
   selectedExceptions: StaticLov[];
   setSelectedExceptions: Dispatch<SetStateAction<StaticLov[]>>;
 }> = ({ exemptionOptions, selectedExceptions, setSelectedExceptions }) => (
-  <>
-    <div className="scs__form__divider" />
-    <h4 className="scs__form__section-title">Exemptions</h4>
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
+  <RecordCard title="Exemptions" icon={RuleCancelled} testId="msd-exemptions">
+    <div className="criteria-grid">
+      <div className="criteria-grid__wide">
         <ActiveMultiSelect<StaticLov>
           id="exceptions"
           items={exemptionOptions}
@@ -736,9 +741,9 @@ const ExceptionsSection: FC<{
           onChange={(event) => setSelectedExceptions(event.selectedItems ?? [])}
           disabled={false}
         />
-      </Column>
-    </Grid>
-  </>
+      </div>
+    </div>
+  </RecordCard>
 );
 
 const ConditionsSection: FC<{
@@ -746,55 +751,32 @@ const ConditionsSection: FC<{
   setConditions: Dispatch<SetStateAction<ScaleAuthCondition[]>>;
   isSubmitting: boolean;
 }> = ({ conditions, setConditions, isSubmitting }) => (
-  <>
-    <div className="scs__form__divider" />
-    <AuthorizationConditionsSection
-      conditionClassCode="MSD"
-      templateFilterField="MSD"
-      conditions={conditions}
-      setConditions={setConditions}
-      // MSD's own legacy wording (`errors.dup_condition`) — see the edit screen.
-      duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
-      disabled={isSubmitting}
-      conditionLinkPath="/maintenance/conditions"
-      searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
-      getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
-    />
-  </>
+  <AuthorizationConditionsSection
+    asCard
+    conditionClassCode="MSD"
+    templateFilterField="MSD"
+    conditions={conditions}
+    setConditions={setConditions}
+    // MSD's own legacy wording (`errors.dup_condition`) — see the edit screen.
+    duplicateConditionMessage={() => 'Condition already exists for Mark Site Designation.'}
+    disabled={isSubmitting}
+    conditionLinkPath="/maintenance/conditions"
+    searchConditions={API.scalerAuthorizations.searchActiveScaleAuthConditions}
+    getTemplateConditions={API.scalerAuthorizations.getScaleAuthTemplateConditions}
+  />
 );
 
-const ActionsSection: FC<{
-  showAdvancedSection: boolean;
-  isSubmitting: boolean;
-  onBack: () => void;
-  onReset: () => void;
-  onAddConditions: () => void;
-  onSaveRecord: () => void;
-}> = ({ showAdvancedSection, isSubmitting, onBack, onReset, onAddConditions, onSaveRecord }) => (
-  <div className="form-actions">
-    <Button kind="secondary" onClick={onBack} className="action-btn" renderIcon={ArrowLeft}>
-      Back
-    </Button>
-    <Button kind="secondary" onClick={onReset} className="action-btn" renderIcon={ResetIcon}>
-      Reset
-    </Button>
-    {showAdvancedSection ? (
-      <Button kind="primary" onClick={onSaveRecord} className="action-btn" disabled={isSubmitting} renderIcon={Save}>
-        {isSubmitting ? 'Saving...' : 'Save Record'}
-      </Button>
-    ) : (
-      <Button kind="primary" onClick={onAddConditions} className="action-btn" renderIcon={Add} disabled={isSubmitting}>
-        Add Conditions
-      </Button>
-    )}
-  </div>
-);
-
+/**
+ * Add Mark Site Designation: one step. The MSD Authorization, Scale Sites (only while District Wide is
+ * No), Species Content, Exemptions and Conditions sections are all on the page, their lists load with
+ * it, and Save validates the whole form in one pass (legacy's "Add Conditions" step is gone).
+ */
 const MarkSiteDesignationCreateForm: FC = () => {
-  const navigate = useNavigate();
+  const { onCancel, goToCreated } = useCreatePageExit();
   const { userToken } = useAuth();
+  const districts = useCurrentDistricts();
+  const currentDistricts = districts.ready ? districts.options : undefined;
 
-  const [msdNumber] = useState('');
   const [timberMark, setTimberMark] = useState('');
   const [markHolderClient, setMarkHolderClient] = useState('');
   const [markHolderLoc, setMarkHolderLoc] = useState('');
@@ -812,11 +794,9 @@ const MarkSiteDesignationCreateForm: FC = () => {
   const [transportationDateDesc, setTransportationDateDesc] = useState('');
   const [otherRequirements, setOtherRequirements] = useState('');
 
-  const [showAdvancedSection, setShowAdvancedSection] = useState(false);
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>([]);
   const [scaleSites, setScaleSites] = useState<SelectedScaleSite[]>([]);
   const [scaleSiteInput, setScaleSiteInput] = useState('');
-  const [scaleSiteModalOpen, setScaleSiteModalOpen] = useState(false);
   const [isAddingScaleSite, setIsAddingScaleSite] = useState(false);
   const [speciesOptions, setSpeciesOptions] = useState<StaticLov[]>([]);
   const [exemptionOptions, setExemptionOptions] = useState<StaticLov[]>([]);
@@ -851,40 +831,8 @@ const MarkSiteDesignationCreateForm: FC = () => {
     otherRequirements,
   };
 
-  const resetForm = () => {
-    setTimberMark('');
-    setMarkHolderClient('');
-    setMarkHolderLoc('');
-    setMarkHolderName('');
-    setMarkStatus('');
-    setGeographicLocation('');
-    setPopulation('');
-    setEffectiveDate('');
-    setExpiryDate('');
-    setRegDist('');
-    setDistrictWideInd('');
-    setEstimatedVolume('');
-    setEstimatedTruckLoads('');
-    setTimberDescription('');
-    setTransportationDateDesc('');
-    setOtherRequirements('');
-    setShowAdvancedSection(false);
-    setConditions([]);
-    setScaleSites([]);
-    setScaleSiteInput('');
-    setScaleSiteModalOpen(false);
-    setIsAddingScaleSite(false);
-    setSpeciesOptions([]);
-    setExemptionOptions([]);
-    setSpeciesRows([]);
-    setSelectedExceptions([]);
-    setSubmitAttempted(false);
-    setFormError(null);
-    setFieldErrors({});
-  };
-
   const onUpdateTimberMark = () => {
-    void lookupTimberMarkHolder({
+    detached(lookupTimberMarkHolder({
       timberMark,
       userToken,
       setMarkHolderClient,
@@ -894,36 +842,18 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setFormError,
       setLookingUp: setIsLookingUp,
       setFieldErrors,
-    });
+    }));
   };
 
-  const onAddConditions = () => {
-    setSubmitAttempted(true);
-    const result = validateMarkSiteBasics({ timberMark, effectiveDate, expiryDate, regDist, districtWideInd });
-    const nextErrors = {
-      ...result.nextErrors,
-      ...validateMarkSiteOptionalFields(estimatedVolume, estimatedTruckLoads, textValues),
-    };
+  useEffect(() => {
+    detached(loadMarkSiteLookups({ userToken, setSpeciesOptions, setExemptionOptions }));
+  }, [userToken]);
 
-    setFieldErrors(nextErrors);
-    setFormError(result.formError);
-    if (Object.keys(nextErrors).length > 0) {
-      scrollToError();
-      return;
-    }
-
-    void loadMarkSiteSecondStageLookups({
-      userToken,
-      setSpeciesOptions,
-      setExemptionOptions,
-    });
-
-    setShowAdvancedSection(true);
-  };
-
-  const onAddScaleSite = () => {
-    void addScaleSiteById({
-      scaleSiteInput,
+  // Add takes the site # typed in full; a pick from the Site # type-ahead goes through the same
+  // lookup and duplicate check, as the search dialog's pick followed by Add did.
+  const onAddScaleSite = (siteNumber: string = scaleSiteInput) => {
+    detached(addScaleSiteById({
+      scaleSiteInput: siteNumber,
       scaleSites,
       userToken,
       setScaleSites,
@@ -931,10 +861,8 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setFieldErrors,
       clearFieldError,
       setAdding: setIsAddingScaleSite,
-    });
+    }));
   };
-
-  const onOpenScaleSiteSearch = () => setScaleSiteModalOpen(true);
 
   const onRemoveScaleSite = (scaleSiteIdNmbr: string) => {
     setScaleSites((prev) => prev.filter((site) => site.scaleSiteIdNmbr !== scaleSiteIdNmbr));
@@ -948,6 +876,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       estimatedVolume,
       estimatedTruckLoads,
       textValues,
+      currentDistricts,
     );
     setFieldErrors(result.nextErrors);
     setFormError(result.formError);
@@ -956,7 +885,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       return;
     }
 
-    void saveMarkSiteDesignation({
+    detached(saveMarkSiteDesignation({
       values: {
         timberMark,
         effectiveDate,
@@ -976,30 +905,36 @@ const MarkSiteDesignationCreateForm: FC = () => {
       conditions,
       exceptions: selectedExceptions,
       userToken,
-      navigate,
+      navigate: goToCreated,
       setSubmitting: setIsSubmitting,
       setFormError,
-    });
+      setFieldErrors,
+    }));
   };
 
   return (
-    <Grid className="report-grid">
-      <Column lg={16} md={8} sm={4}>
-        <PageTitle title="Mark Site Designation - Create" />
+    // Laid out as nr-cbr's Add Site: the title with Cancel and Save beside it, then the form's sections
+    // as cards on a grey pane.
+    <Grid fullWidth className="default-grid create-mark-site-designation">
+      <PageTitle title="Add Mark Site Designation" breadCrumbs={[{ name: 'Create' }]}>
+        <div className="page-title-actions">
+          <Button kind="secondary" onClick={onCancel} disabled={isSubmitting} noIcon>
+            Cancel
+          </Button>
+          <Button kind="primary" onClick={onSaveRecord} renderIcon={Save} disabled={isSubmitting}>
+            {isSubmitting ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </PageTitle>
 
-        <Form onSubmit={(e) => e.preventDefault()} className="mark-site-designation-create-form scs__form">
-          {formError || (submitAttempted && Object.keys(fieldErrors).length > 0) ? (
-            <InlineNotification
-              kind="error"
-              lowContrast
-              title="Please fix the errors below."
-              subtitle={formError ?? 'Some required fields are missing.'}
-              style={{ marginBottom: '24px' }}
-            />
+      <Column sm={4} md={8} lg={16}>
+        <Form onSubmit={(e) => e.preventDefault()} className="mark-site-designation-create-form record-page__pane">
+          {/* API failures only (the save, or the timber mark lookup): client-side validation shows under the fields. */}
+          {formError ? (
+            <InlineNotification kind="error" lowContrast title="Request failed" subtitle={formError} />
           ) : null}
 
           <MarkSiteBasicsSection
-            msdNumber={msdNumber}
             timberMark={timberMark}
             setTimberMark={setTimberMark}
             markHolderClient={markHolderClient}
@@ -1019,7 +954,8 @@ const MarkSiteDesignationCreateForm: FC = () => {
             districtWideInd={districtWideInd}
             setDistrictWideInd={(value) => {
               setDistrictWideInd(value);
-              if (value === 'Y') {
+              // Scale Sites shows only while District Wide is No; any other choice drops its list.
+              if (value !== 'N') {
                 setScaleSites([]);
                 clearFieldError('scaleSites');
               }
@@ -1040,67 +976,46 @@ const MarkSiteDesignationCreateForm: FC = () => {
             fieldErrors={fieldErrors}
           />
 
-          {showAdvancedSection ? (
-            <>
-              <ScaleSitesSection
-                districtWideInd={districtWideInd}
-                scaleSiteInput={scaleSiteInput}
-                scaleSites={scaleSites}
-                onScaleSiteInputChange={setScaleSiteInput}
-                onAddScaleSite={onAddScaleSite}
-                onOpenSearch={onOpenScaleSiteSearch}
-                onRemoveScaleSite={onRemoveScaleSite}
-                isAddingScaleSite={isAddingScaleSite}
-                addDisabled={isAddingScaleSite}
-                searchDisabled={isAddingScaleSite}
-                labelText={requiredLabel('Site #', 'scs__required')}
-                // Add-time errors are not submit-gated — see the same note on the edit screen.
-                invalid={Boolean(fieldErrors.scaleSites)}
-                invalidText={fieldErrors.scaleSites}
-              />
-              <SpeciesContentSection
-                speciesRows={speciesRows}
-                setSpeciesRows={setSpeciesRows}
-                speciesOptions={speciesOptions}
-                speciesDraft={speciesDraft}
-                setSpeciesDraft={setSpeciesDraft}
-                fieldErrors={fieldErrors}
-                setFieldErrors={setFieldErrors}
-                clearFieldError={clearFieldError}
-              />
-              <ExceptionsSection
-                exemptionOptions={exemptionOptions}
-                selectedExceptions={selectedExceptions}
-                setSelectedExceptions={setSelectedExceptions}
-              />
-              <ConditionsSection conditions={conditions} setConditions={setConditions} isSubmitting={isSubmitting} />
-            </>
-          ) : null}
-
-          <div className="scs__form__divider scs__form__divider--actions" />
-          <ActionsSection
-            showAdvancedSection={showAdvancedSection}
-            isSubmitting={isSubmitting}
-            onBack={() => globalThis.history.back()}
-            onReset={resetForm}
-            onAddConditions={onAddConditions}
-            onSaveRecord={onSaveRecord}
+          <ScaleSitesSection
+            asCard
+            districtWideInd={districtWideInd}
+            scaleSiteInput={scaleSiteInput}
+            scaleSites={scaleSites}
+            onScaleSiteInputChange={setScaleSiteInput}
+            onAddScaleSite={() => onAddScaleSite()}
+            onPickScaleSite={(site: ScaleSiteSearchResult) => {
+              if (site?.scaleSiteIdNmbr) {
+                clearFieldError('scaleSites');
+                onAddScaleSite(String(site.scaleSiteIdNmbr));
+              }
+            }}
+            onRemoveScaleSite={onRemoveScaleSite}
+            isAddingScaleSite={isAddingScaleSite}
+            addDisabled={isAddingScaleSite}
+            labelText={requiredLabel('Site #', 'scs__required')}
+            // Add-time errors are not submit-gated — see the same note on the edit screen.
+            invalid={Boolean(fieldErrors.scaleSites)}
+            invalidText={fieldErrors.scaleSites}
           />
+          <SpeciesContentSection
+            speciesRows={speciesRows}
+            setSpeciesRows={setSpeciesRows}
+            speciesOptions={speciesOptions}
+            speciesDraft={speciesDraft}
+            setSpeciesDraft={setSpeciesDraft}
+            fieldErrors={fieldErrors}
+            setFieldErrors={setFieldErrors}
+            clearFieldError={clearFieldError}
+          />
+          <ExceptionsSection
+            exemptionOptions={exemptionOptions}
+            selectedExceptions={selectedExceptions}
+            setSelectedExceptions={setSelectedExceptions}
+          />
+          <ConditionsSection conditions={conditions} setConditions={setConditions} isSubmitting={isSubmitting} />
         </Form>
       </Column>
 
-      <ScaleSiteSearchModal
-        open={scaleSiteModalOpen}
-        onRequestClose={() => setScaleSiteModalOpen(false)}
-        onScaleSiteSelect={(site: ScaleSiteSearchResult) => {
-          if (!site?.scaleSiteIdNmbr) {
-            return;
-          }
-          setScaleSiteInput(String(site.scaleSiteIdNmbr));
-          setScaleSiteModalOpen(false);
-          clearFieldError('scaleSites');
-        }}
-      />
     </Grid>
   );
 };

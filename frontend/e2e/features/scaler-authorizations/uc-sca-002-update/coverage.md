@@ -5,14 +5,14 @@
 Sources reconciled: `gherkin/UC-SCA-002-S01..S10.feature` + `UC-SCA-002-slices.md`, against the edit write
 path (`pages/Edit/ScalerAuthorization/index.tsx` `validate`; PUT `/api/scaler-authorizations/{id}`;
 `ScalerAuthorizationService.validateUpdateRequest` → delegates to `validateCreateRequest`; letter-lock branch
-skips validation and writes expiry only). Route `/scaler-authorizations/edit/{id}`. Each scenario API-SEEDS a
+skips validation and writes expiry only). Edited in place on the view (`/scaler-authorizations/view/{id}`, "Edit Scaler Authorization"); the old `/scaler-authorizations/edit/{id}` route opens it the same way. Each scenario API-SEEDS a
 fresh record (licence 8437, District Wide=Y) then edits it — independent + self-cleaning (DELETE teardown).
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
 | S01 edit fields + save → view (SUC-001) | S01 | `onSave` → PUT → read-back | update.feature `@S01 @p0` (expiry change reads back) | covered | — |
 | S02 required field missing | S02; ERR-001 | `validate` L215-222 | update.feature `@S02 @p1` (clear expiry → "Expiry Date is required." + no PUT) | covered | — |
-| S06 reset discards unsaved changes | S06 | `onReset` restores snapshot | update.feature `@S06 @p2` (expiry restored + no PUT) | covered | — |
+| S06 reset discards unsaved changes | S06 | Cancel, then Edit again re-seeds from the record | update.feature `@S06 @p2` (expiry restored + no PUT) | covered | — |
 | S10 District Wide toggle shows/hides Scale Sites (STA-005/006) | S10 | `districtWideInd` onChange | update.feature `@S10 @p2` (N → Scale Sites shown) | covered | — |
 | S07 letter-lock: only Cancellation editable; delete-alert (STA-002/003) | S07 | `validate` letterExists → expiry-only; fields `disabled={letterExists}` | — | deferred | defects.md Coverage gap #1 (no letterExists=true record) |
 | S04 max-authorization-years (ERR-004) | S04 | (none — not ported to `validateUpdateRequest`) | — | not-applicable | Coverage gap #2 (legacy validation not ported) |
@@ -36,3 +36,8 @@ equivalent (org-unit scoping deferred). See Coverage gap #3.
 
 **Status values:** `covered` · `not-applicable` (legacy validation not ported) · `deferred` · `blocked`.
 No divergence red.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Scaler Authorization — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/sca/ScalerAuthorizationEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

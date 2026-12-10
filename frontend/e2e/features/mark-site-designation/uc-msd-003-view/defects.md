@@ -19,7 +19,7 @@ Data fixtures pinned in `fixtures/msd/msd-test-data.ts` (read-only real records 
   ("…has a Mark Site Designation Letter associated to it and cannot be deleted…"). The new view screen has a
   single "Delete" button that pops a generic `window.confirm("Are you sure you want to delete this
   record?")` and then calls **workbench-remove** (`POST /api/mark-site-designations/{id}/workbench/remove`),
-  navigating to `/welcome`. None of the three legacy state-specific behaviours exist.
+  navigating to `/dashboard`. None of the three legacy state-specific behaviours exist.
 - **Expected vs actual:** Per legacy, deletion is *blocked* (with a specific message) when sites or a letter
   are attached. Actual: one unconditional confirm→workbench-remove, regardless of sites/letter.
 - **How we caught it:** `View/MarkSiteDesignation/index.tsx:195-214` (`handleDelete`) — single

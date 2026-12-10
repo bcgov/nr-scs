@@ -1,3 +1,4 @@
+import { Certificate, Document } from '@carbon/icons-react';
 import {
   Table,
   TableBody,
@@ -6,13 +7,15 @@ import {
   TableRow,
 } from '@carbon/react';
 import { type FC } from 'react';
-import { useNavigate } from 'react-router-dom';
+
+import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 import PermissionGate from '@/components/PermissionGate';
 import Button from '@/components/core/Button';
-import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuthorizationLetterDownload } from '@/hooks/useAuthorizationLetterDownload';
 import { useSortableTable } from '@/hooks/useSortableTable';
@@ -23,13 +26,16 @@ import { asText } from '@/utils/display';
 import type { ScaleSiteAuthorizationDetail } from '@/services/scaleSiteAuthorizations.service';
 
 import AuthorizationsTabShell from '@/components/Form/authorizationsTab/AuthorizationsTabShell';
+
 interface Props {
   isActive: boolean;
   scaleSiteIdNmbr: string;
 }
 
 const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
-  const navigate = useNavigate();
+  // "Add Authorization" opens the Add Scale Site Authorization page with this site pre-filled; its
+  // breadcrumbs (and Cancel) lead back to this record and tab.
+  const navigate = useTrailNavigate();
   const letter = useAuthorizationLetterDownload({
     fetchLetter: (id, token) => API.scaleSiteAuthorizations.getScaleSiteAuthorizationLetter(id, token),
     letterRoute: (id) => `/scale-site-authorizations/${encodeURIComponent(String(id))}/letter`,
@@ -38,8 +44,9 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
 
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
 
+  const listQueryKey = ['scale-site-authorizations', normalizedScaleSiteIdNmbr];
   const authorizationsQuery = useLazyTabQuery<ScaleSiteAuthorizationDetail>(
-    ['scale-site-authorizations', normalizedScaleSiteIdNmbr],
+    listQueryKey,
     (token) => API.scaleSiteAuthorizations.listScaleSiteAuthorizations(normalizedScaleSiteIdNmbr, token),
     isActive && normalizedScaleSiteIdNmbr.length > 0,
   );
@@ -50,41 +57,36 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
 
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(filteredAuthorizations);
 
-  const goToCreate = () => {
-    navigate(`/scale-site-authorizations/create?scaleSiteIdNmbr=${encodeURIComponent(normalizedScaleSiteIdNmbr)}`);
-  };
-
+  // In the card's header, as nr-cbr's "Add …" buttons.
   const renderAddAction = () => (
-    <div className="scs__view-tab-actions scs__view-tab-actions--top">
-      <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_CREATE}>
-        <Button
-          kind="primary"
-          type="button"
-          size="sm"
-          onClick={goToCreate}
-          disabled={normalizedScaleSiteIdNmbr.length === 0}
-        >
-          Add Authorization
-        </Button>
-      </PermissionGate>
-    </div>
+    <PermissionGate permission={PERMISSIONS.SCALE_SITE_AUTHORIZATION_CREATE}>
+      <Button
+        kind="tertiary"
+        type="button"
+        size="sm"
+        onClick={() =>
+          navigate(`/scale-site-authorizations/create?scaleSiteIdNmbr=${encodeURIComponent(normalizedScaleSiteIdNmbr)}`)
+        }
+        disabled={normalizedScaleSiteIdNmbr.length === 0}
+      >
+        Add Authorization
+      </Button>
+    </PermissionGate>
   );
 
   if (normalizedScaleSiteIdNmbr.length === 0) {
     return (
       <div className="scs__tab-view__panel">
-        <EmptySection
-          icon="Information"
-          title="No authorizations found"
-          description="No scale site number is available for this record."
-          whiteLayer
-        />
+        <RecordCard title="Site Authorizations" icon={Certificate}>
+          <p className="record-card__empty">No scale site number is available for this record.</p>
+        </RecordCard>
       </div>
     );
   }
 
   return (
     <AuthorizationsTabShell
+      card={{ title: 'Site Authorizations', icon: Certificate, testId: 'scale-site-section-authorizations' }}
       addAction={renderAddAction()}
       isPending={authorizationsQuery.isPending}
       isError={authorizationsQuery.isError}
@@ -100,7 +102,7 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
       isEmpty={filteredAuthorizations.length === 0}
       emptyDescription="This scale site does not have any authorizations for the selected status."
     >
-      <Table size="sm" useZebraStyles className="scs__tab-view__table" aria-label="Scale site authorizations">
+      <Table size="md" useZebraStyles aria-label="Scale site authorizations">
         <TableHead>
           <TableRow>
             <SortableTableHeader label="Authorization #" sortKeyName="scaleSiteAuthorizationId" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
@@ -126,11 +128,11 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
                     '—'
                   )}
                 </TableCell>
-                <TableCell>{asText(authorization.authorizationEffectiveDate)}</TableCell>
-                <TableCell>{asText(authorization.authorizationExpiryDate)}</TableCell>
-                <TableCell>{asText(authorization.cancellationDate)}</TableCell>
+                <TableCell className="record-card__nowrap">{asText(authorization.authorizationEffectiveDate)}</TableCell>
+                <TableCell className="record-card__nowrap">{asText(authorization.authorizationExpiryDate)}</TableCell>
+                <TableCell className="record-card__nowrap">{asText(authorization.cancellationDate)}</TableCell>
                 <TableCell>{asText(authorization.cancellationReasonTxt)}</TableCell>
-                <TableCell>{asText(authorization.status)}</TableCell>
+                <TableCell>{authorization.status ? <StatusTag status={authorization.status} /> : '—'}</TableCell>
                 {/* The tab renders on SCALE_SITE_AUTHORIZATION_QUERY, which the Scale Site Owner
                     holds — but the letter is a separate matrix capability the role does not, so
                     without this gate the button renders and 403s on click. The same control on
@@ -146,7 +148,7 @@ const ScaleSiteAuthorizationsTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) =>
                           kind="ghost"
                           size="sm"
                           type="button"
-                          noIcon
+                          renderIcon={Document}
                           onClick={() => letter.open(id, authorization.letterExists)}
                           disabled={id == null || letter.busyId === id}
                         >

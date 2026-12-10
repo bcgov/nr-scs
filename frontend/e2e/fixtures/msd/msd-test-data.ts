@@ -37,10 +37,10 @@ export const regDistOrgUnitNo = '1831';
 export const absentScaleSiteId = '99999999';
 
 /**
- * A valid, minimal set of MSD basics used to REACH the "Add Conditions" advanced section or the Save
- * POST without depending on a creatable mark. `timberMark` is the absent mark on purpose: "Add
- * Conditions" validates only field presence + date order (no existence check), so a nonexistent mark
- * still reveals the advanced section; and driving Save with it exercises the server-reject 404 path.
+ * A valid, minimal set of MSD basics used to pass Save's client-side gate (or exercise the sections)
+ * without depending on a creatable mark. `timberMark` is the absent mark on purpose: the client
+ * validates only field presence + date order (no existence check), so Save with it POSTs and exercises
+ * the server-reject 404 path.
  * Dates are today-relative (never hardcoded): effective yesterday, expiry ~a year out (order valid).
  */
 export const validBasics = () => ({

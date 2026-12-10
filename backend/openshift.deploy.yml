@@ -195,8 +195,6 @@ objects:
                   value: ${NAME}-${ZONE}
                 - name: APP_LOG_LEVEL
                   value: ${APP_LOG_LEVEL}
-                - name: SECURITY_JWT_ENABLED
-                  value: "true"
                 - name: KEYCLOAK_ISSUER_URI
                   value: ${KEYCLOAK_ISSUER_URI}
                 - name: KEYCLOAK_CLIENT_ID

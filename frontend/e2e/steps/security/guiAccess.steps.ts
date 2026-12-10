@@ -25,7 +25,7 @@ import {
  */
 
 When('I open the side navigation', async ({ roleSession }) => {
-  await roleSession.visit('/welcome');
+  await roleSession.visit('/dashboard');
 });
 
 When('I open my own scaler record', async ({ roleSession }) => {

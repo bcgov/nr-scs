@@ -3,37 +3,54 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { loginAsMockScsUser, clientSideNavigate, setDateField } from '../common/authNav';
 
 /**
- * Page object for the Scaler Authorization EDIT screen (route /scaler-authorizations/edit/{id}). Unlike
- * create there is no two-step reveal — the advanced section is always shown, plus Cancellation Date /
- * Reason fields. When the record has a letter (`letterExists`) every field except Expiry Date is disabled
- * and `validate()` short-circuits to require only Expiry Date (the letter-lock branch — deferred here, no
- * letterExists=true record obtainable). Save (Save Record) → PUT /api/scaler-authorizations/{id} →
- * navigate /scaler-authorizations/view/{id}; Reset restores the loaded snapshot.
+ * Page object for editing a Scaler Authorization. Editing is in place (nr-cbr's pattern): on the view
+ * (/scaler-authorizations/view/{id}), "Edit Scaler Authorization" in the page's title bar turns every card
+ * of the record into its inputs together (one PUT saves the whole record); while it is open the title bar
+ * shows only Cancel / Save changes. The old /scaler-authorizations/edit/{id} route still opens the view
+ * with that edit showing. The fields are scoped to the in-place form (`scaler-authorization-edit-form`),
+ * the buttons to the title bar (`.page-title-actions`).
  *
- * "Save Record" is clicked via the shared common step (steps/common/formActions.steps.ts).
+ * When the record has a letter (`letterExists`) every field except the cancellation pair reads as a value
+ * (a ReadOnlyField with the field's id — read it with `toHaveText`, not `toHaveValue`) and
+ * validation only enforces that pair (the letter-lock branch — deferred here, no letterExists=true record
+ * obtainable). Save changes → PUT /api/scaler-authorizations/{id} → back to the values, fetched afresh.
+ * There is no Reset: Cancel drops what was typed and reopening Edit re-seeds the form from the record.
  */
 export class ScalerAuthorizationEditPage {
   readonly page: Page;
-  readonly heading: Locator;
+  readonly editButton: Locator;
+  readonly form: Locator;
   readonly licence: Locator;
   readonly expiryDate: Locator;
-  readonly resetButton: Locator;
+  readonly saveButton: Locator;
+  readonly cancelButton: Locator;
   readonly scaleSitesHeading: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: 'Scaler Authorization - Edit' });
-    this.licence = page.locator('#authorized-scaler-licence');
-    this.expiryDate = page.locator('#expiry-date');
-    this.resetButton = page.getByRole('button', { name: 'Reset' });
-    this.scaleSitesHeading = page.getByRole('heading', { name: 'Scale Sites' });
+    const titleActions = page.locator('.page-title-actions');
+    this.editButton = titleActions.getByRole('button', { name: 'Edit Scaler Authorization' });
+    this.form = page.getByTestId('scaler-authorization-edit-form');
+    this.licence = this.form.locator('#authorized-scaler-licence');
+    this.expiryDate = this.form.locator('#expiry-date');
+    this.saveButton = titleActions.getByRole('button', { name: 'Save changes', exact: true });
+    this.cancelButton = titleActions.getByRole('button', { name: 'Cancel', exact: true });
+    this.scaleSitesHeading = this.form.getByRole('heading', { name: 'Scale Sites' });
   }
 
-  /** Log in (mock IDIR) then client-side navigate to the edit route; wait for the record to have loaded. */
+  /** Log in (mock IDIR), open the record's view and its edit in place; wait for the form to be seeded. */
   async goto(scalerAuthorizationId: string): Promise<void> {
     await loginAsMockScsUser(this.page);
-    await clientSideNavigate(this.page, `/scaler-authorizations/edit/${encodeURIComponent(scalerAuthorizationId)}`);
-    // Loaded when the licence field has been populated from the record (fieldset is disabled while loading).
+    await clientSideNavigate(
+      this.page,
+      `/scaler-authorizations/view/${encodeURIComponent(scalerAuthorizationId)}`,
+    );
+    await this.openEdit();
+  }
+
+  /** "Edit Scaler Authorization": the cards turn into the form, seeded from the record. */
+  async openEdit(): Promise<void> {
+    await this.editButton.click();
     await expect(this.licence).not.toHaveValue('');
   }
 
@@ -46,11 +63,19 @@ export class ScalerAuthorizationEditPage {
   }
 
   async setDistrictWide(value: 'Y' | 'N'): Promise<void> {
-    await this.page.selectOption('#district-wide', value);
+    await this.form.locator('#district-wide').selectOption(value);
   }
 
-  async clickReset(): Promise<void> {
-    await this.resetButton.click();
+  async clickSave(): Promise<void> {
+    await expect(this.saveButton).toBeVisible();
+    await this.saveButton.click();
+  }
+
+  /** The old Reset: Cancel drops what was typed, then Edit again re-seeds the form from the record. */
+  async reset(): Promise<void> {
+    await this.cancelButton.click();
+    await expect(this.form).toHaveCount(0);
+    await this.openEdit();
   }
 
   async expectExpiryValue(value: string): Promise<void> {

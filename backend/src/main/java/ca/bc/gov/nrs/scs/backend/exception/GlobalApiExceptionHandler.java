@@ -174,7 +174,9 @@ public class GlobalApiExceptionHandler {
 
   @ExceptionHandler(DuplicateKeyException.class)
   public ResponseEntity<Error> handleDuplicateKeyException(DuplicateKeyException ex, HttpServletRequest request) {
-    log.warn("Duplicate key on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    if (log.isWarnEnabled()) {
+      log.warn("Duplicate key on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    }
 
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(new Error().code("BAD_REQUEST").message(DUPLICATE_KEY_MESSAGE));
@@ -213,6 +215,23 @@ public class GlobalApiExceptionHandler {
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
         .body(new Error().code("TOO_MANY_REQUESTS").message(ex.getMessage()));
+  }
+
+  @ExceptionHandler(ReportGenerationException.class)
+  public ResponseEntity<Error> handleReportGeneration(
+      ReportGenerationException ex, HttpServletRequest request) {
+    // A report or letter could not be produced: the Jasper report server could not be reached, refused
+    // the login or failed to render, or an embedded template (ReportRenderer) failed to fill. Details
+    // stay in the log; the caller is told the document failed, rather than the generic "unexpected
+    // error". 502: a failure of the rendering step, not of the request.
+    if (log.isErrorEnabled()) {
+      log.error("Report generation failed on {} {}: {}",
+          sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex.getMessage(), ex);
+    }
+    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+        .body(new Error()
+            .code("REPORT_GENERATION_FAILED")
+            .message("The document could not be produced. Please try again later."));
   }
 
   @ExceptionHandler(ResourceNotFoundException.class)
@@ -256,8 +275,10 @@ public class GlobalApiExceptionHandler {
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<Error> handleAccessDenied(
       AccessDeniedException ex, HttpServletRequest request) {
-    log.warn("Access denied: {} {} - {}", sanitizeForLog(request.getMethod()),
-        sanitizeForLog(request.getRequestURI()), ex.getMessage());
+    if (log.isWarnEnabled()) {
+      log.warn("Access denied: {} {} - {}", sanitizeForLog(request.getMethod()),
+          sanitizeForLog(request.getRequestURI()), ex.getMessage());
+    }
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .body(new Error().code("FORBIDDEN").message(PERMISSION_DENIED_MESSAGE));
   }
@@ -318,38 +339,43 @@ public class GlobalApiExceptionHandler {
   }
 
   @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-  public Object handleNoResourceFoundException(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest request) {
-    // A non-API, extensionless GET that matched no controller or static resource is treated as a
-    // client-side (React Router) route — serve the SPA shell so deep-links/refresh work at any
-    // depth. Everything else (API misses, missing files) returns the standard 404.
-    if (isSpaNavigationRequest(request, ex.getResourcePath())) {
-      return "forward:/index.html";
-    }
-    log.warn("Static resource not found: {} - {}", ex.getResourcePath(), ex.getMessage());
-    return ResponseEntity.status(HttpStatus.NOT_FOUND)
-        .body(new Error().code("NOT_FOUND").message("The requested resource was not found."));
+  public ResponseEntity<Error> handleNoResourceFoundException(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest request) {
+    return notFound(request, ex.getResourcePath());
   }
 
   /**
-   * True when the request looks like a client-side SPA route: a GET for a path that is not under the
-   * API base and has no file extension in its last segment. A dotted last segment (e.g. index.html,
-   * main.js) is treated as a file request so a missing asset still 404s rather than looping.
+   * A path no controller or resource handler matches at all. Spring raises this rather than
+   * {@code NoResourceFoundException} when no handler is registered for the path — with
+   * {@code @EnableWebMvc} there is no catch-all static-resource handler, so a GET like
+   * {@code /clients/search} (an API path missing its {@code /api} prefix) lands here. It used to fall
+   * through to {@link #handleFallback} and answer 500; it is a 404, handled exactly like the above.
    */
-  private boolean isSpaNavigationRequest(HttpServletRequest request, String resourcePath) {
-    if (!"GET".equalsIgnoreCase(request.getMethod()) || resourcePath == null) {
-      return false;
+  @ExceptionHandler(org.springframework.web.servlet.NoHandlerFoundException.class)
+  public ResponseEntity<Error> handleNoHandlerFoundException(org.springframework.web.servlet.NoHandlerFoundException ex, HttpServletRequest request) {
+    // getRequestURL is never null (Spring declares it non-null).
+    return notFound(request, ex.getRequestURL().replaceFirst("^/+", ""));
+  }
+
+  /**
+   * Every address the backend does not serve is a 404. There is no SPA fallback here: the app is
+   * served by Caddy (Vite locally), which sends only {@code /api*} to the backend, so a page address
+   * never reaches it. (The old {@code forward:/index.html} fallback could not work anyway:
+   * {@code @EnableWebMvc} leaves no view resolver to resolve a forward, so it answered 500.)
+   */
+  private ResponseEntity<Error> notFound(HttpServletRequest request, String resourcePath) {
+    if (log.isWarnEnabled()) {
+      log.warn("Not found: {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(resourcePath));
     }
-    if (resourcePath.equals("api") || resourcePath.startsWith("api/")) {
-      return false;
-    }
-    String lastSegment = resourcePath.substring(resourcePath.lastIndexOf('/') + 1);
-    return !lastSegment.contains(".");
+    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(new Error().code("NOT_FOUND").message("The requested resource was not found."));
   }
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<Error> handleFallback(Exception ex, HttpServletRequest request) {
     // The raw exception message can leak internal details; log it and return a generic message.
-    log.error("Unhandled error on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    if (log.isErrorEnabled()) {
+      log.error("Unhandled error on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    }
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
         .body(new Error().code(INTERNAL_ERROR_CODE).message(GENERIC_INTERNAL_MESSAGE));
   }

@@ -31,7 +31,7 @@ Feature: Check Scaler — URL access
 
     Examples: general — §A SCS Home Page R, Work Bench CRU
       | route     |
-      | /welcome  |
+      | /dashboard  |
       | /workbench |
 
     Examples: queries — §B Clients R, §C Scalers R, §D Scale Sites R, §F Query MSD R

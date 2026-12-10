@@ -54,6 +54,7 @@ export const testAuthContext = (user: FamLoginUser | undefined): AuthContextType
   logout: vi.fn(),
   completeSignIn: vi.fn().mockResolvedValue(undefined),
   userToken: vi.fn().mockResolvedValue('test-token'),
+  forceRefreshSession: vi.fn().mockResolvedValue(undefined),
 });
 
 /**

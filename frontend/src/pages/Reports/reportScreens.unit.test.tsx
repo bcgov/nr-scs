@@ -67,13 +67,13 @@ describe('Parameter-driven reports', () => {
     expect(container.querySelector('#preview-no')).not.toBeNull();
   });
 
-  it.each(REPORTS)('%s offers Send / View Report and Reset', async (_name, Report) => {
+  it.each(REPORTS)('%s offers Send / View Report and Clear', async (_name, Report) => {
     renderWithProviders(<Report />);
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Send \/ View Report/i })).toBeInTheDocument(),
     );
-    expect(screen.getByRole('button', { name: /^Reset$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
   });
 
   it.each(REPORTS)('%s keeps a typed email recipient', async (_name, Report) => {
@@ -92,7 +92,7 @@ describe('Parameter-driven reports', () => {
     await waitFor(() => expect(container.querySelector('#email-recipient')).not.toBeNull());
     const email = container.querySelector('#email-recipient') as HTMLInputElement;
     fireEvent.change(email, { target: { value: 'someone@gov.bc.ca' } });
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
 
     await waitFor(() =>
       expect(container.querySelector('#email-recipient')).toHaveValue(''),

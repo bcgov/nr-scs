@@ -1,7 +1,7 @@
-import { Grid, Column, Select, SelectItem } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
@@ -25,6 +25,17 @@ const primarySortMap: Record<string, number> = {
 const DEFAULT_PRIMARY_SORT = 'Scaler Last Name';
 
 const toCode = (value: string) => value?.toUpperCase() || 'ALL';
+
+// Status filters: "All" is a real choice (its own value), not a "Select…" placeholder, so the selects
+// render no blank option.
+const LICENCE_STATUS_OPTIONS = ['All', 'Cancelled', 'Expired', 'Suspended', 'Valid'].map((v) => ({ value: v, text: v }));
+const AUTH_STATUS_OPTIONS = [
+  { value: 'ALL', text: 'All' },
+  { value: 'CANCELLED', text: 'Cancelled' },
+  { value: 'EXPIRED', text: 'Expired' },
+  { value: 'VALID', text: 'Valid' },
+];
+const APPOINTMENT_STATUS_OPTIONS = ['All', 'Cancelled', 'Expired', 'Valid'].map((v) => ({ value: v, text: v }));
 
 const ScalerRegisterPage: FC = () => {
   const [regDist, setRegDist] = useState('');
@@ -88,6 +99,7 @@ const ScalerRegisterPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Scaler Register Report"
       subtitle="Description: This report lists all scalers, authorized or unauthorized, by District, Region or the whole Province and provides additional scaler licence and authorization details."
       formClassName="scaler-register-form"
@@ -115,88 +127,65 @@ const ScalerRegisterPage: FC = () => {
         disabled: isLoading,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={8} md={8} sm={4}>
-          <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="licence-status"
-            value={licenceStatus}
-            onChange={(e) => setLicenceStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Licence Status"
-          >
-            <SelectItem value="All" text="All" />
-            <SelectItem value="Cancelled" text="Cancelled" />
-            <SelectItem value="Expired" text="Expired" />
-            <SelectItem value="Suspended" text="Suspended" />
-            <SelectItem value="Valid" text="Valid" />
-          </Select>
-        </Column>
+        <FormSelect
+          id="licence-status"
+          value={licenceStatus}
+          onChange={setLicenceStatus}
+          options={LICENCE_STATUS_OPTIONS}
+          placeholder={null}
+          disabled={isLoading}
+          labelText="Licence Status"
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="auth-status"
-            value={authStatus}
-            onChange={(e) => setAuthStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Authorization Status"
-          >
-            <SelectItem value="ALL" text="All" />
-            <SelectItem value="CANCELLED" text="Cancelled" />
-            <SelectItem value="EXPIRED" text="Expired" />
-            <SelectItem value="VALID" text="Valid" />
-          </Select>
-        </Column>
+        <FormSelect
+          id="auth-status"
+          value={authStatus}
+          onChange={setAuthStatus}
+          options={AUTH_STATUS_OPTIONS}
+          placeholder={null}
+          disabled={isLoading}
+          labelText="Authorization Status"
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <Select
-            id="appointment-status"
-            value={appointmentStatus}
-            onChange={(e) => setAppointmentStatus(e.target.value)}
-            disabled={isLoading}
-            labelText="Appointment Type Status"
-          >
-            <SelectItem value="All" text="All" />
-            <SelectItem value="Cancelled" text="Cancelled" />
-            <SelectItem value="Expired" text="Expired" />
-            <SelectItem value="Valid" text="Valid" />
-          </Select>
-        </Column>
+        <FormSelect
+          id="appointment-status"
+          value={appointmentStatus}
+          onChange={setAppointmentStatus}
+          options={APPOINTMENT_STATUS_OPTIONS}
+          placeholder={null}
+          disabled={isLoading}
+          labelText="Appointment Type Status"
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText="From Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="from-date"
+          value={fromDate}
+          onChange={(v: string) => setFromDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Date"
+          labelText="From Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText="To Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="to-date"
+          value={toDate}
+          onChange={(v: string) => setToDate(v)}
+          disabled={isLoading}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Date"
+          labelText="To Date"
+          hideLabel={false}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

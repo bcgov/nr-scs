@@ -2,9 +2,10 @@
 # filters/paging RESTORED across navigation"). The page keeps its filters, sort, paging, and the last search
 # PARAMS in a module-level store via usePersistentState (hooks/usePersistentState) so that leaving for a
 # detail page and coming BACK restores the prior search instead of a blank form. The result ROWS are
-# deliberately NOT persisted (index.tsx "Result rows are ephemeral: re-fetched on mount"); on remount an
-# effect replays the persisted lastSearchParams, so the count reappears via a fresh fetch, not from a stored
-# result set. The store survives a client-side remount but resets on a full page reload — so this scenario
+# deliberately NOT persisted (index.tsx: "Persisted (not the rows), so returning to the page re-fetches
+# fresh data"); on remount the search query runs again from the persisted lastSearchParams (with the
+# persisted page and header sort), so the count reappears via a fresh fetch, not from a stored result set.
+# The store survives a client-side remount but resets on a full page reload — so this scenario
 # navigates CLIENT-SIDE (history.pushState, no reload); a real reload would (correctly) drop both the mock
 # session and the store.
 @rsk @UC-QRY-007

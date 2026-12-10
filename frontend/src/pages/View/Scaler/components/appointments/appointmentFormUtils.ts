@@ -6,6 +6,7 @@ import type {
   ScalerAppointmentUpdateRequest,
 } from '@/services/scalerAppointments.types';
 import { compareDateOnly, isValidDateOnly, parseDateOnly } from '@/utils/dateOnly';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 export type AppointmentFormMode = 'create' | 'edit';
 
@@ -51,6 +52,19 @@ export function createEmptyAppointmentFormValues(): ScalerAppointmentFormValues 
   };
 }
 
+/**
+ * The select value for a stored type / grading-system pair that is no longer among the options (the
+ * LOV view lists only pairs whose type and grading system are both in effect). The options' values
+ * are the view's row numbers, so this "~" key never collides with one; FormSelect shows it as
+ * "(no longer available)" and validation refuses it until a current appointment is chosen.
+ */
+export const retiredAppointmentKey = (scalerAppointmentType: string, scaleGradingSystemCode: string): string =>
+  `${scalerAppointmentType}~${scaleGradingSystemCode}`;
+
+/** Reg / Dist is required only when the appointment is not province-wide (and must be blank when it is). */
+export const isAppointmentDistrictRequired = (values: Pick<ScalerAppointmentFormValues, 'provinceWideInd'>) =>
+  values.provinceWideInd === 'N';
+
 export function resolveAppointmentSelection(
   values: Pick<ScalerAppointmentFormValues, 'appointmentCode'>,
   appointmentOptions: AppointmentOption[],
@@ -72,8 +86,15 @@ export function toAppointmentFormValues(
       option.scaleGradingSystemCode === (detail.scaleGradingSystemCode ?? ''),
   );
 
+  const storedType = (detail.scalerAppointmentType ?? '').trim();
+  const storedGrading = (detail.scaleGradingSystemCode ?? '').trim();
+  let appointmentCode = selectedOption?.value ?? '';
+  if (!selectedOption && storedType && storedGrading) {
+    appointmentCode = retiredAppointmentKey(storedType, storedGrading);
+  }
+
   return {
-    appointmentCode: selectedOption?.value ?? '',
+    appointmentCode,
     orgUnitNo: detail.orgUnitNo == null ? '' : String(detail.orgUnitNo),
     provinceWideInd:
       detail.provinceWideInd === 'Y' || detail.provinceWideInd === 'N' ? detail.provinceWideInd : '',
@@ -84,15 +105,24 @@ export function toAppointmentFormValues(
   };
 }
 
+export interface ValidateAppointmentFormOptions {
+  /**
+   * The current districts (`useCurrentDistricts`), once loaded: a Reg / Dist not among them fails
+   * "… is no longer available". Omit while loading; the server's ReferenceDataValidator still checks.
+   */
+  currentDistricts?: readonly SelectOption[];
+}
+
 export function validateAppointmentForm(
   values: ScalerAppointmentFormValues,
   appointmentOptions: AppointmentOption[],
   mode: AppointmentFormMode,
+  { currentDistricts }: ValidateAppointmentFormOptions = {},
 ): AppointmentFormErrors {
   const errors: AppointmentFormErrors = {};
   const selectedAppointment = resolveAppointmentSelection(values, appointmentOptions);
 
-  applyCoreValidation(errors, values, selectedAppointment);
+  applyCoreValidation(errors, values, selectedAppointment, appointmentOptions, currentDistricts);
 
   if (mode === 'edit') {
     applyCancellationValidation(errors, values);
@@ -165,23 +195,42 @@ function applyCoreValidation(
   errors: AppointmentFormErrors,
   values: ScalerAppointmentFormValues,
   selectedAppointment: AppointmentOption | undefined,
+  appointmentOptions: AppointmentOption[],
+  currentDistricts: readonly SelectOption[] | undefined,
 ) {
-  if (!values.appointmentCode || !selectedAppointment) {
-    errors.appointmentCode = 'Appointment is required.';
+  const appointmentError = selectFieldError(values.appointmentCode, appointmentOptions, {
+    label: 'Appointment',
+  });
+  if (appointmentError) {
+    errors.appointmentCode = appointmentError;
   }
 
   if (!values.provinceWideInd) {
     errors.provinceWideInd = 'Province Wide is required.';
   }
 
-  if (values.provinceWideInd === 'N' && !values.orgUnitNo.trim()) {
-    errors.orgUnitNo = 'District is required when the appointment is not province-wide.';
+  if (isAppointmentDistrictRequired(values)) {
+    const districtError = selectFieldError(values.orgUnitNo, currentDistricts, {
+      label: 'Reg / Dist',
+      noun: 'district',
+    });
+    if (districtError) {
+      errors.orgUnitNo = districtError;
+    }
   }
 
   if (values.provinceWideInd === 'Y' && values.orgUnitNo.trim()) {
     errors.orgUnitNo = 'District must be omitted when the appointment is province-wide.';
   }
 
+  applyDateValidation(errors, values, selectedAppointment);
+}
+
+function applyDateValidation(
+  errors: AppointmentFormErrors,
+  values: ScalerAppointmentFormValues,
+  selectedAppointment: AppointmentOption | undefined,
+) {
   if (!values.issuedDate) {
     errors.issuedDate = 'Effective Date is required.';
   } else if (!isValidDateOnly(values.issuedDate)) {

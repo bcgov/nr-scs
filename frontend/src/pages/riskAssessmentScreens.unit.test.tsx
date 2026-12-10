@@ -280,6 +280,47 @@ describe('View risk assessments', () => {
     expect(apiMock.scalerRiskAssessments.updateScalerRiskAssessment).not.toHaveBeenCalled();
   });
 
+  it('shows every value as text in the view: ReadOnlyFields, the answers as text, "—" when empty', async () => {
+    apiMock.scalerRiskAssessments.getScalerRiskAssessment.mockResolvedValue(
+      scalerDetail({
+        regionName: '',
+        comments: '',
+        sections: [
+          {
+            ...sections[0],
+            questions: [
+              { ...sections[0].questions[0], selectedAnswerId: 101 },
+              {
+                questionId: 11,
+                questionText: 'Is the scale certified?',
+                selectedAnswerId: null,
+                answers: [{ answerId: 110, answerText: 'Yes', weight: 1 }],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const { container } = renderWithProviders(<ViewScalerRiskAssessment />, {
+      route: '/scaler-risk-assessments/7/view',
+      path: '/scaler-risk-assessments/:riskQuestionnaireId/view',
+    });
+
+    await waitFor(() => expect(container.querySelector('#question-10')).toHaveTextContent('Busy'));
+    // The header, the ID, the totals and the comments are label-over-value text, not read-only inputs.
+    for (const id of ['scaler-licence-no', 'risk-questionnaire-id', 'risk-rating', 'max-risk-rating', 'comments']) {
+      expect(container.querySelector(`#${id}`)).toHaveClass('read-only-field__value');
+    }
+    expect(container.querySelector('#scaler-licence-no')).toHaveTextContent('S1234');
+    expect(container.querySelector('#risk-questionnaire-id')).toHaveTextContent('7');
+    // Empty values read as an em dash: no region, no comments, an unanswered question.
+    expect(container.querySelector('#region-name')).toHaveTextContent('—');
+    expect(container.querySelector('#comments')).toHaveTextContent('—');
+    expect(container.querySelector('#question-11')).toHaveTextContent('—');
+    // No controls at all in the view.
+    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(0);
+  });
+
   it('loads the scale site assessment named in the route', async () => {
     renderWithProviders(<ViewScaleSiteRiskAssessment />, {
       route: '/scale-site-risk-assessments/7/view',
@@ -317,7 +358,7 @@ describe('Risk assessment — saving', () => {
     });
   const questionReady = async (container: HTMLElement) =>
     waitFor(() => expect(container.querySelector('#question-10')).not.toBeNull());
-  const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Assessment/i }));
+  const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save$/i }));
 
   it('refuses to create while any question is unanswered', async () => {
     const { container } = renderCreate();
@@ -385,7 +426,8 @@ describe('Risk assessment — saving', () => {
 
     await questionReady(container);
     fireEvent.change(container.querySelector('#question-10')!, { target: { value: '101' } });
-    await save();
+    // Edited in place (nr-cbr): the edit saves with "Save changes".
+    await userEvent.click(screen.getByRole('button', { name: /^Save changes$/i }));
 
     await waitFor(() =>
       expect(apiMock.scalerRiskAssessments.updateScalerRiskAssessment).toHaveBeenCalledWith(
@@ -397,7 +439,7 @@ describe('Risk assessment — saving', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
-  it('restores the loaded answers on reset', async () => {
+  it('restores the loaded answers on Cancel (nr-cbr\'s edit in place has no Reset)', async () => {
     apiMock.scalerRiskAssessments.getScalerRiskAssessment.mockResolvedValue(
       scalerDetail({
         sections: [
@@ -414,8 +456,11 @@ describe('Risk assessment — saving', () => {
     await waitFor(() => expect(container.querySelector('#question-10')).toHaveValue('100'));
     fireEvent.change(container.querySelector('#question-10')!, { target: { value: '101' } });
     expect(container.querySelector('#question-10')).toHaveValue('101');
-    await userEvent.click(screen.getByRole('button', { name: /^Reset$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
-    await waitFor(() => expect(container.querySelector('#question-10')).toHaveValue('100'));
+    // Back on the view, the loaded answer reads as text again.
+    await waitFor(() => expect(container.querySelector('#question-10')).toHaveTextContent('Quiet'));
+    expect(container.querySelector('select#question-10')).toBeNull();
+    expect(apiMock.scalerRiskAssessments.updateScalerRiskAssessment).not.toHaveBeenCalled();
   });
 });

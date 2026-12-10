@@ -55,6 +55,10 @@ const renderPage = () => {
   );
 };
 
+
+/** The table row holding the record link named `name`. */
+const rowOf = (name: string) =>
+  screen.getAllByRole('button', { name }).find((el) => el.closest('tr'))!.closest('tr') as HTMLElement;
 describe('TemplatesAdminPage', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -90,7 +94,7 @@ describe('TemplatesAdminPage', () => {
     await screen.findByRole('button', { name: 'My Template' });
     fireEvent.click(screen.getByRole('button', { name: /Add Template/ }));
     expect(await screen.findByText('Template - Create')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Save Record/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^(Add|Save)$/ })).toBeDisabled();
   });
 
   it('opens Template Details and fetches the detail record', async () => {
@@ -101,14 +105,49 @@ describe('TemplatesAdminPage', () => {
     expect(screen.getByText('Template Conditions')).toBeInTheDocument();
   });
 
-  it('deletes through the confirm modal', async () => {
+  it('offers Edit but no Delete inside Template Details', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'My Template' }));
     await screen.findByText('Template Details');
-    fireEvent.click(await screen.findByRole('button', { name: /Delete/ }));
+    expect(await screen.findByTestId('maintenance-dialog-edit')).toBeInTheDocument();
+    expect(screen.queryByTestId('maintenance-dialog-delete')).not.toBeInTheDocument();
+  });
+
+  it("deletes through the row's Delete after confirmation", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'My Template' });
+    expect(screen.getByRole('columnheader', { name: /Actions/ })).toBeInTheDocument();
+    fireEvent.click(within(rowOf('My Template')).getByTestId('maintenance-row-delete'));
     const confirm = await screen.findByText('Are you sure you want to delete this record?');
-    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /OK/ }));
+    expect(mockDelete).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm.closest('.cds--modal')!).getByRole('button', { name: /Delete$/ }));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(9, 'token'));
+  });
+
+  it("opens the row's Edit straight into the edit form, filled from the detail", async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'My Template' });
+    fireEvent.click(within(rowOf('My Template')).getByTestId('maintenance-row-edit'));
+    expect(await screen.findByText('Template - Edit')).toBeInTheDocument();
+    await waitFor(() => expect(mockGet).toHaveBeenCalledWith(9, 'token'));
+    await waitFor(() => expect(document.querySelector('#tmpl-name')).toHaveValue('My Template'));
+    expect(screen.queryByText('Template Details')).not.toBeInTheDocument();
+  });
+
+  it('gives a District Scaling Manager the row Edit but not the row Delete', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { roles: ['SCS_DIST_SCALING_MANAGER'], privileges: {} },
+      isLoggedIn: true,
+      isLoading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      userToken: vi.fn().mockResolvedValue('token'),
+    } as AuthContextType);
+    renderPage();
+    await screen.findByRole('button', { name: 'My Template' });
+    const row = within(rowOf('My Template'));
+    expect(row.getByTestId('maintenance-row-edit')).toBeInTheDocument();
+    expect(row.queryByTestId('maintenance-row-delete')).not.toBeInTheDocument();
   });
 
   it('keeps Save disabled until name, type and org unit are all provided, then enables it', async () => {
@@ -117,7 +156,7 @@ describe('TemplatesAdminPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add Template/ }));
     await screen.findByText('Template - Create');
 
-    const save = screen.getByRole('button', { name: /Save Record/ });
+    const save = screen.getByRole('button', { name: /^(Add|Save)$/ });
     expect(save).toBeDisabled();
 
     // Name alone: still disabled.
@@ -162,7 +201,7 @@ describe('TemplatesAdminPage', () => {
     fireEvent.change(document.getElementById('tmpl-name')!, { target: { value: 'New Template' } });
     fireEvent.change(document.getElementById('tmpl-reg-dist')!, { target: { value: '1904' } });
 
-    const save = screen.getByRole('button', { name: /Save Record/ });
+    const save = screen.getByRole('button', { name: /^(Add|Save)$/ });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
 
@@ -192,6 +231,6 @@ describe('TemplatesAdminPage', () => {
     // Carbon renders invalidText inside `.cds--form-requirement`; none should exist.
     expect(modal.querySelector('.cds--form-requirement')).toBeNull();
     // The only gate on empty required fields is the disabled Save button.
-    expect(screen.getByRole('button', { name: /Save Record/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^(Add|Save)$/ })).toBeDisabled();
   });
 });

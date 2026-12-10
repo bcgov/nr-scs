@@ -1,3 +1,5 @@
+import { WarningAlt } from "@carbon/icons-react";
+
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { type FC } from "react";
 
@@ -24,6 +26,7 @@ const RiskRatingTab: FC<Props> = ({ isActive, scalerLicenceNo }) => (
     }
     emptyMessage="No risk assessments found for this scaler."
     notificationClassName="view-scaler__notification"
+    cardIcon={WarningAlt}
     createPath={`/scalers/${encodeURIComponent(scalerLicenceNo)}/risk-assessments/create`}
   />
 );

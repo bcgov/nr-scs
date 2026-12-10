@@ -7,7 +7,9 @@ import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.requireNotNull;
 
 import ca.bc.gov.nrs.scs.backend.domain.validlicenceattribute.ValidLicenceAttribute;
 import ca.bc.gov.nrs.scs.backend.dto.ValidLicenceAttributeRow;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.GradingCodeAppointmentTypeLov;
 import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeCreateRequest;
@@ -16,7 +18,9 @@ import ca.bc.gov.nrs.scs.backend.model.ValidLicenceAttributeUpdateRequest;
 import ca.bc.gov.nrs.scs.backend.repository.ValidLicenceAttributeRepository;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ValidLicenceAttributeMapper;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
@@ -38,12 +42,15 @@ public class ValidLicenceAttributeService {
 
   private final ValidLicenceAttributeRepository repository;
   private final LovService lovService;
+  private final ReferenceDataValidator referenceData;
 
   public ValidLicenceAttributeService(
       ValidLicenceAttributeRepository repository,
-      LovService lovService) {
+      LovService lovService,
+      ReferenceDataValidator referenceData) {
     this.repository = repository;
     this.lovService = lovService;
+    this.referenceData = referenceData;
   }
 
   public List<ValidLicenceAttributeDetail> searchValidLicenceAttributes(
@@ -109,6 +116,7 @@ public class ValidLicenceAttributeService {
           "A valid licence attribute with grading system '" + request.getScaleGradingSystemCode()
               + "' and appointment type '" + request.getScalerAppointmentType() + "' already exists.");
     }
+    validateReferenceData(request);
 
     ValidLicenceAttributeRow createdRow = repository.insert(request);
     if (createdRow == null) {
@@ -181,6 +189,30 @@ public class ValidLicenceAttributeService {
     LocalDate effectiveDate = requireNotNull(request.getEffectiveDate(), "Effective Date is required.");
     LocalDate expiryDate = getNullable(request.getExpiryDate());
     requireDateOrder(effectiveDate, expiryDate, "Expiry Date must be on or after Effective Date.");
+  }
+
+  /**
+   * Both key codes are chosen only on create (an update changes the dates alone): each must still be
+   * current, as the dropdowns offer — the grading system in SCALE_GRADING_SYSTEM_CODE, the appointment
+   * type among the appointment types in effect (the Add Attribute dropdown's list). Collected into one
+   * 400 with field errors.
+   */
+  private void validateReferenceData(ValidLicenceAttributeCreateRequest request) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    referenceData.checkCurrentCode(CodeTable.SCALE_GRADING_SYSTEM_CODE,
+        request.getScaleGradingSystemCode(), "scaleGradingSystemCode", "Grading System Code")
+        .ifPresent(errors::add);
+    String appointmentType = request.getScalerAppointmentType().trim().toUpperCase(Locale.ROOT);
+    boolean currentAppointmentType = lovService.getAppointmentTypeLov(null, null).stream()
+        .map(row -> getNullable(row.getCode()))
+        .filter(java.util.Objects::nonNull)
+        .map(code -> code.trim().toUpperCase(Locale.ROOT))
+        .anyMatch(appointmentType::equals);
+    if (!currentAppointmentType) {
+      errors.add(new FieldErrorDetail("scalerAppointmentType",
+          "Appointment Type is no longer available. Choose a current appointment type."));
+    }
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   private void validateUpdateRequest(ValidLicenceAttributeUpdateRequest request) {

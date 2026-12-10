@@ -12,7 +12,8 @@ const ScalerAuthorizationLetterPage: FC = () => {
 
   return (
     <LetterOptionsPage
-      title="Scaler Authorization Letter Options"
+      recordLabel={`Scaler Authorization ${letterId}`}
+      recordPath={`/scaler-authorizations/view/${letterId}`}
       reportBaseName={`Scaler-Authorization-Letter-${letterId}`}
       letterId={letterId}
       signatureLabel="Show Scaler Authorization Signature"

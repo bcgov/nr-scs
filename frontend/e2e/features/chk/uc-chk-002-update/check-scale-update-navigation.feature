@@ -1,23 +1,24 @@
-# Re-grounded from UC-CHK-002 S02 (reset), S03 (cancel/back), S04 (legacy Edit disabled),
+# Re-grounded from UC-CHK-002 S02 (reset), S03 (cancel/back), S04 (legacy Edit — disabled in legacy, not offered now),
 # S07 (record not found), S08 (not authorized). These scenarios never persist (or open a legacy/missing
 # record), so they open the shared fixtures read-only.
 #
-# Re-grounding note (S02): legacy Reset CLEARED the fields; the new app's Reset REVERTS them to the
-# saved values (onReset reloads the loaded record). The re-grounded scenario asserts the revert.
+# Re-grounding note (S02): legacy Reset CLEARED the fields. The record is now edited in place on its view
+# (nr-cbr's pattern), with no Reset: Cancel drops what was typed and Edit again re-seeds the form from
+# the saved record. The re-grounded scenario asserts that revert.
 
 @chk @UC-CHK-002
 Feature: Update Detail Check Scale — Navigation & Access
 
   @S02 @p1
-  Scenario: Reset reverts unsaved edits to the saved values
+  Scenario: Cancel then Edit again reverts unsaved edits to the saved values
     Given I am editing the seeded detail check scale
     When I set the edit field "Check Scaler Comment" to "RESET SENTINEL - should be discarded"
-    And I reset the edit form
+    And I cancel the edit and open it again
     Then the "Check Scaler Comment" field should show "e2e detail edit baseline"
     And no check scale should be updated
 
   @S03 @p1
-  Scenario: Back cancels the edit and returns to the view without saving
+  Scenario: Cancel discards the edit and returns to the view without saving
     Given I am editing the seeded detail check scale
     When I set the edit field "Check Scaler Comment" to "unsaved change - should not persist"
     And I cancel the edit
@@ -25,11 +26,12 @@ Feature: Update Detail Check Scale — Navigation & Access
     And no check scale should be updated
 
   @S04 @p1
-  Scenario: Edit Record is disabled for a legacy check scale (STA-001)
+  Scenario: Edit Check Scale is not offered for a legacy check scale (STA-001)
     Given I am viewing the legacy check scale
-    Then the Edit Record button should be disabled
+    Then the Edit Check Scale button should be hidden
+    And the check scale is marked as a legacy record
 
-  # The other half of S04: the button is disabled, but is legacy read-only a RULE? No — and legacy was the
+  # The other half of S04: the button is not offered, but is legacy read-only a RULE? No — and legacy was the
   # same. `viewCheckScale.jsp:20,303,325` disabled Edit/Delete on `isLegacy`, and NO legacy Java ever
   # checked `ckscType` before a write (every `getCkscType()` comparison in the legacy tree is a display
   # label, a length/blank check, or a summary-only branch). So the server accepting this write is legacy
@@ -46,8 +48,8 @@ Feature: Update Detail Check Scale — Navigation & Access
     And that legacy check scale should still exist
 
   # Was a @discovered-divergence (the edit page hung on a perpetual loading skeleton, ERR-007 unreachable).
-  # FIXED in the app — Edit/CheckScale/index.tsx:177 now short-circuits to the error state when the query
-  # fails or returns nothing. Kept as the regression guard for that fix; defects.md Divergence #1 CLOSED.
+  # FIXED in the app — the edit route now renders the view (View/CheckScale), whose error state shows when
+  # the query fails or returns nothing. Kept as the regression guard for that fix; defects.md Divergence #1 CLOSED.
   @S07 @p2 @ERR-007
   Scenario: Opening the edit form for a missing record shows a not-found error
     Given I open the edit form for a non-existent check scale

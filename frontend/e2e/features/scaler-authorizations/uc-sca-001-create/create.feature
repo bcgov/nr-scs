@@ -1,6 +1,6 @@
 # Re-grounded from UC-SCA-001 S01 (full create → view) + S07 (District Wide=Y hides the Scale Sites panel).
-# The new app's create is a single page with a two-step reveal: basics → "Add Conditions" → advanced
-# (Job Functions / SFP / Scale Sites / Conditions) → "Save Record" (POST /api/scaler-authorizations) →
+# The new app's create is a single one-step page ("Add Scaler Authorization"): basics, Job Functions / SFP,
+# Scale Sites (District Wide = No only) and Conditions all render on load → "Save" (POST /api/scaler-authorizations) →
 # navigates to /scaler-authorizations/view/{id}. Success is PROVEN by a full API read-back (not the
 # redirect). Each created record is removed via DELETE /api/scaler-authorizations/{id} on teardown.
 # Values (licence 8437, Reg/Dist 1831, job function "Piece Scale", scale site 520) are pinned in

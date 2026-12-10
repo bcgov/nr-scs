@@ -1,0 +1,226 @@
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/type';
+
+// A record's section as nr-cbr's Structure page draws it (StructureDetail/structureDetail.scss).
+// The grey pane the cards sit on belongs to the page (e.g. pages/View/Scaler/index.scss).
+
+// The cards of one tab, stacked.
+.record-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+}
+
+// One section: a white card on the grey pane with a thin outline and no lift.
+.record-card {
+  padding: 1.25rem 2rem 1.75rem;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: 0.5rem;
+  background-color: var(--cds-layer-02);
+
+  @media (max-width: 671px) {
+    padding: 1rem 1.5rem 1.5rem;
+  }
+
+  // Label over value: the label bold and in the primary text colour, the value under it at 0.5rem.
+  // ReadOnlyField's own spacing is for forms, where it holds a value level with the inputs beside it.
+  .read-only-field {
+    gap: 0.5rem;
+  }
+
+  .read-only-field__label {
+    @include type.type-style('label-02');
+
+    font-weight: 600;
+    color: var(--cds-text-primary);
+  }
+
+  .read-only-field__value {
+    min-block-size: 0;
+  }
+
+  // Notices inside a card keep the card's width.
+  .cds--inline-notification {
+    max-inline-size: none;
+  }
+}
+
+// The card's header: its title at the left and its actions at the right; the actions drop under
+// the title on a narrow screen rather than squeezing it.
+.record-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-03 $spacing-05;
+  margin-block-end: $spacing-06;
+}
+
+.record-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-03;
+}
+
+// The card's heading: an icon then the title, larger and regular weight.
+.record-card__title {
+  @include type.type-style('heading-03');
+
+  display: flex;
+  align-items: center;
+  gap: $spacing-03;
+  margin: 0;
+
+  svg {
+    flex: 0 0 auto;
+    fill: var(--cds-icon-secondary);
+  }
+}
+
+// A card of values in the four-column grid the search screens use; two columns, then one, at
+// Carbon's lg and md. Rows 2rem apart.
+.record-card__fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $spacing-07 $spacing-06;
+  align-items: start;
+
+  @media (max-width: 1055px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 671px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// The grid drawn as a <fieldset> (a labelled group of read-only values): drop the browser's border,
+// padding, margin and min-content width so it lays out exactly as the <div> form does.
+fieldset.record-card__fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+// A field that needs the grid's full width — a free-text comment.
+.record-card__field--wide {
+  grid-column: 1 / -1;
+}
+
+// A sub-heading inside a card, between two groups of fields or above a second table.
+.record-card__subtitle {
+  @include type.type-style('heading-02');
+
+  margin: $spacing-07 0 $spacing-05;
+}
+
+// "No … recorded.": a sentence in place of an empty table.
+.record-card__empty,
+.record-card__note {
+  @include type.type-style('body-compact-02');
+
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+// A line under a card's header: a filter, or a field and its button. A control takes a filter's
+// width (16rem) rather than the card's.
+.record-card__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-05;
+  margin-block-end: $spacing-05;
+
+  > :not(.cds--btn) {
+    flex: 0 1 16rem;
+    min-inline-size: 12rem;
+  }
+
+  // StatusFilterSelect brings its own width and bottom margin; the toolbar spaces it.
+  > div[style] {
+    margin-block-end: 0 !important;
+  }
+}
+
+// A table too wide for its card scrolls inside it, not the page.
+.record-card__table-scroll {
+  overflow-x: auto;
+
+  table.cds--data-table {
+    width: 100%;
+  }
+
+  // Whole words: the older tab panels break cells mid-word (`scs__tab-view__panel`), which turned
+  // "Status" into "Stat / us" in a narrow column.
+  td,
+  th {
+    vertical-align: middle;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  // The shared TableResource centres its header cells; left-aligned, over left-aligned rows.
+  .table-resource table th,
+  .table-resource table th .table-resource__header-button {
+    text-align: left;
+    justify-content: flex-start;
+  }
+}
+
+// Short values kept on one line — a date, an id — so a long column beside them takes the rest.
+.record-card__nowrap {
+  white-space: nowrap;
+}
+
+// Long comments wrap rather than stretching the table across the page.
+.record-card__comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// A row's actions — Edit, Delete — side by side, wrapping when the column is narrow.
+.record-card__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02;
+}
+
+// A form opened inside a card (add or edit in place), set off from what is above it.
+.record-card__form {
+  margin-block-start: $spacing-06;
+  padding-block-start: $spacing-06;
+  border-block-start: 1px solid var(--cds-border-subtle-01);
+}
+
+// A card's section in edit (nr-cbr's `structure-detail__edit`): the card's own fields turned into
+// inputs where the values stood — grey inputs on the white card, the four-column grid with rows
+// closer (a form row is already taller), and the actions small at the right under them.
+.record-edit {
+  --cds-field: var(--cds-field-01);
+  --cds-field-hover: var(--cds-field-hover-01);
+  --cds-border-subtle: var(--cds-border-subtle-01);
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+
+  .record-card__fields,
+  .criteria-grid {
+    row-gap: $spacing-05;
+  }
+
+  .record-card__subtitle {
+    margin: 0;
+  }
+}
+
+// Cancel / Save changes, small, at the right; a Delete set apart at the left.
+.record-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-03;
+}

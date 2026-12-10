@@ -95,8 +95,8 @@ When('I reset the question form', async ({ questionsPage }) => {
   await questionsPage.reset();
 });
 
-// Back is offered only in EDIT mode — MaintenanceFormModal renders it when `onBack` is supplied and
-// modalMode === 'edit', so a create-mode Back scenario would have no control to click.
+// "Back" is the dialog's Cancel: in EDIT mode MaintenanceFormModal wires it to `onBack` (return to the
+// read-only view); in create mode the same Cancel just closes the dialog.
 When('I go back from the question form', async ({ questionsPage }) => {
   await questionsPage.back();
 });

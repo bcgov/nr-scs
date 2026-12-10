@@ -17,7 +17,7 @@ Large list (159 rows) — list-open scenarios seed **MSD** and reach the row via
 | S01 create MSD (Site Type hidden) | slices S01 / S06 MSD | client hides Site Type for MSD; server allows empty | create.feature `@S01 @p1` | covered |
 | S02 edit existing condition | slices S02 | `onSave` update (Type read-only in edit); PUT | update.feature `@S02 @p0` | covered |
 | S02 — read-only detail view | slices S02 entry | view modal | view.feature `@S02 @p1` | covered |
-| S03 delete without dependents | slices S03 | ConfirmDeleteModal → DELETE; read-back proves gone | delete.feature `@S03 @p0` | covered |
+| S03 delete without dependents | slices S03 | row Delete → ConfirmDeleteModal → DELETE; read-back proves gone | delete.feature `@S03 @p0` | covered |
 | S04 filter list by type | slices S04 | list Select `#condition-filter` + `crud.reload({scaleConditionClassCode})` | (exercised as the reach-mechanism in openViewInClass, not asserted) | deferred (@p2; Coverage gap #1) |
 | S05 required — Title (ERR-001) | slices S05 / tech ERR-001 | client `validate`: "Title is required." | create.feature `@S05` outline + update.feature `@S08` | covered |
 | S05 required — Condition Text (ERR-002) | slices S05 / tech ERR-002 | "Condition Text is required." | create.feature `@S05` outline | covered |
@@ -34,7 +34,7 @@ Large list (159 rows) — list-open scenarios seed **MSD** and reach the row via
 | S08 invalid date format (ERR-011/012) | slices S08 / tech ERR-011,012 | Carbon date picker — no free-text; ISO `LocalDate` | — | not-applicable (re-grounded; Spec gap #1) |
 | S09 reset edit form | slices S09 | Reset button = `crud.resetForm` | — | deferred (@p2; Coverage gap #2) |
 | S10 back from edit | slices S10 | Back button = `crud.cancelEdit` | — | deferred (@p2; Coverage gap #2) |
-| S11 delete blocked by dependents (ERR-015) | slices S11 / tech ERR-015,STA-005 | `checkDependents` → `deleteBlocked` → warning replaces Delete | delete.feature `@S11 @p1` (real MSD/188) | covered |
+| S11 delete blocked by dependents (ERR-015) | slices S11 / tech ERR-015,STA-005 | row Delete → `checkDependents` → `deleteBlocked` → "Cannot delete" dialog instead of the confirmation | delete.feature `@S11 @p1` (real MSD/188) | covered |
 | S12 condition load fails — empty id (ERR-014) | slices S12 / tech ERR-014 | modal opens from a row button — id always present; no empty-id path | — | not-applicable (re-grounded; Spec gap #1) |
 
 ## Symmetry check
@@ -47,3 +47,10 @@ Large list (159 rows) — list-open scenarios seed **MSD** and reach the row via
 ## Role / permission coverage
 - Automated: none (mock auth = single `SCS_SYS_ADMIN`).
 - Blocked: STA-001..004 permission gates (create/update/delete/filter WebADE actions). Logged in Coverage gaps.
+
+## Row actions (2026-12-03)
+
+Delete moved out of the record dialog onto the list row (nr-cbr's monitoring items table): each row's
+Actions column has a ghost **Edit** (opens the dialog straight into the edit form) and a danger-ghost
+**Delete** (opens the shared ConfirmDeleteModal). The dialog's view now offers Edit only. The scenarios
+in `update.feature` and `delete.feature` now use the row's actions (`I open the condition edit form from its row`, `I delete the condition from its row and confirm`, `I attempt to delete the dependent condition from its row`); every outcome assertion is unchanged.

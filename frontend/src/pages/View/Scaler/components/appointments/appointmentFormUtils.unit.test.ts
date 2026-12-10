@@ -6,7 +6,9 @@ import {
   buildCreateRequest,
   buildUpdateRequest,
   createEmptyAppointmentFormValues,
+  isAppointmentDistrictRequired,
   resolveAppointmentSelection,
+  retiredAppointmentKey,
   toAppointmentFormValues,
   validateAppointmentForm,
   type AppointmentOption,
@@ -100,13 +102,18 @@ describe('toAppointmentFormValues', () => {
     expect(values.appointmentCode).toBe('LIM');
   });
 
-  it('leaves the code blank when nothing matches', () => {
+  it('keeps a stored pair no longer offered as its retired key, not a blank', () => {
     const values = toAppointmentFormValues(
       { scalerAppointmentType: 'X', scaleGradingSystemCode: 'ZZ' } as never,
       OPTIONS,
     );
 
-    expect(values.appointmentCode).toBe('');
+    expect(values.appointmentCode).toBe(retiredAppointmentKey('X', 'ZZ'));
+    expect(values.appointmentCode).toBe('X~ZZ');
+  });
+
+  it('leaves the code blank when the record carries no pair', () => {
+    expect(toAppointmentFormValues({ orgUnitNo: 43 } as never, OPTIONS).appointmentCode).toBe('');
   });
 
   it('renders the org unit as a string and blanks a null one', () => {
@@ -132,10 +139,16 @@ describe('validateAppointmentForm — core rules', () => {
     ).toBe('Appointment is required.');
   });
 
-  it('rejects an appointment code that is not in the options', () => {
+  it('rejects an appointment code that is not in the options as no longer available', () => {
     expect(
       validateAppointmentForm(valid({ appointmentCode: 'NOPE' }), OPTIONS, 'create')
         .appointmentCode,
+    ).toBe('Appointment is no longer available. Choose a current appointment.');
+  });
+
+  it('requires an appointment', () => {
+    expect(
+      validateAppointmentForm(valid({ appointmentCode: '' }), OPTIONS, 'create').appointmentCode,
     ).toBe('Appointment is required.');
   });
 
@@ -149,7 +162,32 @@ describe('validateAppointmentForm — core rules', () => {
     expect(
       validateAppointmentForm(valid({ provinceWideInd: 'N', orgUnitNo: '' }), OPTIONS, 'create')
         .orgUnitNo,
-    ).toBe('District is required when the appointment is not province-wide.');
+    ).toBe('Reg / Dist is required.');
+  });
+
+  it('refuses a retired district once the current districts are loaded', () => {
+    const currentDistricts = [{ value: '43', text: 'DCK - Chilliwack' }];
+    expect(
+      validateAppointmentForm(valid({ provinceWideInd: 'N', orgUnitNo: '1834' }), OPTIONS, 'create', {
+        currentDistricts,
+      }).orgUnitNo,
+    ).toBe('Reg / Dist is no longer available. Choose a current district.');
+    expect(
+      validateAppointmentForm(valid({ provinceWideInd: 'N', orgUnitNo: '43' }), OPTIONS, 'create', {
+        currentDistricts,
+      }).orgUnitNo,
+    ).toBeUndefined();
+    // Still loading: only "required" is checked.
+    expect(
+      validateAppointmentForm(valid({ provinceWideInd: 'N', orgUnitNo: '1834' }), OPTIONS, 'create')
+        .orgUnitNo,
+    ).toBeUndefined();
+  });
+
+  it('asks for Reg / Dist only when the appointment is not province-wide', () => {
+    expect(isAppointmentDistrictRequired({ provinceWideInd: 'N' })).toBe(true);
+    expect(isAppointmentDistrictRequired({ provinceWideInd: 'Y' })).toBe(false);
+    expect(isAppointmentDistrictRequired({ provinceWideInd: '' })).toBe(false);
   });
 
   it('forbids a district when the appointment is province-wide', () => {

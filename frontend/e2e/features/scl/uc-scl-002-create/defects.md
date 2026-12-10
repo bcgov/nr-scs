@@ -75,16 +75,13 @@ the re-grounded truth asserted directly, not a divergence — see Verified V1.)_
   (`@IsScsEditor` / route guard) can't be reached from the browser.
 - **Status:** OPEN — `blocked` by mock auth. Revisit if the harness gains multi-role auth.
 
-### Coverage gap #3 — Back without saving (legacy S07) — no Back control on the new create form
+### Coverage gap #3 — Back without saving (legacy S07) — now the create page's Cancel
 - **What's not tested (plain):** S07 (clicking **Back** discards the create and returns to welcome, no
-  record created). The new create form has **no Back button** — only **Reset** (clears the form in place)
-  and **Save Record** (`ScalerForm/index.tsx:588,592`). There is no navigate-away-without-saving control to
-  assert, and Reset is an in-place clear (a sibling behaviour), not the legacy Back→welcome flow.
-- **Status:** OPEN — `not-applicable` (UI redesign) for the Back→welcome flow. The create **Reset** itself
-  remains an untested sibling behaviour — and note it is **not** covered by UC-SCL-003's Reset test: that
-  exercises the *edit* Reset, which is a **DB refetch** (`ScalerEditModal.handleReset`), a different
-  implementation from create's **in-place clear**. So the two Resets are asymmetric; a create-Reset
-  scenario would still be additive (low value — no persistence involved).
+  record created). The new create page has **no Back button**: its actions are nr-cbr's **Cancel** and
+  **Save** beside the title (`pages/Create/Scaler/index.tsx`); Reset was removed. Cancel leaves the way the
+  user came (the caller's `backTo`, else browser back) rather than always to welcome.
+- **Status:** OPEN — the Back→welcome destination is `not-applicable` (UI redesign); a "Cancel sends no
+  create request" scenario would be additive (low value — no persistence involved).
 
 ### Coverage gap #4 — appointment/exam sub-field required guards — deferred
 - **What's not tested (plain):** the conditional-required guards inside the chosen section — **Province Wide

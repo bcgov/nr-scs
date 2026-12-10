@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScale;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.SpeciesSummary;
@@ -20,6 +21,7 @@ import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
+import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import ca.bc.gov.nrs.scs.backend.repository.CheckScaleRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -27,7 +29,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 
 class SummaryCheckScaleServiceTest {
 
@@ -42,14 +43,75 @@ class SummaryCheckScaleServiceTest {
 
   @BeforeEach
   void setUp() {
-    repository = Mockito.mock(CheckScaleRepository.class);
-    checkScaleService = Mockito.mock(CheckScaleService.class);
-    referenceValidator = Mockito.mock(CheckScaleReferenceValidator.class);
+    repository = mock(CheckScaleRepository.class);
+    checkScaleService = mock(CheckScaleService.class);
+    referenceValidator = mock(CheckScaleReferenceValidator.class);
     // Default: all references exist (no field errors). Tests that exercise a missing reference
     // override this with a non-empty list.
-    Mockito.when(referenceValidator.validate(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+    when(referenceValidator.validate(any(), any(), any(), any()))
         .thenReturn(List.of());
-    service = new SummaryCheckScaleService(repository, checkScaleService, referenceValidator);
+    // The real ReferenceDataValidator over a mocked LOV: the codes the fixtures use are in effect.
+    LovService lovService = mock(LovService.class);
+    when(lovService.getStaticLov("CHECK_SCALE_TYPE_CODE")).thenReturn(codes("FRST"));
+    when(lovService.getStaticLov("SCALE_SPECIES_CODE")).thenReturn(codes("FI"));
+    when(lovService.getStaticLov("SCALE_PRODUCT_CODE")).thenReturn(codes("XX", "XM", "BG"));
+    when(lovService.getStaticLov("SCALE_GRADE_CODE")).thenReturn(codes("1"));
+    service = new SummaryCheckScaleService(
+        repository, checkScaleService, referenceValidator, new ReferenceDataValidator(lovService));
+  }
+
+  private static List<StaticLov> codes(String... values) {
+    List<StaticLov> rows = new ArrayList<>();
+    for (String value : values) {
+      rows.add(new StaticLov().code(value).description(value));
+    }
+    return rows;
+  }
+
+  @Test
+  void createSummaryCheckScale_refusesRetiredTypeAndSpecies_withFieldErrors() {
+    SummaryCheckScaleSpgRowCommand oldSpecies =
+        new SummaryCheckScaleSpgRowCommand("ZZ", " ", "1", 10, 12.5, 100.0, 9, 11.0, 95.0);
+    SummaryCheckScaleCreateCommand cmd = new SummaryCheckScaleCreateCommand(
+        "LTSCS", "OLD", YesNo.Y, YesNo.Y, YesNo.Y, YesNo.N, null, "AAAA", "BBBB", "0001", "ABC123",
+        "LD1", null, ORG_DATE, 100, CHK_DATE, 101, List.of(oldSpecies));
+
+    FieldValidationException ex =
+        assertThrows(FieldValidationException.class, () -> service.createSummaryCheckScale(cmd));
+    assertEquals(
+        List.of(
+            new FieldErrorDetail(
+                "checkScaleTypeCode", "Check Scale Type is no longer available. Choose a current check scale type."),
+            new FieldErrorDetail("scaleSpeciesCode", "Species is no longer available. Choose a current species.")),
+        ex.getFieldErrors());
+    verify(repository, never()).createCheckScale(any());
+  }
+
+  @Test
+  void updateSummaryCheckScale_refusesRetiredCheckScaleType() {
+    when(checkScaleService.search(any())).thenReturn(List.of(loadedSummary("LTSCS")));
+    SummaryCheckScaleUpdateCommand cmd = new SummaryCheckScaleUpdateCommand(
+        "LTSCS", "OLD", YesNo.Y, YesNo.Y, YesNo.Y, YesNo.N, null, "AAAA", "BBBB", "0001", "ABC123",
+        "LD1", null, ORG_DATE, 100, CHK_DATE, 101);
+
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class, () -> service.updateSummaryCheckScale(CHECK_SCALE_ID, cmd));
+    assertEquals("checkScaleTypeCode", ex.getFieldErrors().get(0).field());
+    verify(repository, never()).updateCheckScale(any(), any());
+  }
+
+  @Test
+  void addSpgRow_refusesRetiredProduct_forSfp() {
+    when(checkScaleService.search(any())).thenReturn(List.of(loadedSummary("SFPSCS", 1)));
+    SummaryCheckScaleSpgRowCommand row =
+        new SummaryCheckScaleSpgRowCommand("FI", "OLDP", "", 10, 12.5, 100.0, 9, 11.0, 95.0);
+
+    FieldValidationException ex =
+        assertThrows(FieldValidationException.class, () -> service.addSpgRow(CHECK_SCALE_ID, row));
+    assertEquals(
+        List.of(new FieldErrorDetail("scaleProductCode", "Product is no longer available. Choose a current product.")),
+        ex.getFieldErrors());
+    verify(repository, never()).insertSpgSummaryRow(any(), any());
   }
 
   @Test

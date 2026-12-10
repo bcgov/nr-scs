@@ -9,6 +9,7 @@ vi.mock('@/context/activeClient/useActiveClient', async () => {
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesClient from './index';
 
@@ -19,7 +20,18 @@ const rows = [
 
 beforeEach(() => {
   resetApiMock();
-  apiMock.client.searchClients.mockResolvedValue(rows as never);
+  // The page keeps its search in a module-level store (usePersistentState), which outlives a test:
+  // without this, an earlier test's search re-runs on mount and leaves Search/Clear disabled.
+  ['formData', 'hasSearched', 'lastSearchParams', 'page', 'pageSize'].forEach((key) =>
+    clearPersistentState(`clientQuery.${key}`),
+  );
+  apiMock.client.searchClients.mockResolvedValue({
+    content: rows,
+    totalElements: rows.length,
+    totalPages: 1,
+    pageNumber: 0,
+    pageSize: 20,
+  } as never);
 });
 
 const search = () => fireEvent.click(screen.getAllByRole('button', { name: /^Search$/i })[0]);
@@ -71,13 +83,10 @@ describe('Queries — Clients — more', () => {
     await waitFor(() => expect(screen.queryByText('Search failed')).not.toBeInTheDocument());
   });
 
-  it('folds and unfolds the search parameters', async () => {
+  it('shows the criteria up front, and no results table until a search is run', () => {
     const { container } = renderWithProviders(<QueriesClient />);
-    const heading = screen.getByText('Choose your search parameters.');
-
-    fireEvent.click(heading);
-    fireEvent.click(heading);
 
     expect(controlById(container, 'companyName')).toBeInTheDocument();
+    expect(container.querySelector('.client-search-results')).toBeNull();
   });
 });

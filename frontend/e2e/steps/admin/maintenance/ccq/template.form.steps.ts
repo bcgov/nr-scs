@@ -84,7 +84,7 @@ When('I go back from the template form', async ({ templatesPage }) => {
 });
 
 Then('the Template Name field should be blank', async ({ templatesPage }) => {
-  await templatesPage.expectViewValue('#tmpl-name', '');
+  await templatesPage.expectFormValue('#tmpl-name', '');
 });
 
 Then('the template Save button should be disabled', async ({ templatesPage }) => {
@@ -100,7 +100,7 @@ Then('the template Save button should be enabled', async ({ templatesPage }) => 
 Then("the Template Name field should show the template's saved name", async ({ templatesPage, world }) => {
   const original = world.originalTemplateBody;
   if (!original) throw new Error('[verify] no originalTemplateBody in world — seed a template first');
-  await templatesPage.expectViewValue('#tmpl-name', original.scaleAuthTemplateName);
+  await templatesPage.expectFormValue('#tmpl-name', original.scaleAuthTemplateName);
 });
 
 When('I unbind the condition from the template', async ({ templatesPage }) => {

@@ -1,7 +1,10 @@
 import { InlineNotification, SkeletonText } from '@carbon/react';
 import type { ReactNode } from 'react';
 
+import type { CarbonIconType } from '@carbon/icons-react';
+
 import EmptySection from '@/components/core/EmptySection';
+import RecordCard from '@/components/core/RecordCard';
 import { StatusFilterSelect } from '@/components/Form/StatusFilterSelect';
 import type { StatusFilterValue } from '@/hooks/useStatusFilter';
 
@@ -30,7 +33,89 @@ type Props = {
   emptyDescription: string;
   /** The entity's own authorizations table. */
   children: ReactNode;
+  /**
+   * Drawn as a card on a record's grey pane (nr-cbr's layout): the Add button in the card's header,
+   * an empty list or a failed load as a sentence. Without it, the older flat panel.
+   */
+  card?: { title: string; icon: CarbonIconType; testId?: string };
 };
+
+/** The letter-download notifications: a failed download, and one in progress. */
+const LetterNotifications = ({ letter, className }: { letter: LetterState; className: string }) => (
+  <>
+    {letter.error ? (
+      <InlineNotification
+        kind="error"
+        lowContrast
+        title="Authorization letter unavailable."
+        subtitle={letter.error}
+        className={className}
+        onCloseButtonClick={letter.clearError}
+      />
+    ) : null}
+
+    {letter.busyId !== null ? (
+      <InlineNotification
+        kind="info"
+        lowContrast
+        title="Downloading letter"
+        subtitle="Please wait while the letter is downloaded."
+        className={className}
+        hideCloseButton
+      />
+    ) : null}
+  </>
+);
+
+/** The shell drawn as a card on a record's grey pane (see `Props.card`). */
+const AuthorizationsCard = ({
+  addAction,
+  isPending,
+  isError,
+  errorDescription,
+  letter,
+  notificationClassName,
+  statusFilterId,
+  status,
+  onStatusChange,
+  isEmpty,
+  emptyDescription,
+  children,
+  card,
+}: Props & { card: NonNullable<Props['card']> }) => (
+  <div className="scs__tab-view__panel">
+    <RecordCard title={card.title} icon={card.icon} testId={card.testId} action={addAction}>
+      {isPending ? <SkeletonText paragraph lineCount={6} /> : null}
+
+      {!isPending && isError ? (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title="Could not load authorizations"
+          subtitle={errorDescription}
+          className={notificationClassName}
+        />
+      ) : null}
+
+      {!isPending && !isError ? (
+        <>
+          <LetterNotifications letter={letter} className={notificationClassName} />
+
+          <div className="record-card__toolbar">
+            <StatusFilterSelect id={statusFilterId} value={status} onChange={onStatusChange} />
+          </div>
+
+          {isEmpty ? (
+            <p className="record-card__empty">{emptyDescription}</p>
+          ) : (
+            <div className="record-card__table-scroll">{children}</div>
+          )}
+        </>
+      ) : null}
+    </RecordCard>
+  </div>
+);
 
 /**
  * The list shell shared by the Scaler and Scale Site authorization tabs: loading skeleton, load
@@ -50,7 +135,29 @@ const AuthorizationsTabShell = ({
   isEmpty,
   emptyDescription,
   children,
+  card,
 }: Props) => {
+  if (card) {
+    return (
+      <AuthorizationsCard
+        card={card}
+        addAction={addAction}
+        isPending={isPending}
+        isError={isError}
+        errorDescription={errorDescription}
+        letter={letter}
+        notificationClassName={notificationClassName}
+        statusFilterId={statusFilterId}
+        status={status}
+        onStatusChange={onStatusChange}
+        isEmpty={isEmpty}
+        emptyDescription={emptyDescription}
+      >
+        {children}
+      </AuthorizationsCard>
+    );
+  }
+
   if (isPending) {
     return (
       <div className="scs__tab-view__panel">
@@ -78,27 +185,7 @@ const AuthorizationsTabShell = ({
     <div className="scs__tab-view__panel">
       {addAction}
 
-      {letter.error ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Authorization letter unavailable."
-          subtitle={letter.error}
-          className={notificationClassName}
-          onCloseButtonClick={letter.clearError}
-        />
-      ) : null}
-
-      {letter.busyId !== null ? (
-        <InlineNotification
-          kind="info"
-          lowContrast
-          title="Downloading letter"
-          subtitle="Please wait while the letter is downloaded."
-          className={notificationClassName}
-          hideCloseButton
-        />
-      ) : null}
+      <LetterNotifications letter={letter} className={notificationClassName} />
 
       <StatusFilterSelect id={statusFilterId} value={status} onChange={onStatusChange} />
 

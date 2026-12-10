@@ -23,8 +23,12 @@ const detail = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as never;
 
-const value = (container: HTMLElement, id: string) =>
-  (container.querySelector(`#${id}`) as HTMLInputElement | HTMLTextAreaElement).value;
+/** A read-only value's text (a ReadOnlyField's value, found by its id). */
+const value = (container: HTMLElement, id: string) => container.querySelector(`#${id}`)?.textContent;
+
+/** The field is shown as a ReadOnlyField (label over value), not an input. */
+const isReadOnlyField = (container: HTMLElement, id: string) =>
+  container.querySelector(`#${id}`)?.classList.contains('read-only-field__value');
 
 describe('QuestionsViewFields', () => {
   const view = (selected: unknown) =>
@@ -61,7 +65,15 @@ describe('QuestionsViewFields', () => {
     expect(value(container, 'view-comment-required')).toBe('No');
   });
 
-  it('leaves every field blank for a sparse record', () => {
+  it('shows each value as a ReadOnlyField, not an input', () => {
+    const { container } = view(detail());
+
+    expect(container.querySelector('input, textarea, select')).toBeNull();
+    expect(isReadOnlyField(container, 'view-question-text')).toBe(true);
+    expect(screen.getByText('Sort Order')).toBeInTheDocument();
+  });
+
+  it('shows an em dash for every empty field of a sparse record', () => {
     const { container } = view({});
 
     for (const id of [
@@ -75,7 +87,7 @@ describe('QuestionsViewFields', () => {
       'view-expiry-date',
       'view-question-text',
     ]) {
-      expect(value(container, id)).toBe('');
+      expect(value(container, id)).toBe('—');
     }
   });
 });
@@ -133,12 +145,13 @@ describe('QuestionsFormFields', () => {
 
   it('has no question id while creating', () => {
     const { container } = form();
-    expect(value(container, 'question-id')).toBe('');
+    expect(container.querySelector('#question-id')).toBeNull();
   });
 
   it('shows the id of the question being edited', () => {
     const { container } = form({ isEdit: true, selected: detail() });
     expect(value(container, 'question-id')).toBe('12');
+    expect(isReadOnlyField(container, 'question-id')).toBe(true);
     expect(screen.queryByText('Question Update')).not.toBeInTheDocument();
     expect(container.querySelector('#question-text')).not.toBeNull();
   });
@@ -151,22 +164,32 @@ describe('QuestionsFormFields', () => {
     expect(value(container, 'scaling-methods-readonly')).toBe('Weight');
     expect(value(container, 'valid-responses-readonly')).toBe('Pass / Fail');
     expect(value(container, 'question-text-readonly')).toBe('Is the scale level?');
-    expect(container.querySelector('#comment-required')).toBeDisabled();
-    expect(container.querySelector('#effective-date')).toBeDisabled();
+    for (const id of [
+      'inspection-type-readonly',
+      'scaling-methods-readonly',
+      'valid-responses-readonly',
+      'question-text-readonly',
+      'comment-required',
+      'effective-date',
+    ]) {
+      expect(isReadOnlyField(container, id)).toBe(true);
+    }
+    expect(value(container, 'comment-required')).toBe('Yes');
+    expect(value(container, 'effective-date')).toBe('2024-01-01');
     expect(container.querySelector('#expiry-date')).not.toBeDisabled();
     expect(container.querySelector('#question-sort-order')).not.toBeDisabled();
   });
 
-  it('shows the read-only lists blank when the locked question has no codes', () => {
+  it('shows an em dash for the read-only lists when the locked question has no codes', () => {
     const { container } = form({
       isEdit: true,
       selected: detail({ questionUsed: true }),
       formState: { ...formState, inspectionTypeCodes: undefined, scalingMethodTypeCodes: undefined, validResponseCodes: undefined },
     });
 
-    expect(value(container, 'inspection-type-readonly')).toBe('');
-    expect(value(container, 'scaling-methods-readonly')).toBe('');
-    expect(value(container, 'valid-responses-readonly')).toBe('');
+    expect(value(container, 'inspection-type-readonly')).toBe('—');
+    expect(value(container, 'scaling-methods-readonly')).toBe('—');
+    expect(value(container, 'valid-responses-readonly')).toBe('—');
   });
 
   it('marks the fields that failed validation', () => {

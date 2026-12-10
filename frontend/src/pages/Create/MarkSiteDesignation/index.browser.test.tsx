@@ -46,8 +46,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Children too: Cancel and the step's action sit beside the title.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -112,10 +118,6 @@ vi.mock('@/components/Form/ScaleSitesSection', () => ({
   ),
 }));
 
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
-}));
-
 describe('MarkSiteDesignationCreateForm', () => {
   const mockUseAuth = vi.mocked(authModule.useAuth);
 
@@ -143,7 +145,7 @@ describe('MarkSiteDesignationCreateForm', () => {
     mockUseAuth.mockReturnValue(createAuthContextValue());
   });
 
-  it('reveals the shared Scale Sites section when the advanced area opens', async () => {
+  it('shows the shared Scale Sites section from the start, with no step to open first', () => {
     render(
       <MemoryRouter>
         <MarkSiteDesignationCreateForm />
@@ -156,12 +158,7 @@ describe('MarkSiteDesignationCreateForm', () => {
     fireEvent.change(screen.getByLabelText('Reg / Dist'), { target: { value: '100' } });
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: 'N' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('scale-sites-section')).toBeInTheDocument();
-    });
-
+    expect(screen.queryByRole('button', { name: /add conditions/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('scale-sites-section')).toHaveAttribute('data-district-wide', 'N');
   });
 
@@ -181,11 +178,7 @@ describe('MarkSiteDesignationCreateForm', () => {
     fireEvent.change(screen.getByLabelText('Expiry Date'), { target: { value: '2026-12-31' } });
     fireEvent.change(screen.getByLabelText('Reg / Dist'), { target: { value: '100' } });
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: 'N' } });
-    fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('scale-sites-section')).toBeInTheDocument();
-    });
+    expect(screen.getByTestId('scale-sites-section')).toBeInTheDocument();
 
     // First add succeeds.
     fireEvent.change(screen.getByLabelText('Site #'), { target: { value: '1006' } });
@@ -211,7 +204,7 @@ describe('MarkSiteDesignationCreateForm', () => {
   it('surfaces the timber-mark lookup error immediately (before any save attempt)', async () => {
     // Regression lock for the error-banner gate fix: a failed "Update Timber Mark" lookup sets formError,
     // and the banner now renders on formError alone (formerly gated behind submitAttempted, so it was hidden
-    // until Save). Clicking Update — with no Save/Add-Conditions — must reveal the error banner.
+    // until Save). Clicking Update — with no Save — must reveal the error banner.
     mockLookup.mockRejectedValue({ response: { status: 404, data: { message: 'not found' } } });
 
     render(
@@ -223,23 +216,24 @@ describe('MarkSiteDesignationCreateForm', () => {
     fireEvent.change(document.getElementById('timber-mark') as HTMLInputElement, { target: { value: 'ZZZQ999' } });
     fireEvent.click(screen.getByRole('button', { name: /update timber mark/i }));
 
+    // An API failure: the banner, titled as one.
     await waitFor(() => {
-      expect(screen.getByText('Please fix the errors below.')).toBeInTheDocument();
+      expect(screen.getByText('Request failed')).toBeInTheDocument();
     });
+    expect(screen.queryByText('Please fix the errors below.')).not.toBeInTheDocument();
     // The create write must not have fired (this is a lookup, not a save).
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   // ERR-019..ERR-022 (catalogued on UC-MSD-002; the legacy validator ran on both paths). The screens
   // had no length rule, so an over-length value only produced the generic "Please fix the errors
-  // below." banner with no field named. The gate is "Add Conditions" here, because all four fields
-  // live in the first section — the same place the Est. Volume / Est. Truck Loads checks run.
+  // below." banner with no field named. Save checks them, with the Est. Volume / Est. Truck Loads rules.
   it.each([
     ['geographic-location', 41, 'Geographic Location can not be greater than 40 characters.'],
     ['timber-description', 41, 'Timber Description can not be greater than 40 characters.'],
     ['transportation-date-desc', 201, 'Transportation Date Desc can not be greater than 200 characters.'],
     ['other-requirements', 4001, 'Other Requirements can not be greater than 4000 characters.'],
-  ])('blocks Add Conditions and names the field when %s exceeds its limit', async (domId, length, message) => {
+  ])('blocks Save and names the field when %s exceeds its limit', async (domId, length, message) => {
     render(
       <MemoryRouter>
         <MarkSiteDesignationCreateForm />
@@ -255,14 +249,14 @@ describe('MarkSiteDesignationCreateForm', () => {
       target: { value: 'X'.repeat(length) },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
       expect(screen.getByText(message)).toBeInTheDocument();
     });
 
-    // The advanced section stays shut and nothing is created.
-    expect(screen.queryByRole('button', { name: /save record/i })).not.toBeInTheDocument();
+    // Named under its field, with no banner, and nothing is created.
+    expect(screen.queryByText('Request failed')).not.toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -282,9 +276,7 @@ describe('MarkSiteDesignationCreateForm', () => {
       target: { value: 'X'.repeat(40) },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /save record/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect((mockCreate.mock.calls[0][0] as Record<string, unknown>).geographicLocation).toBe('X'.repeat(40));
@@ -304,9 +296,7 @@ describe('MarkSiteDesignationCreateForm', () => {
     fireEvent.change(screen.getByLabelText('Reg / Dist'), { target: { value: '100' } });
     fireEvent.change(document.getElementById('district-wide') as HTMLSelectElement, { target: { value: 'Y' } });
 
-    fireEvent.click(screen.getByRole('button', { name: /add conditions/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /save record/i })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /save record/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
 

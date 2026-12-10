@@ -82,6 +82,22 @@ describe('Maintain — System', () => {
     await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
 
     expect(await screen.findByText(/Save refused\./i)).toBeInTheDocument();
+    expect(screen.getByText('Unable to save system settings')).toBeInTheDocument();
+  });
+
+  it('shows a blank Current News under the field, with no banner', async () => {
+    const { container } = renderPage();
+
+    await waitFor(() =>
+      expect(controlById(container, 'current-news')).toHaveValue('All systems normal.'),
+    );
+    fireEvent.change(controlById(container, 'current-news'), { target: { value: '   ' } });
+    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+
+    expect(await screen.findByText('Current News is required.')).toBeInTheDocument();
+    expect(controlById(container, 'current-news')).toHaveAttribute('aria-invalid', 'true');
+    expect(container.querySelector('.cds--inline-notification--error')).toBeNull();
+    expect(apiMock.systemSettings.updateSystemSetting).not.toHaveBeenCalled();
   });
 
   it('restores the loaded value on reset', async () => {

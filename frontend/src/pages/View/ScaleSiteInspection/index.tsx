@@ -1,19 +1,24 @@
-import { Column, Grid, InlineNotification, Modal, SkeletonText } from "@carbon/react";
+import { Edit, Report, TrashCan } from "@carbon/icons-react";
+import { Button as CarbonButton, Column, Grid, InlineNotification, SkeletonText } from "@carbon/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
 import ScaleSiteInspectionQuestions from "@/components/Form/ScaleSiteInspectionQuestions";
-import Button from "@/components/core/Button";
-import EmptySection from "@/components/core/EmptySection";
+import Dialog, { DialogActions } from "@/components/core/Dialog";
+import PageEditActions from "@/components/core/PageEditActions";
+import { usePageEdit } from "@/components/core/PageEditActions/usePageEdit";
 import PageTitle from "@/components/core/PageTitle";
 import PermissionGate from "@/components/PermissionGate";
 import { PERMISSIONS } from "@/context/auth/permissions";
 import { useAuth } from "@/context/auth/useAuth";
 import API from "@/services/APIs";
 import type { ScaleSiteInspectionDetail } from "@/services/scaleSiteInspections.service";
+import { detached } from "@/utils/detached";
 import { extractApiError } from "@/utils/extractApiError";
+
+import ScaleSiteInspectionEditForm from "./ScaleSiteInspectionEditForm";
 
 import "./index.scss";
 
@@ -27,7 +32,15 @@ const textValue = (value?: DisplayFieldValue): string => {
   return String(value).trim();
 };
 
-const ScaleSiteInspectionViewPage: React.FC = () => {
+type Props = {
+  /**
+   * Open with the record in edit: the old edit route (`/inspections/edit/:inspectionId`) renders the
+   * view this way. Leaving the edit (Save changes or Cancel) then moves to the view's own route.
+   */
+  initialEditing?: boolean;
+};
+
+const ScaleSiteInspectionViewPage: React.FC<Props> = ({ initialEditing = false }) => {
   const { scaleSiteIdNmbr, inspectionId } = useParams<{
     scaleSiteIdNmbr: string;
     inspectionId: string;
@@ -37,6 +50,11 @@ const ScaleSiteInspectionViewPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  // nr-cbr's edit in place: one PUT saves the whole inspection, so both cards turn into inputs together.
+  // It edits the whole page, so Edit — and, while editing, Cancel / Save changes in place of the record
+  // actions — sit in the title bar.
+  const [editing, setEditing] = useState(initialEditing);
+  const pageEdit = usePageEdit();
   const returnToScaleSitePath = scaleSiteIdNmbr
     ? `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections`
     : '/scale-sites';
@@ -83,124 +101,143 @@ const ScaleSiteInspectionViewPage: React.FC = () => {
 
   const questionResponses = inspectionQuery.data?.questionResponses ?? [];
 
+  const inspectionViewPath = `/scale-sites/${encodeURIComponent(scaleSiteIdNmbr ?? '')}/inspections/view/${encodeURIComponent(String(numericInspectionId))}`;
+
+  /** Back to the values: on the old edit route that means the view's own route. */
+  const finishEditing = () => {
+    setEditing(false);
+    if (initialEditing) {
+      detached(navigate(inspectionViewPath, { replace: true }));
+    }
+  };
+
   const inspectionTypeName =
       inspectionQuery.data?.inspectionTypeDescription ?? "";
 
+  const breadCrumbs = [
+    { name: "Scale Sites", path: "/scale-sites" },
+    ...(scaleSiteIdNmbr
+      ? [{ name: `Scale Site ${scaleSiteIdNmbr}`, path: returnToScaleSitePath }]
+      : []),
+  ];
+
+  /** The page before the record has loaded: the title over a skeleton or a load error. */
+  const renderShell = (content: React.ReactNode) => (
+    <Grid fullWidth className="default-grid scale-site-inspection-view">
+      <PageTitle title="Site Inspection" breadCrumbs={breadCrumbs} />
+      <Column lg={16} md={8} sm={4}>
+        {content}
+      </Column>
+    </Grid>
+  );
+
   if (!inspectionId || !isValidInspectionId) {
-    return (
-      <Grid className="scale-site-inspection-view">
-        <PageTitle
-          title="Site Inspection"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            ...(scaleSiteIdNmbr ? [{ name: `Scale Site ${scaleSiteIdNmbr}`, path: `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections` }] : []),
-            { name: "Site Inspection" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-view__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Inspection not available"
-              description="A valid inspection id was not provided in the route."
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Inspection not available"
+        subtitle="A valid inspection id was not provided in the route."
+      />,
     );
   }
 
   if (inspectionQuery.isPending) {
-    return (
-      <Grid className="scale-site-inspection-view">
-        <PageTitle
-          title="Site Inspection"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            ...(scaleSiteIdNmbr ? [{ name: `Scale Site ${scaleSiteIdNmbr}`, path: `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections` }] : []),
-            { name: "Site Inspection" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-view__content scs__view">
-            <div className="scale-site-inspection-view__panel">
-              <SkeletonText paragraph lineCount={8} />
-            </div>
-          </div>
-        </Column>
-      </Grid>
-    );
+    return renderShell(<SkeletonText paragraph lineCount={8} />);
   }
 
   if (inspectionQuery.isError) {
-    return (
-      <Grid className="scale-site-inspection-view">
-        <PageTitle
-          title="Site Inspection"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            ...(scaleSiteIdNmbr ? [{ name: `Scale Site ${scaleSiteIdNmbr}`, path: `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections` }] : []),
-            { name: "Site Inspection" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-view__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Could not load inspection"
-              description={
-                inspectionQuery.error?.message ??
-                "The inspection detail could not be retrieved."
-              }
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Could not load inspection"
+        subtitle={
+          inspectionQuery.error?.message ??
+          "The inspection detail could not be retrieved."
+        }
+      />,
     );
   }
 
   if (!inspectionQuery.data) {
-    return (
-      <Grid className="scale-site-inspection-view">
-        <PageTitle
-          title="Site Inspection"
-          breadCrumbs={[
-            { name: "Scale Sites", path: "/scale-sites" },
-            ...(scaleSiteIdNmbr ? [{ name: `Scale Site ${scaleSiteIdNmbr}`, path: `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr)}?tab=inspections` }] : []),
-            { name: "Site Inspection" },
-          ]}
-        />
-        <Column lg={16} md={8} sm={4}>
-          <div className="scale-site-inspection-view__content scs__view">
-            <EmptySection
-              icon="WarningFilled"
-              title="Could not load inspection"
-              description="The inspection detail could not be retrieved."
-              whiteLayer
-            />
-          </div>
-        </Column>
-      </Grid>
+    return renderShell(
+      <InlineNotification
+        kind="error"
+        lowContrast
+        hideCloseButton
+        title="Could not load inspection"
+        subtitle="The inspection detail could not be retrieved."
+      />,
     );
   }
 
   return (
-    <Grid className="scale-site-inspection-view">
+    // Laid out as nr-cbr's inspection record without tabs: the title with the record's actions beside
+    // it, then the report details and the questions as cards on a grey pane.
+    <Grid fullWidth className="default-grid scale-site-inspection-view">
       <PageTitle
         title={`Site Inspection${inspectionTypeName ? ` - ${inspectionTypeName}` : ''}`}
         breadCrumbs={[
-          { name: "Scale Sites", path: "/scale-sites" },
-          {
-            name: `Scale Site ${scaleSiteIdNmbr}`,
-            path: `/scale-sites/view/${encodeURIComponent(scaleSiteIdNmbr ?? '')}?tab=inspections`,
-          },
+          ...breadCrumbs,
           { name: `Inspection ${inspectionId}` },
         ]}
-      />
+      >
+        <div className="page-title-actions">
+          {editing ? (
+            <PageEditActions
+              onCancel={finishEditing}
+              onSave={pageEdit.save}
+              saving={pageEdit.saving}
+              canSave={pageEdit.canSave}
+            />
+          ) : (
+            <>
+              {/* nr-cbr's title actions: Edit (it edits the whole page), the tertiary record actions,
+                  then Delete last as danger--tertiary. No Back button — the breadcrumb is the way back. */}
+              <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_UPDATE}>
+                <CarbonButton
+                  kind="tertiary"
+                  size="md"
+                  type="button"
+                  renderIcon={Edit}
+                  onClick={() => setEditing(true)}
+                >
+                  Edit Site Inspection
+                </CarbonButton>
+              </PermissionGate>
+              <PermissionGate permission={PERMISSIONS.REPORT_READ}>
+                <CarbonButton
+                  kind="tertiary"
+                  size="md"
+                  renderIcon={Report}
+                  onClick={() =>
+                    navigate(
+                      `/reports/scale-site-compliance/${encodeURIComponent(String(numericInspectionId))}`,
+                    )
+                  }
+                >
+                  Send / View Report
+                </CarbonButton>
+              </PermissionGate>
+              <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_DELETE}>
+                <CarbonButton
+                  kind="danger--tertiary"
+                  size="md"
+                  renderIcon={TrashCan}
+                  onClick={() => setDeleteConfirmOpen(true)}
+                >
+                  Delete
+                </CarbonButton>
+              </PermissionGate>
+            </>
+          )}
+        </div>
+      </PageTitle>
       <Column lg={16} md={8} sm={4}>
-        <div className="scale-site-inspection-view__content scs__view">
+        <div className="scale-site-inspection-view__content record-page__pane">
           {bannerError && (
             <InlineNotification
               kind="error"
@@ -209,100 +246,83 @@ const ScaleSiteInspectionViewPage: React.FC = () => {
               onCloseButtonClick={() => setBannerError(null)}
             />
           )}
-          <ScaleSiteInspectionDetails
-            mode="view"
-            displayValues={{
-              scaleSiteIdNmbr: inspectionQuery.data.scaleSiteIdNmbr,
-              siteName: inspectionQuery.data.siteName,
-              siteLocation: inspectionQuery.data.siteLocation,
-              siteOwnerName: inspectionQuery.data.siteOwnerName,
-              inspectionTypeDescription:
-                inspectionQuery.data.inspectionTypeDescription,
-              siteTypeDisplay: inspectionQuery.data.siteTypeDisplay,
-              previousInspectionId: inspectionQuery.data.previousInspectionId,
-              recipient: inspectionQuery.data.recipient,
-              siteOperatorPresentDescription:
-                inspectionQuery.data.siteOperatorPresentDescription,
-              inspector: inspectionQuery.data.inspector,
-              inspectionDate: inspectionQuery.data.inspectionDate,
-              comments: inspectionQuery.data.comments,
-              inspectionId: inspectionQuery.data.inspectionId,
-            }}
-            formValues={{
-              previousInspectionId: textValue(
-                inspectionQuery.data.previousInspectionId,
-              ),
-              recipient: textValue(inspectionQuery.data.recipient),
-              siteOperatorPresentInd: textValue(
-                inspectionQuery.data.siteOperatorPresentInd,
-              ),
-              inspector: textValue(inspectionQuery.data.inspector),
-              inspectionDate: textValue(inspectionQuery.data.inspectionDate),
-              comments: textValue(inspectionQuery.data.comments),
-            }}
-            requiredIndicatorClassName="scale-site-inspection-edit__required"
-            onFieldChange={() => undefined}
-          />
+          {editing ? (
+            <ScaleSiteInspectionEditForm
+              inspectionId={numericInspectionId}
+              pageEdit={pageEdit.binding}
+              onDone={finishEditing}
+            />
+          ) : (
+            <>
+              <ScaleSiteInspectionDetails
+                mode="view"
+                displayValues={{
+                  scaleSiteIdNmbr: inspectionQuery.data.scaleSiteIdNmbr,
+                  siteName: inspectionQuery.data.siteName,
+                  siteLocation: inspectionQuery.data.siteLocation,
+                  siteOwnerName: inspectionQuery.data.siteOwnerName,
+                  inspectionTypeDescription:
+                    inspectionQuery.data.inspectionTypeDescription,
+                  siteTypeDisplay: inspectionQuery.data.siteTypeDisplay,
+                  previousInspectionId: inspectionQuery.data.previousInspectionId,
+                  recipient: inspectionQuery.data.recipient,
+                  siteOperatorPresentDescription:
+                    inspectionQuery.data.siteOperatorPresentDescription,
+                  inspector: inspectionQuery.data.inspector,
+                  inspectionDate: inspectionQuery.data.inspectionDate,
+                  comments: inspectionQuery.data.comments,
+                  inspectionId: inspectionQuery.data.inspectionId,
+                }}
+                formValues={{
+                  previousInspectionId: textValue(
+                    inspectionQuery.data.previousInspectionId,
+                  ),
+                  recipient: textValue(inspectionQuery.data.recipient),
+                  siteOperatorPresentInd: textValue(
+                    inspectionQuery.data.siteOperatorPresentInd,
+                  ),
+                  inspector: textValue(inspectionQuery.data.inspector),
+                  inspectionDate: textValue(inspectionQuery.data.inspectionDate),
+                  comments: textValue(inspectionQuery.data.comments),
+                }}
+                requiredIndicatorClassName="scale-site-inspection-edit__required"
+                onFieldChange={() => undefined}
+              />
 
-          <div className="scs__form__divider" />
-
-          <ScaleSiteInspectionQuestions
-            mode="view"
-            questions={questionResponses}
-            emptyStateDescription="This inspection does not have any recorded question responses."
-            headingClassName="scs__view__section-title"
-          />
-
-          <div className="scale-site-inspection-view__actions form-actions">
-            <Button
-              kind="secondary"
-              onClick={() => navigate(returnToScaleSitePath)}
-            >
-              Back
-            </Button>
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_UPDATE}>
-              <Button
-                kind="primary"
-                onClick={() =>
-                  navigate(
-                    `/scale-sites/${encodeURIComponent(scaleSiteIdNmbr ?? '')}/inspections/edit/${encodeURIComponent(String(numericInspectionId))}`,
-                  )
-                }
-              >
-                Edit Record
-              </Button>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.REPORT_READ}>
-              <Button
-                kind="tertiary"
-                onClick={() =>
-                  navigate(
-                    `/reports/scale-site-compliance/${encodeURIComponent(String(numericInspectionId))}`,
-                  )
-                }
-              >
-                Send / View Report
-              </Button>
-            </PermissionGate>
-            <PermissionGate permission={PERMISSIONS.SCALE_SITE_INSPECTION_DELETE}>
-              <Button kind="danger" onClick={() => setDeleteConfirmOpen(true)}>
-                Delete
-              </Button>
-            </PermissionGate>
-          </div>
+              <ScaleSiteInspectionQuestions
+                mode="view"
+                questions={questionResponses}
+                emptyStateDescription="This inspection does not have any recorded question responses."
+              />
+            </>
+          )}
         </div>
       </Column>
-      <Modal
-        open={deleteConfirmOpen}
-        onRequestClose={() => setDeleteConfirmOpen(false)}
-        onSecondarySubmit={() => setDeleteConfirmOpen(false)}
-        onRequestSubmit={() => deleteMutation.mutate()}
-        modalHeading="Are you sure you want to delete this record?"
-        primaryButtonText="Confirm Delete"
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={deleteMutation.isPending}
-        danger
-      />
+      {deleteConfirmOpen ? (
+        <Dialog
+          open
+          onRequestClose={() => setDeleteConfirmOpen(false)}
+          heading="Delete Inspection"
+          variant="confirm"
+          data-testid="scale-site-inspection-delete-dialog"
+        >
+          <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+          <DialogActions>
+            <CarbonButton kind="tertiary" size="md" type="button" onClick={() => setDeleteConfirmOpen(false)}>
+              Cancel
+            </CarbonButton>
+            <CarbonButton
+              kind="danger"
+              size="md"
+              type="button"
+              onClick={() => deleteMutation.mutate()}
+              disabled={deleteMutation.isPending}
+            >
+              Delete
+            </CarbonButton>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Grid>
   );
 };

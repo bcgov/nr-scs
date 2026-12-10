@@ -2,7 +2,6 @@ package ca.bc.gov.nrs.scs.backend.repository;
 
 import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUserIdOrSystem;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumber;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumberCriterion;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 
 import java.sql.ResultSet;
@@ -26,7 +25,6 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceStatus;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceType;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerLicenceTypeEntry;
-import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSearchEntry;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerUpdateCommand;
@@ -44,7 +42,6 @@ public class ScalerRepository extends AbstractRepository {
   private static final String SCALER_ASSIGND_LIC_TYP_PKG = "scs_scaler_assignd_lic_typ_pkg";
   private static final String SCALER_TRAINING_PKG = "scs_scaler_training_pkg";
   private static final String SCALER_LICENCE_ATTRIBT_PKG = "scs_scaler_licence_attribt_pkg";
-  private static final String QUERIES_SCALARS_VW_PKG = "scs_queries_scalars_vw_pkg";
   private static final String COL_SCALER_LICENCE_NO = "scaler_licence_no";
   private static final String COL_ISSUED_DATE = "issued_date";
   private static final String COL_EXPIRY_DATE = "expiry_date";
@@ -534,50 +531,6 @@ public class ScalerRepository extends AbstractRepository {
   // -------------------------------------------------------------------------
   // SEARCH
   // -------------------------------------------------------------------------
-
-  public List<ScalerSearchEntry> searchScalers(
-      String scalerLicenceNo,
-      String clientNumber,
-      Long orgUnitNo,
-      String clientName,
-      String legalFirstName,
-      String scalarTrainingType,
-      String scalerLicenceTypeCode,
-      String scalerAppointmentType,
-      Integer primarySort,
-      Integer secondarySort) {
-
-    return queryCursorCall(buildSearchRecsCall(QUERIES_SCALARS_VW_PKG, 10),
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(scalerLicenceNo)
-            .string(padClientNumberCriterion(clientNumber))
-            .longValue(orgUnitNo)
-            .string(clientName)
-            .string(legalFirstName)
-            .string(scalarTrainingType)
-            .string(scalerLicenceTypeCode)
-            .string(scalerAppointmentType)
-            .intValue(primarySort)
-            .intValue(secondarySort),
-        rs -> {
-          List<ScalerSearchEntry> out = new ArrayList<>();
-          while (rs.next()) {
-            out.add(mapScalerSearchRow(rs));
-          }
-          return out;
-        });
-  }
-
-  private ScalerSearchEntry mapScalerSearchRow(ResultSet rs) throws java.sql.SQLException {
-    return new ScalerSearchEntry(
-        rs.getString(COL_SCALER_LICENCE_NO),
-        rs.getString("org_unit_name"),
-        rs.getString("client_name"),
-        rs.getString("legal_first_name"),
-        rs.getString("legal_middle_name"),
-        rs.getString("licence_type"),
-        rs.getString("scaler_client_loc"));
-  }
 
   public ScalerTombstoneRecord getScalerTombstone(String scalerLicenceNo) {
 

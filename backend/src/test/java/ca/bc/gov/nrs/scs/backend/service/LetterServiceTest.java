@@ -31,6 +31,7 @@ import ca.bc.gov.nrs.scs.backend.repository.MarkSiteDesignationRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteAuthorizationRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerAuthorizationRepository;
 import ca.bc.gov.nrs.scs.backend.security.JWTService;
+import ca.bc.gov.nrs.scs.backend.service.report.EmbeddedLetterRenderer;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +53,9 @@ class LetterServiceTest {
   @Mock private ScalerAuthorizationRepository scalerAuthorizationRepository;
   @Mock private ScaleSiteAuthorizationRepository scaleSiteAuthorizationRepository;
   @Mock private MarkSiteDesignationRepository markSiteDesignationRepository;
+  // reports.embedded is not a mock, so it is injected as null: every letter here goes to the server.
+  // The embedded path is covered by LetterServiceEmbeddedTest.
+  @Mock private EmbeddedLetterRenderer embeddedRenderer;
 
   @InjectMocks
   private LetterService service;

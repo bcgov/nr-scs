@@ -3,13 +3,19 @@ get:
     - ScalerRiskAssessment
   summary: Search for scaler risk assessments
   description: |
-    Search scaler risk assessment records in the SCS system.
-    Based on `scs_risk_scaler_vw_pkg.search_recs`.
+    Search scaler risk assessments, one page at a time, ordered in the database (nr-cbr's search
+    pattern, as the scale site search). Read through JPA from `SCS_RISK_SCALER_VW`; the matching is
+    legacy `scs_risk_scaler_vw_pkg.search_recs`'s, which this replaces.
 
     Notes:
-    * Text fields support partial matching using legacy package behavior.
-    * `orgUnitNo` is an exact match.
-    * `primarySort` and `secondarySort` follow legacy query sort codes.
+    * `riskQuestionnaireId`: a number is an exact match; a value with `%` matches the ID's digits
+      (`20%` starts with 20, `%20` ends with 20).
+    * Level, complete, licence # and client #: SQL LIKE on the upper-cased value, so a plain value is
+      an exact match and `%` / `_` wildcards work.
+    * `orgUnitNo` is an exact match on the scaler's district.
+    * `scalerLicenceTypeCode` must equal the scaler's licence types exactly, as legacy: `SCS` matches
+      a scaler holding only SCS, not one holding SCS and WA.
+    * Multiple criteria are combined with AND logic.
   operationId: searchScalerRiskAssessments
   parameters:
     - name: riskQuestionnaireId
@@ -75,40 +81,50 @@ get:
         type: string
         enum: [SCS, WA]
 
-    - name: primarySort
+    - name: pageNumber
       in: query
-      description: |
-        Primary sort field:
-        * `1` - Assessment ID
-        * `8` - Level
-        * `4` - Version
-        * `3` - Licence #
-        * `16` - Scaler (Client / Loc)
-        * `14` - Reg/Dist
-        * `17` - Client Name
+      description: Zero-based page number.
       required: false
       schema:
         type: integer
-        enum: [1, 8, 4, 3, 16, 14, 17]
-        default: 1
-
-    - name: secondarySort
-      in: query
-      description: |
-        Secondary sort field:
-        * `0` - No secondary sort
-        * `1` - Assessment ID
-        * `8` - Level
-        * `4` - Version
-        * `3` - Licence #
-        * `16` - Scaler (Client / Loc)
-        * `14` - Reg/Dist
-        * `17` - Client Name
-      required: false
-      schema:
-        type: integer
-        enum: [0, 1, 8, 4, 3, 16, 14, 17]
+        format: int32
+        minimum: 0
         default: 0
+
+    - name: pageSize
+      in: query
+      description: Rows per page (bounded to 200).
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 20
+
+    - name: sortBy
+      in: query
+      description: >-
+        Columns to order by, most significant first. Repeat the parameter for more than one. With
+        none, results are ordered by assessment ID, as the legacy default.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/ScalerRiskAssessmentSortColumn'
+
+    - name: sortDirection
+      in: query
+      description: Direction for each `sortBy` column, by position. A missing direction is ASC.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../root.yaml#/components/schemas/SortDirection'
 
   responses:
     '200':
@@ -116,9 +132,7 @@ get:
       content:
         application/json:
           schema:
-            type: array
-            items:
-              $ref: '../root.yaml#/components/schemas/ScalerRiskAssessmentSearchResult'
+            $ref: '../root.yaml#/components/schemas/ScalerRiskAssessmentSearchPage'
 
     '400':
       description: Bad request
@@ -126,6 +140,9 @@ get:
         application/json:
           schema:
             $ref: '../root.yaml#/components/schemas/Error'
+          example:
+            code: "BAD_REQUEST"
+            message: "Invalid sortBy value"
 
     '500':
       description: Server error

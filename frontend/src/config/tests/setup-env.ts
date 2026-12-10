@@ -23,6 +23,11 @@ window.matchMedia =
     };
   };
 
+// No unit test opens a real browser tab. happy-dom's own window.open navigates asynchronously and fails on
+// a blob: address after the test, so "View Letter" (utils/openPdfInTab) sees a refused tab and downloads.
+// A test about the tab itself spies on window.open with its own stand-in.
+window.open = () => null;
+
 // Must be a real (newable) class — Carbon's TextArea calls `new ResizeObserver(...)`,
 // and an arrow-function mock has no [[Construct]] slot.
 globalThis.ResizeObserver = class {

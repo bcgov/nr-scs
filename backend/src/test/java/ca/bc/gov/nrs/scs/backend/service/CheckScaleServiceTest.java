@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScale;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScaleCreateCommand;
@@ -42,6 +43,9 @@ import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScaleUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.ValidationField;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
+import ca.bc.gov.nrs.scs.backend.model.StaticLov;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.repository.CheckScaleRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ExistenceResult;
@@ -54,7 +58,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 class CheckScaleServiceTest {
 
@@ -63,8 +66,12 @@ class CheckScaleServiceTest {
 
   @BeforeEach
   void setUp() {
-    repository = Mockito.mock(CheckScaleRepository.class);
-    service = new CheckScaleService(repository);
+    repository = mock(CheckScaleRepository.class);
+    // The real validator over a mocked LOV: check scale type FIRST is in effect, anything else is not.
+    LovService lovService = mock(LovService.class);
+    when(lovService.getStaticLov("CHECK_SCALE_TYPE_CODE"))
+        .thenReturn(List.of(new StaticLov().code("FIRST").description("First check")));
+    service = new CheckScaleService(repository, new ReferenceDataValidator(lovService));
   }
 
   @Nested
@@ -226,6 +233,19 @@ class CheckScaleServiceTest {
     }
 
     @Test
+    @DisplayName("refuses a check scale type no longer in effect with a checkScaleTypeCode field error")
+    void rejectsRetiredCheckScaleType() {
+      CheckScaleCreateCommand cmd = createCmd("OLD", YesNo.Y, YesNo.Y, 1.0, 1.0, false);
+      FieldValidationException ex =
+          assertThrows(FieldValidationException.class, () -> service.createCheckScale(cmd));
+      assertEquals(
+          List.of(new FieldErrorDetail(
+              "checkScaleTypeCode", "Check Scale Type is no longer available. Choose a current check scale type.")),
+          ex.getFieldErrors());
+      verify(repository, never()).createCheckScale(any());
+    }
+
+    @Test
     void throwsWhenRepoReturnsNullId() {
       when(repository.getLogTallyHeader(anyString(), any())).thenReturn(null);
       when(repository.getLogTallyDetail(anyString(), any())).thenReturn(Collections.emptyList());
@@ -283,14 +303,29 @@ class CheckScaleServiceTest {
     }
 
     @Test
+    @DisplayName("refuses keeping a check scale type no longer in effect, and writes nothing")
+    void rejectsRetiredCheckScaleType() {
+      when(repository.searchCheckScales(any(CheckScaleSearchCriteria.class)))
+          .thenReturn(List.of(stubCheckScale(5L)));
+
+      CheckScaleUpdateCommand cmd = updateCmd(5L, "OLD", YesNo.Y, YesNo.Y, 1.0, 1.0);
+      FieldValidationException ex = assertThrows(
+          FieldValidationException.class,
+          () -> service.updateCheckScale(cmd));
+      assertEquals("checkScaleTypeCode", ex.getFieldErrors().get(0).field());
+      verify(repository, never()).updateCheckScale(any(), any());
+    }
+
+    @Test
     void throwsNotFound_forSummaryCheckScaleId() {
       // The detail update endpoint must not touch a summary record either (shared loadById guard).
       when(repository.searchCheckScales(any(CheckScaleSearchCriteria.class)))
           .thenReturn(List.of(stubCheckScale(5L).withCkscType("LTSCS")));
 
+      CheckScaleUpdateCommand cmd = updateCmd(5L, "FIRST", YesNo.Y, YesNo.Y, 1.0, 1.0);
       assertThrows(
           ResourceNotFoundException.class,
-          () -> service.updateCheckScale(updateCmd(5L, "FIRST", YesNo.Y, YesNo.Y, 1.0, 1.0)));
+          () -> service.updateCheckScale(cmd));
       verify(repository, never()).updateCheckScale(any(), any());
     }
   }
@@ -324,6 +359,20 @@ class CheckScaleServiceTest {
       service.deleteCheckScale(5L);
 
       verify(repository).deleteCheckScale(5L);
+    }
+
+    @Test
+    @DisplayName("refuses keeping a check scale type no longer in effect, and writes nothing")
+    void rejectsRetiredCheckScaleType() {
+      when(repository.searchCheckScales(any(CheckScaleSearchCriteria.class)))
+          .thenReturn(List.of(stubCheckScale(5L)));
+
+      CheckScaleUpdateCommand cmd = updateCmd(5L, "OLD", YesNo.Y, YesNo.Y, 1.0, 1.0);
+      FieldValidationException ex = assertThrows(
+          FieldValidationException.class,
+          () -> service.updateCheckScale(cmd));
+      assertEquals("checkScaleTypeCode", ex.getFieldErrors().get(0).field());
+      verify(repository, never()).updateCheckScale(any(), any());
     }
 
     @Test

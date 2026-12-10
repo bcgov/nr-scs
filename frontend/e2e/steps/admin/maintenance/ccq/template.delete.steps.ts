@@ -1,13 +1,17 @@
 import { When } from '../../../fixtures';
 
-/** CCQ delete flow for Maintain Templates — the shared ConfirmDeleteModal opened from the view's Delete. */
+/** CCQ delete flow for Maintain Templates — the template's list-row Delete, then the shared ConfirmDeleteModal. */
 
-When('I delete the template and confirm', async ({ templatesPage }) => {
-  await templatesPage.openDeleteConfirm();
+When('I delete the template from its row and confirm', async ({ templatesPage, world }) => {
+  if (!world.templateBody) throw new Error('[step] no template in world — seed one first');
+  const { scaleConditionClassCode, scaleAuthTemplateName } = world.templateBody;
+  await templatesPage.openDeleteConfirmFromRow(scaleConditionClassCode, scaleAuthTemplateName);
   await templatesPage.confirmDelete();
 });
 
-When('I delete the template and cancel', async ({ templatesPage }) => {
-  await templatesPage.openDeleteConfirm();
+When('I delete the template from its row and cancel', async ({ templatesPage, world }) => {
+  if (!world.templateBody) throw new Error('[step] no template in world — seed one first');
+  const { scaleConditionClassCode, scaleAuthTemplateName } = world.templateBody;
+  await templatesPage.openDeleteConfirmFromRow(scaleConditionClassCode, scaleAuthTemplateName);
   await templatesPage.cancelDelete();
 });

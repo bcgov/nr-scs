@@ -24,8 +24,32 @@ export type ScalerSearchParams = {
   scalarTrainingType?: string;
   scalerLicenceTypeCode?: string;
   scalerAppointmentType?: string;
-  primarySort?: number;
-  secondarySort?: number;
+};
+
+/** A column the scaler search can be ordered by (the results table's sortable headers). */
+export type ScalerSortColumn =
+  | 'LICENCE'
+  | 'REG_DIST'
+  | 'LAST_NAME'
+  | 'FIRST_NAME'
+  | 'MIDDLE_NAME'
+  | 'LICENCE_TYPE'
+  | 'SCALER_CLIENT_LOC';
+
+/** One page of scaler results, and the total across all pages. `pageNumber` is zero-based. */
+export interface ScalerSearchPage {
+  content: Scaler[];
+  totalElements: number;
+  totalPages: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+export type ScalerSearchPaging = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: ScalerSortColumn[];
+  sortDirection?: ('ASC' | 'DESC')[];
 };
 
 export interface ScalerCreateRequest {
@@ -232,12 +256,38 @@ export class ScalersService {
   /**
    * Calls GET /api/scalers/search
    */
-  async searchScalers(params: ScalerSearchParams, token?: string): Promise<Scaler[]> {
-    const response = await axios.get<Scaler[]>(`${BackendApiConfig.BASE}/scalers/search`, {
-      params,
+  /**
+   * Calls GET /api/scalers/search — one page, paged and sorted in the database (as nr-cbr's Site
+   * Search and Client Search). Blank criteria are dropped rather than sent as empty filters.
+   */
+  async searchScalers(
+    params: ScalerSearchParams,
+    paging: ScalerSearchPaging,
+    token?: string,
+  ): Promise<ScalerSearchPage> {
+    const criteria = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== ''),
+    );
+    const response = await axios.get<ScalerSearchPage>(`${BackendApiConfig.BASE}/scalers/search`, {
+      params: { ...criteria, ...paging },
+      // sortBy=A&sortBy=B, which Spring binds to a list (axios' default is sortBy[]=A).
+      paramsSerializer: { indexes: null },
       headers: jsonHeaders(token),
     });
 
+    return response.data;
+  }
+
+  /**
+   * Calls GET /api/scalers/suggest — the scaler licence # type-ahead: a licence # or a last or first
+   * name starting with the term, at most 50, by licence #. A client-restricted caller only gets their
+   * own client's scaler.
+   */
+  async suggestScalers(term: string, token?: string): Promise<Scaler[]> {
+    const response = await axios.get<Scaler[]>(`${BackendApiConfig.BASE}/scalers/suggest`, {
+      params: { term },
+      headers: jsonHeaders(token),
+    });
     return response.data;
   }
 

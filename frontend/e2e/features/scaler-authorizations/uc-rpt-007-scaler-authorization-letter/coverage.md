@@ -4,15 +4,16 @@
 
 Sources reconciled: `gherkin/UC-RPT-007-S01..*.feature` + `UC-RPT-007-slices.md`/`-technical.md`, against the new
 letter write path — the shared **LetterOptionsPage** (`pages/Letters/components/LetterOptionsPage.tsx`) rendered
-by `pages/Letters/ScalerAuthorizationLetter` (title "Scaler Authorization Letter Options",
-`showSignatureBlockToggle=true`, `signatureLabel="Show Scaler Authorization Signature"`), which composes
-`components/core/ReportPage` + `ReportOutputOptions`. Route `/scaler-authorizations/{id}/letter`.
+by `pages/Letters/ScalerAuthorizationLetter` (title "Scaler Authorization {id} Letter",
+`showSignatureBlockToggle=true`, `signatureLabel="Show Scaler Authorization Signature"`), laid out as a create
+page: the record's breadcrumb trail, **Cancel** and **Send / View Letter** in the title bar (no Back / Reset),
+then the "Letter Options" and "Output Options" (`ReportOutputOptions`) cards. Route
+`/scaler-authorizations/{id}/letter`.
 
 The screen runs **three client-side guards before any generate request**, in this order:
-1. `ReportPage.handleSend` — Preview=No + blank email → ERR "email required" (`ReportPage/index.tsx:117-121`);
-2. `ReportPage.handleSend` — email present but not `/\S+@\S+\.\S+/` → ERR "invalid email" (`:125-128`);
-3. `LetterOptionsPage.handleSend` — `signatureBlockRequired && !selectedBlockId` → "Signature block is required."
-   (`LetterOptionsPage.tsx:210-213`), where `signatureBlockRequired = !allowEmptySignatory` — required on this
+1. `LetterOptionsPage.handleSend` (`emailRuleError`) — Preview=No + blank email → ERR "email required";
+2. `LetterOptionsPage.handleSend` (`emailRuleError`) — email present but not `isValidEmail` → ERR "invalid email";
+3. `LetterOptionsPage.handleSend` — `signatureBlockRequired && !selectedBlockId` → "Signature block is required.", where `signatureBlockRequired = !allowEmptySignatory` — required on this
    letter whether or not any blocks loaded (blocks come from `searchLetterSignatureBlocks`).
 
 All three `return` before `createLetter(...)`, so each scenario also asserts **no** POST
@@ -22,9 +23,9 @@ since a blocked submit mutates nothing.
 
 | Source item | Source citation | App enforcement point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| Invalid email recipient rejected | ERR-002 (re-grounded text) | `ReportPage.handleSend` :125-128 | validation.feature `@S01 @p1 @ERR-002` (invalid email → error + no POST) | covered | — |
-| Preview=No requires email recipient | ERR-001 | `ReportPage.handleSend` :117-121 | validation.feature `@S02 @p1 @ERR-001` (Preview No + blank → error + no POST) | covered | — |
-| Signature block required when blocks exist | slices (signature-block toggle) | `LetterOptionsPage.handleSend` :180-183 | validation.feature `@S03 @p1` (clear select → error + no POST) | covered | — |
+| Invalid email recipient rejected | ERR-002 (re-grounded text) | `LetterOptionsPage.handleSend` (`emailRuleError`) | validation.feature `@S01 @p1 @ERR-002` (invalid email → error + no POST) | covered | — |
+| Preview=No requires email recipient | ERR-001 | `LetterOptionsPage.handleSend` (`emailRuleError`) | validation.feature `@S02 @p1 @ERR-001` (Preview No + blank → error + no POST) | covered | — |
+| Signature block required when blocks exist | slices (signature-block toggle) | `LetterOptionsPage.handleSend` | validation.feature `@S03 @p1` (clear select → error under the select, no banner + no POST) | covered | — |
 | Generate letter (Preview=Yes → PDF download; email path) | S01 happy | POST `/{id}/letter` → Jasper `SCS_REP003.rpt` | — | deferred | defects.md #1 (Jasper env-blocked) |
 | View a previously-stored letter | S02 view | GET `/{id}/letter` (needs `letterExists=true`) | — | deferred | defects.md #2 (no letterExists=true record) |
 | CC text / Org-Unit signature / show-signature toggle pass-through | slices | payload build (`LetterOptionsPage` :163-172) | — | deferred | defects.md #1 (only asserted end-to-end via generation, which is env-blocked) |

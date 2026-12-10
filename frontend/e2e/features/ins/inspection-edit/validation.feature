@@ -28,6 +28,7 @@ Feature: Edit Site Inspection — validation (app-only)
     Then I should see the error "Inspection Date is required."
     And I should see the error "Inspector # is required."
     And I should see the error "Site Operator present during Inspection is required."
+    And the inspection edit shows no validation banner
     And no inspection update request should be sent
     And I remain on the inspection edit form
 

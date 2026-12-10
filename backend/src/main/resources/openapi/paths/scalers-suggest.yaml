@@ -1,0 +1,34 @@
+get:
+  tags:
+    - Scaler
+  summary: Scaler type-ahead suggestions
+  description: |
+    Suggestions for a scaler licence # picker (the client picker's type-ahead): one term, at least 1
+    character. Matches a licence # starting with it, or a last name or first name starting with it,
+    case-insensitively; `%` and `_` are taken literally. At most 50, by licence #. A client-restricted
+    caller is only offered their own client's scaler, as the scaler search does.
+  operationId: suggestScalers
+  parameters:
+    - name: term
+      in: query
+      description: The text typed into the picker.
+      required: false
+      schema:
+        type: string
+        maxLength: 60
+        default: ""
+  responses:
+    '200':
+      description: Matching scalers (empty when the term is blank)
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: '../root.yaml#/components/schemas/ScalerResult'
+    '400':
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '../root.yaml#/components/schemas/Error'

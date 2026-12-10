@@ -2,7 +2,7 @@
 # the three remaining S02 filters reach the search params through richer WIDGETS whose selection→param
 # wiring the plain filters can't exercise:
 #   • Reg / Dist                → DistrictSelect (#orgUnitNo): chosen LOV code → Number() → `orgUnitNo`;
-#   • Site Owner (Client / Loc) → ClientLocSearch (#ownerClientNumber): typed number → `ownerClientNumber`;
+#   • Site Owner (Client / Loc) → client type-ahead (#ownerClientNumber): typed number → `ownerClientNumber`;
 #   • Site Type                 → ActiveMultiSelect (#method-types): selected items → `methodTypes` (codes).
 # These were deferred (coverage.md gap #6) as "symmetric with the covered arms" — true for the params
 # object, but not proof the widget commits its selection. Site Type is the ONLY filter on either risk page
@@ -23,10 +23,10 @@ Feature: Search Scale Site Risk Assessments — filter widgets
     Then the scale site risk assessment results should list assessment "1861"
     And the scale site risk assessment results should show 3 records
 
-  # ClientLocSearch (Client # box): typing 00055821 (zero-padded) sends ownerClientNumber=00055821,
+  # Client type-ahead: typing 00055821 (zero-padded) sends ownerClientNumber=00055821,
   # resolving the single site-614 assessment 1822 owned by that client.
   @S02 @p2
-  Scenario: Filtering by Site Owner Client # through the ClientLocSearch widget
+  Scenario: Filtering by Site Owner Client # through the client type-ahead
     Given I am on the Scale Site Risk Assessment Search page
     When I filter scale site risk assessments by Site Owner Client # "00055821"
     Then the scale site risk assessment results should list assessment "1822"

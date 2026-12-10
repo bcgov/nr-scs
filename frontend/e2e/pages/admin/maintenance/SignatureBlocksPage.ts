@@ -6,8 +6,8 @@ import { clientSideNavigate, loginAsMockScsUser } from '../../common/authNav';
  * Page Object for Maintain Signatories / Signature Blocks (route: /maintenance/signatories).
  *
  * Single route: a list plus an in-page Carbon `Modal` (create/edit/view; `SignatureBlocksAdminPage` +
- * `SignatureBlocksModal`). Delete uses the SHARED `ConfirmDeleteModal` component. The main modal carries
- * `scs__modal--lg`; the confirm modal is `scs__modal--no-footer` WITHOUT `--lg`, so the two are told
+ * `SignatureBlocksModal`). Delete uses the SHARED `ConfirmDeleteModal` component. The main modal is
+ * `data-testid="maintenance-dialog"`; the confirm modal `data-testid="confirm-delete-dialog"`, so the two are told
  * apart by that class rather than by heading text.
  */
 
@@ -31,7 +31,8 @@ export class SignatureBlocksPage {
   readonly resetButton: Locator;
   readonly backButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator; // Delete on the view modal
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   readonly confirmDeleteModal: Locator;
   readonly confirmDeleteButton: Locator;
@@ -45,21 +46,18 @@ export class SignatureBlocksPage {
     this.addButton = page.getByRole('button', { name: 'Add Signatory', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // The main modal AND the shared ConfirmDeleteModal carry IDENTICAL classes
-    // (scs__modal--lg scs__modal--no-footer), so they can't be told apart by class. Distinguish by the
-    // confirm modal's unique body text so neither locator matches two modals at once.
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal--lg').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal--lg').filter({ has: deleteConfirmText });
+    // The main modal and the shared ConfirmDeleteModal each carry their own test id, so neither locator
+    // matches two modals at once.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Signatory', exact: true });
-    // danger-kind button accessible name carries a "danger " prefix (documented Carbon/SCS quirk).
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
 
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -88,11 +86,36 @@ export class SignatureBlocksPage {
    * (parallel-safety) + first-run flake.
    */
   async openView(blockId: string): Promise<void> {
+    const row = await this.revealRow(blockId);
+    await row.getByRole('button', { name: blockId, exact: true }).click();
+    await expect(this.modal.getByText('Signature Block Details')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Bring the signatory's row onto the visible page of the list (see `openView`) and return it. */
+  private async revealRow(blockId: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const link = this.page.getByRole('button', { name: blockId, exact: true });
     await expect(link).toBeVisible({ timeout: 20_000 });
-    await link.click();
-    await expect(this.modal.getByText('Signature Block Details')).toBeVisible();
+    return this.rowFor(blockId);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(blockId: string): Promise<void> {
+    const row = await this.revealRow(blockId);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Signature Block - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(blockId: string): Promise<void> {
+    const row = await this.revealRow(blockId);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   /** Bump the list pager to `n` items/page (Carbon options are [10, 25, 50]) so the whole small list
@@ -137,11 +160,6 @@ export class SignatureBlocksPage {
     await this.backButton.click();
   }
 
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.confirmDeleteButton.click();
   }
@@ -150,9 +168,12 @@ export class SignatureBlocksPage {
     await this.cancelDeleteButton.click();
   }
 
-  /** Assert the read-only view shows `value` for a given view field id. */
+  /**
+   * Assert a read-only view field's value. The view shows each value as a ReadOnlyField (text, not an
+   * input), and an empty one as "—".
+   */
   async expectViewValue(id: string, value: string): Promise<void> {
-    await expect(this.page.locator(id)).toHaveValue(value);
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /**
@@ -162,8 +183,9 @@ export class SignatureBlocksPage {
    */
   async readCreatedBlockId(): Promise<string> {
     const field = this.page.locator('#view-block-id');
-    await expect(field).not.toHaveValue('', { timeout: 10_000 });
-    return (await field.inputValue()).trim();
+    // A ReadOnlyField: its text, once it holds a number rather than the empty field's "—".
+    await expect(field).not.toHaveText(/^\s*—?\s*$/, { timeout: 10_000 });
+    return ((await field.textContent()) ?? '').trim();
   }
 
   async expectModalClosed(): Promise<void> {

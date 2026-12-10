@@ -78,15 +78,18 @@ differs from the new React copy, but those are the re-grounded truth asserted di
   `fillAppointment` to take a `Partial<>` signature like `fillCore` so a single sub-field can be left blank.
 - **Status:** OPEN — `deferred`, but upgraded from "low-risk"; worth doing alongside UC-SCL-004.
 
-### Coverage gap #5 — Delete Record (edit-modal delete flow) is untested through the UI
+### Coverage gap #5 — Delete Record (edit-modal delete flow) is untested through the UI — CLOSED
 - **What's not tested (plain):** the "Delete Record" button on the edit modal — its confirm dialog, the
   DELETE, the redirect to the create screen on success, and the ORA-02292 child-record rejection banner
   (`ScalerEditModal.tsx:121-146`).
 - **Why here:** deleting a scaler is a **behaviour on the update surface**, not the display-only STA-002 the
   legacy slice implies. The DELETE endpoint is even exercised at API level (it's the suite's own cleanup),
   but never driven through the UI.
-- **Status:** OPEN — `deferred`. Belongs to the scaler-delete work (branch `feat/scl-15-scaler-delete` /
-  UC-SCL-012); author it there, not in this UC. Logged so it isn't lost between UCs.
+- **Status:** CLOSED. Delete has left the edit form: it is the scaler record's title-bar action
+  (`pages/View/Scaler/index.tsx` + `useScalerDelete`). update.feature `@S01 @p1` (Delete from the title bar) drives it through the
+  UI (title Delete → confirm → DELETE → create form, API read-back 404) and asserts the edit form offers no
+  Delete. The ORA-02292 child-record banner has no deterministic E2E trigger; it is unit-tested in
+  `pages/View/Scaler/index.unit.test.tsx`.
 
 ### Coverage gap #6 — no edit negative reaches the backend (server-reject path uncovered)
 - **What's not tested (plain):** every edit validation slice is blocked CLIENT-SIDE (asserts the PUT spy

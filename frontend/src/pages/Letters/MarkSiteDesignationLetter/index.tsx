@@ -12,7 +12,8 @@ const MarkSiteDesignationLetterPage: FC = () => {
 
   return (
     <LetterOptionsPage
-      title="Mark Site Designation Letter Options"
+      recordLabel={`Mark Site Designation ${letterId}`}
+      recordPath={`/mark-site-designations/view?haulingMarkAuthorizationId=${letterId}`}
       reportBaseName={`Mark-Site-Designation-Letter-${letterId}`}
       letterId={letterId}
       showSignatureBlockToggle={false}

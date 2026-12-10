@@ -25,10 +25,11 @@ export const CHECK_SCALE_SELECT_FIELDS = new Set<string>([
 
 /**
  * Read-only field label -> stable element id for the DETAIL check-scale VIEW screen (UC-CHK-003).
- * The view renders `CheckScaleForm mode="view"`, which shows every field read-only (a superset of the
- * editable outcome fields above) plus the HBS-derived header and the scale-comparison grid. Ids are the
- * real `CheckScaleForm` ids (index.tsx). The three scaler-licence fields render as Carbon <Link>s (an
- * `<a id=...>`) when they carry a value — see `checkScaleLicenceLinkHref`.
+ * The view renders `CheckScaleForm mode="view"`, which shows every field as a `ReadOnlyField` (a label
+ * over its value, not a read-only input): the id is the field's `valueId`, the element holding the value
+ * text, so read it with `toHaveText` / `toContainText` (an empty value reads "—"). Ids are the ones the
+ * inputs had, so locators stayed stable. The three scaler-licence values hold a link (`<a>`) to the
+ * scaler when they carry one — see `checkScaleLicenceLinkHref` and CheckScaleViewPage.fieldLink.
  */
 export const CHECK_SCALE_VIEW_FIELD_IDS: Record<string, string> = {
   'Check Scale Type': '#check-scale-type',

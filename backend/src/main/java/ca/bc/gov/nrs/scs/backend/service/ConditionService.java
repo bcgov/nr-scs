@@ -1,13 +1,20 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionCreateRequest;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionUpdateRequest;
 import ca.bc.gov.nrs.scs.backend.repository.ConditionRepository;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,9 +33,11 @@ public class ConditionService {
       "Condition has dependent records and cannot be deleted.";
 
   private final ConditionRepository repository;
+  private final ReferenceDataValidator referenceData;
 
-  public ConditionService(ConditionRepository repository) {
+  public ConditionService(ConditionRepository repository, ReferenceDataValidator referenceData) {
     this.repository = repository;
+    this.referenceData = referenceData;
   }
 
   public List<ScaleAuthConditionDetail> searchConditions(
@@ -59,6 +68,7 @@ public class ConditionService {
 
   public ScaleAuthConditionDetail createCondition(ScaleAuthConditionCreateRequest request) {
     validateRequest(request.getScaleConditionClassCode(), request);
+    validateReferenceData(true, request.getScaleConditionClassCode(), request.getSiteMethodTypeCodes(), List.of());
 
     ScaleAuthConditionDetail created = repository.createCondition(request);
     if (created == null || created.getScaleAuthConditionId() == null) {
@@ -80,6 +90,8 @@ public class ConditionService {
 
     ScaleAuthConditionDetail existing = repository.getCondition(scaleConditionClassCode, scaleAuthConditionId);
     SCSUtils.requireFound(existing, NO_CONDITION_FOUND + scaleAuthConditionId);
+    validateReferenceData(false, scaleConditionClassCode, request.getSiteMethodTypeCodes(),
+        existing.getSiteMethodTypeCodes());
 
     ScaleAuthConditionDetail updated = repository.updateCondition(scaleConditionClassCode, scaleAuthConditionId, request);
     if (updated == null) {
@@ -163,6 +175,43 @@ public class ConditionService {
         "Expiry date must be on or after Effective date.");
 
     validateSiteMethodTypeCodes(scaleConditionClassCode, siteMethodTypeCodes);
+  }
+
+  /**
+   * The coded values must still be current (ReferenceDataValidator), collected into one 400. The Type
+   * is chosen only on create: it is part of the key, so an update keeps it. A Site Type the condition
+   * already holds is kept as is — the multi-select lists only current types, so a retired one cannot be
+   * shown to be removed — but every Site Type added must be current.
+   */
+  private void validateReferenceData(
+      boolean create, String classCode, List<String> siteMethodTypeCodes, List<String> existingCodes) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    if (create) {
+      referenceData.checkCurrentCode(
+          CodeTable.SCALE_CONDITION_CLASS_CODE, classCode, "scaleConditionClassCode", "Type")
+          .ifPresent(errors::add);
+    }
+    Set<String> kept = upperSet(existingCodes);
+    if (siteMethodTypeCodes != null) {
+      siteMethodTypeCodes.stream()
+          .filter(code -> !SCSUtils.isBlank(code) && !kept.contains(code.trim().toUpperCase(Locale.ROOT)))
+          .map(code -> referenceData.checkCurrentCode(
+              CodeTable.SCALE_METHOD_TYPE_CODE, code, "siteMethodTypeCodes", "Site Type"))
+          .flatMap(java.util.Optional::stream)
+          .findFirst()
+          .ifPresent(errors::add);
+    }
+    ReferenceDataValidator.throwIfAny(errors);
+  }
+
+  private static Set<String> upperSet(Collection<String> codes) {
+    if (codes == null) {
+      return Set.of();
+    }
+    return codes.stream()
+        .filter(code -> !SCSUtils.isBlank(code))
+        .map(code -> code.trim().toUpperCase(Locale.ROOT))
+        .collect(Collectors.toSet());
   }
 
   private void validateSiteMethodTypeCodes(String scaleConditionClassCode, List<String> siteMethodTypeCodes) {

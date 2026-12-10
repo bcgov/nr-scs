@@ -63,7 +63,7 @@ const renderPage = (route = '/scaler-authorizations/5/edit') =>
 
 const loaded = async (container: HTMLElement) =>
   waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveValue('S1234'));
-const save = async () => userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+const save = async () => userEvent.click(screen.getByRole('button', { name: /^Save changes$/ }));
 const set = (container: HTMLElement, id: string, value: string) =>
   fireEvent.change(controlById(container, id), { target: { value } });
 
@@ -146,7 +146,11 @@ describe('Edit Scaler Authorization — saving', () => {
     load(authorization({ letterExists: true, jobFunctions: [], districtWideInd: 'N', scaleSites: [] }));
     const { container } = renderPage();
 
-    await loaded(container);
+    // Locked, the licence is a ReadOnlyField: its text, not an input's value.
+    await waitFor(() => expect(controlById(container, 'authorized-scaler-licence')).toHaveTextContent('S1234'));
+    // The locked, empty scale-site list reads as a sentence, with no Site # picker.
+    expect(screen.getByText('No scale sites recorded.')).toBeInTheDocument();
+    expect(container.querySelector('#scale-site-number')).toBeNull();
     await save();
 
     await waitFor(() => expect(update()).toHaveBeenCalled());
@@ -169,7 +173,7 @@ describe('Edit Scaler Authorization — saving', () => {
 
 describe('Edit Scaler Authorization — scale sites', () => {
   const siteAdd = (container: HTMLElement) =>
-    within(controlById(container, 'scale-site-number').closest('.scs__form__grid, form') as HTMLElement).getByRole('button', { name: /^Add$/ });
+    within(controlById(container, 'scale-site-number').closest('.scaler-authorization-create__input-row, form') as HTMLElement).getByRole('button', { name: /^Add$/ });
 
   it('adds a looked-up site and can remove it again', async () => {
     apiMock.scaleSites.searchScaleSites.mockResolvedValue([{ scaleSiteIdNmbr: 'SS-77', siteName: 'North Yard' }]);

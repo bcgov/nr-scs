@@ -11,7 +11,7 @@ we have not tested, and where it belongs) and a **housekeeping note** about stra
 ### CG-1 — nobody checks that the Delete button is hidden from roles that may not delete
 
 - **What's wrong:** Nothing is wrong in the app — this is a hole in our *tests*. The inspection view's
-  **Delete** button (and the **Edit Record** button beside it) is only supposed to appear for users whose
+  **Delete** button (and the **Edit Site Inspection** button beside it) is only supposed to appear for users whose
   role allows deleting. We have never actually checked that it disappears for the other roles.
   - **Expected vs actual:** We would expect a test somewhere to open an inspection as a restricted user
     and confirm the Delete button is absent. Instead: the *server* refusal is well covered, and the
@@ -20,17 +20,17 @@ we have not tested, and where it belongs) and a **housekeeping note** about stra
     for that row and checked whether it was true. The per-role write-control sweep is driven by a fixed
     list in `fixtures/security/role-columns.ts`, and that list only contains controls on the **scaler**
     and **scale site** record tabs (e.g. `{ record: 'site', tab: 'Inspections', control: 'Add Inspection' }`).
-    The Delete and Edit Record buttons live one level deeper, on the inspection *view* page, which no
+    The Delete and Edit Site Inspection buttons live one level deeper, on the inspection *view* page, which no
     role suite ever opens for a control sweep. So the claim would have been false.
   - **Why (technical):** `pages/View/ScaleSiteInspection/index.tsx:263-292` wraps each action in a
-    `PermissionGate` (`SCALE_SITE_INSPECTION_UPDATE` at :263 for Edit Record, `REPORT_READ` at :275 for
+    `PermissionGate` (`SCALE_SITE_INSPECTION_UPDATE` at :263 for Edit Site Inspection, `REPORT_READ` at :275 for
     Send / View Report, `SCALE_SITE_INSPECTION_DELETE` at :287 for Delete). That gating has no test at any level. The
     endpoint side *is* proven — `features/security/check-scaler-role/api-access.feature` has "Deleting a
     site inspection is refused and the record survives" — so the risk is a **cosmetic leak** (a button
     offered that then fails), not unauthorized deletion.
   - **Recommended next step:** add the inspection view to a role suite's control sweep — open a seeded
     inspection as a restricted role (e.g. `CET`, which the client's 2026-09-02 statement makes read-only
-    everywhere) and assert `Edit Record` and `Delete` are absent, paired with an administrator on the
+    everywhere) and assert `Edit Site Inspection` and `Delete` are absent, paired with an administrator on the
     same page for contrast. It belongs in `features/security/`, not here: this suite deliberately runs as
     the administrator and asserts delete *behaviour*, not entitlement.
   - **Register / classification:** Coverage gap · not-an-app-defect (test-coverage hole)

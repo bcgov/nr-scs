@@ -39,7 +39,7 @@ import {
   multiCriteriaLicenceAndLevel,
   multiResultLicence,
   noMatchAssessmentId,
-  pagedLevel,
+  pagedBrowseAll,
   singleResultAssessment,
   sortByLevelThenId,
   wildcardAssessmentId,
@@ -299,11 +299,11 @@ test('preflight: SCL anchors resolve (edit anchor + training rows exist; seed cl
   // Contract re-verified after the sweep: every pinned client must now be scaler-free. This still fails loud
   // if something occupies a slot that the sweep was not entitled to remove.
   for (const client of sclSeedClients) {
-    const rows = (await jsonOrThrow(
+    const rows = ((await jsonOrThrow(
       request,
       `/api/scalers/search?clientNumber=${client}`,
       `SCL seed client ${client} scaler-free check`,
-    )) as unknown[];
+    )) as { content: unknown[] }).content;
     expect(
       rows.length,
       `[preflight] SCL seed client ${client} still owns a scaler after the residue sweep (${rows.length} found; ` +
@@ -383,14 +383,16 @@ test('preflight: PRF anchors resolve (5828 reachable, 7443 empty, check scale 14
 // QRY-004 search asserts EXACT counts + cell data against read-only real-extract rows (search.feature:16
 // %TEMBEC%->3, :28 520->1, :30 the 520 row's name/region/district/site-type/owner). These two guards pin
 // that data so a reseed shifting the TEMBEC family or the 520 row fails LOUD here — with a re-ground
-// pointer — instead of as an opaque S01/S02 mismatch mid-suite. Sort params are omitted: they only order
-// the rows, and both guards assert on membership / a specific row, not on position.
+// pointer — instead of as an opaque S01/S02 mismatch mid-suite. No sort is sent: it only orders the rows,
+// and both guards assert on membership / a specific row, not on position. The body is one page
+// (`{ content, totalElements, … }`).
 test('preflight: QRY scale-site name anchor resolves (TEMBEC family count + site 520 present)', async ({ request }) => {
-  const rows = (await jsonOrThrow(
+  // One page (`{ content, … }`); the default 20 rows comfortably holds the 3-site family.
+  const rows = ((await jsonOrThrow(
     request,
     `/api/scale-sites/search?siteName=${encodeURIComponent(multiResultSiteName.value)}`,
     `QRY name search "${multiResultSiteName.value}"`,
-  )) as { scaleSiteIdNmbr?: string | null }[];
+  )) as { content: { scaleSiteIdNmbr?: string | null }[] }).content;
   expect(
     rows.length,
     `[preflight] QRY name search "${multiResultSiteName.value}" returned ${rows.length} rows (expected ` +
@@ -404,18 +406,20 @@ test('preflight: QRY scale-site name anchor resolves (TEMBEC family count + site
 });
 
 test('preflight: QRY scale-site 520 row anchor resolves (exact count + pinned cell data)', async ({ request }) => {
-  const rows = (await jsonOrThrow(
+  const rows = ((await jsonOrThrow(
     request,
     `/api/scale-sites/search?scaleSiteIdNmbr=${encodeURIComponent(singleResultScaleSite.value)}`,
     `QRY scale-site # search "${singleResultScaleSite.value}"`,
   )) as {
-    siteName?: string | null;
-    region?: string | null;
-    district?: string | null;
-    methodTypeCodeName?: string | null;
-    ownerClientNumber?: string | null;
-    ownerClientLocnCode?: string | null;
-  }[];
+    content: {
+      siteName?: string | null;
+      region?: string | null;
+      district?: string | null;
+      methodTypeCodeName?: string | null;
+      ownerClientNumber?: string | null;
+      ownerClientLocnCode?: string | null;
+    }[];
+  }).content;
   expect(
     rows.length,
     `[preflight] QRY scale-site # search "${singleResultScaleSite.value}" returned ${rows.length} rows ` +
@@ -527,13 +531,25 @@ test('preflight: RSK scaler create-init resolves (019D + active SCLE template + 
   }
 });
 
+/**
+ * The rows of a risk assessment search (scaler or scale site). Both are paged in the database (JPA since
+ * 2026-12-03) and answer one page, `{ content, totalElements, … }`; ask for the largest page the API allows
+ * (200 — far above any anchor's count here) and return its rows, so the guards below can keep counting rows.
+ */
+async function riskSearchRows(req: APIRequestContext, url: string, hint: string): Promise<unknown[]> {
+  const page = (await jsonOrThrow(req, `${url}${url.includes('?') ? '&' : '?'}pageSize=200`, hint)) as {
+    content?: unknown[];
+  };
+  return page.content ?? [];
+}
+
 // UC-QRY-007 (scaler subject) search asserts EXACT counts + cell data against read-only real-extract rows
 // (search.feature %licence 9710%->5, level Medium->1, assessment 723->1 with pinned cells; zero-results
 // 99999999->[]). These two guards pin that data so a reseed shifting the scaler risk assessments fails LOUD
 // here — with a re-ground pointer — instead of as an opaque mid-suite mismatch. They also make
 // fixtures/rsk/scaler-risk-assessment-test-data.ts a live, consumed source of truth rather than dead prose.
 test('preflight: RSK scaler risk-assessment search anchors resolve (licence 9710, level M, 99999999 empty)', async ({ request }) => {
-  const byLicence = (await jsonOrThrow(
+  const byLicence = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?scalerLicenceNo=${encodeURIComponent(multiResultLicence.value)}`,
     `RSK licence search "${multiResultLicence.value}"`,
@@ -549,7 +565,7 @@ test('preflight: RSK scaler risk-assessment search anchors resolve (licence 9710
       `${multiResultLicence.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
 
-  const byLevel = (await jsonOrThrow(
+  const byLevel = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?riskTypeCode=${encodeURIComponent(levelFilter.code)}`,
     `RSK level search "${levelFilter.code}" (${levelFilter.label})`,
@@ -560,7 +576,7 @@ test('preflight: RSK scaler risk-assessment search anchors resolve (licence 9710
       `(expected ${levelFilter.expectedCount}; breaks search.feature Outline). ${REGROUND}`,
   ).toBe(levelFilter.expectedCount);
 
-  const noMatch = (await jsonOrThrow(
+  const noMatch = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(noMatchAssessmentId)}`,
     `RSK no-match assessment id "${noMatchAssessmentId}"`,
@@ -572,12 +588,12 @@ test('preflight: RSK scaler risk-assessment search anchors resolve (licence 9710
   ).toBe(0);
 });
 
-// Anchors for the multi-criteria, wildcard, and client-side-paging scenarios added for the PR review.
+// Anchors for the multi-criteria, wildcard, and paging scenarios added for the PR review.
 // Each pins an exact real-extract count so a reseed that shifts them fails LOUD here with a re-ground
 // pointer rather than as an opaque mid-suite mismatch (same contract as the counts above).
 test('preflight: RSK multi-criteria / wildcard / paging anchors resolve', async ({ request }) => {
   // Multi-criteria: Licence 9710 AND Level M must intersect to exactly the anchor assessment 723.
-  const intersection = (await jsonOrThrow(
+  const intersection = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?scalerLicenceNo=${encodeURIComponent(multiCriteriaLicenceAndLevel.licenceValue)}` +
       `&riskTypeCode=${encodeURIComponent(multiCriteriaLicenceAndLevel.levelCode)}`,
@@ -596,7 +612,7 @@ test('preflight: RSK multi-criteria / wildcard / paging anchors resolve', async 
   ).toBeTruthy();
 
   // Wildcard vs exact: "72%" must resolve to the anchor 723, while the bare "72" must match nothing.
-  const wild = (await jsonOrThrow(
+  const wild = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(wildcardAssessmentId.wildcardValue)}`,
     `RSK wildcard assessment id "${wildcardAssessmentId.wildcardValue}"`,
@@ -611,7 +627,7 @@ test('preflight: RSK multi-criteria / wildcard / paging anchors resolve', async 
     `[preflight] RSK wildcard "${wildcardAssessmentId.wildcardValue}" no longer includes anchor assessment ` +
       `${wildcardAssessmentId.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
-  const exact = (await jsonOrThrow(
+  const exact = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(wildcardAssessmentId.exactNoMatchValue)}`,
     `RSK bare/exact assessment id "${wildcardAssessmentId.exactNoMatchValue}"`,
@@ -622,39 +638,57 @@ test('preflight: RSK multi-criteria / wildcard / paging anchors resolve', async 
       `(expected 0 — search is exact unless a % is supplied; breaks search.feature wildcard-vs-exact). ${REGROUND}`,
   ).toBe(0);
 
-  // Paging dataset: Level H must return a >1-page set (14 rows) so the client-side 10/page slice is exercised.
-  const paged = (await jsonOrThrow(
+  // Paging dataset: a blank search (browse-all) must fill more than one 20-row page, so the database-paged
+  // scenario has a page 2 to go to. Only the lower bound is pinned (the browse-all total grows with the extract).
+  const browseAll = (await jsonOrThrow(
     request,
-    `/api/scaler-risk-assessments/search?riskTypeCode=${encodeURIComponent(pagedLevel.code)}`,
-    `RSK paging level "${pagedLevel.code}" (${pagedLevel.label})`,
-  )) as unknown[];
+    `/api/scaler-risk-assessments/search?pageSize=${pagedBrowseAll.pageSize}`,
+    'RSK paging browse-all',
+  )) as { totalElements?: number; content?: unknown[] };
   expect(
-    paged.length,
-    `[preflight] RSK paging level="${pagedLevel.code}" (${pagedLevel.label}) returned ${paged.length} rows ` +
-      `(expected ${pagedLevel.expectedCount}; breaks search.feature pagination). ${REGROUND}`,
-  ).toBe(pagedLevel.expectedCount);
+    browseAll.totalElements ?? 0,
+    `[preflight] RSK browse-all returned ${browseAll.totalElements} assessments (expected at least ` +
+      `${pagedBrowseAll.minimumTotal}, more than one ${pagedBrowseAll.pageSize}-row page; breaks search.feature ` +
+      `pagination). ${REGROUND}`,
+  ).toBeGreaterThanOrEqual(pagedBrowseAll.minimumTotal);
+  expect(
+    browseAll.content?.length,
+    `[preflight] RSK browse-all page 1 held ${browseAll.content?.length} rows (expected a full page of ` +
+      `${pagedBrowseAll.pageSize}). ${REGROUND}`,
+  ).toBe(pagedBrowseAll.pageSize);
 
-  // Sort order: Primary=Level, Secondary=Assessment ID over the licence-9710 set must return the exact
-  // ordered id list the sort scenario asserts (order matters — this is the whole point of the anchor).
-  const sorted = (await jsonOrThrow(
+  // Sort order: the Level then Assessment ID headers over the licence-9710 set must return the exact ordered
+  // id list the sort scenarios assert (order matters — this is the whole point of the anchor). Both orders,
+  // the default and the sorted one, are pinned: sort.feature asserts both.
+  const sorted = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?scalerLicenceNo=${encodeURIComponent(sortByLevelThenId.licenceValue)}` +
-      `&primarySort=${sortByLevelThenId.primaryCode}&secondarySort=${sortByLevelThenId.secondaryCode}`,
-    `RSK sort licence ${sortByLevelThenId.licenceValue} primary=${sortByLevelThenId.primaryCode} secondary=${sortByLevelThenId.secondaryCode}`,
+      sortByLevelThenId.sortBy.map((column) => `&sortBy=${column}&sortDirection=ASC`).join(''),
+    `RSK sort licence ${sortByLevelThenId.licenceValue} by ${sortByLevelThenId.sortBy.join(', ')}`,
   )) as { riskQuestionnaireId?: number | null }[];
   expect(
     sorted.map((r) => String(r.riskQuestionnaireId)),
-    `[preflight] RSK sort (licence ${sortByLevelThenId.licenceValue}, primary Level, secondary Assessment ID) ` +
+    `[preflight] RSK sort (licence ${sortByLevelThenId.licenceValue}, Level then Assessment ID) ` +
       `order drifted from the pinned fixture (breaks search.feature sort). ${REGROUND}`,
   ).toEqual([...sortByLevelThenId.expectedOrder]);
+  const unsorted = (await riskSearchRows(
+    request,
+    `/api/scaler-risk-assessments/search?scalerLicenceNo=${encodeURIComponent(sortByLevelThenId.licenceValue)}`,
+    `RSK default order licence ${sortByLevelThenId.licenceValue}`,
+  )) as { riskQuestionnaireId?: number | null }[];
+  expect(
+    unsorted.map((r) => String(r.riskQuestionnaireId)),
+    `[preflight] RSK default order (licence ${sortByLevelThenId.licenceValue}, by Assessment ID) drifted from ` +
+      `the pinned fixture (breaks sort.feature). ${REGROUND}`,
+  ).toEqual([...sortByLevelThenId.defaultOrder]);
 });
 
 // Anchors for the scaler filter-WIDGET scenarios (filter-widgets.feature): Reg/Dist via DistrictSelect
-// (orgUnitNo=1902 → 9 incl. 723) and Scaler Client # via ClientLocSearch (clientNumber=00047212 → 5 incl.
+// (orgUnitNo=1902 → 9 incl. 723) and Scaler Client # via the client type-ahead (clientNumber=00047212 → 5 incl.
 // 723). Each pins an exact real-extract count + anchor membership so a reseed that shifts them fails LOUD
 // here with a re-ground pointer rather than as an opaque mid-suite mismatch.
 test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clientNumber 00047212)', async ({ request }) => {
-  const byDistrict = (await jsonOrThrow(
+  const byDistrict = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?orgUnitNo=${encodeURIComponent(districtFilter.orgUnitNo)}`,
     `RSK scaler Reg/Dist widget orgUnitNo ${districtFilter.orgUnitNo} (${districtFilter.label})`,
@@ -671,7 +705,7 @@ test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clien
       `${districtFilter.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
 
-  const byClient = (await jsonOrThrow(
+  const byClient = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?clientNumber=${encodeURIComponent(clientFilter.clientNumber)}`,
     `RSK scaler Client# widget clientNumber ${clientFilter.clientNumber}`,
@@ -680,7 +714,7 @@ test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clien
     byClient.length,
     `[preflight] RSK scaler clientNumber=${clientFilter.clientNumber} returned ${byClient.length} rows ` +
       `(expected ${clientFilter.expectedCount} — note the value must be zero-padded; breaks ` +
-      `filter-widgets.feature ClientLocSearch). ${REGROUND}`,
+      `filter-widgets.feature client type-ahead). ${REGROUND}`,
   ).toBe(clientFilter.expectedCount);
   expect(
     byClient.some((r) => String(r.riskQuestionnaireId) === clientFilter.anAssessmentId),
@@ -690,7 +724,7 @@ test('preflight: RSK scaler filter-widget anchors resolve (orgUnitNo 1902, clien
 });
 
 test('preflight: RSK scaler assessment 723 row anchor resolves (exact count + pinned cell data)', async ({ request }) => {
-  const rows = (await jsonOrThrow(
+  const rows = (await riskSearchRows(
     request,
     `/api/scaler-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(singleResultAssessment.value)}`,
     `RSK assessment id search "${singleResultAssessment.value}"`,
@@ -790,7 +824,7 @@ test('preflight: RPT anchors resolve (Reg / Dist in the LOV + compliance inspect
 // thin (all 9 High/incomplete/distinct-site), so there is intentionally NO Level-single-match, paging, or
 // Complete=Yes anchor — those are logged as data gaps in the suite's defects.md, not asserted here.
 test('preflight: RSK scale-site risk-assessment search anchors resolve (level H, site name, wildcard, 99999999 empty)', async ({ request }) => {
-  const byLevel = (await jsonOrThrow(
+  const byLevel = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskTypeCode=${encodeURIComponent(scaleSiteRsk.levelFilter.code)}`,
     `RSK(scale-site) level search "${scaleSiteRsk.levelFilter.code}" (${scaleSiteRsk.levelFilter.label})`,
@@ -812,7 +846,7 @@ test('preflight: RSK scale-site risk-assessment search anchors resolve (level H,
     `[preflight] RSK(scale-site) level search no longer includes anchor assessment ${scaleSiteRsk.levelFilter.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
 
-  const bySiteName = (await jsonOrThrow(
+  const bySiteName = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?siteName=${encodeURIComponent(scaleSiteRsk.siteNameFilter.value)}`,
     `RSK(scale-site) site-name search "${scaleSiteRsk.siteNameFilter.value}"`,
@@ -823,7 +857,7 @@ test('preflight: RSK scale-site risk-assessment search anchors resolve (level H,
       `(expected ${scaleSiteRsk.siteNameFilter.expectedCount}; breaks search.feature Outline). ${REGROUND}`,
   ).toBe(scaleSiteRsk.siteNameFilter.expectedCount);
 
-  const noMatch = (await jsonOrThrow(
+  const noMatch = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.noMatchAssessmentId)}`,
     `RSK(scale-site) no-match assessment id "${scaleSiteRsk.noMatchAssessmentId}"`,
@@ -837,7 +871,7 @@ test('preflight: RSK scale-site risk-assessment search anchors resolve (level H,
 
 test('preflight: RSK scale-site multi-criteria / wildcard / sort anchors resolve', async ({ request }) => {
   // Multi-criteria: Assessment ID 18% AND Site Name WELDWOOD% must intersect to exactly assessment 1822.
-  const intersection = (await jsonOrThrow(
+  const intersection = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.multiCriteriaIdAndSiteName.assessmentIdValue)}` +
       `&siteName=${encodeURIComponent(scaleSiteRsk.multiCriteriaIdAndSiteName.siteNameValue)}`,
@@ -855,7 +889,7 @@ test('preflight: RSK scale-site multi-criteria / wildcard / sort anchors resolve
   ).toBeTruthy();
 
   // Wildcard vs exact: "18%" must resolve to 6 rows (incl. anchor 1822), while the bare "18" matches nothing.
-  const wild = (await jsonOrThrow(
+  const wild = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.wildcardAssessmentId.wildcardValue)}`,
     `RSK(scale-site) wildcard assessment id "${scaleSiteRsk.wildcardAssessmentId.wildcardValue}"`,
@@ -870,7 +904,7 @@ test('preflight: RSK scale-site multi-criteria / wildcard / sort anchors resolve
     `[preflight] RSK(scale-site) wildcard "${scaleSiteRsk.wildcardAssessmentId.wildcardValue}" no longer includes anchor assessment ` +
       `${scaleSiteRsk.wildcardAssessmentId.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
-  const exact = (await jsonOrThrow(
+  const exact = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.wildcardAssessmentId.exactNoMatchValue)}`,
     `RSK(scale-site) bare/exact assessment id "${scaleSiteRsk.wildcardAssessmentId.exactNoMatchValue}"`,
@@ -881,23 +915,34 @@ test('preflight: RSK scale-site multi-criteria / wildcard / sort anchors resolve
       `(expected 0 — search is exact unless a % is supplied; breaks search.feature wildcard-vs-exact). ${REGROUND}`,
   ).toBe(0);
 
-  // Sort order: Primary=Site Name, Secondary=Assessment ID over the 18% set must return the exact ordered
-  // id list the sort scenario asserts (order matters — this is the whole point of the anchor).
-  const sorted = (await jsonOrThrow(
+  // Sort order: the Scale Site Name then Assessment ID headers over the 18% set must return the exact ordered
+  // id list the sort scenarios assert (order matters — this is the whole point of the anchor). Both orders,
+  // the default and the sorted one, are pinned: sort.feature asserts both.
+  const sorted = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.sortBySiteNameThenId.assessmentIdValue)}` +
-      `&primarySort=${scaleSiteRsk.sortBySiteNameThenId.primaryCode}&secondarySort=${scaleSiteRsk.sortBySiteNameThenId.secondaryCode}`,
-    `RSK(scale-site) sort id ${scaleSiteRsk.sortBySiteNameThenId.assessmentIdValue} primary=${scaleSiteRsk.sortBySiteNameThenId.primaryCode} secondary=${scaleSiteRsk.sortBySiteNameThenId.secondaryCode}`,
+      scaleSiteRsk.sortBySiteNameThenId.sortBy.map((column) => `&sortBy=${column}&sortDirection=ASC`).join(''),
+    `RSK(scale-site) sort id ${scaleSiteRsk.sortBySiteNameThenId.assessmentIdValue} by ${scaleSiteRsk.sortBySiteNameThenId.sortBy.join(', ')}`,
   )) as { riskQuestionnaireId?: number | null }[];
   expect(
     sorted.map((r) => String(r.riskQuestionnaireId)),
-    `[preflight] RSK(scale-site) sort (18% set, primary Site Name, secondary Assessment ID) order drifted from ` +
+    `[preflight] RSK(scale-site) sort (18% set, Scale Site Name then Assessment ID) order drifted from ` +
       `the pinned fixture (breaks search.feature sort). ${REGROUND}`,
   ).toEqual([...scaleSiteRsk.sortBySiteNameThenId.expectedOrder]);
+  const unsorted = (await riskSearchRows(
+    request,
+    `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.sortBySiteNameThenId.assessmentIdValue)}`,
+    `RSK(scale-site) default order id ${scaleSiteRsk.sortBySiteNameThenId.assessmentIdValue}`,
+  )) as { riskQuestionnaireId?: number | null }[];
+  expect(
+    unsorted.map((r) => String(r.riskQuestionnaireId)),
+    `[preflight] RSK(scale-site) default order (18% set, by Assessment ID) drifted from the pinned fixture ` +
+      `(breaks sort.feature). ${REGROUND}`,
+  ).toEqual([...scaleSiteRsk.sortBySiteNameThenId.defaultOrder]);
 });
 
 test('preflight: RSK scale-site assessment 1822 row anchor resolves (exact count + pinned cell data)', async ({ request }) => {
-  const rows = (await jsonOrThrow(
+  const rows = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?riskQuestionnaireId=${encodeURIComponent(scaleSiteRsk.singleResultAssessment.value)}`,
     `RSK(scale-site) assessment id search "${scaleSiteRsk.singleResultAssessment.value}"`,
@@ -958,7 +1003,7 @@ test('preflight: RSK scale-site assessment 1822 row anchor resolves (exact count
 });
 
 // Anchors for the scale-site filter-WIDGET scenarios (filter-widgets.feature): Reg/Dist via DistrictSelect
-// (orgUnitNo=1619 → 3 incl. 1861), Site Owner Client # via ClientLocSearch (ownerClientNumber=00055821 → 1
+// (orgUnitNo=1619 → 3 incl. 1861), Site Owner Client # via the client type-ahead (ownerClientNumber=00055821 → 1
 // incl. 1822), and Site Type via ActiveMultiSelect (methodTypes=P → 1 incl. 1861). The district anchor is a
 // distinct-district subset (NOT the whole-extract Level=High), so it is not exposed to the parallel
 // create-seed on site 520 and its exact count is pinned here.
@@ -1004,7 +1049,7 @@ test('preflight: RSK scale-site filter-widget anchors resolve (orgUnitNo 1619, o
       `re-pin siteTypeFilter.label in fixtures/rsk/scale-site-risk-assessment-test-data.ts. ${REGROUND}`,
   ).toBeTruthy();
 
-  const byDistrict = (await jsonOrThrow(
+  const byDistrict = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?orgUnitNo=${encodeURIComponent(scaleSiteRsk.districtFilter.orgUnitNo)}`,
     `RSK(scale-site) Reg/Dist widget orgUnitNo ${scaleSiteRsk.districtFilter.orgUnitNo} (${scaleSiteRsk.districtFilter.label})`,
@@ -1021,7 +1066,7 @@ test('preflight: RSK scale-site filter-widget anchors resolve (orgUnitNo 1619, o
       `assessment ${scaleSiteRsk.districtFilter.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
 
-  const byOwner = (await jsonOrThrow(
+  const byOwner = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?ownerClientNumber=${encodeURIComponent(scaleSiteRsk.ownerClientFilter.ownerClientNumber)}`,
     `RSK(scale-site) Site Owner widget ownerClientNumber ${scaleSiteRsk.ownerClientFilter.ownerClientNumber}`,
@@ -1030,7 +1075,7 @@ test('preflight: RSK scale-site filter-widget anchors resolve (orgUnitNo 1619, o
     byOwner.length,
     `[preflight] RSK(scale-site) ownerClientNumber=${scaleSiteRsk.ownerClientFilter.ownerClientNumber} returned ` +
       `${byOwner.length} rows (expected ${scaleSiteRsk.ownerClientFilter.expectedCount} — note the value must be ` +
-      `zero-padded; breaks filter-widgets.feature ClientLocSearch). ${REGROUND}`,
+      `zero-padded; breaks filter-widgets.feature client type-ahead). ${REGROUND}`,
   ).toBe(scaleSiteRsk.ownerClientFilter.expectedCount);
   expect(
     byOwner.some((r) => String(r.riskQuestionnaireId) === scaleSiteRsk.ownerClientFilter.anAssessmentId),
@@ -1038,7 +1083,7 @@ test('preflight: RSK scale-site filter-widget anchors resolve (orgUnitNo 1619, o
       `includes anchor assessment ${scaleSiteRsk.ownerClientFilter.anAssessmentId}. ${REGROUND}`,
   ).toBeTruthy();
 
-  const bySiteType = (await jsonOrThrow(
+  const bySiteType = (await riskSearchRows(
     request,
     `/api/scale-site-risk-assessments/search?methodTypes=${encodeURIComponent(scaleSiteRsk.siteTypeFilter.code)}`,
     `RSK(scale-site) Site Type widget methodTypes ${scaleSiteRsk.siteTypeFilter.code} (${scaleSiteRsk.siteTypeFilter.label})`,

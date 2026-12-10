@@ -1,8 +1,10 @@
+import { Help } from '@carbon/icons-react';
 import { type FC, useEffect, useState } from 'react';
 
 import type { TableHeaderType } from '@/components/Form/TableResource/types';
 import MaintenanceFormModal from '@/components/Maintenance/MaintenanceFormModal';
 import MaintenanceListPage from '@/components/Maintenance/MaintenanceListPage';
+import { useRowActionsHeader } from '@/components/Maintenance/MaintenanceRowActions/useRowActionsHeader';
 import ConfirmDeleteModal from '@/components/Modal/ConfirmDeleteModal';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
@@ -124,6 +126,15 @@ const QuestionsAdminPage: FC = () => {
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(rows);
   const content = toPageableResponse(sortedRows);
 
+  // The row's Edit opens the record straight into its form; its Delete confirms and deletes. Delete is
+  // not offered inside the record's dialog (nr-cbr's monitoring items table).
+  const rowActions = useRowActionsHeader<(typeof rows)[number]>({
+    onEdit: (row) => void crud.openEditRow(row),
+    onDelete: (row) => void crud.requestDeleteRow(row),
+    editPermission: PERMISSIONS.MAINTAIN_QUESTIONS_UPDATE,
+    deletePermission: PERMISSIONS.MAINTAIN_QUESTIONS_DELETE,
+  });
+
   const headers: TableHeaderType<(typeof rows)[number]>[] = [
     { key: 'sortOrderNo', header: 'Sort Order', selected: true, sortable: true },
     {
@@ -145,16 +156,15 @@ const QuestionsAdminPage: FC = () => {
       renderAs: (value) => ((value as string[] | null | undefined) ?? []).map(typeDescription).join(', '),
     },
     { key: 'questionText', header: 'Question', selected: true, sortable: true },
+    ...rowActions,
   ];
 
   return (
     <MaintenanceListPage
       title="Maintain Questions"
-      breadCrumbs={[
-        { name: 'Administration' },
-        { name: 'Maintenance' },
-        { name: 'Questions', path: '/maintenance/questions' },
-      ]}
+      breadCrumbs={[{ name: 'Administration' }, { name: 'Maintenance' }]}
+      cardTitle="Questions"
+      cardIcon={Help}
       error={crud.error}
       errorTitle="Error loading questions"
       headers={headers}
@@ -168,11 +178,12 @@ const QuestionsAdminPage: FC = () => {
       // §J gives the C&E Technician "Maintain Questions" R — the first non-admin column to reach any
       // maintenance screen, so this is the first page whose controls must name their own verbs.
       addPermission={PERMISSIONS.MAINTAIN_QUESTIONS_CREATE}
+      listMessage={crud.listMessage}
+      onDismissListMessage={crud.clearListMessage}
     >
       <MaintenanceFormModal
         modalMode={crud.modalMode}
         onClose={crud.closeModal}
-        className="scs__modal--lg"
         selectorsFloatingMenus={[
           '.cds--list-box__menu',
           '.cds--list-box__menu-item',
@@ -187,9 +198,7 @@ const QuestionsAdminPage: FC = () => {
         detailLoading={crud.detailLoading}
         audit={crud.selected}
         onEdit={crud.openEdit}
-        onDelete={crud.requestDelete}
         editPermission={PERMISSIONS.MAINTAIN_QUESTIONS_UPDATE}
-        deletePermission={PERMISSIONS.MAINTAIN_QUESTIONS_DELETE}
         editLabel="Edit Record"
         onSave={crud.onSave}
         onReset={crud.resetForm}

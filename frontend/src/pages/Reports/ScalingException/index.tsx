@@ -1,4 +1,3 @@
-import { Grid, Column } from '@carbon/react';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
@@ -76,6 +75,7 @@ const ScalingExceptionPage: FC = () => {
 
   return (
     <ReportPage
+      variant="criteria"
       title="Scaling Exception Report"
       subtitle="Description: This report lists exceptions that occured on the date of scale pertaining to authorizations for Scalers, Scale Sites, and a Scaler's relationship to a Scale Site."
       formClassName="scaling-exception-form"
@@ -103,42 +103,35 @@ const ScalingExceptionPage: FC = () => {
         onSecondarySortChange: setSecondarySort,
       }}
     >
-      <Grid className="scs__form__grid">
-        <Column lg={16} md={8} sm={4}>
-          <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
-        </Column>
+      <div className="criteria-grid">
+        <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="from-scale-date"
-            value={fromScaleDate}
-            onChange={(v: string) => setFromScaleDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Scale Date"
-            labelText="From Scale Date"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.fromError)}
-            invalidText={dateErrors.fromError ?? undefined}
-          />
-        </Column>
+        <DateInput
+          id="from-scale-date"
+          value={fromScaleDate}
+          onChange={(v: string) => setFromScaleDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="From Scale Date"
+          labelText="From Scale Date"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.fromError)}
+          invalidText={dateErrors.fromError ?? undefined}
+        />
 
-        <Column lg={8} md={8} sm={4}>
-          <DateInput
-            id="to-scale-date"
-            value={toScaleDate}
-            onChange={(v: string) => setToScaleDate(v)}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Scale Date"
-            labelText="To Scale Date"
-            hideLabel={false}
-            disabled={isLoading}
-            invalid={Boolean(dateErrors.toError)}
-            invalidText={dateErrors.toError ?? undefined}
-          />
-        </Column>
-      </Grid>
-      <div className="scs__form__divider" />
+        <DateInput
+          id="to-scale-date"
+          value={toScaleDate}
+          onChange={(v: string) => setToScaleDate(v)}
+          placeholder="YYYY-MM-DD"
+          ariaLabel="To Scale Date"
+          labelText="To Scale Date"
+          hideLabel={false}
+          disabled={isLoading}
+          invalid={Boolean(dateErrors.toError)}
+          invalidText={dateErrors.toError ?? undefined}
+        />
+      </div>
     </ReportPage>
   );
 };

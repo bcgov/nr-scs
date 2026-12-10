@@ -26,8 +26,9 @@
 
 /**
  * A SITE NAME substring matching MORE THAN ONE scale site -> the multi-result happy path (S01).
- * Query: GET /api/scale-sites/search?siteName=%TEMBEC%&primarySort=1&secondarySort=0
- *        -> 3 rows: 520 (TEMBEC - CANAL FLATS), 521 (TEMBEC CRANBROOK), 525 (TEMBEC - ELKO).
+ * Query: GET /api/scale-sites/search?siteName=%TEMBEC%
+ *        -> 3 rows (`content`; by site # with no sort): 520 (TEMBEC - CANAL FLATS), 521 (TEMBEC CRANBROOK),
+ *        525 (TEMBEC - ELKO).
  */
 export const multiResultSiteName = {
   value: '%TEMBEC%',

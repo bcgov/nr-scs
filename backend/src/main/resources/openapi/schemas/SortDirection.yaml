@@ -1,0 +1,5 @@
+type: string
+description: Sort direction for the matching `sortBy` column.
+enum:
+  - ASC
+  - DESC

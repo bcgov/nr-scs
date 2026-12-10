@@ -11,8 +11,7 @@ Feature: Maintain Templates — Update
   Scenario: Administrator edits an existing template
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     And I set the template Name field to "E2E CCQ003 edited name"
     And I save the template
     Then the template should be shown in the view
@@ -25,8 +24,7 @@ Feature: Maintain Templates — Update
   Scenario: Binding a condition on the edit form persists it
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     And I bind a condition to the template
     And I save the template
     Then the template should be shown in the view
@@ -38,8 +36,7 @@ Feature: Maintain Templates — Update
   Scenario: Unbinding a condition on the edit form removes it
     Given a disposable template with a bound condition exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     Then the condition should already be bound on the form
     When I unbind the condition from the template
     And I save the template
@@ -47,13 +44,12 @@ Feature: Maintain Templates — Update
     And the saved template should not include the bound condition
 
   # Name was the only one of the three editable fields under test. Type is deliberately immutable after
-  # creation (`tmpl-type` renders disabled when modalMode === 'edit'), so Reg / Dist is the remaining arm.
+  # creation (`tmpl-type` renders read-only when modalMode === 'edit'), so Reg / Dist is the remaining arm.
   @S02 @p2
   Scenario: Administrator changes a template's Reg / Dist
     Given a disposable template exists
     And I am on the Templates list
-    When I open the template for view
-    And I open the template edit form
+    When I open the template edit form from its row
     And I change the template "Reg / Dist" field to the alternate district
     And I save the template
     Then the template should be shown in the view

@@ -43,8 +43,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// Renders the title's children too: the page actions sit beside the title (`page-title-actions`).
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: import('react').ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -189,8 +195,8 @@ describe('ScaleSiteInspectionCreatePage', () => {
     });
 
     expect(await screen.findByText('Inspection Report Details')).toBeTruthy();
-    expect((screen.getByLabelText('Scale Site #') as HTMLInputElement).value).toBe('SITE001');
-    expect((screen.getByLabelText('Inspection Type') as HTMLInputElement).value).toBe('Compliance');
+    expect(document.getElementById('inspection-scale-site-number')?.textContent).toBe('SITE001');
+    expect(document.getElementById('inspection-type-description')?.textContent).toBe('Compliance');
     expect(screen.getByDisplayValue('F5E59074276C40558FF6A17CF1AB3EC2')).toBeTruthy();
     expect(screen.getByDisplayValue('2026-03-11')).toBeTruthy();
     expect(screen.getByDisplayValue('Created from staged workflow.')).toBeTruthy();
@@ -227,7 +233,7 @@ describe('ScaleSiteInspectionCreatePage', () => {
       target: { value: '77' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(mockCreateScaleSiteInspection).toHaveBeenCalledWith(
@@ -263,7 +269,7 @@ describe('ScaleSiteInspectionCreatePage', () => {
 
     const inspectorInput = await screen.findByLabelText(/Inspector #/i);
     fireEvent.change(inspectorInput, { target: { value: 'not-a-guid' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     // Rendered both inline (TextInput invalidText) and in the validation banner, so match all.
     expect((await screen.findAllByText('Inspector must be a valid user GUID.')).length).toBeGreaterThan(0);

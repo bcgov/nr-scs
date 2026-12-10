@@ -17,9 +17,13 @@ import ca.bc.gov.nrs.scs.backend.domain.report.LetterRequest;
 import ca.bc.gov.nrs.scs.backend.domain.marksitedesignation.HaulingMarkAuthorizationDetail;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteAuthorizationLetterReportRequest;
 import ca.bc.gov.nrs.scs.backend.model.CheckScaleAdvisoryLetterReportRequest;
+import ca.bc.gov.nrs.scs.backend.service.report.EmbeddedLetterRenderer;
+import ca.bc.gov.nrs.scs.backend.service.report.EmbeddedReports;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -43,20 +47,42 @@ public class LetterService {
   private final ScalerAuthorizationRepository scalerAuthorizationRepository;
   private final ScaleSiteAuthorizationRepository scaleSiteAuthorizationRepository;
   private final MarkSiteDesignationRepository markSiteDesignationRepository;
+  private final EmbeddedLetterRenderer embeddedRenderer;
+  private final Set<ReportDefinition> embedded;
 
+  /**
+   * @param embeddedReports {@code reports.embedded} ({@code REPORTS_EMBEDDED}): the
+   *     {@link ReportDefinition} names rendered in-process by {@link EmbeddedLetterRenderer}, comma
+   *     separated; the rest go to the report server. Blank (or absent) sends every letter to the
+   *     server. A name that is not a definition, or has no embedded template, stops startup
+   *     ({@link EmbeddedReports#parse}).
+   */
   public LetterService(
       JasperServerClient client,
       ReportEmailService emailService,
       JWTService jwtService,
       ScalerAuthorizationRepository scalerAuthorizationRepository,
       ScaleSiteAuthorizationRepository scaleSiteAuthorizationRepository,
-      MarkSiteDesignationRepository markSiteDesignationRepository) {
+      MarkSiteDesignationRepository markSiteDesignationRepository,
+      EmbeddedLetterRenderer embeddedRenderer,
+      @Value("${reports.embedded:}") String embeddedReports) {
     this.client = client;
     this.emailService = emailService;
     this.jwtService = jwtService;
     this.scalerAuthorizationRepository = scalerAuthorizationRepository;
     this.scaleSiteAuthorizationRepository = scaleSiteAuthorizationRepository;
     this.markSiteDesignationRepository = markSiteDesignationRepository;
+    this.embeddedRenderer = embeddedRenderer;
+    this.embedded = parseEmbedded(embeddedReports);
+  }
+
+  static Set<ReportDefinition> parseEmbedded(String embeddedReports) {
+    return EmbeddedReports.parse(embeddedReports);
+  }
+
+  /** Whether a letter is rendered in-process, in either format, rather than by the report server. */
+  boolean rendersEmbedded(ReportDefinition definition) {
+    return embedded.contains(definition);
   }
 
   public ResponseEntity<Resource> createScalerAuthorizationLetter(
@@ -405,13 +431,21 @@ public class LetterService {
       ReportRequest reportRequest) {
     String requestId = UUID.randomUUID().toString();
     String username = jwtService.getAuthenticatedUsername();
-    JasperServerClient.ReportPayload payload = client.fetchReport(
-        requestId,
-        definition.getReportName(),
-        reportRequest,
-        username);
-
-    ReportDocument doc = new ReportDocument(payload.content(), payload.mediaType());
+    ReportDocument doc;
+    if (rendersEmbedded(definition)) {
+      // Same parameters the report server is sent; a render failure is a ReportGenerationException.
+      OutputFormatEnum format = reportRequest.getOutputFormat();
+      byte[] content = embeddedRenderer.render(
+          definition, reportRequest.buildParameters(username), format);
+      doc = new ReportDocument(content, EmbeddedReports.mediaType(format));
+    } else {
+      JasperServerClient.ReportPayload payload = client.fetchReport(
+          requestId,
+          definition.getReportName(),
+          reportRequest,
+          username);
+      doc = new ReportDocument(payload.content(), payload.mediaType());
+    }
     emailService.handleEmail(requestId, reportRequest, doc.content(), doc.mediaType());
     return new ReportPayload(doc, requestId);
   }

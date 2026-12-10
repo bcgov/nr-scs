@@ -3,8 +3,8 @@ import { onView } from './markSiteDesignationRoutes';
 
 /**
  * UC-MSD-004 — Delete Mark Site Designation. The new app has NO hard delete: the MSD View screen's
- * "Delete" button pops a `window.confirm` and, on accept, calls POST /api/mark-site-designations/{id}/
- * workbench/remove (sets the expiry-notification indicator) then navigates to /welcome — a SOFT
+ * "Delete" button opens a confirm dialog (was `window.confirm`) and, on Delete, calls POST /api/mark-site-designations/{id}/
+ * workbench/remove (sets the expiry-notification indicator) then navigates to /dashboard — a SOFT
  * workbench-remove, not the legacy hard cascade-delete, and with no letter/scale-site/role gating. That
  * legacy→new gap is filed as defects.md Divergence #1 (suspected-intentional). These steps drive the
  * MarkSiteDesignationViewPage; negatives PROVE no write via the workbench-remove spy (removeMsdCalls===0).
@@ -33,10 +33,10 @@ Then('the delete confirmation asked {string}', async ({ world }, message) => {
   expect(world.deleteConfirmMessage).toBe(message);
 });
 
-// The app awaits the workbench-remove POST, THEN navigates — so once we are on /welcome the POST has
+// The app awaits the workbench-remove POST, THEN navigates — so once we are on /dashboard the POST has
 // certainly fired. Assert the landing first (web-first), then the spy count is stable.
 Then('I land on the welcome page', async ({ page }) => {
-  await expect(page).toHaveURL(/\/welcome/);
+  await expect(page).toHaveURL(/\/dashboard/);
 });
 
 Then('a workbench-remove request was sent', async ({ removeMsdCalls }) => {

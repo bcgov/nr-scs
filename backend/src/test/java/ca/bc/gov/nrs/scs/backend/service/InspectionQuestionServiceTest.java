@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class InspectionQuestionServiceTest {
 
   @Mock private InspectionQuestionRepository repository;
+  @Mock private ReferenceDataValidator referenceData;
   @InjectMocks private InspectionQuestionService service;
 
   @Test

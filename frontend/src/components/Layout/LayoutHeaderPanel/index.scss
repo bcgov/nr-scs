@@ -3,7 +3,6 @@
 @use '@carbon/react/scss/type' as *;
 @use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/theme' as *;
-@use '@bcgov-nr/nr-theme/design-tokens/colors.scss' as colors;
 @use '@carbon/type';
 
 .profile-panel {
@@ -20,4 +19,10 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
+}
+
+// The panel's title, as a dialog's: heading-03. An h2 — the panel sits beside the page's h1, not
+// under one of its sections.
+.right-title-section__heading {
+  @include type.type-style('heading-03');
 }

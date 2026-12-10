@@ -9,10 +9,9 @@ import { clientSideNavigate, loginAsMockScsUser, setModalDateField } from '../..
  * switches between create / edit / view mode (`AppointmentTypesAdminPage` + `AppointmentTypesModal`).
  * The create/edit form ids and the read-only view ids differ (see the two maps below).
  *
- * Modal-scoping note: UNLIKE QuestionsModal, BOTH the main modal AND the delete-confirm modal carry the
- * `scs__modal scs__modal--no-footer` classes, so they can't be told apart by class. They are
- * distinguished here by the delete-confirm's unique heading text ("Delete Appointment Type"): the main
- * modal is the `.cds--modal.scs__modal` that does NOT contain it; the confirm modal is the one that does.
+ * Modal-scoping note: the main dialog is the shared `MaintenanceFormModal` (`data-testid="maintenance-dialog"`)
+ * and the delete confirmation is the shared `ConfirmDeleteModal` (`data-testid="confirm-delete-dialog"`), so
+ * each locator matches exactly one dialog even when both are open at once.
  */
 
 /** Visible label -> stable element id, create/edit form (AppointmentTypesModal.tsx). */
@@ -44,7 +43,8 @@ export class AppointmentTypesPage {
   readonly resetButton: Locator;
   readonly backButton: Locator;
   readonly editButton: Locator;
-  readonly deleteButton: Locator; // Delete button on the view modal
+  /** The view dialog's Delete — which no longer exists: Delete is a row action. Kept for absence checks. */
+  readonly dialogDeleteButton: Locator;
 
   readonly confirmDeleteModal: Locator;
   readonly confirmDeleteButton: Locator;
@@ -58,24 +58,20 @@ export class AppointmentTypesPage {
     this.addButton = page.getByRole('button', { name: 'Add Appointment Type', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
 
-    // Delete now uses the SHARED ConfirmDeleteModal (aligned in nr-scs PR #235) — a headingless Carbon
-    // Modal whose only body text is "Are you sure you want to delete this record?" (NOT the old bespoke
-    // "Delete Appointment Type" heading). Both this and the main modal carry `scs__modal`, so split them
-    // by that confirm body text so neither locator ever matches two elements (a strict-mode violation).
-    const deleteConfirmText = page.getByText('Are you sure you want to delete this record?');
-    this.modal = page.locator('.cds--modal.scs__modal').filter({ hasNot: deleteConfirmText });
-    this.confirmDeleteModal = page.locator('.cds--modal.scs__modal').filter({ has: deleteConfirmText });
+    // Delete uses the SHARED ConfirmDeleteModal ("Delete record": the sentence, then Cancel and Delete).
+    // Each dialog carries its own test id, so neither locator ever matches two elements.
+    this.modal = page.getByTestId('maintenance-dialog');
+    this.confirmDeleteModal = page.getByTestId('confirm-delete-dialog');
 
-    this.saveButton = this.modal.getByRole('button', { name: /^Save Record$|^Saving\.\.\.$/ });
+    this.saveButton = this.modal.getByRole('button', { name: /^(Add|Save|Saving…)$/ });
     this.resetButton = this.modal.getByRole('button', { name: 'Reset', exact: true });
-    this.backButton = this.modal.getByRole('button', { name: 'Back', exact: true });
+    this.backButton = this.modal.getByRole('button', { name: 'Cancel', exact: true });
     this.editButton = this.modal.getByRole('button', { name: 'Edit Appointment', exact: true });
-    // Carbon renders a danger-kind button's accessible name with a "danger " prefix (documented SCS quirk).
-    this.deleteButton = this.modal.getByRole('button', { name: 'danger Delete', exact: true });
+    this.dialogDeleteButton = this.modal.getByTestId('maintenance-dialog-delete');
 
-    // The shared ConfirmDeleteModal's confirm button reads "OK" (danger-kind → accessible name
-    // "danger OK"), not "Delete".
-    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger OK', exact: true });
+    // The shared ConfirmDeleteModal's confirm button reads "Delete" (danger-kind → accessible name
+    // "danger Delete"); scoped to the confirm dialog, it cannot match a row's Delete.
+    this.confirmDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'danger Delete', exact: true });
     this.cancelDeleteButton = this.confirmDeleteModal.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -99,6 +95,18 @@ export class AppointmentTypesPage {
    * pages until the link appears (poll absorbs each re-render).
    */
   async openView(code: string): Promise<void> {
+    const row = await this.revealRow(code);
+    await row.getByRole('button', { name: code, exact: true }).click();
+    await expect(this.modal.getByText('Appointment Type Detail')).toBeVisible();
+  }
+
+  /** The list row whose record link reads `name` — its Actions column holds the row's Edit and Delete. */
+  rowFor(name: string): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('button', { name, exact: true }) });
+  }
+
+  /** Bring the code's row onto the visible page of the list (see `openView`) and return it. */
+  private async revealRow(code: string): Promise<Locator> {
     await this.setItemsPerPage(50);
     const link = this.page.getByRole('button', { name: code, exact: true });
     await expect
@@ -112,8 +120,21 @@ export class AppointmentTypesPage {
         { timeout: 20_000, message: `appointment type ${code} not found in the list (any page)` },
       )
       .toBe(true);
-    await link.click();
-    await expect(this.modal.getByText('Appointment Type Detail')).toBeVisible();
+    return this.rowFor(code);
+  }
+
+  /** Open the record straight into its edit form from its list row's Edit (no view in between). */
+  async openEditFromRow(code: string): Promise<void> {
+    const row = await this.revealRow(code);
+    await row.getByTestId('maintenance-row-edit').click();
+    await expect(this.modal.getByText('Maintain Appointment Types - Edit')).toBeVisible();
+  }
+
+  /** Open the shared delete confirmation from the record's list row (Delete is not in the dialog). */
+  async openDeleteConfirmFromRow(code: string): Promise<void> {
+    const row = await this.revealRow(code);
+    await row.getByTestId('maintenance-row-delete').click();
+    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
   }
 
   /** Set the list pager to `n` items/page (Carbon options are [10, 25, 50]) so the whole (small) list
@@ -126,7 +147,7 @@ export class AppointmentTypesPage {
     await perPage.selectOption(String(n));
   }
 
-  /** From the View modal, open Edit. */
+  /** From the View modal, open Edit (the row's Edit is `openEditFromRow`). */
   async openEdit(): Promise<void> {
     await this.editButton.click();
     await expect(this.modal.getByText('Maintain Appointment Types - Edit')).toBeVisible();
@@ -176,11 +197,6 @@ export class AppointmentTypesPage {
     await this.backButton.click();
   }
 
-  async openDeleteConfirm(): Promise<void> {
-    await this.deleteButton.click();
-    await expect(this.confirmDeleteModal.getByText('Are you sure you want to delete this record?')).toBeVisible();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.confirmDeleteButton.click();
   }
@@ -193,7 +209,8 @@ export class AppointmentTypesPage {
   async expectViewValue(label: string, value: string): Promise<void> {
     const id = APPOINTMENT_VIEW_IDS[label];
     if (!id) throw new Error(`Unknown Appointment Type view field: "${label}".`);
-    await expect(this.page.locator(id)).toHaveValue(value);
+    // A ReadOnlyField: text, not an input value; an empty one reads "—".
+    await expect(this.page.locator(id)).toHaveText(value === '' ? '—' : value);
   }
 
   /** True once the main Modal has fully closed. */

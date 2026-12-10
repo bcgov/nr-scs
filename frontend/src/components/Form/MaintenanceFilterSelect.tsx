@@ -1,13 +1,12 @@
-import { Column, Grid, Select, SelectItem } from '@carbon/react';
-
-type Option = { value: string; text: string };
+import FormSelect from '@/components/core/FormSelect';
+import type { SelectOption } from '@/utils/selectOptions';
 
 type Props = {
   id: string;
   value: string;
   onChange: (value: string) => void;
   /** Options below the "All" entry, already flattened to value/text by the caller. */
-  options: Option[];
+  options: SelectOption[];
   /**
    * Value carried by the "All" entry. Most maintenance screens send the literal `ALL`; Templates
    * sends an empty string, which its search treats as "no filter".
@@ -18,8 +17,10 @@ type Props = {
 
 /**
  * The single-select filter above a maintenance list. Every maintenance screen renders the same
- * grid/row wrapper around one Select whose first entry is "All", so the markup lives here and the
- * callers supply only their options.
+ * select whose first entry is "All" (a filter's wording: nothing filtered), so the markup lives here
+ * and the callers supply only their options. It is a `FormSelect` with the "All" entry as its first
+ * option rather than a "Select…" placeholder. It sits in the list card's `record-card__toolbar`
+ * (MaintenanceListPage), which gives it a filter's width.
  */
 const MaintenanceFilterSelect = ({
   id,
@@ -29,25 +30,14 @@ const MaintenanceFilterSelect = ({
   allValue = 'ALL',
   labelText = 'Filter',
 }: Props) => (
-  <div className="scs__filter-grid">
-    <Grid>
-      <Column lg={8} md={8} sm={4}>
-        <div className="scs__filter-row">
-          <Select
-            id={id}
-            labelText={labelText}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            <SelectItem value={allValue} text="All" />
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value} text={option.text} />
-            ))}
-          </Select>
-        </div>
-      </Column>
-    </Grid>
-  </div>
+  <FormSelect
+    id={id}
+    labelText={labelText}
+    value={value}
+    onChange={onChange}
+    placeholder={null}
+    options={[{ value: allValue, text: 'All' }, ...options.filter((option) => option.value !== allValue)]}
+  />
 );
 
 export default MaintenanceFilterSelect;

@@ -122,8 +122,8 @@ Then('no template matching the entered name should exist', async ({ request, wor
     .toBe(0);
 });
 
-Then('a template save error should be shown', async ({ templatesPage }) => {
-  await templatesPage.expectErrorBanner();
+Then('the Template Name field should show the save error', async ({ templatesPage }) => {
+  await templatesPage.expectNameFieldError();
 });
 
 Then('the seeded template should appear in the filtered list', async ({ page, world }) => {

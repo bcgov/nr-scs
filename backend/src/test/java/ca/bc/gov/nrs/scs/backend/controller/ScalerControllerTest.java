@@ -1,5 +1,13 @@
 package ca.bc.gov.nrs.scs.backend.controller;
 
+import ca.bc.gov.nrs.scs.backend.model.ScalerSearchPage;
+import ca.bc.gov.nrs.scs.backend.model.ScalerSortColumn;
+import ca.bc.gov.nrs.scs.backend.model.SortDirection;
+import ca.bc.gov.nrs.scs.backend.service.ScalerSearchService;
+import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -58,10 +66,12 @@ class ScalerControllerTest {
   // actually fire (plain standaloneSetup leaves them inert).
   private MockMvc validatingMockMvc;
   private ObjectMapper objectMapper;
+  private ScalerSearchService searchService;
 
   @BeforeEach
   void setUp() {
     service = mock(ScalerService.class);
+    searchService = mock(ScalerSearchService.class);
 
     // Mirror WebConfig's ObjectMapper so JsonNullable and LocalDate work in tests
     objectMapper = new ObjectMapper()
@@ -73,12 +83,12 @@ class ScalerControllerTest {
     converter.setObjectMapper(objectMapper);
 
     mockMvc = MockMvcBuilders
-        .standaloneSetup(new ScalerController(service))
+        .standaloneSetup(new ScalerController(service, searchService))
         .setControllerAdvice(new GlobalApiExceptionHandler())
         .setMessageConverters(converter)
         .build();
 
-    ProxyFactory proxyFactory = new ProxyFactory(new ScalerController(service));
+    ProxyFactory proxyFactory = new ProxyFactory(new ScalerController(service, searchService));
     proxyFactory.setProxyTargetClass(true);
     proxyFactory.addAdvice(new MethodValidationInterceptor());
     ScalerController validatingController = (ScalerController) proxyFactory.getProxy();
@@ -300,12 +310,21 @@ class ScalerControllerTest {
         .andExpect(content().string(Matchers.containsString("associated records that exist")));
   }
 
+  /** A page of one result, as the search service returns it. */
+  private static ScalerSearchPage pageOf(ScalerResult... rows) {
+    return new ScalerSearchPage()
+        .content(List.of(rows)).totalElements((long) rows.length).totalPages(1).pageNumber(0).pageSize(20);
+  }
+
+  /** Stub the search for criteria matching {@code test}; anything else returns an empty page. */
+  private void stubSearch(java.util.function.Predicate<ScalerSearchSpecifications.Criteria> test,
+      ScalerSearchPage page) {
+    when(searchService.search(argThat(test::test), anyInt(), anyInt(), any(), any())).thenReturn(page);
+  }
+
   @Test
-  void searchScalers_smoke_returns200() throws Exception {
-    when(service.searchScalers(
-            eq("LIC%"), eq("12345%"), eq(100L), eq("%Smith%"), eq("John%"),
-            eq("2"), eq("SCS"), eq("CS"), eq(1), eq(0)))
-        .thenReturn(List.of(new ScalerResult().scalerLicenceNo("LIC12345").clientName("Smith Logging Ltd.")));
+  void searchScalers_smoke_passesCriteriaPagingAndSort() throws Exception {
+    stubSearch(c -> true, pageOf(new ScalerResult().scalerLicenceNo("LIC12345").clientName("Smith Logging Ltd.")));
 
     mockMvc.perform(get("/scalers/search")
             .param("scalerLicenceNo", "LIC%")
@@ -316,34 +335,50 @@ class ScalerControllerTest {
             .param("scalarTrainingType", "2")
             .param("scalerLicenceTypeCode", "SCS")
             .param("scalerAppointmentType", "CS")
-            .param("primarySort", "1")
-            .param("secondarySort", "0")
+            .param("pageNumber", "2")
+            .param("pageSize", "50")
+            .param("sortBy", "LAST_NAME", "LICENCE")
+            .param("sortDirection", "DESC", "ASC")
             .accept(MediaType.APPLICATION_JSON))
         .andDo(print())
         .andExpect(status().isOk())
-        .andExpect(content().string(Matchers.containsString("LIC12345")));
+        .andExpect(jsonPath("$.content[0].scalerLicenceNo").value("LIC12345"))
+        .andExpect(jsonPath("$.totalElements").value(1));
+
+    verify(searchService).search(
+        new ScalerSearchSpecifications.Criteria(
+            "LIC%", "12345%", 100L, "%Smith%", "John%", "2", "SCS", "CS"),
+        2,
+        50,
+        List.of(ScalerSortColumn.LAST_NAME, ScalerSortColumn.LICENCE),
+        List.of(SortDirection.DESC, SortDirection.ASC));
+  }
+
+  @Test
+  void searchScalers_defaultsToTheFirstPageOfTwenty() throws Exception {
+    stubSearch(c -> true, pageOf());
+
+    mockMvc.perform(get("/scalers/search").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    verify(searchService).search(any(), eq(0), eq(20), any(), any());
   }
 
   /**
-   * The Exam / Upgrade filter carries a {@code SCALER_TRAINING_TYPE} LOV code, not a number:
-   * {@code p_scalar_training_type} on {@code scs_queries_scalars_vw_pkg.search_recs} is a VARCHAR2
-   * (legacy {@code QueriesScalarsVwMapper} binds it as a String). Declaring the parameter as a
-   * {@code Long} made every selection in that dropdown a 500 — the frontend's {@code Number("E")}
-   * produced {@code NaN}, which failed conversion before the handler even ran.
+   * The Exam / Upgrade filter carries a {@code SCALER_TRAINING_TYPE} LOV code, not a number (legacy
+   * {@code QueriesScalarsVwMapper} bound it as a String). Declaring the parameter as a {@code Long} made
+   * every selection in that dropdown a 500 — the frontend's {@code Number("E")} produced {@code NaN},
+   * which failed conversion before the handler even ran.
    */
   @Test
   void searchScalers_nonNumericTrainingTypeCode_reachesServiceAsString() throws Exception {
-    when(service.searchScalers(
-            any(), any(), any(), any(), any(), eq("E"), any(), any(), any(), any()))
-        .thenReturn(List.of(new ScalerResult().scalerLicenceNo("LIC12345")));
+    stubSearch(c -> "E".equals(c.trainingType()), pageOf(new ScalerResult().scalerLicenceNo("LIC12345")));
 
     mockMvc.perform(get("/scalers/search")
             .param("scalarTrainingType", "E")
             .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    verify(service).searchScalers(
-        any(), any(), any(), any(), any(), eq("E"), any(), any(), any(), any());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].scalerLicenceNo").value("LIC12345"));
   }
 
   /**
@@ -368,26 +403,34 @@ class ScalerControllerTest {
   }
 
   @Test
+  void searchScalers_pageSizeOverTheBound_returns400() throws Exception {
+    validatingMockMvc.perform(get("/scalers/search")
+            .param("pageSize", "201")
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void searchScalers_numericClientNumber_reachesService() throws Exception {
-    when(service.searchScalers(any(), eq("00021855"), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(List.of());
+    stubSearch(c -> "00021855".equals(c.clientNumber()), pageOf());
 
     validatingMockMvc.perform(get("/scalers/search")
             .param("clientNumber", "00021855")
             .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isArray());
   }
 
   /** The `%` wildcard is still accepted for partial matching, matching the Client query screen. */
   @Test
   void searchScalers_wildcardClientNumber_reachesService() throws Exception {
-    when(service.searchScalers(any(), eq("12345%"), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(List.of());
+    stubSearch(c -> "12345%".equals(c.clientNumber()), pageOf());
 
     validatingMockMvc.perform(get("/scalers/search")
             .param("clientNumber", "12345%")
             .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isArray());
   }
 
   /**
@@ -396,12 +439,50 @@ class ScalerControllerTest {
    */
   @Test
   void searchScalers_singleCharWildcardClientNumber_reachesService() throws Exception {
-    when(service.searchScalers(any(), eq("25_0"), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(List.of());
+    stubSearch(c -> "25_0".equals(c.clientNumber()), pageOf());
 
     validatingMockMvc.perform(get("/scalers/search")
             .param("clientNumber", "25_0")
             .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isArray());
+  }
+
+  // ---- type-ahead suggestions ----
+
+  @Test
+  void suggestScalers_passesTheTermAndReturnsTheList() throws Exception {
+    ScalerResult wentzel = new ScalerResult();
+    wentzel.setScalerLicenceNo(JsonNullable.of("0001"));
+    wentzel.setClientName(JsonNullable.of("WENTZEL"));
+    wentzel.setLegalFirstName(JsonNullable.of("ANASTAS"));
+    when(searchService.suggest("went")).thenReturn(List.of(wentzel));
+
+    mockMvc.perform(get("/scalers/suggest").param("term", "went").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].scalerLicenceNo").value("0001"))
+        .andExpect(jsonPath("$[0].clientName").value("WENTZEL"))
+        .andExpect(jsonPath("$[0].legalFirstName").value("ANASTAS"));
+
+    verify(searchService).suggest("went");
+  }
+
+  @Test
+  void suggestScalers_withoutATerm_asksWithTheEmptyDefault() throws Exception {
+    when(searchService.suggest("")).thenReturn(List.of());
+
+    mockMvc.perform(get("/scalers/suggest").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
+
+    verify(searchService).suggest("");
+  }
+
+  @Test
+  void suggestScalers_overLengthTerm_returns400() throws Exception {
+    validatingMockMvc.perform(get("/scalers/suggest")
+            .param("term", "x".repeat(61))
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest());
   }
 }

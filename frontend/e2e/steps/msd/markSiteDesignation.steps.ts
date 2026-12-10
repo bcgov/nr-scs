@@ -50,8 +50,7 @@ When('I enter an expiry date before the effective date', async ({ markSiteDesign
   await markSiteDesignationCreatePage.fillBasics({ ...validBasics(), ...expiryBeforeEffective() });
 });
 
-// "I click Add Conditions" / "I click Save Record" are shared generic clicks in
-// steps/common/formActions.steps.ts (promoted once the Scaler-Authorization create form needed them too).
+// "I click Save" is the shared generic click in steps/common/formActions.steps.ts.
 
 When('I add scale site {string}', async ({ markSiteDesignationCreatePage }, id) => {
   await markSiteDesignationCreatePage.addScaleSite(id);
@@ -62,7 +61,7 @@ When('I add a species with no details', async ({ markSiteDesignationCreatePage }
 });
 
 // ERR-012 — click Scale Sites "Add" with the number field blank (the required-partner of the covered
-// ERR-013 not-found guard). Reached only after "Add Conditions" (submitAttempted=true), so it displays.
+// ERR-013 not-found guard). The add-time error is not submit-gated, so it displays before any Save.
 When('I add a scale site with no number', async ({ markSiteDesignationCreatePage }) => {
   await markSiteDesignationCreatePage.addScaleSiteBlank();
 });
@@ -85,10 +84,9 @@ When('I add a condition numbered {string}', async ({ markSiteDesignationCreatePa
   await markSiteDesignationCreatePage.addConditionByNumber(value);
 });
 
-// "Save Record" replaces "Add Conditions" only once showAdvancedSection is true, so its presence is
-// the observable proof that the basics gate passed.
-Then('the advanced section is visible', async ({ markSiteDesignationCreatePage }) => {
-  await expect(markSiteDesignationCreatePage.saveRecordButton).toBeVisible();
+// The client gate passed when the create POST fired (the absent mark then 404s server-side).
+Then('a mark site designation create request was sent', async ({ createMsdCalls }) => {
+  await expect.poll(() => createMsdCalls()).toBeGreaterThan(0);
 });
 
 Then('I should remain on the mark site designation create form', async ({ page }) => {
@@ -106,7 +104,7 @@ Then('no mark site designation exists for timber mark {string}', async ({ page }
     .poll(async () => {
       const res = await page.request.get(`/api/mark-site-designations/search?timberMark=${encodeURIComponent(mark)}`);
       if (!res.ok()) return -1;
-      return ((await res.json()) as unknown[]).length;
+      return ((await res.json()) as { totalElements: number }).totalElements;
     })
     .toBe(0);
 });

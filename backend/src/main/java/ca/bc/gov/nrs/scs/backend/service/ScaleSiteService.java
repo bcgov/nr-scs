@@ -1,8 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.getNullable;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.resolveSort;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.padClientNumberCriterion;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.upperOrNull;
 
@@ -11,24 +9,25 @@ import ca.bc.gov.nrs.scs.backend.domain.scalesite.BritishColumbiaCoordinateValid
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteCoordinate;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSite;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSitePriorityCode;
-import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSearchCriteria;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.ScaleSiteTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scalesite.SiteScalingMethod;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.exception.UnprocessableEntityException;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictLov;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSummary;
-import ca.bc.gov.nrs.scs.backend.model.ScaleSiteSearchResult;
 import ca.bc.gov.nrs.scs.backend.model.ScaleSiteTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
-import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScaleSiteApiMapper;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -40,9 +39,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScaleSiteService {
 
   private static final Logger logger = LoggerFactory.getLogger(ScaleSiteService.class);
-  private static final Set<Integer> PRIMARY_SORTS = Set.of(1, 11, 10, 3, 8, 7);
-  private static final Set<Integer> SECONDARY_SORTS = Set.of(0, 1, 11, 10, 3, 8, 7);
-  private static final Set<String> METHOD_TYPES = Set.of("W", "P", "S", "C");
   private static final Pattern TIMBER_BRAND_PATTERN = Pattern.compile("[A-Z]{3}.*");
   private static final int TIMBER_BRAND_MIN_LENGTH = 6;
   private static final int TIMBER_BRAND_MAX_LENGTH = 7;
@@ -55,16 +51,25 @@ public class ScaleSiteService {
   private final ScaleSiteRepository scaleSiteRepository;
   private final ClientRepository clientRepository;
   private final ClientScopeGuard clientScopeGuard;
+  private final ReferenceDataValidator referenceData;
+
+  /** The site type slots' labels, as the form names them, by priority code. */
+  private static final Map<String, String> SITE_TYPE_LABELS = Map.of(
+      ScaleSitePriorityCode.PRIMARY, "Primary site type",
+      ScaleSitePriorityCode.SECONDARY, "Secondary site type",
+      ScaleSitePriorityCode.TERTIARY, "Tertiary site type");
 
   public ScaleSiteService(
       ScaleSiteRepository scaleSiteRepository,
       LovService lovService,
       ClientRepository clientRepository,
-      ClientScopeGuard clientScopeGuard) {
+      ClientScopeGuard clientScopeGuard,
+      ReferenceDataValidator referenceData) {
     this.scaleSiteRepository = scaleSiteRepository;
     this.lovService = lovService;
     this.clientRepository = clientRepository;
     this.clientScopeGuard = clientScopeGuard;
+    this.referenceData = referenceData;
   }
 
   @Transactional
@@ -152,11 +157,33 @@ public class ScaleSiteService {
     validateScalingMethods(domain.scalingMethods());
     validateTimberBrand(domain.timberBrand());
     validateCoordinates(domain.latitude(), domain.longitude());
+    validateReferenceData(domain);
 
     if (!clientRepository.checkClientExists(domain.ownerClientNumber(), domain.ownerClientLocnCode())) {
       throw new UnprocessableEntityException(
           "Owner client " + domain.ownerClientNumber() + " / " + domain.ownerClientLocnCode() + " does not exist.");
     }
+  }
+
+  /**
+   * The Reg / Dist must be a current district and each site type a scale method type in effect —
+   * collected, so every refused field comes back at once. Each site type error is keyed
+   * {@code scalingMethods[<priority>]} so the form puts it under its Primary / Secondary / Tertiary
+   * select. A site still on a retired org unit or method type cannot be saved until one is chosen.
+   */
+  private void validateReferenceData(ScaleSite domain) {
+    List<FieldErrorDetail> errors = new ArrayList<>();
+    referenceData.checkCurrentDistrict(domain.orgUnitNo(), "orgUnitNo", "Reg / Dist").ifPresent(errors::add);
+    for (SiteScalingMethod method : domain.scalingMethods()) {
+      String priority = method.scaleSitePriorityCode();
+      String label = SITE_TYPE_LABELS.getOrDefault(priority, "Site type");
+      referenceData.checkCurrentCode(CodeTable.SCALE_METHOD_TYPE_CODE, method.scaleMethodTypeCode(), "", label)
+          .map(error -> new FieldErrorDetail(
+              "scalingMethods[" + priority + "]",
+              label + " is no longer available. Choose a current site type."))
+          .ifPresent(errors::add);
+    }
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   private static void requireString(String label, String value, int maxLength) {
@@ -240,31 +267,6 @@ public class ScaleSiteService {
     }
   }
 
-  public List<ScaleSiteSearchResult> searchScaleSites(ScaleSiteSearchCriteria criteria) {
-    int resolvedPrimarySort = resolveSort(criteria.primarySort(), PRIMARY_SORTS, 1);
-    int resolvedSecondarySort = resolveSort(criteria.secondarySort(), SECONDARY_SORTS, 0);
-    Set<String> normalizedMethodTypes = normalizeMethodTypes(criteria.methodTypes());
-
-    // Client-restricted external users see only their own forest client — one client per login,
-    // legacy ScaleSiteSearchAction "override if user messed with the form" — so the request's owner
-    // client is ignored. Internal users search the owner client they asked for.
-    String effectiveOwnerClientNumber = SecurityContextUtils.isClientRestricted()
-        ? SecurityContextUtils.currentUserClientNumber()
-        : padClientNumberCriterion(criteria.ownerClientNumber());
-
-    ScaleSiteSearchCriteria normalized = new ScaleSiteSearchCriteria(
-        upperOrNull(criteria.scaleSiteIdNmbr()),
-        criteria.orgUnitNo(),
-        upperOrNull(criteria.siteName()),
-        effectiveOwnerClientNumber,
-        upperOrNull(criteria.ownerClientLocnCode()),
-        List.copyOf(normalizedMethodTypes),
-        resolvedPrimarySort,
-        resolvedSecondarySort);
-
-    return ScaleSiteApiMapper.toSearchResultResponses(scaleSiteRepository.searchScaleSites(normalized));
-  }
-
   public ScaleSiteTombstone getScaleSiteTombstone(String scaleSiteIdNmbr) {
     String normalizedScaleSiteIdNmbr =
         SCSUtils.requireText(upperOrNull(scaleSiteIdNmbr), "Scale site number is required.");
@@ -337,26 +339,6 @@ public class ScaleSiteService {
         });
   }
 
-  private Set<String> normalizeMethodTypes(List<String> methodTypes) {
-    Set<String> normalized = new HashSet<>();
-    if (methodTypes == null) {
-      return normalized;
-    }
-
-    for (String methodType : methodTypes) {
-      if (methodType == null || methodType.isBlank()) {
-        continue;
-      }
-
-      String value = upperOrNull(methodType);
-      if (!METHOD_TYPES.contains(value)) {
-        throw new BadRequestException("Invalid methodTypes value: " + methodType);
-      }
-      normalized.add(value);
-    }
-
-    return normalized;
-  }
 
 }
 

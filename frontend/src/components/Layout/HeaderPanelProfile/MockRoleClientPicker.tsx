@@ -173,7 +173,7 @@ const MockRoleClientPicker: FC = () => {
             setClientModalOpen(false);
           }}
           hidePageTitle
-          modalHeading="Queries - Clients"
+          modalHeading="Find a client"
         />
       </div>
     </section>

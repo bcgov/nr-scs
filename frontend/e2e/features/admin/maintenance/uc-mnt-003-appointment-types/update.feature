@@ -12,8 +12,7 @@ Feature: Maintain Appointment Types — Update
   Scenario: Administrator updates an existing appointment type
     Given a disposable appointment type exists
     And I am on the Appointment Types list
-    When I open the appointment type for view
-    And I open the appointment type edit form
+    When I open the appointment type edit form from its row
     And I set the appointment type "Description" field to "E2E MNT updated description"
     And I save the appointment type
     Then the saved appointment type should match the submitted values
@@ -22,8 +21,7 @@ Feature: Maintain Appointment Types — Update
   Scenario: Update is blocked when the Description is cleared
     Given a disposable appointment type exists
     And I am on the Appointment Types list
-    When I open the appointment type for view
-    And I open the appointment type edit form
+    When I open the appointment type edit form from its row
     And I clear the appointment type "Description" field
     And I save the appointment type
     Then I should see the error "Description is required."

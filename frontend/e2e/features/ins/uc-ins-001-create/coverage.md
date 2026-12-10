@@ -45,8 +45,8 @@ so it survives a question-library change.
 | Inspector # — euser GUID, honoured | S05 / technical | submitted inspector GUID is stored (legacy semantics), format-validated | create `@S01` types a real GUID (honoured) | covered | verified #1 (fixed) |
 | Follow-up required → Action/Due/Complete required (ERR-009) | S07 | `validateFormValues` conditional (index.tsx:337-352) | validation `@S07 @p1` | covered | — |
 | Follow-up populated when NOT required (ERR-008) | S07 | UI clears + DISABLES the fields when Required=N → not reachable | — | not-applicable (re-ground) | verified-not-defect #3 |
-| Back returns to stage 1 with selections (S02) | S02 | `handleStageTwoBack` retains `stageOneValues` | navigation `@S02 @p2` | covered | — |
-| Reset restores stage 2 initial state (S03) | S03 | `handleReset` from `initialValues` | navigation `@S03 @p2` | covered | — |
+| Back returns to stage 1 with selections (S02) | S02 | **re-grounded to Cancel** (2026-12-03): the create screen's actions are Cancel + Next / Cancel + Save; Cancel (`handleCancel`) leaves for `backTo` or the site's Inspections tab from either stage, no write | navigation `@S02 @p2` ×2 (Cancel from details step / from parameters step; Inspections tab + create spy = 0) | covered (re-grounded) | — |
+| Reset restores stage 2 initial state (S03) | S03 | Reset removed from the create surface (2026-12-03 page-action cleanup); Cancel discards instead | — (scenario removed) | not-applicable (re-ground) | — |
 | Scale site with no inspections → empty list (S04) | S04 | InspectionsTab empty state | navigation `@S04 @p1` | covered | — |
 | Automated type → site type forced to W (S10) | S10 | `handleInspectionTypeChange` + `validateStageOneValues` (index.tsx:285) | navigation `@S10 @p1` | covered | — |
 | Follow-up to Inspection # positive-integer | (app-only — not in legacy slices) | `validateFormValues` (index.tsx:302-308) | — | deferred (app-only rule, p2) | coverage gap #4 |

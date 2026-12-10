@@ -7,7 +7,9 @@ import {
   asString,
   buildSpeciesRows,
   buildSpeciesTotals,
+  checkScaleTypeError,
   formatDecimal,
+  toCheckScaleTypeOptions,
   toNumberOrNull,
   ynToDisplay,
 } from './checkScaleViewModel';
@@ -213,5 +215,24 @@ describe('buildSpeciesTotals', () => {
 
     expect(totals.orgPieces).toBe(0);
     expect(totals.chkNetValue).toBe('0.00');
+  });
+});
+
+describe('checkScaleTypeError', () => {
+  const types: StaticLov[] = [{ code: 'FIRST', description: 'First check' }];
+
+  it('requires a type, refuses one no longer in effect, and skips the currency check while loading', () => {
+    expect(checkScaleTypeError('', types)).toBe('Check Scale Type is required.');
+    expect(checkScaleTypeError('OLD', types)).toBe(
+      'Check Scale Type is no longer available. Choose a current check scale type.',
+    );
+    expect(checkScaleTypeError('FIRST', types)).toBeNull();
+    expect(checkScaleTypeError('OLD', [])).toBeNull();
+  });
+
+  it('builds the select options from the LOV rows with a code', () => {
+    expect(toCheckScaleTypeOptions([...types, { code: '', description: 'blank' }])).toEqual([
+      { value: 'FIRST', text: 'First check' },
+    ]);
   });
 });

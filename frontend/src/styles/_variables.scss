@@ -1,1 +1,17 @@
-$bcgov-prefix: 'cds'
+$bcgov-prefix: 'cds';
+
+// Side nav dimensions, as in nr-cbr.
+// Expanded width: 20rem, so the longest menu names ("District Site Inspection Performance") fit.
+$layout-side-nav-width: 20rem;
+
+// Collapsed side nav: an icon-only rail rather than an off-screen drawer, so the icons stay
+// reachable. Fixed so the content margin (components/Layout/index.scss) tracks it exactly.
+$layout-side-nav-rail: 3rem;
+
+// Height of one side-nav row. The same 3rem as the rail, so every entry is a square when collapsed.
+$layout-side-nav-row-height: 3rem;
+
+// Header bar blue: Carbon's blue-60 (#0f62fe), the colour nr-cbr's header actually renders. (nr-cbr
+// declares #0073e6 for --cds-background-brand on :root, but the header sits inside Carbon's <Theme>
+// wrapper, whose own token wins, so the bar shows Carbon's default brand blue.)
+$header-blue: #0f62fe;

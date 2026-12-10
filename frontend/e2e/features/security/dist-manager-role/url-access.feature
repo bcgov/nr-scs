@@ -25,7 +25,7 @@ Feature: District Manager — URL access
 
     Examples: one per matrix section, as for the read-only column
       | route                                    |
-      | /welcome                                 |
+      | /dashboard                                 |
       | /workbench                               |
       | /client                                  |
       | /scalers                                 |

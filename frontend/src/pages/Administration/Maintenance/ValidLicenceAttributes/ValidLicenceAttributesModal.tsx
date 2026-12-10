@@ -1,11 +1,15 @@
-import { Column, Form, Grid, Select, SelectItem, TextInput } from '@carbon/react';
-import { type ChangeEvent, useMemo } from 'react';
+import { Column, Grid } from '@carbon/react';
+import { useMemo } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
 import type { FormErrors } from '@/hooks/useMaintenanceCrud';
 import type { AppointmentTypeLov, GradingCodeAppointmentTypeLov } from '@/services/lov.service';
 import type { ValidLicenceAttributeDetail } from '@/services/validLicenceAttributes.service';
 import { requiredLabel } from '@/utils/requiredLabel';
+
+import { appointmentTypeOptions } from '../lovOptions';
 
 export type ValidLicenceAttributeFormState = {
   scaleGradingSystemCode: string;
@@ -61,34 +65,28 @@ type ViewProps = {
   gradingSystemOptions: GradingSystemOption[];
 };
 
-/** Read-only field layout shown in the view modal (reads the fetched detail record). */
+/** The fetched record's values, read-only, in the view dialog: label over value, "—" when empty. */
 export const ValidLicenceAttributesViewFields = ({ selected, gradingCodeLov, gradingSystemOptions }: ViewProps) => {
   if (!selected) {
     return null;
   }
   return (
-    <Form className="scs__form">
-      <Grid className="scs__grid--tight">
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput id="view-vla-grading-system" labelText="Grading System" value={gradingSystemName(gradingSystemOptions, selected)} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-          <TextInput id="view-vla-appointment-type" labelText="Appointment Type" value={selected.scalerAppointmentType ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-vla-description" labelText="Appointment Type Description" value={description(gradingCodeLov, selected)} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-vla-acting" labelText="Acting?" value={actingDisplay(selected)} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-vla-effective" labelText="Effective Date" value={selected.effectiveDate ?? ''} readOnly disabled />
-        </Column>
-        <Column lg={8} md={8} sm={4}>
-          <TextInput id="view-vla-expiry" labelText="Expiry Date" value={selected.expiryDate ?? ''} readOnly disabled />
-        </Column>
-      </Grid>
-    </Form>
+    <div className="scs-dialog__fields">
+      <ReadOnlyField
+        label="Grading System"
+        valueId="view-vla-grading-system"
+        value={gradingSystemName(gradingSystemOptions, selected)}
+      />
+      <ReadOnlyField label="Appointment Type" valueId="view-vla-appointment-type" value={selected.scalerAppointmentType ?? ''} />
+      <ReadOnlyField
+        label="Appointment Type Description"
+        valueId="view-vla-description"
+        value={description(gradingCodeLov, selected)}
+      />
+      <ReadOnlyField label="Acting?" valueId="view-vla-acting" value={actingDisplay(selected)} />
+      <ReadOnlyField label="Effective Date" valueId="view-vla-effective" value={selected.effectiveDate ?? ''} />
+      <ReadOnlyField label="Expiry Date" valueId="view-vla-expiry" value={selected.expiryDate ?? ''} />
+    </div>
   );
 };
 
@@ -122,70 +120,65 @@ export const ValidLicenceAttributesFormFields = ({
   // full SCS_APPT_TYPE_LOV_VW_PKG list), NOT only those already cross-referenced to a grading
   // code. Deriving it from gradingCodeLov (the grading-code xref) hid any newly added
   // appointment type until an xref row existed — the chicken-and-egg reported bug.
-  const apptTypeOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const codes: string[] = [];
-    for (const lov of appointmentTypeLov) {
-      const code = lov.code ?? '';
-      if (code && !seen.has(code)) {
-        seen.add(code);
-        codes.push(code);
-      }
-    }
-    return codes.sort((a, b) => a.localeCompare(b));
-  }, [appointmentTypeLov]);
+  const apptTypeOptions = useMemo(() => appointmentTypeOptions(appointmentTypeLov), [appointmentTypeLov]);
+  const gradingOptions = useMemo(
+    () => gradingSystemOptions.map(({ code, name }) => ({ value: code, text: name })),
+    [gradingSystemOptions],
+  );
 
   return (
     <Grid className="scs__grid--tight">
-      <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
+      <Column lg={8} md={8} sm={4}>
         {isCreate ? (
-          <Select
+          <FormSelect
             id="vla-grading-system"
             labelText={requiredLabel('Grading System Code', 'scs__required')}
             value={formState.scaleGradingSystemCode}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) => onFieldChange({ scaleGradingSystemCode: event.target.value })}
+            onChange={(value) => onFieldChange({ scaleGradingSystemCode: value })}
+            options={gradingOptions}
+            optionsReady={gradingOptions.length > 0}
             invalid={Boolean(formErrors.scaleGradingSystemCode)}
             invalidText={formErrors.scaleGradingSystemCode}
             disabled={isSubmitting}
-          >
-            <SelectItem value="" text="" />
-            {gradingSystemOptions.map((opt) => (
-              <SelectItem key={opt.code} value={opt.code} text={opt.name} />
-            ))}
-          </Select>
+          />
         ) : (
-          <TextInput id="vla-grading-system" labelText="Grading System" value={gradingSystemName(gradingSystemOptions, selected)} disabled />
+          <ReadOnlyField
+            label="Grading System"
+            valueId="vla-grading-system"
+            value={gradingSystemName(gradingSystemOptions, selected)}
+          />
         )}
       </Column>
 
-      <Column lg={8} md={8} sm={4} className={isEdit ? 'scs__disabled-plain' : undefined}>
+      <Column lg={8} md={8} sm={4}>
         {isCreate ? (
-          <Select
+          <FormSelect
             id="vla-appointment-type"
             labelText={requiredLabel('Appointment Type', 'scs__required')}
             value={formState.scalerAppointmentType}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) => onFieldChange({ scalerAppointmentType: event.target.value })}
+            onChange={(value) => onFieldChange({ scalerAppointmentType: value })}
+            options={apptTypeOptions}
+            optionsReady={apptTypeOptions.length > 0}
             invalid={Boolean(formErrors.scalerAppointmentType)}
             invalidText={formErrors.scalerAppointmentType}
             disabled={isSubmitting}
-          >
-            <SelectItem value="" text="" />
-            {apptTypeOptions.map((code) => (
-              <SelectItem key={code} value={code} text={code} />
-            ))}
-          </Select>
+          />
         ) : (
-          <TextInput id="vla-appointment-type" labelText="Appointment Type" value={formState.scalerAppointmentType} disabled />
+          <ReadOnlyField label="Appointment Type" valueId="vla-appointment-type" value={formState.scalerAppointmentType} />
         )}
       </Column>
 
       {isEdit ? (
         <>
-          <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-            <TextInput id="vla-description" labelText="Appointment Type Description" value={description(gradingCodeLov, selected)} disabled />
+          <Column lg={8} md={8} sm={4}>
+            <ReadOnlyField
+              label="Appointment Type Description"
+              valueId="vla-description"
+              value={description(gradingCodeLov, selected)}
+            />
           </Column>
-          <Column lg={8} md={8} sm={4} className="scs__disabled-plain">
-            <TextInput id="vla-acting" labelText="Acting?" value={actingDisplay(selected)} disabled />
+          <Column lg={8} md={8} sm={4}>
+            <ReadOnlyField label="Acting?" valueId="vla-acting" value={actingDisplay(selected)} />
           </Column>
         </>
       ) : null}

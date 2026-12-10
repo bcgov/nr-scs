@@ -1,27 +1,9 @@
+@use '@carbon/type';
 /* Shared styles for the summary check scale header form + SPG row fields (Create + Update). */
-
-.summary-check-scale-form__matrix {
-  width: 100%;
-}
-
-.summary-check-scale-form__matrix .cds--text-input-wrapper {
-  margin: 0;
-}
-
-/* Match the Date of Scale picker inputs to the white Scale Return # text inputs in the matrix. */
-.summary-check-scale-form__matrix .cds--date-picker__input {
-  background-color: var(--cds-field-02, #ffffff);
-}
-
-.summary-check-scale-form__matrix td,
-.summary-check-scale-form__matrix th {
-  vertical-align: middle;
-}
-
 
 .summary-check-scale-form__field-error {
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  @include type.type-style('helper-text-01');
   color: var(--cds-text-error);
 }
 
@@ -30,28 +12,34 @@
   color: var(--cds-text-error);
 }
 
-.summary-check-scale-form__load-or-weigh {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1rem;
-  background-color: var(--cds-layer-accent-01, #e8e8e8);
-  border: 1px solid var(--cds-border-subtle-01, #c6c6c6);
-  border-radius: 4px;
-}
-
-.summary-check-scale-form__load-or-weigh > * {
-  flex: 1;
-}
-
-.summary-check-scale-form__or {
-  flex: 0 0 auto;
-  margin-top: 2rem; /* drop "Or" to the input row, below the field labels */
-}
-
 /* Inline SPG action (Add button) — bottom-align it with the adjacent field's input row. */
 .summary-check-scale-form__inline-action {
   display: flex;
   align-items: flex-end;
   height: 100%;
+}
+
+/* A field that takes the whole row of the four-column grid (the comment). */
+.summary-check-scale-form__full {
+  grid-column: 1 / -1;
+}
+
+/* Starts a new row of the grid: the original/check pairs line up under one another. */
+.summary-check-scale-form__row-start {
+  grid-column-start: 1;
+}
+
+/* The Update page's Cancel / Save changes (nr-cbr's `record-edit__actions`), under the species table. */
+.summary-check-scale-update__actions {
+  margin-block-start: 2rem;
+}
+
+/* The Update page's species table under its add-row fields. */
+.summary-check-scale-form__table {
+  margin-block-start: 2rem;
+}
+
+/* "Add Species Product Grade": the first thing in its card, so no space above it. */
+.record-card__subtitle.summary-check-scale-form__add-title {
+  margin-block-start: 0;
 }

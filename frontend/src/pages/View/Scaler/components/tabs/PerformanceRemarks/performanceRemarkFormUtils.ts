@@ -6,6 +6,7 @@ import type {
 } from '@/services/scalerPerformanceRemarks.types';
 import { compareDateOnly, isValidDateOnly, parseDateOnly } from '@/utils/dateOnly';
 import { toValueTextOptions, type ValueTextOption } from '@/utils/lovOptions';
+import { selectFieldError } from '@/utils/selectOptions';
 
 export type IssueTypeOption = ValueTextOption;
 
@@ -47,32 +48,29 @@ export function createEmptyPerformanceRemarkFormValues(): PerformanceRemarkFormV
   };
 }
 
-export function validatePerformanceRemarkForm(
-  values: PerformanceRemarkFormValues,
-): PerformanceRemarkFormErrors {
-  const errors: PerformanceRemarkFormErrors = {};
+export interface ValidatePerformanceRemarkOptions {
+  /**
+   * The current Action / Outcome codes, once loaded. A code not among them (expired since the remark
+   * was logged) fails "… is no longer available". Omit while loading: only "required" is checked.
+   */
+  actionOptions?: readonly IssueTypeOption[];
+  outcomeOptions?: readonly IssueTypeOption[];
+}
 
-  if (!values.loggedTimestamp) {
-    errors.loggedTimestamp = 'Date of Incident is required.';
-  } else if (!isValidDateOnly(values.loggedTimestamp)) {
-    errors.loggedTimestamp = 'Date of Incident must be a valid date (YYYY-MM-DD).';
-  } else if (isFutureDate(values.loggedTimestamp)) {
-    errors.loggedTimestamp = 'Date of Incident cannot be in the future.';
+function validateLoggedTimestamp(loggedTimestamp: string): string | null {
+  if (!loggedTimestamp) {
+    return 'Date of Incident is required.';
   }
-
-  // Only the code matching the selected Issue Type is required (and the only one submitted).
-  if (values.issueType === 'ACTION') {
-    if (!values.scalerPerformanceActnCode) {
-      errors.scalerPerformanceActnCode = 'Action is required.';
-    }
-  } else if (!values.scalerPerformanceOutcmCode) {
-    errors.scalerPerformanceOutcmCode = 'Outcome is required.';
+  if (!isValidDateOnly(loggedTimestamp)) {
+    return 'Date of Incident must be a valid date (YYYY-MM-DD).';
   }
-
-  if (!values.performanceRemarkDesc.trim()) {
-    errors.performanceRemarkDesc = 'Description is required.';
+  if (isFutureDate(loggedTimestamp)) {
+    return 'Date of Incident cannot be in the future.';
   }
+  return null;
+}
 
+function applySuspensionValidation(errors: PerformanceRemarkFormErrors, values: PerformanceRemarkFormValues) {
   if (values.suspendStartDate && !isValidDateOnly(values.suspendStartDate)) {
     errors.suspendStartDate = 'Suspension Start Date must be a valid date (YYYY-MM-DD).';
   }
@@ -90,6 +88,39 @@ export function validatePerformanceRemarkForm(
     errors.suspendEndDate =
       'Suspension start date must be on or before the suspension end date.';
   }
+}
+
+export function validatePerformanceRemarkForm(
+  values: PerformanceRemarkFormValues,
+  { actionOptions, outcomeOptions }: ValidatePerformanceRemarkOptions = {},
+): PerformanceRemarkFormErrors {
+  const errors: PerformanceRemarkFormErrors = {};
+
+  const loggedTimestampError = validateLoggedTimestamp(values.loggedTimestamp);
+  if (loggedTimestampError) {
+    errors.loggedTimestamp = loggedTimestampError;
+  }
+
+  // Only the code matching the selected Issue Type is required (and the only one submitted).
+  if (values.issueType === 'ACTION') {
+    const actionError = selectFieldError(values.scalerPerformanceActnCode, actionOptions, { label: 'Action' });
+    if (actionError) {
+      errors.scalerPerformanceActnCode = actionError;
+    }
+  } else {
+    const outcomeError = selectFieldError(values.scalerPerformanceOutcmCode, outcomeOptions, {
+      label: 'Outcome',
+    });
+    if (outcomeError) {
+      errors.scalerPerformanceOutcmCode = outcomeError;
+    }
+  }
+
+  if (!values.performanceRemarkDesc.trim()) {
+    errors.performanceRemarkDesc = 'Description is required.';
+  }
+
+  applySuspensionValidation(errors, values);
 
   if (values.checkScaleId.trim() && !isPositiveInteger(values.checkScaleId)) {
     errors.checkScaleId = 'Associated Check Scale # must be a positive number.';
@@ -108,6 +139,8 @@ export interface ServerFieldError {
 // form-level error with no field) falls back to the banner.
 const SERVER_FIELD_KEYS = new Set<string>([
   'loggedTimestamp',
+  'scalerPerformanceActnCode',
+  'scalerPerformanceOutcmCode',
   'performanceRemarkDesc',
   'suspendStartDate',
   'suspendEndDate',

@@ -13,7 +13,7 @@ Each scenario API-seeds its own record (site 520, no letter) and cleans up via D
 | Conditions survive an unrelated-field edit (destructive delete-then-add) | UC-SCA-006 (server `updateScaleSiteAuthorization`: `deleteSiteAuthorizationConditions` → `addConditions`) | `PUT .../{id}` → read-back conditions | update.feature `@S01 @p1` | covered | guards a data-loss risk (edit form omits `loadDefaults={false}` → conditions-section mount races the record load); confirmed green 2026-08-21 (condition survives the edit — no data loss); a regression = **sev2 data-loss**, see defects.md |
 | Max authorization length (SALM) on save | server `validateMaxAuthorizationLength` (shared `validateCreateRequest`) | `PUT .../{id}` → HTTP 400 | — | covered elsewhere | same shared rule exercised in UC-SCA-005 validation `@S07`; edit window pinned inside the cap |
 | Required-field re-validation on save | UC-SCA-006 (shared validateBasics) | `validateBasics` (expiry required) | update.feature `@S02 @p1` | covered | proves no PUT (scaleSiteAuthUpdateCalls === 0) |
-| Reset restores loaded values | UC-SCA-006 | edit `Reset` (snapshot restore) | update.feature `@S06 @p2` | covered | — |
+| Reset restores loaded values | UC-SCA-006 | edit in place: Cancel, then Edit again re-seeds from the record | update.feature `@S06 @p2` | covered | — |
 | Cancellation date/reason edit (always editable) | UC-SCA-006 detailed | `#cancellation-date` / `#cancellation-reason` | — | deferred | CG#1 (cancel flow; low value here) |
 | Letter-lock — only cancellation editable when `letterExists` | UC-SCA-006 | edit short-circuits to cancellation | — | deferred | CG#2 — no letterExists=true record obtainable (letters env-blocked) |
 | Unauthorized update | UC-SCA-006 | server `@RequiresPermission`; no UI gate | — | blocked | CG#3 (mock auth) |
@@ -33,3 +33,8 @@ UC-SCA-005 validation `@S07`.
 **Role / permission coverage:** blocked by mock auth (single `SCS_SYS_ADMIN`; no per-element gate) — see CG#3.
 
 **Status values:** `covered` · `covered elsewhere` (tested by another UC's suite) · `deferred` (see Coverage gaps) · `blocked` (env/auth).
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Scale Site Authorization — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/sca/ScaleSiteAuthorizationEditPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

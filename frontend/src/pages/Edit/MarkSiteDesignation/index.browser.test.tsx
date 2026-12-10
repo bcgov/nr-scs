@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,8 +46,14 @@ vi.mock('@/services/APIs', () => ({
   },
 }));
 
+// The edit's Cancel / Save changes sit beside the title (PageTitle's children), so the stand-in keeps them.
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, children }: { title: string; children?: ReactNode }) => (
+    <div>
+      {title}
+      {children}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DateInput', () => ({
@@ -107,10 +114,6 @@ vi.mock('@/components/Form/ScaleSitesSection', () => ({
       </ul>
     </div>
   ),
-}));
-
-vi.mock('@/components/Modal/ScaleSiteSearchModal', () => ({
-  default: () => <div />,
 }));
 
 const makeDetail = (overrides: Partial<MarkSiteDesignationDetail> = {}): MarkSiteDesignationDetail => ({
@@ -198,8 +201,9 @@ describe('MarkSiteDesignationEditPage', () => {
       expect(screen.getByText(/letter has been issued/i)).toBeInTheDocument();
     });
 
-    // Effective date input should be disabled
-    expect(screen.getByLabelText(/effective date/i)).toBeDisabled();
+    // Effective date is no longer an input: it reads as a value
+    expect(screen.queryByLabelText(/effective date/i)).toBeNull();
+    expect(document.getElementById('effective-date')?.closest('.read-only-field')).not.toBeNull();
 
     // Expiry date input should remain enabled
     expect(screen.getByLabelText(/expiry date/i)).not.toBeDisabled();

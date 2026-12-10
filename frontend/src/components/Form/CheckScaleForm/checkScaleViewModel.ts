@@ -2,8 +2,25 @@ import type { SpeciesSummaryRow, SpeciesSummaryTotals } from '@/components/core/
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
 import { formatNetVolume } from '@/utils/netVolume';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 import type { CheckScaleFormValues } from './index';
+
+/** The CHECK_SCALE_TYPE_CODE rows (codes in effect) as the Check Scale Type select's options. */
+export const toCheckScaleTypeOptions = (lov: readonly StaticLov[]): SelectOption[] =>
+  lov
+    .filter((o) => o.code)
+    .map((o) => ({ value: String(o.code), text: String(o.description ?? o.code) }));
+
+/**
+ * Save-time check of a check scale's type, shared by the detail and summary forms: blank fails
+ * "Check Scale Type is required."; a type no longer in effect fails "… is no longer available". An
+ * empty list (still loading, or failed) skips the currency check; the server checks it too.
+ */
+export const checkScaleTypeError = (value: string, lov: readonly StaticLov[]): string | null =>
+  selectFieldError(value, lov.length > 0 ? toCheckScaleTypeOptions(lov) : undefined, {
+    label: 'Check Scale Type',
+  });
 
 export const asString = (value: unknown): string =>
   value === null || value === undefined ? '' : String(value);

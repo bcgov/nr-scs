@@ -12,14 +12,17 @@ import {
  * Page Object for the DETAIL Check Scale — Create screen (route: /check-scales/create).
  *
  * This is a two-step, single-page flow (nr-scs/frontend/src/pages/Create/CheckScale):
- *  - STEP 1 (legacy P075): a Return Type radio group + the DDN/DDV table (check + original). "Next"
- *    POSTs /api/check-scales/validate to resolve the pair against HBS.
+ *  - STEP 1 (legacy P075): a Return Type radio group + the four labelled DDN/DDV fields (check +
+ *    original). "Next" POSTs /api/check-scales/validate to resolve the pair against HBS.
  *  - STEP 2 (legacy P076): on a valid pair the page swaps to a preview showing HBS-derived read-only
  *    fields + the editable outcome fields (Check Scale Type, Followed Good Practices, Original within
- *    Standard, comment, net values). "Save Record" POSTs /api/check-scales/create, then the app
+ *    Standard, comment, net values). "Save" POSTs /api/check-scales/create, then the app
  *    navigates to /check-scales/view/{id} (legacy P078).
  *
- * Selectors use the stable element ids on DdnDdvTable (#ddn-check/#ddv-check/#ddn-orig/#ddv-orig) and
+ * The page's actions sit beside its title: Cancel (leaves the way the user came) and the step's
+ * primary action — Next on step 1, Save on step 2. There is no Back or Reset.
+ *
+ * Selectors use the stable element ids on the step-1 fields (#ddn-check/#ddv-check/#ddn-orig/#ddv-orig) and
  * CheckScaleForm (#check-scale-type, #followed-good-practices, #original-within-standard, #orig-net,
  * #check-net, #check-scaler-comment), falling back to role queries for the Next/Save buttons.
  */
@@ -39,13 +42,15 @@ export class CheckScaleCreatePage {
   readonly page: Page;
   readonly nextButton: Locator;
   readonly saveButton: Locator;
-  /** The form-level "Please fix the errors below." / "Request failed" notification. */
+  readonly cancelButton: Locator;
+  /** The "Request failed" notification: an API failure only (client-side validation shows under the fields). */
   readonly errorBanner: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.nextButton = page.getByRole('button', { name: 'Next' });
-    this.saveButton = page.getByRole('button', { name: 'Save Record' });
+    this.saveButton = page.getByRole('button', { name: 'Save', exact: true });
+    this.cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
     this.errorBanner = page.locator('.cds--inline-notification--error');
   }
 

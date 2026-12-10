@@ -1,4 +1,5 @@
 import { Given, When, Then, expect } from '../fixtures';
+import { previousCrumb } from '../../pages/common/breadcrumb';
 import {
   BASICS_FIELD_BY_LABEL,
   type ScaleSiteAuthBasics,
@@ -9,13 +10,14 @@ import {
   scaleSiteAuthExpiryEqualsEffective,
   scaleSiteAuthWindowExceedingMaxLength,
   validSiaConditionId,
+  scaleSiteAuthSiteId,
 } from '../../fixtures/sca/sca-test-data';
 
 /**
- * UC-SCA-005 — Create Scale Site Authorization. Two-stage single-page form: basics → "Add Conditions"
- * (client-side validateBasics, never POSTs) → Conditions section → "Save Record" (POST
- * /api/scale-site-authorizations). DOM lives in pages/sca/ScaleSiteAuthorizationCreatePage; "Add Conditions"
- * / "Save Record" / "I should see the error {string}" are shared (steps/common). Negatives PROVE no write
+ * UC-SCA-005 — Create Scale Site Authorization ("Add Scale Site Authorization"). One-step page: the basics
+ * and the Conditions section render together; "Save" runs the client-side validateBasics, then POSTs
+ * /api/scale-site-authorizations. DOM lives in pages/sca/ScaleSiteAuthorizationCreatePage; "Save" /
+ * "I should see the error {string}" are shared (steps/common). Negatives PROVE no write
  * (scaleSiteAuthCreateCalls === 0 for client-side cases). Happy-path creates are read back via the API and
  * cleaned up via DELETE /api/scale-site-authorizations/{id} (createdScaleSiteAuthIds). Data pinned in
  * fixtures/sca/sca-test-data.ts (ground-truthed 2026-08-19).
@@ -23,6 +25,24 @@ import {
 
 Given('I am on the Scale Site Authorization create form', async ({ scaleSiteAuthorizationCreatePage }) => {
   await scaleSiteAuthorizationCreatePage.goto();
+});
+
+When('I click Add Authorization on the scale site Site Authorizations tab', async ({ scaleSiteAuthorizationCreatePage }) => {
+  await scaleSiteAuthorizationCreatePage.openFromSiteAuthorizationsTab(scaleSiteAuthSiteId);
+});
+
+Then('the Add Scale Site Authorization page opens prefilled with the scale site', async ({ scaleSiteAuthorizationCreatePage, page }) => {
+  await expect(page).toHaveURL(
+    new RegExp(`/scale-site-authorizations/create\\?scaleSiteIdNmbr=${encodeURIComponent(scaleSiteAuthSiteId)}$`),
+  );
+  await expect(scaleSiteAuthorizationCreatePage.scaleSiteNumber).toHaveValue(scaleSiteAuthSiteId);
+  // All sections at once: the Conditions section renders with the basics (no "Add Conditions" step).
+  await expect(scaleSiteAuthorizationCreatePage.conditionInput).toBeVisible();
+  // The breadcrumb trail leads back to the record's tab the user came from.
+  await expect(previousCrumb(page)).toHaveAttribute(
+    'href',
+    new RegExp(`/scale-sites/view/${encodeURIComponent(scaleSiteAuthSiteId)}\\?tab=authorizations$`),
+  );
 });
 
 When('I create a scale site authorization', async ({ scaleSiteAuthorizationCreatePage }) => {
@@ -60,8 +80,8 @@ When('I add a scale site auth condition {string}', async ({ scaleSiteAuthorizati
   await scaleSiteAuthorizationCreatePage.addConditionById(conditionId);
 });
 
-When('I reset the scale site auth create form', async ({ scaleSiteAuthorizationCreatePage }) => {
-  await scaleSiteAuthorizationCreatePage.clickReset();
+When('I cancel the scale site auth create form', async ({ scaleSiteAuthorizationCreatePage }) => {
+  await scaleSiteAuthorizationCreatePage.clickCancel();
 });
 
 Then('the scale site authorization is created', async ({ scaleSiteAuthorizationCreatePage, createdScaleSiteAuthIds, world }) => {
@@ -114,6 +134,6 @@ Then('no scale site authorization should be created', async ({ scaleSiteAuthCrea
   expect(scaleSiteAuthCreateCalls()).toBe(0);
 });
 
-Then('the scale site auth create form is cleared', async ({ scaleSiteAuthorizationCreatePage }) => {
-  await scaleSiteAuthorizationCreatePage.expectFormCleared();
+Then('I should have left the scale site authorization create form', async ({ page }) => {
+  await expect(page).not.toHaveURL(/\/scale-site-authorizations\/create/);
 });

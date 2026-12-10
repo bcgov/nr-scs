@@ -8,6 +8,7 @@ import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkComma
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkRecord;
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkUpdateCommand;
+import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
@@ -34,17 +35,20 @@ public class PerformanceRemarkService {
   private final ScalerService scalerService;
   private final LovService lovService;
   private final CheckScaleService checkScaleService;
+  private final ReferenceDataValidator referenceData;
 
   public PerformanceRemarkService(
       PerformanceRemarkRepository performanceRemarkRepository,
       ScalerService scalerService,
       LovService lovService,
-      CheckScaleService checkScaleService
+      CheckScaleService checkScaleService,
+      ReferenceDataValidator referenceData
   ) {
     this.performanceRemarkRepository = performanceRemarkRepository;
     this.scalerService = scalerService;
     this.lovService = lovService;
     this.checkScaleService = checkScaleService;
+    this.referenceData = referenceData;
   }
 
   /**
@@ -141,6 +145,17 @@ public class PerformanceRemarkService {
 
     List<FieldErrorDetail> errors = new ArrayList<>();
 
+    // The chosen Action / Outcome must still be in effect (ReferenceDataValidator's rule).
+    if (hasAction) {
+      referenceData.checkCurrentCode(CodeTable.SCALER_PERFORMANCE_ACTN_CODE,
+          command.scalerPerformanceActnCode(), "scalerPerformanceActnCode", "Action")
+          .ifPresent(errors::add);
+    } else {
+      referenceData.checkCurrentCode(CodeTable.SCALER_PERFORMANCE_OUTCM_CODE,
+          command.scalerPerformanceOutcmCode(), "scalerPerformanceOutcmCode", "Outcome")
+          .ifPresent(errors::add);
+    }
+
     LocalDate loggedTimestamp = command.loggedTimestamp();
     if (loggedTimestamp == null) {
       errors.add(new FieldErrorDetail("loggedTimestamp", "Date of incident is required."));
@@ -165,9 +180,7 @@ public class PerformanceRemarkService {
           "checkScaleId", "A check scale could not be found for " + checkScaleId + "."));
     }
 
-    if (!errors.isEmpty()) {
-      throw new FieldValidationException(errors);
-    }
+    ReferenceDataValidator.throwIfAny(errors);
   }
 
   private ScalerPerformanceRemarkDetail toDetail(

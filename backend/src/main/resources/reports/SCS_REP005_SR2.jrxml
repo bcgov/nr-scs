@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="SCS_REP005_SR2" pageWidth="792" pageHeight="612" orientation="Landscape" whenNoDataType="AllSectionsNoDetail" columnWidth="792" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+	<parameter name="P_ORG_UNIT_CODE" class="java.lang.String"/>
+	<parameter name="P_APPOINTMENT_TYPES" class="java.lang.String"/>
+	<parameter name="P_SECONDARY_SORT" class="java.lang.String"/>
+	<parameter name="P_PRIMARY_SORT" class="java.lang.String"/>
+	<parameter name="P_SCALER_AUTH_FROM_DATE" class="java.lang.String"/>
+	<parameter name="P_SCALER_AUTH_TO_DATE" class="java.lang.String"/>
+	<parameter name="P_LICENSE_STATUS" class="java.lang.String"/>
+	<parameter name="P_SITE_AUTH_STATUS" class="java.lang.String"/>
+	<parameter name="SCALER_LICENCE_NO" class="java.lang.String"/>
+	<field name="SCALER_LICENCE_NO" class="java.lang.String"/>
+	<field name="GRADE_C_CODE" class="java.lang.String"/>
+	<field name="FAX_NUMBER" class="java.lang.String"/>
+	<field name="OATH_TAKEN_IND" class="java.lang.String"/>
+	<field name="SCALER_COMPLETION_DATE" class="java.sql.Timestamp"/>
+	<field name="SITE_AUTH_CANCELLED_COUNT" class="java.math.BigDecimal"/>
+	<field name="COUNTRY" class="java.lang.String"/>
+	<field name="ISSUED_DATE" class="java.sql.Timestamp"/>
+	<field name="WA_CODE" class="java.lang.String"/>
+	<field name="SITE_AUTH_EXPIRED_COUNT" class="java.math.BigDecimal"/>
+	<field name="GRADE_I_CODE" class="java.lang.String"/>
+	<field name="EXPIRY_DATE" class="java.sql.Timestamp"/>
+	<field name="SCALER_APPOINTMENT_TYPES" class="java.lang.String"/>
+	<field name="FULL_NAME" class="java.lang.String"/>
+	<field name="SITE_AUTH_VALID_COUNT" class="java.math.BigDecimal"/>
+	<field name="CLIENT_NUMBER" class="java.lang.String"/>
+	<field name="ROLLUP_REGION_CODE" class="java.lang.String"/>
+	<field name="ADDRESS_3" class="java.lang.String"/>
+	<field name="ORG_UNIT_CODE" class="java.lang.String"/>
+	<field name="ADDRESS_2" class="java.lang.String"/>
+	<field name="POSTAL_CODE" class="java.lang.String"/>
+	<field name="ORG_UNIT_NAME" class="java.lang.String"/>
+	<field name="EMAIL_ADDRESS" class="java.lang.String"/>
+	<field name="ORG_UNIT_NO" class="java.math.BigDecimal"/>
+	<field name="LICENCE_CANCELLED_DATE" class="java.sql.Timestamp"/>
+	<field name="ADDRESS_1" class="java.lang.String"/>
+	<field name="SCALER_LICENSE_STATUS" class="java.lang.String"/>
+	<field name="PROVINCE" class="java.lang.String"/>
+	<field name="SCS_CODE" class="java.lang.String"/>
+	<field name="GRADE_NA_CODE" class="java.lang.String"/>
+	<field name="BUSINESS_PHONE" class="java.lang.String"/>
+	<field name="CITY" class="java.lang.String"/>
+	<filterExpression><![CDATA[$F{SCALER_LICENCE_NO}.equals($P{SCALER_LICENCE_NO})]]></filterExpression>
+	<title>
+		<band height="58">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</title>
+	<detail>
+		<band height="12" isSplitAllowed="false">
+			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+				<reportElement x="0" y="0" width="142" height="12" isPrintWhenDetailOverflows="true"/>
+				<textElement lineSpacing="Single">
+					<font fontName="Arial" size="8"/>
+				</textElement>
+				<textFieldExpression class="java.lang.String"><![CDATA[$F{SCALER_APPOINTMENT_TYPES} != null ? ($F{SCALER_APPOINTMENT_TYPES}.contains("Valid") ?  $F{SCALER_APPOINTMENT_TYPES}.replace("Valid", "VAL") :
+    $F{SCALER_APPOINTMENT_TYPES}.contains("Cancelled") ?  $F{SCALER_APPOINTMENT_TYPES}.replace("Cancelled", "CAN") :
+        $F{SCALER_APPOINTMENT_TYPES}.contains("Expired") ?  $F{SCALER_APPOINTMENT_TYPES}.replace("Expired", "EXP") : $F{SCALER_APPOINTMENT_TYPES}) : ""]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<summary>
+		<band height="20">
+			<printWhenExpression><![CDATA[false]]></printWhenExpression>
+		</band>
+	</summary>
+</jasperReport>

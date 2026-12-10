@@ -1,5 +1,6 @@
 import type { ScalerCreateRequest, ScalerDetail } from '@/services/scalers.service';
 import { dateOnlyFieldError, isValidDateOnly } from '@/utils/dateOnly';
+import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 export const FIXED_CLIENT_LOC = '00';
 
@@ -62,6 +63,9 @@ export const createEmptyScalerFormValues = (): ScalerFormValues => ({
  * purpose — on the legacy update screen they are "add new" sections, never prefilled
  * (ScalerAction.viewUpdate populates only the core fields and licence-type checkboxes).
  */
+/** The record's Y / N oath indicator as the form's Yes / No; anything else is unanswered. */
+const OATH_TAKEN_TEXT: Record<string, ScalerFormValues['oathTaken']> = { Y: 'Yes', N: 'No' };
+
 export const toScalerFormValues = (detail: ScalerDetail): ScalerFormValues => ({
   ...createEmptyScalerFormValues(),
   client: detail.clientNumber ?? '',
@@ -70,7 +74,7 @@ export const toScalerFormValues = (detail: ScalerDetail): ScalerFormValues => ({
   licenceWaste: (detail.licenceTypes ?? []).includes('WA'),
   effectiveDate: detail.issuedDate ?? '',
   expiryDate: detail.expiryDate ?? '',
-  oathTaken: detail.oathTakenInd === 'Y' ? 'Yes' : detail.oathTakenInd === 'N' ? 'No' : '',
+  oathTaken: OATH_TAKEN_TEXT[detail.oathTakenInd ?? ''] ?? '',
 });
 
 const sectionPresence = (values: ScalerFormValues) => {
@@ -108,7 +112,160 @@ export interface ValidateScalerFormOptions {
    * optional (a filled one adds a new row; appointment wins server-side if both are filled).
    */
   enforceApptExamXor?: boolean;
+  /**
+   * The current districts (`useCurrentDistricts`), once loaded. A Reg / Dist not among them — a record
+   * held against a retired org unit — fails "… is no longer available. Choose a current district."
+   * Omit (undefined) while the list is loading or failed: only "required" is checked then, and the
+   * server's ReferenceDataValidator still refuses a retired org unit.
+   */
+  currentDistricts?: readonly SelectOption[];
 }
+
+const APPOINTMENT_REQUIRED_KEYS = ['appointment', 'provinceWide', 'appointmentEffectiveDate'] as const;
+const EXAM_REQUIRED_KEYS = ['examUpgrade', 'completedBy'] as const;
+
+/**
+ * Whether the appointment / exam section must be filled: always on create; on edit only when the
+ * scaler has no prior appointment or exam (legacy ScalerBo.validateOptionalFields, gated by
+ * appointmentOrExamExists) — and only for a Scaling licence. When false the section is optional.
+ */
+export const isApptExamSectionRequired = (
+  values: ScalerFormValues,
+  mode: ScalerFormMode,
+  options: Pick<ValidateScalerFormOptions, 'enforceApptExamXor'> = {},
+): boolean => {
+  const enforceXor = mode === 'edit' ? options.enforceApptExamXor !== false : true;
+  return enforceXor && values.licenceScaling;
+};
+
+/**
+ * The fields required in the form's current state — the rule `validateScalerForm` applies — so the
+ * form shows an asterisk only where a blank would fail. A section's fields are required once it has
+ * data, or while the section is required and the other one is empty.
+ */
+export const computeRequiredKeys = (
+  values: ScalerFormValues,
+  mode: ScalerFormMode,
+  options: Pick<ValidateScalerFormOptions, 'enforceApptExamXor'> = {},
+): Set<string> => {
+  const edit = mode === 'edit';
+  const keys = new Set<string>(
+    edit ? ['district', 'effectiveDate', 'oathTaken', 'licenceTypes'] : ['client', 'district', 'effectiveDate', 'oathTaken'],
+  );
+  if (edit && values.licenceWaste) {
+    keys.add('expiryDate');
+  }
+  const sectionRequired = isApptExamSectionRequired(values, mode, options);
+  const { hasAppointment, hasExam } = sectionPresence(values);
+  if (hasAppointment || (sectionRequired && !hasExam)) {
+    APPOINTMENT_REQUIRED_KEYS.forEach((key) => keys.add(key));
+  }
+  if (hasExam || (sectionRequired && !hasAppointment)) {
+    EXAM_REQUIRED_KEYS.forEach((key) => keys.add(key));
+  }
+  return keys;
+};
+
+type FieldErrors = Record<string, string>;
+
+const requireField = (errors: FieldErrors, key: string, ok: boolean, message: string) => {
+  if (!ok) {
+    errors[key] = message;
+  }
+};
+
+// Every date field is format-checked client-side, keyed to its own form field and labelled with its
+// own name. Without this the malformed value reached the server, which rejected it under the request
+// DTO's field name (e.g. `issuedDate` -> "Issued Date"), so the message named the wrong field, the
+// appointment/effective collision on `issuedDate` highlighted the wrong input, and fields with no
+// server->form mapping (`appointmentExpiryDate`, `completedBy`) failed silently or banner-only.
+// Blank is not a validity error here — `dateOnlyFieldError` returns null so the `required` rule owns
+// the empty case and nothing gets overwritten.
+const checkDateField = (errors: FieldErrors, key: string, value: string, label: string) => {
+  const message = dateOnlyFieldError(value, label);
+  if (message) {
+    errors[key] = message;
+  }
+};
+
+/** Edit mode's licence rules: a licence type, and an expiry date (not before effective) for Waste. */
+const validateEditLicenceFields = (values: ScalerFormValues, errors: FieldErrors) => {
+  requireField(
+    errors,
+    'licenceTypes',
+    values.licenceScaling || values.licenceWaste,
+    'You must select at least 1 Licence Type.',
+  );
+  requireField(
+    errors,
+    'expiryDate',
+    !values.licenceWaste || values.expiryDate.trim() !== '',
+    'Expiry Date is required if Licence Type Waste is selected.',
+  );
+  checkDateField(errors, 'expiryDate', values.expiryDate, 'Expiry Date');
+  // Only compare once both sides are real dates — otherwise a malformed value produces a misleading
+  // "on or before" complaint instead of the "not a valid date" one, and the string `<` is meaningless.
+  if (
+    isValidDateOnly(values.effectiveDate) &&
+    isValidDateOnly(values.expiryDate) &&
+    values.expiryDate < values.effectiveDate
+  ) {
+    errors.expiryDate = 'Scaler effective date must be on or before the licence expiry date.';
+  }
+};
+
+/**
+ * The form-level appointment / exam error, or null: "not both" always (the server persists only one
+ * section per save, appointment winning, so letting both through silently drops the exam), and "one
+ * of them" for a Scaling licence while the XOR rule is enforced.
+ */
+const apptExamSectionError = (
+  values: ScalerFormValues,
+  edit: boolean,
+  enforceXor: boolean,
+  { hasAppointment, hasExam }: { hasAppointment: boolean; hasExam: boolean },
+): string | null => {
+  if (hasAppointment && hasExam) {
+    return edit
+      ? 'Either the Appointment section or the Exam section is required but not both.'
+      : 'Please complete either the Appointment section or the Exam / Upgrade section (not both).';
+  }
+  if (enforceXor && values.licenceScaling && !hasAppointment && !hasExam) {
+    return edit
+      ? 'You must select an Appointment or an Exam.'
+      : 'Please complete either the Appointment section or the Exam / Upgrade section.';
+  }
+  return null;
+};
+
+const validateAppointmentSection = (values: ScalerFormValues, errors: FieldErrors) => {
+  requireField(errors, 'appointment', values.appointment.trim() !== '', 'Appointment is required.');
+  requireField(
+    errors,
+    'provinceWide',
+    values.provinceWide === 'Yes' || values.provinceWide === 'No',
+    'Province Wide is required.',
+  );
+  requireField(
+    errors,
+    'appointmentEffectiveDate',
+    values.appointmentEffectiveDate.trim() !== '',
+    'Appointment Effective Date is required.',
+  );
+  checkDateField(errors, 'appointmentEffectiveDate', values.appointmentEffectiveDate, 'Appointment Effective Date');
+  checkDateField(errors, 'appointmentExpiryDate', values.appointmentExpiryDate, 'Appointment Expiry Date');
+  delete errors.examUpgrade;
+  delete errors.completedBy;
+};
+
+const validateExamSection = (values: ScalerFormValues, errors: FieldErrors) => {
+  requireField(errors, 'examUpgrade', values.examUpgrade.trim() !== '', 'Exam / Upgrade is required.');
+  requireField(errors, 'completedBy', values.completedBy.trim() !== '', 'Completed By is required.');
+  checkDateField(errors, 'completedBy', values.completedBy, 'Completed By');
+  delete errors.appointment;
+  delete errors.provinceWide;
+  delete errors.appointmentEffectiveDate;
+};
 
 /**
  * Mode-aware validation. Create mode preserves the shipped SCL-3 messages verbatim; edit mode
@@ -119,117 +276,46 @@ export const validateScalerForm = (
   mode: ScalerFormMode,
   options: ValidateScalerFormOptions = {},
 ): ScalerFormValidationResult => {
-  const nextErrors: Record<string, string> = {};
-  const required = (key: string, ok: boolean, message: string) => {
-    if (!ok) {
-      nextErrors[key] = message;
-    }
-  };
-  // Every date field is format-checked client-side, keyed to its own form field and labelled with its
-  // own name. Without this the malformed value reached the server, which rejected it under the request
-  // DTO's field name (e.g. `issuedDate` -> "Issued Date"), so the message named the wrong field, the
-  // appointment/effective collision on `issuedDate` highlighted the wrong input, and fields with no
-  // server->form mapping (`appointmentExpiryDate`, `completedBy`) failed silently or banner-only.
-  // Blank is not a validity error here — `dateOnlyFieldError` returns null so the `required` rule owns
-  // the empty case and nothing gets overwritten.
-  const dateField = (key: string, value: string, label: string) => {
-    const message = dateOnlyFieldError(value, label);
-    if (message) {
-      nextErrors[key] = message;
-    }
-  };
+  const nextErrors: FieldErrors = {};
   const edit = mode === 'edit';
   const enforceXor = edit ? options.enforceApptExamXor !== false : true;
 
   if (!edit) {
-    required('client', values.client.trim().length > 0, 'Client is required.');
-    required('loc', values.loc.trim() === FIXED_CLIENT_LOC, 'Location must be 00.');
+    requireField(nextErrors, 'client', values.client.trim().length > 0, 'Client is required.');
+    requireField(nextErrors, 'loc', values.loc.trim() === FIXED_CLIENT_LOC, 'Location must be 00.');
   }
-  required(
-    'district',
-    values.regDist.trim().length > 0,
-    edit ? 'Reg / Dist is required.' : 'District is required.',
-  );
-  required('effectiveDate', values.effectiveDate.trim().length > 0, 'Effective Date is required.');
-  dateField('effectiveDate', values.effectiveDate, 'Effective Date');
-  required(
+  const districtError = selectFieldError(values.regDist, options.currentDistricts, {
+    label: edit ? 'Reg / Dist' : 'District',
+    noun: 'district',
+  });
+  if (districtError) {
+    nextErrors.district = districtError;
+  }
+  requireField(nextErrors, 'effectiveDate', values.effectiveDate.trim().length > 0, 'Effective Date is required.');
+  checkDateField(nextErrors, 'effectiveDate', values.effectiveDate, 'Effective Date');
+  requireField(
+    nextErrors,
     'oathTaken',
     values.oathTaken === 'Yes' || values.oathTaken === 'No',
     edit ? 'Scaler Oath Taken? is required.' : 'Scaler Oath Taken is required.',
   );
 
   if (edit) {
-    required(
-      'licenceTypes',
-      values.licenceScaling || values.licenceWaste,
-      'You must select at least 1 Licence Type.',
-    );
-    required(
-      'expiryDate',
-      !values.licenceWaste || values.expiryDate.trim() !== '',
-      'Expiry Date is required if Licence Type Waste is selected.',
-    );
-    dateField('expiryDate', values.expiryDate, 'Expiry Date');
-    // Only compare once both sides are real dates — otherwise a malformed value produces a misleading
-    // "on or before" complaint instead of the "not a valid date" one, and the string `<` is meaningless.
-    if (
-      isValidDateOnly(values.effectiveDate) &&
-      isValidDateOnly(values.expiryDate) &&
-      values.expiryDate < values.effectiveDate
-    ) {
-      nextErrors.expiryDate = 'Scaler effective date must be on or before the licence expiry date.';
-    }
+    validateEditLicenceFields(values, nextErrors);
   }
 
-  const { hasAppointment, hasExam } = sectionPresence(values);
-
-  // "Not both" applies regardless of the XOR gate: the server persists only one section per
-  // save (appointment wins), so letting both through silently drops the exam.
-  if (hasAppointment && hasExam) {
-    return {
-      ok: false,
-      nextErrors,
-      formError: edit
-        ? 'Either the Appointment section or the Exam section is required but not both.'
-        : 'Please complete either the Appointment section or the Exam / Upgrade section (not both).',
-    };
+  const presence = sectionPresence(values);
+  const formError = apptExamSectionError(values, edit, enforceXor, presence);
+  if (formError) {
+    return { ok: false, nextErrors, formError };
   }
 
-  if (enforceXor && values.licenceScaling && !hasAppointment && !hasExam) {
-    return {
-      ok: false,
-      nextErrors,
-      formError: edit
-        ? 'You must select an Appointment or an Exam.'
-        : 'Please complete either the Appointment section or the Exam / Upgrade section.',
-    };
+  if (presence.hasAppointment) {
+    validateAppointmentSection(values, nextErrors);
   }
 
-  if (hasAppointment) {
-    required('appointment', values.appointment.trim() !== '', 'Appointment is required.');
-    required(
-      'provinceWide',
-      values.provinceWide === 'Yes' || values.provinceWide === 'No',
-      'Province Wide is required.',
-    );
-    required(
-      'appointmentEffectiveDate',
-      values.appointmentEffectiveDate.trim() !== '',
-      'Appointment Effective Date is required.',
-    );
-    dateField('appointmentEffectiveDate', values.appointmentEffectiveDate, 'Appointment Effective Date');
-    dateField('appointmentExpiryDate', values.appointmentExpiryDate, 'Appointment Expiry Date');
-    delete nextErrors.examUpgrade;
-    delete nextErrors.completedBy;
-  }
-
-  if (hasExam) {
-    required('examUpgrade', values.examUpgrade.trim() !== '', 'Exam / Upgrade is required.');
-    required('completedBy', values.completedBy.trim() !== '', 'Completed By is required.');
-    dateField('completedBy', values.completedBy, 'Completed By');
-    delete nextErrors.appointment;
-    delete nextErrors.provinceWide;
-    delete nextErrors.appointmentEffectiveDate;
+  if (presence.hasExam) {
+    validateExamSection(values, nextErrors);
   }
 
   return { ok: Object.keys(nextErrors).length === 0, nextErrors, formError: null };

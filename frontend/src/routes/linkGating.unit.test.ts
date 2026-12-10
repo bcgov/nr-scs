@@ -11,6 +11,8 @@ const SRC = join(process.cwd(), 'src');
  */
 const ALLOWED = [
   join('components', 'core', 'PermissionLink'),
+  // The new-tab link PermissionLink renders (its `newTab`) once the permission check has passed.
+  join('components', 'core', 'ExternalLink'),
   join('components', 'Layout'),
 ];
 

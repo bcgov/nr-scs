@@ -1,6 +1,30 @@
+@use '@carbon/type';
 .report-output-email-error {
   color: #da1e28;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  @include type.type-style('helper-text-01');
   margin: 0.25rem 0 0;
+}
+
+// The 'inline' layout: File Format, Email Recipient and Preview Report side by side, bottom-aligned
+// with the buttons beside them in the report page's `criteria-actions` row.
+.report-output-options--inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.5rem;
+
+  .report-output-options__format {
+    inline-size: 10rem;
+  }
+
+  .report-output-options__email {
+    inline-size: 18rem;
+    max-inline-size: 100%;
+  }
+}
+
+// The 'cells' layout: each option a cell of the report's criteria grid, the first starting a row of
+// its own so the output options read as one group, apart from the criteria (nr-cbr's row-start).
+.report-output-options__row-start {
+  grid-column-start: 1;
 }

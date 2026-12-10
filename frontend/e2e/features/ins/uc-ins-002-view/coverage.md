@@ -5,7 +5,7 @@
 > **Correction (2026-09-09).** Coverage gaps #1/#2 below ("no per-element permission mechanism in the new
 > app — these controls always render", and the S04 permission-gated Add / Send-View Report / Delete row)
 > are **stale**: the inspection view now wraps each action in a `PermissionGate`
-> (`SCALE_SITE_INSPECTION_UPDATE` for Edit Record, `REPORT_READ` for Send / View Report,
+> (`SCALE_SITE_INSPECTION_UPDATE` for Edit Site Inspection, `REPORT_READ` for Send / View Report,
 > `SCALE_SITE_INSPECTION_DELETE` for Delete), and per-role entitlement is proven in
 > [`features/security/`](../../security/). One genuine hole remains — no suite asserts those three
 > buttons are *hidden* for a restricted role — logged as
@@ -32,11 +32,11 @@ teardown (`createdInspectionIds`), so the suite leaves the seeded DB as found an
 
 | Source item | Source citation | App enforcement / render point | Scenario (tags) | Status | Gap/defect |
 |---|---|---|---|---|---|
-| Happy-path view — header details read-only | S01 | `ScaleSiteInspectionDetails` mode="view" (all readOnly TextInputs) | view `@S01 @p0` | covered | — |
+| Happy-path view — header details read-only | S01 | `ScaleSiteInspectionDetails` mode="view" (every value a `ReadOnlyField`, "—" when empty) | view `@S01 @p0` | covered | — |
 | Question responses rendered read-only (BR-INS-002-01) | S01 / S06 | `ScaleSiteInspectionQuestions` mode="view" (one table per response) | view `@S01 @p0` (≥1 table + no editable control) | covered | — |
 | No editable inputs anywhere on the view (BR-INS-002-01) | S01 | view content has 0 `<select>` + every input/textarea `readonly` | view `@S01 @p0` (`expectAllFieldsReadOnly`) | covered | — |
 | Inspections list — columns + clickable Inspection # link → detail hop | S01 list (steps 5-6) | InspectionsTab `RouterLink` per row → view route | view `@S01 @p1` (populated list: asserts the row's type/site-type/inspector, then clicks the link → view loads) | covered | — |
-| Back returns to the inspections list | S01 step 11 | view Back → `/scale-sites/view/{id}?tab=inspections` | view `@S01 @p1` | covered (re-ground) | — |
+| Back returns to the inspections list | S01 step 11 | no Back button since 2026-12-03 (nr-cbr title actions): the breadcrumb's crumb before the inspection → `/scale-sites/view/{id}?tab=inspections` | view `@S01 @p1` (breadcrumb, rewritten from Back 2026-12-03) | covered (re-ground) | — |
 | Inspection record not found → user is told | S02 / ERR-001 | detail GET non-OK → "Could not load inspection" empty section | not-found `@S02 @p1` | covered (re-ground) | Re-ground #1 |
 | Recovery — a valid inspection still opens after a not-found | S02 (2nd scenario) | direct client-side navigation to a valid id | not-found `@S02 @p2` | covered (re-ground) | Re-ground #1 |
 | Inspections list empty → empty state, no error | S05 | InspectionsTab `EmptySection` "No inspections found" | empty-list `@S05 @p1` | covered (re-ground) | Re-ground #2 |
@@ -69,3 +69,8 @@ teardown (`createdInspectionIds`), so the suite leaves the seeded DB as found an
 **Status values:** `covered` · `covered (re-ground)` · `not-applicable` (legacy-only / no equivalent) ·
 `blocked` (env/auth / state not reproducible). **No divergences (reds)** found for UC-INS-002 — the two
 behaviour differences are benign re-groundings asserted green against the app's real behaviour.
+
+**Re-grounded 2026-12-07 (title-bar edit):** the edit covers the whole page, so its Edit — Edit Site Inspection (was "Edit Inspection Report Details" in the first card) — is the
+title bar's first action, and while editing the title bar shows only Cancel / Save changes (the bottom
+Cancel / Save changes row is gone). `pages/ins/ScaleSiteInspectionViewPage` now locates these in `.page-title-actions`; every scenario's
+outcome assertions are unchanged.

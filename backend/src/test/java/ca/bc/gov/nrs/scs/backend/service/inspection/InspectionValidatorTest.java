@@ -120,14 +120,22 @@ class InspectionValidatorTest {
 
     @Test
     void invalidAnswerCodeThrows() {
-      InspectionUpdateCommand command = update(List.of(response(777L, "MAYBE")));
-      assertThrows(BadRequestException.class, () -> validator.validateUpdate(command, validAnswerCodes));
+      // An answer the question no longer offers: inline under that question's Answer (row 1).
+      InspectionUpdateCommand command = update(List.of(response(776L, "Y"), response(777L, "MAYBE")));
+      FieldValidationException ex = assertThrows(FieldValidationException.class,
+          () -> validator.validateUpdate(command, validAnswerCodes));
+      assertEquals(1, ex.getFieldErrors().size());
+      assertEquals("questionResponses[1].inspectionAnswerCode", ex.getFieldErrors().getFirst().field());
+      assertEquals("Answer is no longer available. Choose a current answer.",
+          ex.getFieldErrors().getFirst().message());
     }
 
     @Test
     void blankAnswerCodeThrows() {
       InspectionUpdateCommand command = update(List.of(response(777L, "  ")));
-      assertThrows(BadRequestException.class, () -> validator.validateUpdate(command, validAnswerCodes));
+      FieldValidationException ex = assertThrows(FieldValidationException.class,
+          () -> validator.validateUpdate(command, validAnswerCodes));
+      assertEquals("Answer is required.", ex.getFieldErrors().getFirst().message());
     }
 
     @Test
@@ -173,8 +181,10 @@ class InspectionValidatorTest {
 
     @Test
     void nonPositivePreviousInspectionIdThrows() {
+      InspectionCreateCommand command = create(0L, List.of());
+      List<String> types = List.of("W");
       assertThrows(BadRequestException.class,
-          () -> validator.validateCreate(create(0L, List.of()), "COM", List.of("W"), validAnswerCodes));
+          () -> validator.validateCreate(command, "COM", types, validAnswerCodes));
     }
 
     @Test
@@ -185,9 +195,10 @@ class InspectionValidatorTest {
 
     @Test
     void invalidAnswerCodeOnCreateThrows() {
-      assertThrows(BadRequestException.class,
-          () -> validator.validateCreate(
-              create(null, List.of(response(777L, "NOPE"))), "COM", List.of("W"), validAnswerCodes));
+      InspectionCreateCommand command = create(null, List.of(response(777L, "NOPE")));
+      List<String> types = List.of("W");
+      assertThrows(FieldValidationException.class,
+          () -> validator.validateCreate(command, "COM", types, validAnswerCodes));
     }
   }
 }

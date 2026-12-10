@@ -27,7 +27,10 @@ When('I reset the scaler search', async ({ scalerSearchPage }) => {
 });
 
 Then('the scaler results should show {int} records', async ({ scalerSearchPage }, count) => {
-  await expect(scalerSearchPage.resultsTotal).toHaveText(`Result List: ${count} records`, { timeout: 30000 });
+  // The results heading, as nr-cbr's search tables word it (was legacy's "Result List: N records").
+  await expect(scalerSearchPage.resultsTotal).toHaveText(`Scalers — ${count} match${count === 1 ? '' : 'es'}`, {
+    timeout: 30000,
+  });
 });
 
 Then('the scaler results should list licence {string}', async ({ scalerSearchPage }, licence) => {
@@ -82,7 +85,10 @@ Then('the scaler results should be empty', async ({ scalerSearchPage }) => {
 
 Then('I should land on the check scale view for {string}', async ({ page }, checkScaleId) => {
   await expect(page).toHaveURL(new RegExp(`/check-scales/view/${checkScaleId}$`), { timeout: 30000 });
-  await expect(page.getByRole('heading', { name: 'Check Scale', exact: true })).toBeVisible({ timeout: 30000 });
+  // The view's title names the record ("Check Scale 145988").
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^Check Scale ${checkScaleId}$`) })).toBeVisible({
+    timeout: 30000,
+  });
 });
 
 Then('the check scale number field shows the error {string}', async ({ scalerSearchPage }, message) => {

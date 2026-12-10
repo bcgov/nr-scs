@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -130,7 +130,7 @@ describe('Maintain Templates — saving and deleting', () => {
     set('tmpl-type', 'SA');
     await waitFor(() => expect((document.querySelector('#tmpl-reg-dist') as HTMLSelectElement).options.length).toBeGreaterThan(1));
     set('tmpl-reg-dist', '43');
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.scaleAuthTemplates.createTemplate).toHaveBeenCalled());
     const [request] = apiMock.scaleAuthTemplates.createTemplate.mock.calls[0];
@@ -149,7 +149,7 @@ describe('Maintain Templates — saving and deleting', () => {
     set('tmpl-type', 'SA');
     await waitFor(() => expect((document.querySelector('#tmpl-reg-dist') as HTMLSelectElement).options.length).toBeGreaterThan(1));
     set('tmpl-reg-dist', '43');
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     expect((await screen.findAllByText(/Name already in use\./i)).length).toBeGreaterThan(0);
   });
@@ -165,23 +165,22 @@ describe('Maintain Templates — saving and deleting', () => {
     await userEvent.click(screen.getByRole('button', { name: /Edit Template/i }));
     await waitFor(() => expect(document.querySelector('#tmpl-name')).not.toBeNull());
     set('tmpl-name', 'Standard haul v2');
-    await userEvent.click(screen.getByRole('button', { name: /Save Record/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^(Add|Save)$/ }));
 
     await waitFor(() => expect(apiMock.scaleAuthTemplates.updateTemplate).toHaveBeenCalledWith(7, expect.objectContaining({ scaleAuthTemplateName: 'Standard haul v2' }), expect.anything()));
     expect(apiMock.scaleAuthTemplates.createTemplate).not.toHaveBeenCalled();
   });
 
-  it('deletes an opened template only after confirmation', async () => {
+  it("deletes a template from its row's Delete only after confirmation", async () => {
     apiMock.scaleAuthTemplates.searchTemplates.mockResolvedValue([template]);
     apiMock.scaleAuthTemplates.getTemplate.mockResolvedValue({ ...template, conditions: [] });
     apiMock.scaleAuthTemplates.deleteTemplate.mockResolvedValue(undefined);
     renderPage();
 
-    await userEvent.click(await screen.findByText('Standard haul'));
-    await waitFor(() => expect(document.querySelector('#view-template-name')).not.toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
+    await screen.findByText('Standard haul');
+    await userEvent.click(screen.getByTestId('maintenance-row-delete'));
     expect(apiMock.scaleAuthTemplates.deleteTemplate).not.toHaveBeenCalled();
-    await userEvent.click(await screen.findByRole('button', { name: /OK$/i }));
+    await userEvent.click(within(await screen.findByTestId('confirm-delete-dialog')).getByRole('button', { name: /Delete$/ }));
 
     await waitFor(() => expect(apiMock.scaleAuthTemplates.deleteTemplate).toHaveBeenCalledWith(7, expect.anything()));
   });
@@ -192,10 +191,9 @@ describe('Maintain Templates — saving and deleting', () => {
     apiMock.scaleAuthTemplates.deleteTemplate.mockRejectedValue(new Error('Template is in use.'));
     renderPage();
 
-    await userEvent.click(await screen.findByText('Standard haul'));
-    await waitFor(() => expect(document.querySelector('#view-template-name')).not.toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Delete$/i }));
-    await userEvent.click(await screen.findByRole('button', { name: /OK$/i }));
+    await screen.findByText('Standard haul');
+    await userEvent.click(screen.getByTestId('maintenance-row-delete'));
+    await userEvent.click(within(await screen.findByTestId('confirm-delete-dialog')).getByRole('button', { name: /Delete$/ }));
 
     expect((await screen.findAllByText(/Template is in use\./i)).length).toBeGreaterThan(0);
   });

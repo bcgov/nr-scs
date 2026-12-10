@@ -1,25 +1,15 @@
-import {
-  Column,
-  Grid,
-  RadioButton,
-  RadioButtonGroup,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TextArea,
-  TextInput,
-} from '@carbon/react';
+import { RadioButton, RadioButtonGroup, TextArea, TextInput } from '@carbon/react';
 import type { ChangeEvent, FC } from 'react';
 
 import DateInput from '@/components/core/DateInput';
+import FormSelect from '@/components/core/FormSelect';
+import ReadOnlyField from '@/components/core/ReadOnlyField';
+import SectionError from '@/components/core/SectionError';
+import { toCheckScaleTypeOptions } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import type { StaticLov } from '@/services/lov.service';
-import { requiredLabel } from '@/utils/requiredLabel';
+import { requiredLabel, requiredLabelIf } from '@/utils/requiredLabel';
 import {
+  isPartialLoadRequired,
   partialLoadVisible as computePartialLoadVisible,
   type ReturnTypeLabel,
   type SummaryCheckScaleHeaderValues,
@@ -28,6 +18,11 @@ import {
 import './index.scss';
 
 const REQUIRED_CLASS = 'summary-check-scale-form__required';
+
+const YES_NO_OPTIONS = [
+  { value: 'Yes', text: 'Yes' },
+  { value: 'No', text: 'No' },
+];
 
 type FieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
 
@@ -42,8 +37,8 @@ export interface SummaryCheckScaleFormProps {
   showErrors: boolean;
   checkScaleTypeOptions: StaticLov[];
   /**
-   * When true the Return Type control is disabled and the stored value preserved (Update page —
-   * the return type is locked once SPG rows exist).
+   * When true the Return Type shows as a read-only value and the stored value is preserved (Update
+   * page — the return type is locked once SPG rows exist).
    */
   returnTypeLocked?: boolean;
   /**
@@ -51,6 +46,11 @@ export interface SummaryCheckScaleFormProps {
    * Ignored when {@code returnTypeLocked}.
    */
   onReturnTypeChange?: (value: ReturnTypeLabel) => void;
+  /**
+   * The Load Arrival # / Weigh Slip # rule's message (`validateHeader`'s `formError`): shown under the
+   * pair, as it belongs to neither field alone. Hidden while both are filled — each field says so then.
+   */
+  loadWeighError?: string | null;
 }
 
 /**
@@ -66,6 +66,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
   checkScaleTypeOptions,
   returnTypeLocked = false,
   onReturnTypeChange,
+  loadWeighError,
 }) => {
   const showError = (key: string) => showErrors && Boolean(errors[key]);
   const partialVisible = computePartialLoadVisible(values.returnType);
@@ -85,52 +86,50 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
     onChange(field, e.target.value);
 
   return (
-    <Grid className="scs__form__grid">
-      <Column lg={8} md={8} sm={4}>
-        <RadioButtonGroup
-          legendText={requiredLabel('Return Type', REQUIRED_CLASS)}
-          aria-label="Return Type"
-          name="returnType"
-          valueSelected={values.returnType}
-          onChange={(value: unknown) => handleReturnType(value as ReturnTypeLabel)}
-          disabled={returnTypeLocked}
-        >
-          <RadioButton labelText="Log Tally" value="Log Tally" id="return-type-log-tally" />
-          <RadioButton labelText="Sample Log Tally" value="Sample Log Tally" id="return-type-sample-log-tally" />
-          <RadioButton
-            labelText="Special Forest Product"
-            value="Special Forest Product"
-            id="return-type-special-forest-product"
-          />
-        </RadioButtonGroup>
+    <div className="criteria-grid">
+      <div className="criteria-grid__wide">
+        {/* Locked once the record has SPG rows: a value that can't change reads as a ReadOnlyField. */}
+        {returnTypeLocked ? (
+          <ReadOnlyField label="Return Type" valueId="return-type" value={values.returnType} />
+        ) : (
+          <RadioButtonGroup
+            legendText={requiredLabel('Return Type', REQUIRED_CLASS)}
+            aria-label="Return Type"
+            name="returnType"
+            valueSelected={values.returnType}
+            onChange={(value: unknown) => handleReturnType(value as ReturnTypeLabel)}
+          >
+            <RadioButton labelText="Log Tally" value="Log Tally" id="return-type-log-tally" />
+            <RadioButton labelText="Sample Log Tally" value="Sample Log Tally" id="return-type-sample-log-tally" />
+            <RadioButton
+              labelText="Special Forest Product"
+              value="Special Forest Product"
+              id="return-type-special-forest-product"
+            />
+          </RadioButtonGroup>
+        )}
         {showError('returnType') ? (
           <div className="summary-check-scale-form__field-error" role="alert">
             {errors.returnType}
           </div>
         ) : null}
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <Select
+      {/* Starts the next row: Return Type stands alone on the first. */}
+      <div className="summary-check-scale-form__row-start">
+        <FormSelect
           id="check-scale-type"
           value={values.checkScaleType}
-          onChange={change('checkScaleType')}
+          options={toCheckScaleTypeOptions(checkScaleTypeOptions)}
+          optionsReady={checkScaleTypeOptions.length > 0}
+          onChange={(value) => onChange('checkScaleType', value)}
           labelText={requiredLabel('Check Scale Type', REQUIRED_CLASS)}
           invalid={showError('checkScaleType')}
           invalidText={errors.checkScaleType}
-        >
-          <SelectItem value="" text="Select" disabled />
-          {checkScaleTypeOptions.map((option) => (
-            <SelectItem
-              key={option.code ?? ''}
-              value={option.code ?? ''}
-              text={option.description ?? option.code ?? ''}
-            />
-          ))}
-        </Select>
-      </Column>
+        />
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="check-scaler-licence"
           maxLength={4}
@@ -140,9 +139,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('checkScalerLicence')}
           invalidText={errors.checkScalerLicence}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="original-scaler-licence"
           maxLength={4}
@@ -152,37 +151,46 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('originalScalerLicence')}
           invalidText={errors.originalScalerLicence}
         />
-      </Column>
+      </div>
 
-      <Column lg={16} md={8} sm={4}>
-        <div className="summary-check-scale-form__load-or-weigh">
-          <TextInput
-            id="load-arrival-number"
+      {/* One of the two is required (not both): each says so in its helper text. */}
+      <div>
+        <TextInput
+          id="load-arrival-number"
           maxLength={10}
-            value={values.loadArrivalNumber}
-            onChange={change('loadArrivalNumber')}
-            labelText="Load Arrival #"
-            invalid={bothLoadAndWeigh || showError('loadArrivalNumber')}
-            invalidText={
-              bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.loadArrivalNumber
-            }
-          />
-          <span className="summary-check-scale-form__or">{requiredLabel('Or', REQUIRED_CLASS)}</span>
-          <TextInput
-            id="weigh-slip-number"
+          value={values.loadArrivalNumber}
+          onChange={change('loadArrivalNumber')}
+          labelText="Load Arrival #"
+          helperText="Required if no Weigh Slip #"
+          invalid={bothLoadAndWeigh || showError('loadArrivalNumber')}
+          invalidText={
+            bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.loadArrivalNumber
+          }
+        />
+      </div>
+
+      <div>
+        <TextInput
+          id="weigh-slip-number"
           maxLength={10}
-            value={values.weighSlipNumber}
-            onChange={change('weighSlipNumber')}
-            labelText="Weigh Slip #"
-            invalid={bothLoadAndWeigh || showError('weighSlipNumber')}
-            invalidText={
-              bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.weighSlipNumber
-            }
-          />
+          value={values.weighSlipNumber}
+          onChange={change('weighSlipNumber')}
+          labelText="Weigh Slip #"
+          helperText="Required if no Load Arrival #"
+          invalid={bothLoadAndWeigh || showError('weighSlipNumber')}
+          invalidText={
+            bothLoadAndWeigh ? 'Enter only one of Load Arrival # or Weigh Slip #.' : errors.weighSlipNumber
+          }
+        />
+      </div>
+
+      {showErrors && loadWeighError && !bothLoadAndWeigh ? (
+        <div className="criteria-grid__wide">
+          <SectionError message={loadWeighError} testId="summary-check-scale-load-weigh-error" />
         </div>
-      </Column>
+      ) : null}
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="timber-mark"
           maxLength={6}
@@ -192,9 +200,9 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('timberMark')}
           invalidText={errors.timberMark}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
+      <div>
         <TextInput
           id="scale-site-number"
           maxLength={4}
@@ -204,141 +212,112 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('scaleSiteNumber')}
           invalidText={errors.scaleSiteNumber}
         />
-      </Column>
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <Select
+      <div>
+        <FormSelect
           id="followed-good-practices"
           value={values.followedGoodPractices}
-          onChange={change('followedGoodPractices')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('followedGoodPractices', value)}
           labelText={requiredLabel('Followed Good Practices?', REQUIRED_CLASS)}
           invalid={showError('followedGoodPractices')}
           invalidText={errors.followedGoodPractices}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
-      </Column>
+        />
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <Select
+      <div>
+        <FormSelect
           id="original-within-standard"
           value={values.originalWithinStandard}
-          onChange={change('originalWithinStandard')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('originalWithinStandard', value)}
           labelText={requiredLabel('Original within Standard?', REQUIRED_CLASS)}
           invalid={showError('originalWithinStandard')}
           invalidText={errors.originalWithinStandard}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
-      </Column>
+        />
+      </div>
 
-      <Column lg={8} md={8} sm={4}>
-        <Select
+      <div>
+        <FormSelect
           id="check-replaces-original"
           value={values.checkReplacesOriginal}
-          onChange={change('checkReplacesOriginal')}
+          options={YES_NO_OPTIONS}
+          onChange={(value) => onChange('checkReplacesOriginal', value)}
           labelText={requiredLabel('Check Replaces Original?', REQUIRED_CLASS)}
           invalid={showError('checkReplacesOriginal')}
           invalidText={errors.checkReplacesOriginal}
-        >
-          <SelectItem value="" text="Select" disabled />
-          <SelectItem value="Yes" text="Yes" />
-          <SelectItem value="No" text="No" />
-        </Select>
-      </Column>
+        />
+      </div>
 
       {partialVisible ? (
-        <Column lg={8} md={8} sm={4}>
-          <Select
+        <div>
+          <FormSelect
             id="partial-load"
             value={values.partialLoad}
-            onChange={change('partialLoad')}
-            labelText={requiredLabel('Partial Load?', REQUIRED_CLASS)}
+            options={YES_NO_OPTIONS}
+            onChange={(value) => onChange('partialLoad', value)}
+            labelText={requiredLabelIf(isPartialLoadRequired(values.returnType), 'Partial Load?', REQUIRED_CLASS)}
             invalid={showError('partialLoad')}
             invalidText={errors.partialLoad}
-          >
-            <SelectItem value="" text="Select" disabled />
-            <SelectItem value="Yes" text="Yes" />
-            <SelectItem value="No" text="No" />
-          </Select>
-        </Column>
+          />
+        </div>
       ) : null}
 
-      <Column lg={16} md={8} sm={4}>
-        <div className="summary-check-scale-form__matrix" aria-label="Date of Scale and Scale Return matrix">
-          <Table size="md" useZebraStyles={false}>
-            <TableHead>
-              <TableRow>
-                <TableHeader scope="col" />
-                <TableHeader scope="col">Original Scale</TableHeader>
-                <TableHeader scope="col">Check Scale</TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              <TableRow>
-                <TableHeader scope="row">{requiredLabel('Date of Scale', REQUIRED_CLASS)}</TableHeader>
-                <TableCell>
-                  <DateInput
-                    id="original-date-of-scale"
-                    value={values.originalDateOfScale}
-                    onChange={(value) => onChange('originalDateOfScale', value)}
-                    ariaLabel="Original Date of Scale"
-                    labelText=""
-                    hideLabel
-                    invalid={showError('originalDateOfScale')}
-                    invalidText={errors.originalDateOfScale}
-                  />
-                </TableCell>
-                <TableCell>
-                  <DateInput
-                    id="check-date-of-scale"
-                    value={values.checkDateOfScale}
-                    onChange={(value) => onChange('checkDateOfScale', value)}
-                    ariaLabel="Check Date of Scale"
-                    labelText=""
-                    hideLabel
-                    invalid={showError('checkDateOfScale')}
-                    invalidText={errors.checkDateOfScale}
-                  />
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                <TableHeader scope="row">{requiredLabel('Scale Return #', REQUIRED_CLASS)}</TableHeader>
-                <TableCell>
-                  <TextInput
-                    id="original-scale-return"
-                    maxLength={4}
-                    value={values.originalScaleReturn}
-                    onChange={change('originalScaleReturn')}
-                    labelText=""
-                    aria-label="Original Scale Return"
-                    invalid={showError('originalScaleReturn')}
-                    invalidText={errors.originalScaleReturn}
-                  />
-                </TableCell>
-                <TableCell>
-                  <TextInput
-                    id="check-scale-return"
-                    maxLength={4}
-                    value={values.checkScaleReturn}
-                    onChange={change('checkScaleReturn')}
-                    labelText=""
-                    aria-label="Check Scale Return"
-                    invalid={showError('checkScaleReturn')}
-                    invalidText={errors.checkScaleReturn}
-                  />
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-      </Column>
+      {/* The original and check scale's date and return #, one row, as the species fields pair them. */}
+      <div className="summary-check-scale-form__row-start">
+        <DateInput
+          id="original-date-of-scale"
+          value={values.originalDateOfScale}
+          onChange={(value) => onChange('originalDateOfScale', value)}
+          labelText={requiredLabel('Original Date of Scale', REQUIRED_CLASS)}
+          hideLabel={false}
+          ariaLabel="Original Date of Scale"
+          invalid={showError('originalDateOfScale')}
+          invalidText={errors.originalDateOfScale}
+        />
+      </div>
 
-      <Column lg={16} md={8} sm={4}>
+      <div>
+        <TextInput
+          id="original-scale-return"
+          maxLength={4}
+          value={values.originalScaleReturn}
+          onChange={change('originalScaleReturn')}
+          labelText={requiredLabel('Original Scale Return #', REQUIRED_CLASS)}
+          aria-label="Original Scale Return"
+          invalid={showError('originalScaleReturn')}
+          invalidText={errors.originalScaleReturn}
+        />
+      </div>
+
+      <div>
+        <DateInput
+          id="check-date-of-scale"
+          value={values.checkDateOfScale}
+          onChange={(value) => onChange('checkDateOfScale', value)}
+          labelText={requiredLabel('Check Date of Scale', REQUIRED_CLASS)}
+          hideLabel={false}
+          ariaLabel="Check Date of Scale"
+          invalid={showError('checkDateOfScale')}
+          invalidText={errors.checkDateOfScale}
+        />
+      </div>
+
+      <div>
+        <TextInput
+          id="check-scale-return"
+          maxLength={4}
+          value={values.checkScaleReturn}
+          onChange={change('checkScaleReturn')}
+          labelText={requiredLabel('Check Scale Return #', REQUIRED_CLASS)}
+          aria-label="Check Scale Return"
+          invalid={showError('checkScaleReturn')}
+          invalidText={errors.checkScaleReturn}
+        />
+      </div>
+
+      <div className="summary-check-scale-form__full">
         <TextArea
           id="check-scaler-comment"
           value={values.checkScalerComment}
@@ -349,8 +328,8 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
           invalid={showError('checkScalerComment')}
           invalidText={errors.checkScalerComment}
         />
-      </Column>
-    </Grid>
+      </div>
+    </div>
   );
 };
 
