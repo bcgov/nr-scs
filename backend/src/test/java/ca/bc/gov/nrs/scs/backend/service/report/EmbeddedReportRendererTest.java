@@ -101,8 +101,8 @@ class EmbeddedReportRendererTest {
 
     String text = pdfText(reports.render(definition, request.buildParameters("tester"), OutputFormatEnum.PDF));
 
-    assertThat(text).contains("Province of British Columbia", "SCS-R" + template.substring(7), "tester");
-    assertThat(text).containsPattern("1 of\\s*\\d");
+    assertThat(text).contains("Province of British Columbia", "SCS-R" + template.substring(7), "tester")
+        .containsPattern("1 of\\s*\\d");
   }
 
   @ParameterizedTest(name = "{0} renders an XLS workbook")

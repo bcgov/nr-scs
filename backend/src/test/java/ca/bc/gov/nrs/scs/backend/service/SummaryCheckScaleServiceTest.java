@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScale;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.SpeciesSummary;
@@ -28,7 +29,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 
 class SummaryCheckScaleServiceTest {
 
@@ -43,19 +43,19 @@ class SummaryCheckScaleServiceTest {
 
   @BeforeEach
   void setUp() {
-    repository = Mockito.mock(CheckScaleRepository.class);
-    checkScaleService = Mockito.mock(CheckScaleService.class);
-    referenceValidator = Mockito.mock(CheckScaleReferenceValidator.class);
+    repository = mock(CheckScaleRepository.class);
+    checkScaleService = mock(CheckScaleService.class);
+    referenceValidator = mock(CheckScaleReferenceValidator.class);
     // Default: all references exist (no field errors). Tests that exercise a missing reference
     // override this with a non-empty list.
-    Mockito.when(referenceValidator.validate(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+    when(referenceValidator.validate(any(), any(), any(), any()))
         .thenReturn(List.of());
     // The real ReferenceDataValidator over a mocked LOV: the codes the fixtures use are in effect.
-    LovService lovService = Mockito.mock(LovService.class);
-    Mockito.when(lovService.getStaticLov("CHECK_SCALE_TYPE_CODE")).thenReturn(codes("FRST"));
-    Mockito.when(lovService.getStaticLov("SCALE_SPECIES_CODE")).thenReturn(codes("FI"));
-    Mockito.when(lovService.getStaticLov("SCALE_PRODUCT_CODE")).thenReturn(codes("XX", "XM", "BG"));
-    Mockito.when(lovService.getStaticLov("SCALE_GRADE_CODE")).thenReturn(codes("1"));
+    LovService lovService = mock(LovService.class);
+    when(lovService.getStaticLov("CHECK_SCALE_TYPE_CODE")).thenReturn(codes("FRST"));
+    when(lovService.getStaticLov("SCALE_SPECIES_CODE")).thenReturn(codes("FI"));
+    when(lovService.getStaticLov("SCALE_PRODUCT_CODE")).thenReturn(codes("XX", "XM", "BG"));
+    when(lovService.getStaticLov("SCALE_GRADE_CODE")).thenReturn(codes("1"));
     service = new SummaryCheckScaleService(
         repository, checkScaleService, referenceValidator, new ReferenceDataValidator(lovService));
   }

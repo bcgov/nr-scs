@@ -263,9 +263,10 @@ class ScaleSignatoryBlockServiceTest {
     @Test
     @DisplayName("refuses to keep a retired org unit: the block must move to a current one")
     void rejectsRetiredOrgUnit() {
+      ScaleSignatoryBlockUpdateRequest request = validUpdateRequest().orgUnitNo(17L);
       FieldValidationException ex = assertThrows(
           FieldValidationException.class,
-          () -> service.updateSignatureBlock(22L, validUpdateRequest().orgUnitNo(17L)));
+          () -> service.updateSignatureBlock(22L, request));
 
       assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field).containsExactly("orgUnitNo");
       verifyNoInteractions(repository);
@@ -276,9 +277,10 @@ class ScaleSignatoryBlockServiceTest {
     void throwsWhenMissing() {
       when(repository.getSignatureBlock(22L)).thenReturn(null);
 
+      ScaleSignatoryBlockUpdateRequest request = validUpdateRequest();
       ResourceNotFoundException ex = assertThrows(
           ResourceNotFoundException.class,
-          () -> service.updateSignatureBlock(22L, validUpdateRequest()));
+          () -> service.updateSignatureBlock(22L, request));
 
       assertEquals("No signature block found with id 22", ex.getMessage());
       verify(repository, never()).updateSignatureBlock(22L, 12L, "Jane", "Q", "Doe", "Manager");

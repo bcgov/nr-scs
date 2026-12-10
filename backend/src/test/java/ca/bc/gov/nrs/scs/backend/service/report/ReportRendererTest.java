@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.sf.jasperreports.engine.JasperReport;
@@ -55,16 +56,17 @@ class ReportRendererTest {
     JasperReport report = renderer.compiled("SCS_REP004");
     Timestamp checked = Timestamp.valueOf("2026-06-15 00:00:00");
 
-    Map<String, ?> row = ReportRenderer.fit(report, List.of(Map.of(
+    Map<String, Object> row = new HashMap<>(ReportRenderer.fit(report, List.of(Map.of(
         "ORIGINAL_SCALE_RETURN_NO", new BigDecimal("17"),  // String field
         "CHECK_SCALE_ID", 600004L,                        // BigDecimal field
         "CHK_SCALE_DATE", new java.util.Date(checked.getTime()),
-        "NOT_A_FIELD", 5))).get(0);
+        "NOT_A_FIELD", 5))).get(0));
 
-    assertThat(row.get("ORIGINAL_SCALE_RETURN_NO")).isEqualTo("17");
-    assertThat(row.get("CHECK_SCALE_ID")).isEqualTo(new BigDecimal("600004"));
-    assertThat(row.get("CHK_SCALE_DATE")).isEqualTo(checked);
-    assertThat(row.get("NOT_A_FIELD")).isEqualTo(5);
+    assertThat(row)
+        .containsEntry("ORIGINAL_SCALE_RETURN_NO", "17")
+        .containsEntry("CHECK_SCALE_ID", new BigDecimal("600004"))
+        .containsEntry("CHK_SCALE_DATE", checked)
+        .containsEntry("NOT_A_FIELD", 5);
   }
 
   @Test
@@ -98,11 +100,13 @@ class ReportRendererTest {
   @Test
   @DisplayName("a column fills its field whatever the case, as JDBC column lookup did")
   void matchesFieldNamesIgnoringCase() {
-    JasperReport report = renderer.compiled("SCS_REP005_SR3"); // declares $F{org_unit_name}
+    JasperReport report = renderer.compiled("SCS_REP005_SR3"); // its field name is lower case
 
-    Map<String, ?> row = ReportRenderer.fit(report, List.of(Map.of("ORG_UNIT_NAME", "Sample District"))).get(0);
+    Map<String, Object> row =
+        new HashMap<>(ReportRenderer.fit(report, List.of(Map.of("ORG_UNIT_NAME", "Sample District"))).get(0));
 
-    assertThat(row.get("org_unit_name")).isEqualTo("Sample District");
-    assertThat(row.containsKey("ORG_UNIT_NAME")).isFalse();
+    assertThat(row)
+        .containsEntry("org_unit_name", "Sample District")
+        .doesNotContainKey("ORG_UNIT_NAME");
   }
 }

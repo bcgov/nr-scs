@@ -8,11 +8,9 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ClientViewRepository;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.specification.ClientSearchSpecifications;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -107,7 +105,8 @@ public class ClientService {
     String restricted = SecurityContextUtils.isClientRestricted()
         ? SecurityContextUtils.currentUserClientNumber()
         : null;
-    Sort byName = Sort.by("companyName", "lastName", "firstName", "clientNumber", "clientLocnCode");
+    Sort byName = Sort.by("companyName", "lastName", "firstName",
+        ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE, ClientViewEntity.CLIENT_LOCN_CODE_ATTRIBUTE);
     return clientViewRepository
         .findAll(
             ClientSearchSpecifications.suggesting(term, clientLocnCode, restricted),
@@ -124,31 +123,17 @@ public class ClientService {
    * falls between rows whose order the database is free to swap.
    */
   static Sort order(List<ClientSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<ClientSortColumn> seen = EnumSet.noneOf(ClientSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        ClientSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        for (String property : properties(column)) {
-          orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-        }
-      }
-    }
-    orders.add(Sort.Order.asc("clientNumber"));
-    orders.add(Sort.Order.asc("clientLocnCode"));
-    return Sort.by(orders);
+    HeaderSort<ClientSortColumn> sort = HeaderSort.of(
+        ClientSortColumn.class, sortBy, sortDirection, ClientService::properties);
+    sort.thenAsc(ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE)
+        .thenAsc(ClientViewEntity.CLIENT_LOCN_CODE_ATTRIBUTE);
+    return sort.toSort();
   }
 
   private static List<String> properties(ClientSortColumn column) {
     return switch (column) {
       // "00000001 / 00": the same order as number then location.
-      case CLIENT -> List.of("clientNumber", "clientLocnCode");
+      case CLIENT -> List.of(ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE, ClientViewEntity.CLIENT_LOCN_CODE_ATTRIBUTE);
       case COMPANY_NAME -> List.of("companyName");
       case LAST_NAME -> List.of("lastName");
       case FIRST_NAME -> List.of("firstName");

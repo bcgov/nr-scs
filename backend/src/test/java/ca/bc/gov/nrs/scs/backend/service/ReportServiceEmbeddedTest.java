@@ -126,7 +126,10 @@ class ReportServiceEmbeddedTest {
   void renderFailure() {
     when(embedded.render(any(), anyMap(), any())).thenThrow(new ReportGenerationException("boom", null));
 
-    assertThatThrownBy(() -> service("SCALING_ADMINISTRATION").fetchScalingAdministrationReport(administration(), null))
+    ReportService service = service("SCALING_ADMINISTRATION");
+    ScalingAdministrationReportRequest request = administration();
+
+    assertThatThrownBy(() -> service.fetchScalingAdministrationReport(request, null))
         .isInstanceOf(ReportGenerationException.class);
   }
 

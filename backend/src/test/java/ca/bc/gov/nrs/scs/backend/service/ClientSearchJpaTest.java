@@ -54,7 +54,7 @@ class ClientSearchJpaTest {
 
   private void persist(
       String number, String locn, String company, String last, String first, String city) {
-    em.persist(new ClientViewEntity(number, locn, company, last, first, city, null, null, null));
+    em.persist(new ClientViewEntity(number, locn, company, last, first, city));
   }
 
   private static Criteria criteria() {

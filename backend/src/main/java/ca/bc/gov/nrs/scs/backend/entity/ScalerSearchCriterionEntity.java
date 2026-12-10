@@ -12,7 +12,7 @@ import org.hibernate.annotations.Synchronize;
 
 /**
  * The scaler search's three "has any" criteria in one place: each scaler's licence types, appointment
- * types and exam/upgrade (training) types, one row per scaler, {@link #KIND kind} and code. The search
+ * types and exam/upgrade (training) types, one row per scaler, {@link #KIND_ATTRIBUTE kind} and code. The search
  * matches a criterion with {@code EXISTS} on this, as the legacy view's package did (its counts match
  * DISTINCT counts over these tables on DEV: any appointment or exam, current or not).
  */
@@ -35,7 +35,7 @@ public class ScalerSearchCriterionEntity {
   public static final String TRAINING_TYPE = "T";
 
   /** Attribute names, for the Specification. */
-  public static final String KIND = "kind";
+  public static final String KIND_ATTRIBUTE = "kind";
 
   @Id
   @Column(name = "SCALER_LICENCE_NO")

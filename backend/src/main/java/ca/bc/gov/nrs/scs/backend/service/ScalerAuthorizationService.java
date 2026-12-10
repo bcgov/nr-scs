@@ -14,6 +14,7 @@ import ca.bc.gov.nrs.scs.backend.repository.ScalerAuthorizationRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
 import ca.bc.gov.nrs.scs.backend.service.mapper.ScalerAuthorizationApiMapper;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -203,7 +204,7 @@ public class ScalerAuthorizationService {
     requireNotNull(request.getAuthorizationEffectiveDate(), "Effective Date is required.");
     requireNotNull(request.getAuthorizationExpiryDate(), "Expiry Date is required.");
     // The form requires one (legacy ERR "At least one Job Function"); the schema only requires the list.
-    if (request.getJobFunctions() == null || request.getJobFunctions().stream().allMatch(code -> isBlank(code))) {
+    if (request.getJobFunctions() == null || request.getJobFunctions().stream().allMatch(SCSUtils::isBlank)) {
       throw new BadRequestException("At least one Job Function is required.");
     }
 

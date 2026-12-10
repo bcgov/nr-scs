@@ -63,15 +63,11 @@ public class DataSourceConfig {
     }
 
     /**
-     * Transaction manager for {@code @Transactional} services. Must be bound to the same
-     * {@code scsDataSource} that JdbcTemplate uses, so that the thread-bound connection JdbcTemplate
-     * looks up via DataSourceUtils is the transactional one.
-     */
-    /**
      * One transaction manager for both kinds of data access: JPA (read-only view searches) and the
      * JdbcTemplate PL/SQL package calls. JpaTransactionManager binds the JDBC connection of the
      * EntityManagerFactory's DataSource ({@code scsDataSource}) to the transaction as well, so a
-     * {@code @Transactional} method mixing the two runs in one Oracle transaction.
+     * {@code @Transactional} method mixing the two runs in one Oracle transaction, and the
+     * thread-bound connection JdbcTemplate looks up via DataSourceUtils is the transactional one.
      */
     @Bean
     public PlatformTransactionManager transactionManager(EntityManagerFactory entityManagerFactory) {

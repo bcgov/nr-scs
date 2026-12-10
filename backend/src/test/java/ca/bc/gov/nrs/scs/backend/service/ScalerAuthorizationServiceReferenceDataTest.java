@@ -91,8 +91,9 @@ class ScalerAuthorizationServiceReferenceDataTest {
   @Test
   @DisplayName("create refuses a retired Reg / Dist and an expired job function / product together, writing nothing")
   void createRefusesRetiredValues() {
-    assertThatThrownBy(() -> service.createScalerAuthorization(
-            request(RETIRED_REGION, List.of("P", "C"), List.of("XX"))))
+    ScalerAuthorizationSaveRequest request = request(RETIRED_REGION, List.of("P", "C"), List.of("XX"));
+
+    assertThatThrownBy(() -> service.createScalerAuthorization(request))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).containsExactly(
             new FieldErrorDetail("orgUnitNo", "Reg / Dist is no longer available. Choose a current district."),
@@ -122,7 +123,9 @@ class ScalerAuthorizationServiceReferenceDataTest {
   void updateRefusesRetiredOrgUnit() {
     when(repository.getScalerAuthorization(7L)).thenReturn(existing(RETIRED_REGION, List.of("P")));
 
-    assertThatThrownBy(() -> service.updateScalerAuthorization(7L, request(RETIRED_REGION, List.of("P"), List.of())))
+    ScalerAuthorizationSaveRequest request = request(RETIRED_REGION, List.of("P"), List.of());
+
+    assertThatThrownBy(() -> service.updateScalerAuthorization(7L, request))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).extracting(FieldErrorDetail::field).containsExactly("orgUnitNo"));
 
@@ -143,7 +146,9 @@ class ScalerAuthorizationServiceReferenceDataTest {
   @Test
   @DisplayName("an empty job function list is refused (the form requires one)")
   void jobFunctionRequired() {
-    assertThatThrownBy(() -> service.createScalerAuthorization(request(CURRENT_DISTRICT, List.of(), List.of())))
+    ScalerAuthorizationSaveRequest request = request(CURRENT_DISTRICT, List.of(), List.of());
+
+    assertThatThrownBy(() -> service.createScalerAuthorization(request))
         .hasMessage("At least one Job Function is required.");
   }
 }

@@ -62,14 +62,21 @@ public class EmbeddedReportRenderer {
 
   record Report(String template, String procedure, List<String> arguments, List<Subreport> subreports) {}
 
-  private static final List<String> DISTRICT_DATES = List.of("P_ORG_UNIT_CODE", "P_FROM_DATE", "P_TO_DATE");
+  /** Procedure arguments shared by several reports. */
+  private static final String P_ORG_UNIT_CODE = "P_ORG_UNIT_CODE";
+  private static final String P_FROM_DATE = "P_FROM_DATE";
+  private static final String P_TO_DATE = "P_TO_DATE";
+  private static final String P_PRIMARY_SORT = "P_PRIMARY_SORT";
+  private static final String P_SECONDARY_SORT = "P_SECONDARY_SORT";
+
+  private static final List<String> DISTRICT_DATES = List.of(P_ORG_UNIT_CODE, P_FROM_DATE, P_TO_DATE);
 
   private static final Map<ReportDefinition, Report> REPORTS = new EnumMap<>(ReportDefinition.class);
 
   static {
     REPORTS.put(ReportDefinition.SCALER_REGISTER, new Report("SCS_REP005", "PRC_REP005_MAIN",
-        List.of("P_ORG_UNIT_CODE", "P_LICENSE_STATUS", "P_APPOINTMENT_TYPES", "P_SITE_AUTH_STATUS",
-            "P_SCALER_AUTH_FROM_DATE", "P_SCALER_AUTH_TO_DATE", "P_PRIMARY_SORT", "P_SECONDARY_SORT"),
+        List.of(P_ORG_UNIT_CODE, "P_LICENSE_STATUS", "P_APPOINTMENT_TYPES", "P_SITE_AUTH_STATUS",
+            "P_SCALER_AUTH_FROM_DATE", "P_SCALER_AUTH_TO_DATE", P_PRIMARY_SORT, P_SECONDARY_SORT),
         List.of(
             // site authorizations of the row's scaler
             new Subreport("SR1", "SCS_REP005_SR1", new PerKey("PRC_REP005_SUB", "P_SCALER_LICENCE_NO",
@@ -77,29 +84,29 @@ public class EmbeddedReportRenderer {
                 "SCALER_LICENCE_NO")),
             // the scaler's further appointment types
             new Subreport("SR2", "SCS_REP005_SR2", new MainRowsWith("SCALER_LICENCE_NO")),
-            new Subreport("SR3", "SCS_REP005_SR3", new OrgUnitName("P_ORG_UNIT_CODE")))));
+            new Subreport("SR3", "SCS_REP005_SR3", new OrgUnitName(P_ORG_UNIT_CODE)))));
     REPORTS.put(ReportDefinition.SCALE_SITE_REGISTER, new Report("SCS_REP007", "PRC_REP007_MAIN",
-        List.of("P_ORG_UNIT_CODE", "P_SCALE_TYPE", "P_SCALE_SITE_NMBR", "P_SCALE_SITE_STATUS",
-            "P_SCALE_SITE_FROM_DATE", "P_SCALE_SITE_TO_DATE", "P_AUTH_SCALER_ONLY", "P_PRIMARY_SORT",
-            "P_SECONDARY_SORT"),
+        List.of(P_ORG_UNIT_CODE, "P_SCALE_TYPE", "P_SCALE_SITE_NMBR", "P_SCALE_SITE_STATUS",
+            "P_SCALE_SITE_FROM_DATE", "P_SCALE_SITE_TO_DATE", "P_AUTH_SCALER_ONLY", P_PRIMARY_SORT,
+            P_SECONDARY_SORT),
         List.of(
             // the site's authorizations
             new Subreport("SR1", "SCS_REP007_SR1", new MainRowsWith("SCALE_SITE_ID_NMBR")),
-            new Subreport("SR2", "SCS_REP007_SR2", new OrgUnitName("P_ORG_UNIT_CODE")))));
+            new Subreport("SR2", "SCS_REP007_SR2", new OrgUnitName(P_ORG_UNIT_CODE)))));
     REPORTS.put(ReportDefinition.MARK_SITE_DESIGNATION, new Report("SCS_REP010", "PRC_REP010",
-        List.of("P_ORG_UNIT_CODE", "P_MARK_SITE", "P_MARK_EXEMPTION", "P_EFFECTIVE_DATE_FROM",
+        List.of(P_ORG_UNIT_CODE, "P_MARK_SITE", "P_MARK_EXEMPTION", "P_EFFECTIVE_DATE_FROM",
             "P_EFFECTIVE_DATE_TO", "P_EXPIRY_DATE_FROM", "P_EXPIRY_DATE_TO",
             "P_SM1", "P_SM2", "P_SM3", "P_SM4", "P_SM5", "P_SM6"),
         List.of()));
     REPORTS.put(ReportDefinition.DESIGNATED_MARKS_EXCEPTION, new Report("SCS_REP002", "PRC_REP002",
-        List.of("P_FROM_DATE", "P_TO_DATE", "P_ORG_UNIT_CODE", "P_TM_ORG_UNIT_CODE",
+        List.of(P_FROM_DATE, P_TO_DATE, P_ORG_UNIT_CODE, "P_TM_ORG_UNIT_CODE",
             "P_SS1", "P_SS2", "P_SS3", "P_SS4", "P_SS5", "P_SS6",
             "P_TM1", "P_TM2", "P_TM3", "P_TM4", "P_TM5", "P_TM6"),
         List.of()));
     REPORTS.put(ReportDefinition.SCALING_ADMINISTRATION,
         new Report("SCS_REP015", "PRC_REP015", DISTRICT_DATES, List.of()));
     REPORTS.put(ReportDefinition.SCALING_EXCEPTION, new Report("SCS_REP016", "PRC_REP016",
-        List.of("P_ORG_UNIT_CODE", "P_FROM_DATE", "P_TO_DATE", "P_PRIMARY_SORT", "P_SECONDARY_SORT"),
+        List.of(P_ORG_UNIT_CODE, P_FROM_DATE, P_TO_DATE, P_PRIMARY_SORT, P_SECONDARY_SORT),
         List.of()));
     REPORTS.put(ReportDefinition.DISTRICT_CHECK_SCALE_PERFORMANCE,
         new Report("SCS_REP025", "PRC_REP025", DISTRICT_DATES, List.of()));
@@ -107,7 +114,7 @@ public class EmbeddedReportRenderer {
         new Report("SCS_REP026", "PRC_REP026", DISTRICT_DATES, List.of(
             // the site's inspections in the period
             new Subreport("SR1", "SCS_REP026_SR1",
-                new PerKey("PRC_REP026_SUB", "P_SITE_NO", List.of("P_FROM_DATE", "P_TO_DATE"),
+                new PerKey("PRC_REP026_SUB", "P_SITE_NO", List.of(P_FROM_DATE, P_TO_DATE),
                     "SCALE_SITE_NO")))));
     REPORTS.put(ReportDefinition.SCALE_SITE_COMPLIANCE, new Report("SCS_REP014", "PRC_REP014",
         List.of("P_INSPECTION_ID"),
@@ -155,12 +162,12 @@ public class EmbeddedReportRenderer {
   private Object subreportRows(Source source, JasperReport compiled, Map<String, String> parameters,
       List<Map<String, Object>> mainRows) {
     return switch (source) {
-      case Fixed fixed -> ReportRenderer.fit(compiled,
-          repository.rows(fixed.procedure(), arguments(fixed.arguments(), parameters)));
-      case OrgUnitName org -> ReportRenderer.fit(compiled,
-          repository.orgUnitName(parameters.get(org.parameter())));
+      case Fixed(String procedure, List<String> procedureArguments) -> ReportRenderer.fit(compiled,
+          repository.rows(procedure, arguments(procedureArguments, parameters)));
+      case OrgUnitName(String parameter) -> ReportRenderer.fit(compiled,
+          repository.orgUnitName(parameters.get(parameter)));
       case PerKey perKey -> perKey(perKey, compiled, parameters, mainRows);
-      case MainRowsWith with -> mainRowsWith(with.field(), compiled, mainRows);
+      case MainRowsWith(String field) -> mainRowsWith(field, compiled, mainRows);
     };
   }
 

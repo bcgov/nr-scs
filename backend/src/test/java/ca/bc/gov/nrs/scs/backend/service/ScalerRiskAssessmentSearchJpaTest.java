@@ -187,7 +187,8 @@ class ScalerRiskAssessmentSearchJpaTest {
   @Test
   void aCallerWithSeveralClients_isRefused() {
     authenticateClientRestricted("00039643", "00047212");
-    assertThrows(ForbiddenException.class, () -> search(none()));
+    Criteria criteria = none();
+    assertThrows(ForbiddenException.class, () -> search(criteria));
   }
 
   // ---- helpers ----

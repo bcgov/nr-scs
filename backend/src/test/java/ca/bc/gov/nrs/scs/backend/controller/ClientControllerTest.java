@@ -23,8 +23,12 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.service.ClientService;
 import ca.bc.gov.nrs.scs.backend.specification.ClientSearchSpecifications;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.http.MediaType;
@@ -78,60 +82,54 @@ class ClientControllerTest {
         .build();
   }
 
-  @Test
-  void searchClients_clientNumberWildcard_reachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientNumber", "00021%")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("00021%");
+  /**
+   * Values for {@code clientNumber} that must reach the search, with the value the search gets.
+   * Legacy wildcards ({@code %} multi-character, {@code _} single-character) must reach the LIKE
+   * search, not 400 at binding. Whitespace around a filter value is a copy/paste artefact, not
+   * input: the {@code @Pattern} rejects it, so {@link RequestParamTrimmingAdvice} trims at binding
+   * time, ahead of method validation (a full-width client number plus surrounding spaces would
+   * otherwise exceed {@code @Size(max = 8)}).
+   */
+  static Stream<Arguments> clientNumbersReachingService() {
+    return Stream.of(
+        Arguments.of("00021%", "00021%"),
+        Arguments.of("%", "%"),
+        Arguments.of("25_0", "25_0"),
+        Arguments.of("  21  ", "21"),
+        Arguments.of(" 00000021 ", "00000021"),
+        Arguments.of(" 00021% ", "00021%"));
   }
 
-  @Test
-  void searchClients_clientNumberWildcardOnly_reachesService() throws Exception {
+  @ParameterizedTest(name = "clientNumber [{0}] reaches the service as [{1}]")
+  @MethodSource("clientNumbersReachingService")
+  void searchClients_clientNumber_reachesService(String param, String expected) throws Exception {
     mockMvc.perform(get("/clients/search")
-            .param("clientNumber", "%")
+            .param("clientNumber", param)
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
     ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("%");
+    assertThat(criteria.clientNumber()).isEqualTo(expected);
   }
 
-  @Test
-  void searchClients_clientLocnCodeWildcard_reachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientLocnCode", "0%")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientLocnCode()).isEqualTo("0%");
+  /** Values for {@code clientLocnCode} that must reach the search (wildcards, trimmed padding). */
+  static Stream<Arguments> clientLocnCodesReachingService() {
+    return Stream.of(
+        Arguments.of("0%", "0%"),
+        Arguments.of("0_", "0_"),
+        Arguments.of(" 00 ", "00"));
   }
 
-  /** Legacy single-character wildcard: "25_0" must reach the LIKE search, not 400 at binding. */
-  @Test
-  void searchClients_clientNumberSingleCharWildcard_reachesService() throws Exception {
+  @ParameterizedTest(name = "clientLocnCode [{0}] reaches the service as [{1}]")
+  @MethodSource("clientLocnCodesReachingService")
+  void searchClients_clientLocnCode_reachesService(String param, String expected) throws Exception {
     mockMvc.perform(get("/clients/search")
-            .param("clientNumber", "25_0")
+            .param("clientLocnCode", param)
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
     ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("25_0");
-  }
-
-  @Test
-  void searchClients_clientLocnCodeSingleCharWildcard_reachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientLocnCode", "0_")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientLocnCode()).isEqualTo("0_");
+    assertThat(criteria.clientLocnCode()).isEqualTo(expected);
   }
 
   @Test
@@ -178,56 +176,6 @@ class ClientControllerTest {
             .param("clientLocnCode", "000")
             .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest());
-  }
-
-  /**
-   * Whitespace around a filter value is a copy/paste artefact, not input: the {@code @Pattern} on
-   * these two parameters rejects it, so a pasted " 21 " used to 400 before the search ever ran.
-   * {@link RequestParamTrimmingAdvice} trims at binding time, ahead of method validation.
-   */
-  @Test
-  void searchClients_paddedClientNumber_isTrimmedAndReachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientNumber", "  21  ")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("21");
-  }
-
-  @Test
-  void searchClients_paddedClientLocnCode_isTrimmedAndReachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientLocnCode", " 00 ")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientLocnCode()).isEqualTo("00");
-  }
-
-  /** A full-width client number plus surrounding spaces exceeds {@code @Size(max = 8)} untrimmed. */
-  @Test
-  void searchClients_paddedFullLengthClientNumber_isTrimmedAndReachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientNumber", " 00000021 ")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("00000021");
-  }
-
-  @Test
-  void searchClients_paddedWildcard_isTrimmedAndReachesService() throws Exception {
-    mockMvc.perform(get("/clients/search")
-            .param("clientNumber", " 00021% ")
-            .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
-
-    ClientSearchSpecifications.Criteria criteria = capturedCriteria();
-    assertThat(criteria.clientNumber()).isEqualTo("00021%");
   }
 
   /** Whitespace-only is an empty filter, not a value to match — it must not 400 either. */

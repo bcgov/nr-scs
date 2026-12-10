@@ -142,8 +142,10 @@ public class ReportRenderer {
    */
   public byte[] render(String template, Map<String, Object> parameters,
       Collection<? extends Map<String, ?>> rows, OutputFormatEnum format) {
-    JRSwapFileVirtualizer virtualizer = rows.size() > VIRTUALIZE_ABOVE_ROWS ? virtualizer() : null;
-    try {
+    try (Virtualization virtualization =
+            new Virtualization(rows.size() > VIRTUALIZE_ABOVE_ROWS ? virtualizer() : null);
+        ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      JRSwapFileVirtualizer virtualizer = virtualization.virtualizer();
       JasperReport report = compiled(template);
       Map<String, Object> fill = new HashMap<>(parameters);
       if (virtualizer != null) {
@@ -154,19 +156,24 @@ public class ReportRenderer {
       if (virtualizer != null) {
         virtualizer.setReadOnly(true);
       }
-      ByteArrayOutputStream out = new ByteArrayOutputStream();
       if (OutputFormatEnum.XLS.equals(format)) {
         exportXls(print, out);
       } else {
         export(print, format, out);
       }
       return out.toByteArray();
-    } catch (JRException | RuntimeException ex) {
+    } catch (JRException | IOException | RuntimeException ex) {
       if (ex instanceof ReportGenerationException || ex instanceof BadRequestException) {
         throw (RuntimeException) ex;
       }
       throw new ReportGenerationException("Could not produce the " + template + " report", ex);
-    } finally {
+    }
+  }
+
+  /** A fill's swap-file virtualizer, if it has one, cleaned up (its file deleted) when the fill ends. */
+  private record Virtualization(JRSwapFileVirtualizer virtualizer) implements AutoCloseable {
+    @Override
+    public void close() {
       if (virtualizer != null) {
         virtualizer.cleanup();
       }
@@ -260,7 +267,7 @@ public class ReportRenderer {
     }
     List<Map<String, ?>> fitted = new ArrayList<>(rows.size());
     for (Map<String, ?> row : rows) {
-      Map<String, Object> copy = new HashMap<>(row.size() * 2);
+      Map<String, Object> copy = HashMap.newHashMap(row.size());
       for (Map.Entry<String, ?> column : row.entrySet()) {
         JRField field = fields.get(column.getKey().toUpperCase());
         if (field == null) {
@@ -282,18 +289,7 @@ public class ReportRenderer {
       return value instanceof BigDecimal number ? number.toPlainString() : value.toString();
     }
     if (value instanceof Number number) {
-      if (type == BigDecimal.class) {
-        return new BigDecimal(number.toString());
-      }
-      if (type == Integer.class) {
-        return number.intValue();
-      }
-      if (type == Long.class) {
-        return number.longValue();
-      }
-      if (type == Double.class) {
-        return number.doubleValue();
-      }
+      return convertNumber(number, type);
     }
     if (value instanceof String text && !text.isBlank() && type == BigDecimal.class) {
       return new BigDecimal(text.trim());
@@ -304,6 +300,23 @@ public class ReportRenderer {
           : new Timestamp(date.getTime());
     }
     return value;
+  }
+
+  /** A number as the field's numeric class; unchanged when the field is of another class. */
+  private static Object convertNumber(Number number, Class<?> type) {
+    if (type == BigDecimal.class) {
+      return new BigDecimal(number.toString());
+    }
+    if (type == Integer.class) {
+      return number.intValue();
+    }
+    if (type == Long.class) {
+      return number.longValue();
+    }
+    if (type == Double.class) {
+      return number.doubleValue();
+    }
+    return number;
   }
 
   /** A template compiled, to hand to another as a subreport parameter. */

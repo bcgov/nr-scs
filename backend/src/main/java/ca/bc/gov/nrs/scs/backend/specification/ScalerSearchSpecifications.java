@@ -112,7 +112,7 @@ public final class ScalerSearchSpecifications {
     Root<ScalerSearchCriterionEntity> criterion = exists.from(ScalerSearchCriterionEntity.class);
     exists.select(cb.literal(1)).where(
         cb.equal(criterion.get("scalerLicenceNo"), root.get("scalerLicenceNo")),
-        cb.equal(criterion.get(ScalerSearchCriterionEntity.KIND), kind),
+        cb.equal(criterion.get(ScalerSearchCriterionEntity.KIND_ATTRIBUTE), kind),
         cb.equal(criterion.get("code"), code.trim()));
     where.add(cb.exists(exists));
   }

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -95,7 +96,7 @@ class ScaleSiteControllerTest {
         .andExpect(content().string(Matchers.containsString("\"scaleSiteIdNmbr\":\"SITE001\"")))
         .andExpect(content().string(Matchers.containsString("\"totalElements\":1")));
 
-    org.mockito.Mockito.verify(scaleSiteSearchService).search(
+    verify(scaleSiteSearchService).search(
         new ScaleSiteSearchService.Criteria("SITE001", 100L, "%MAIN%", "12345678", "00", List.of("W", "P")),
         2,
         50,
@@ -111,7 +112,7 @@ class ScaleSiteControllerTest {
     mockMvc.perform(get("/scale-sites/search").accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk());
 
-    org.mockito.Mockito.verify(scaleSiteSearchService)
+    verify(scaleSiteSearchService)
         .search(any(ScaleSiteSearchService.Criteria.class), eq(0), eq(20), any(), any());
   }
 
@@ -125,7 +126,7 @@ class ScaleSiteControllerTest {
         .andExpect(content().string(Matchers.containsString("\"scaleSiteIdNmbr\":\"6SL\"")))
         .andExpect(content().string(Matchers.containsString("\"district\":\"RCB\"")));
 
-    org.mockito.Mockito.verify(scaleSiteSearchService).suggest("6s");
+    verify(scaleSiteSearchService).suggest("6s");
   }
 
   @Test

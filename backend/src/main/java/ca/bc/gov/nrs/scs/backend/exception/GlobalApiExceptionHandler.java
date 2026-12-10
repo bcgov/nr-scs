@@ -174,7 +174,9 @@ public class GlobalApiExceptionHandler {
 
   @ExceptionHandler(DuplicateKeyException.class)
   public ResponseEntity<Error> handleDuplicateKeyException(DuplicateKeyException ex, HttpServletRequest request) {
-    log.warn("Duplicate key on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    if (log.isWarnEnabled()) {
+      log.warn("Duplicate key on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    }
 
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(new Error().code("BAD_REQUEST").message(DUPLICATE_KEY_MESSAGE));
@@ -222,8 +224,10 @@ public class GlobalApiExceptionHandler {
     // the login or failed to render, or an embedded template (ReportRenderer) failed to fill. Details
     // stay in the log; the caller is told the document failed, rather than the generic "unexpected
     // error". 502: a failure of the rendering step, not of the request.
-    log.error("Report generation failed on {} {}: {}",
-        sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex.getMessage(), ex);
+    if (log.isErrorEnabled()) {
+      log.error("Report generation failed on {} {}: {}",
+          sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex.getMessage(), ex);
+    }
     return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
         .body(new Error()
             .code("REPORT_GENERATION_FAILED")
@@ -271,8 +275,10 @@ public class GlobalApiExceptionHandler {
   @ExceptionHandler(AccessDeniedException.class)
   public ResponseEntity<Error> handleAccessDenied(
       AccessDeniedException ex, HttpServletRequest request) {
-    log.warn("Access denied: {} {} - {}", sanitizeForLog(request.getMethod()),
-        sanitizeForLog(request.getRequestURI()), ex.getMessage());
+    if (log.isWarnEnabled()) {
+      log.warn("Access denied: {} {} - {}", sanitizeForLog(request.getMethod()),
+          sanitizeForLog(request.getRequestURI()), ex.getMessage());
+    }
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .body(new Error().code("FORBIDDEN").message(PERMISSION_DENIED_MESSAGE));
   }
@@ -346,8 +352,8 @@ public class GlobalApiExceptionHandler {
    */
   @ExceptionHandler(org.springframework.web.servlet.NoHandlerFoundException.class)
   public ResponseEntity<Error> handleNoHandlerFoundException(org.springframework.web.servlet.NoHandlerFoundException ex, HttpServletRequest request) {
-    String path = ex.getRequestURL();
-    return notFound(request, path == null ? null : path.replaceFirst("^/+", ""));
+    // getRequestURL is never null (Spring declares it non-null).
+    return notFound(request, ex.getRequestURL().replaceFirst("^/+", ""));
   }
 
   /**
@@ -357,7 +363,9 @@ public class GlobalApiExceptionHandler {
    * {@code @EnableWebMvc} leaves no view resolver to resolve a forward, so it answered 500.)
    */
   private ResponseEntity<Error> notFound(HttpServletRequest request, String resourcePath) {
-    log.warn("Not found: {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(resourcePath));
+    if (log.isWarnEnabled()) {
+      log.warn("Not found: {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(resourcePath));
+    }
     return ResponseEntity.status(HttpStatus.NOT_FOUND)
         .body(new Error().code("NOT_FOUND").message("The requested resource was not found."));
   }
@@ -365,7 +373,9 @@ public class GlobalApiExceptionHandler {
   @ExceptionHandler(Exception.class)
   public ResponseEntity<Error> handleFallback(Exception ex, HttpServletRequest request) {
     // The raw exception message can leak internal details; log it and return a generic message.
-    log.error("Unhandled error on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    if (log.isErrorEnabled()) {
+      log.error("Unhandled error on {} {}", sanitizeForLog(request.getMethod()), sanitizeForLog(request.getRequestURI()), ex);
+    }
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
         .body(new Error().code(INTERNAL_ERROR_CODE).message(GENERIC_INTERNAL_MESSAGE));
   }

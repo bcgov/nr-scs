@@ -84,7 +84,9 @@ class ScaleSiteServiceReferenceDataTest {
   @Test
   @DisplayName("create refuses a retired org unit and site type together, before the client lookup or insert")
   void createRefusesRetiredValues() {
-    assertThatThrownBy(() -> service.createScaleSite(site(null, RETIRED_REGION, "W", "X")))
+    ScaleSite site = site(null, RETIRED_REGION, "W", "X");
+
+    assertThatThrownBy(() -> service.createScaleSite(site))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).containsExactly(
             new FieldErrorDetail("orgUnitNo", "Reg / Dist is no longer available. Choose a current district."),
@@ -113,7 +115,9 @@ class ScaleSiteServiceReferenceDataTest {
   void updateRefusesRetiredPrimary() {
     when(scaleSiteRepository.getScaleSiteSummaryCore("SITE001")).thenReturn(core(CURRENT_DISTRICT));
 
-    assertThatThrownBy(() -> service.updateScaleSite(site("SITE001", CURRENT_DISTRICT, "X", null)))
+    ScaleSite site = site("SITE001", CURRENT_DISTRICT, "X", null);
+
+    assertThatThrownBy(() -> service.updateScaleSite(site))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).containsExactly(new FieldErrorDetail(
             "scalingMethods[P]", "Primary site type is no longer available. Choose a current site type.")));

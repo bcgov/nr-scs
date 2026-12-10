@@ -81,7 +81,9 @@ class MarkSiteDesignationServiceReferenceDataTest {
   @Test
   @DisplayName("create refuses a retired Reg / Dist, exemption and species together, writing nothing")
   void createRefusesRetiredValues() {
-    assertThatThrownBy(() -> service.createMarkSiteDesignation(create(RETIRED_REGION, List.of("99"), "ZZ")))
+    MarkSiteDesignationCreateCommand command = create(RETIRED_REGION, List.of("99"), "ZZ");
+
+    assertThatThrownBy(() -> service.createMarkSiteDesignation(command))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).containsExactly(
             new FieldErrorDetail("orgUnitNo", "Reg / Dist is no longer available. Choose a current district."),
@@ -107,7 +109,9 @@ class MarkSiteDesignationServiceReferenceDataTest {
     when(repository.getMarkSiteAuthorizationDetail(5L)).thenReturn(existing());
     when(repository.getMarkSiteDesignationLetterExists(5L)).thenReturn(false);
 
-    assertThatThrownBy(() -> service.updateMarkSiteDesignation(5L, update(RETIRED_REGION, List.of())))
+    MarkSiteDesignationUpdateCommand command = update(RETIRED_REGION, List.of());
+
+    assertThatThrownBy(() -> service.updateMarkSiteDesignation(5L, command))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(fieldErrors(ex)).extracting(FieldErrorDetail::field).containsExactly("orgUnitNo"));
 

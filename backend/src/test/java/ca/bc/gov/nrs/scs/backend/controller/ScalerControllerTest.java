@@ -346,12 +346,12 @@ class ScalerControllerTest {
         .andExpect(jsonPath("$.totalElements").value(1));
 
     verify(searchService).search(
-        eq(new ScalerSearchSpecifications.Criteria(
-            "LIC%", "12345%", 100L, "%Smith%", "John%", "2", "SCS", "CS")),
-        eq(2),
-        eq(50),
-        eq(List.of(ScalerSortColumn.LAST_NAME, ScalerSortColumn.LICENCE)),
-        eq(List.of(SortDirection.DESC, SortDirection.ASC)));
+        new ScalerSearchSpecifications.Criteria(
+            "LIC%", "12345%", 100L, "%Smith%", "John%", "2", "SCS", "CS"),
+        2,
+        50,
+        List.of(ScalerSortColumn.LAST_NAME, ScalerSortColumn.LICENCE),
+        List.of(SortDirection.DESC, SortDirection.ASC));
   }
 
   @Test

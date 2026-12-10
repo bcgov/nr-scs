@@ -156,7 +156,8 @@ class ScaleSiteSearchJpaTest {
   @Test
   void aCallerWithSeveralClients_isRefused() {
     authenticateClientRestricted("00001074", "00048273");
-    assertThrows(ForbiddenException.class, () -> search(none()));
+    Criteria criteria = none();
+    assertThrows(ForbiddenException.class, () -> search(criteria));
   }
 
   // ---- type-ahead suggestions (the Scale Site # picker) ----

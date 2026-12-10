@@ -10,10 +10,8 @@ import ca.bc.gov.nrs.scs.backend.model.MarkSiteDesignationSortColumn;
 import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.MarkSiteDesignationSearchRepository;
 import ca.bc.gov.nrs.scs.backend.specification.MarkSiteDesignationSearchSpecifications;
-import java.util.ArrayList;
-import java.util.EnumSet;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import java.util.List;
-import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -82,28 +80,15 @@ public class MarkSiteDesignationSearchService {
    * never falls between rows whose order the database is free to swap.
    */
   static Sort order(List<MarkSiteDesignationSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<MarkSiteDesignationSortColumn> seen = EnumSet.noneOf(MarkSiteDesignationSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        MarkSiteDesignationSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        String property = property(column);
-        orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-      }
+    HeaderSort<MarkSiteDesignationSortColumn> sort = HeaderSort.of(
+        MarkSiteDesignationSortColumn.class, sortBy, sortDirection, c -> List.of(property(c)));
+    if (sort.isEmpty()) {
+      sort.thenAsc("timberMark");
     }
-    if (seen.isEmpty()) {
-      orders.add(Sort.Order.asc("timberMark"));
+    if (!sort.has(MarkSiteDesignationSortColumn.MSD_NUMBER)) {
+      sort.thenAsc("haulingMarkAuthorizationId");
     }
-    if (!seen.contains(MarkSiteDesignationSortColumn.MSD_NUMBER)) {
-      orders.add(Sort.Order.asc("haulingMarkAuthorizationId"));
-    }
-    return Sort.by(orders);
+    return sort.toSort();
   }
 
   private static String property(MarkSiteDesignationSortColumn column) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
@@ -46,7 +47,7 @@ class ReferenceDataValidatorTest {
 
       assertThat(validator.checkCurrentDistrict(1826L, "orgUnitNo", "Reg / Dist")).isEmpty();
       validator.requireCurrentDistrict(15L, "orgUnitNo", "Reg / Dist");
-      verify(lovService, org.mockito.Mockito.times(2)).getRegionDistrictLov(null, null);
+      verify(lovService, times(2)).getRegionDistrictLov(null, null);
     }
 
     @Test

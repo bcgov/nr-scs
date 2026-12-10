@@ -127,8 +127,10 @@ class ReportDataRepositoryTest {
   @DisplayName("refuses an argument name that is not a plain P_ name")
   void refusesOtherArgumentNames() {
     JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    ReportDataRepository repository = new ReportDataRepository(jdbc);
+    Map<String, String> args = Map.of("P_X => 1); --", "1");
 
-    assertThatThrownBy(() -> new ReportDataRepository(jdbc).rows("PRC_REP015", Map.of("P_X => 1); --", "1")))
+    assertThatThrownBy(() -> repository.rows("PRC_REP015", args))
         .isInstanceOf(IllegalArgumentException.class);
     verifyNoInteractions(jdbc);
   }

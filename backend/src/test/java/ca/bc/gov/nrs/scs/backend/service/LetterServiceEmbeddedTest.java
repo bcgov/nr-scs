@@ -10,6 +10,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 
 import ca.bc.gov.nrs.scs.backend.exception.ReportGenerationException;
 import ca.bc.gov.nrs.scs.backend.model.CheckScaleAdvisoryLetterReportRequest;
@@ -70,7 +72,8 @@ class LetterServiceEmbeddedTest {
     ScaleSiteAuthorizationDetail site = new ScaleSiteAuthorizationDetail();
     site.setLetterExists(false);
     when(siteAuthorizations.getScaleSiteAuthorization(8L)).thenReturn(site);
-    when(markSites.getMarkSiteAuthorizationDetail(9L)).thenReturn(mock(HaulingMarkAuthorizationDetail.class));
+    HaulingMarkAuthorizationDetail markSite = mock(HaulingMarkAuthorizationDetail.class);
+    when(markSites.getMarkSiteAuthorizationDetail(9L)).thenReturn(markSite);
     when(markSites.getMarkSiteDesignationLetterExists(9L)).thenReturn(false);
   }
 
@@ -107,7 +110,7 @@ class LetterServiceEmbeddedTest {
     verify(scalerAuthorizations).upsertScalerAuthorizationLetter(7L, EMBEDDED_PDF);
     verify(siteAuthorizations).upsertScaleSiteAuthorizationLetter(8L, EMBEDDED_PDF);
     verify(markSites).upsertMarkSiteDesignationLetter(9L, EMBEDDED_PDF);
-    verify(emailService, org.mockito.Mockito.times(4))
+    verify(emailService, times(4))
         .handleEmail(anyString(), any(), eq(EMBEDDED_PDF), eq(MediaType.APPLICATION_PDF));
   }
 
@@ -157,9 +160,11 @@ class LetterServiceEmbeddedTest {
     when(embedded.render(any(), anyMap(), any())).thenThrow(new ReportGenerationException("boom", null));
     LetterService service = service(FOUR_LETTERS);
 
-    assertThatThrownBy(() -> service.createScalerAuthorizationLetter(7L, scalerRequest()))
+    ScalerAuthorizationLetterReportRequest request = scalerRequest();
+
+    assertThatThrownBy(() -> service.createScalerAuthorizationLetter(7L, request))
         .isInstanceOf(ReportGenerationException.class);
-    verify(scalerAuthorizations, org.mockito.Mockito.never()).upsertScalerAuthorizationLetter(any(), any());
+    verify(scalerAuthorizations, never()).upsertScalerAuthorizationLetter(any(), any());
     verifyNoInteractions(emailService);
   }
 

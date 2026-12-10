@@ -44,7 +44,7 @@ final class RiskAssessmentSearchPredicates {
   }
 
   /** The package's {@code (p IS NULL AND col IS NULL) OR col = NVL(p, col)}: a null criterion does not filter. */
-  static <T> void equal(List<Predicate> where, CriteriaBuilder cb, Expression<T> column, T value) {
+  static <T> void equalTo(List<Predicate> where, CriteriaBuilder cb, Expression<T> column, T value) {
     if (value != null) {
       where.add(cb.equal(column, value));
     }

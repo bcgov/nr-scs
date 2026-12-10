@@ -9,9 +9,8 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.specification.ScaleSiteSearchSpecifications;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -114,7 +113,7 @@ public class ScaleSiteSearchService {
         ? SecurityContextUtils.currentUserClientNumber()
         : null;
     boolean nameContains = term.trim().length() >= SUGGEST_CONTAINS_MIN_LENGTH;
-    PageRequest firstPage = PageRequest.of(0, SUGGESTION_LIMIT, Sort.by("scaleSiteIdNmbr"));
+    PageRequest firstPage = PageRequest.of(0, SUGGESTION_LIMIT, Sort.by(ScaleSiteSearchEntity.SCALE_SITE_ID_NMBR_ATTRIBUTE));
 
     Map<String, ScaleSiteSearchEntity> sites = new LinkedHashMap<>();
     repository.findAll(ScaleSiteSearchSpecifications.suggesting(term, true, false, restricted), firstPage)
@@ -134,31 +133,17 @@ public class ScaleSiteSearchService {
    * whose order the database is free to swap.
    */
   static Sort order(List<ScaleSiteSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<ScaleSiteSortColumn> seen = EnumSet.noneOf(ScaleSiteSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        ScaleSiteSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        for (String property : properties(column)) {
-          orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-        }
-      }
+    HeaderSort<ScaleSiteSortColumn> sort = HeaderSort.of(
+        ScaleSiteSortColumn.class, sortBy, sortDirection, ScaleSiteSearchService::properties);
+    if (!sort.has(ScaleSiteSortColumn.SITE_NUMBER)) {
+      sort.thenAsc(ScaleSiteSearchEntity.SCALE_SITE_ID_NMBR_ATTRIBUTE);
     }
-    if (!seen.contains(ScaleSiteSortColumn.SITE_NUMBER)) {
-      orders.add(Sort.Order.asc("scaleSiteIdNmbr"));
-    }
-    return Sort.by(orders);
+    return sort.toSort();
   }
 
   private static List<String> properties(ScaleSiteSortColumn column) {
     return switch (column) {
-      case SITE_NUMBER -> List.of("scaleSiteIdNmbr");
+      case SITE_NUMBER -> List.of(ScaleSiteSearchEntity.SCALE_SITE_ID_NMBR_ATTRIBUTE);
       case REGION -> List.of("region");
       case DISTRICT -> List.of("district");
       case SITE_TYPE -> List.of("methodTypeCodeName");

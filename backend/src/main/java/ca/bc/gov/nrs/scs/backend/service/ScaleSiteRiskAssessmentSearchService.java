@@ -8,9 +8,8 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRiskAssessmentSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.specification.ScaleSiteRiskAssessmentSearchSpecifications;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -107,26 +106,12 @@ public class ScaleSiteRiskAssessmentSearchService {
    * whose order the database is free to swap.
    */
   static Sort order(List<ScaleSiteRiskAssessmentSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<ScaleSiteRiskAssessmentSortColumn> seen = EnumSet.noneOf(ScaleSiteRiskAssessmentSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        ScaleSiteRiskAssessmentSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        for (String property : properties(column)) {
-          orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-        }
-      }
+    HeaderSort<ScaleSiteRiskAssessmentSortColumn> sort = HeaderSort.of(
+        ScaleSiteRiskAssessmentSortColumn.class, sortBy, sortDirection, ScaleSiteRiskAssessmentSearchService::properties);
+    if (!sort.has(ScaleSiteRiskAssessmentSortColumn.ASSESSMENT_ID)) {
+      sort.thenAsc("riskQuestionnaireId");
     }
-    if (!seen.contains(ScaleSiteRiskAssessmentSortColumn.ASSESSMENT_ID)) {
-      orders.add(Sort.Order.asc("riskQuestionnaireId"));
-    }
-    return Sort.by(orders);
+    return sort.toSort();
   }
 
   private static List<String> properties(ScaleSiteRiskAssessmentSortColumn column) {

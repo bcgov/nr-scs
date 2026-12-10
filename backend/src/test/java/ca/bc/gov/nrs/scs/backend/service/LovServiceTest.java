@@ -128,7 +128,7 @@ class LovServiceTest {
     assertEquals("SCALE_GRADING_SYSTEM_CODE", result.getFirst().getTableKey().get());
     assertEquals("B", result.getFirst().getCode().get());
     assertEquals("Coastal", result.get(1).getDescription().get());
-    verify(codeTables).findCurrent(eq(ScaleGradingSystemCodeEntity.class), eq(LocalDateTime.now(CLOCK)));
+    verify(codeTables).findCurrent(ScaleGradingSystemCodeEntity.class, LocalDateTime.now(CLOCK));
   }
 
   @Test

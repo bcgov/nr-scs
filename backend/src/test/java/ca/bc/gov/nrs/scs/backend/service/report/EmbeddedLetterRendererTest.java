@@ -85,8 +85,8 @@ class EmbeddedLetterRendererTest {
         "for a period commencing March 02, 2026 and ending March 01, 2031",
         "1.", "ORDERLY SCALING", "2.", "FAILURE TO COMPLY",
         "This is to signify that I have read and understand the conditions",
-        "Scaler's Signature", "On This ", " Day of ", "Alex Signer", "Scaling Officer", "Records Office");
-    assertThat(text).doesNotContainPattern("On This 0\\d");
+        "Scaler's Signature", "On This ", " Day of ", "Alex Signer", "Scaling Officer", "Records Office")
+        .doesNotContainPattern("On This 0\\d");
   }
 
   @Test
@@ -193,8 +193,8 @@ class EmbeddedLetterRendererTest {
   void noRows() {
     when(repository.rows("PRC_REP003", "1")).thenReturn(List.of());
 
-    assertThatThrownBy(() -> letters.render(ReportDefinition.SCALER_AUTHORIZATION_LETTER,
-        parameters("1", "Y", "")))
+    Map<String, String> parameters = parameters("1", "Y", "");
+    assertThatThrownBy(() -> letters.render(ReportDefinition.SCALER_AUTHORIZATION_LETTER, parameters))
         .isInstanceOf(ReportGenerationException.class)
         .hasMessageContaining("no rows");
   }
@@ -205,7 +205,8 @@ class EmbeddedLetterRendererTest {
     assertThat(EmbeddedLetterRenderer.supported()).containsExactlyInAnyOrder(
         ReportDefinition.SCALER_AUTHORIZATION_LETTER, ReportDefinition.SCALE_SITE_AUTHORIZATION_LETTER,
         ReportDefinition.MARK_SITE_DESIGNATION_LETTER, ReportDefinition.CHECK_SCALE_ADVISORY_LETTER);
-    assertThatThrownBy(() -> letters.render(ReportDefinition.SCALER_REGISTER, parameters("1", "Y", "")))
+    Map<String, String> parameters = parameters("1", "Y", "");
+    assertThatThrownBy(() -> letters.render(ReportDefinition.SCALER_REGISTER, parameters))
         .isInstanceOf(ReportGenerationException.class);
   }
 

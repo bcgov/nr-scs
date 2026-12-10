@@ -25,6 +25,9 @@ import org.hibernate.annotations.Immutable;
 @Table(name = "SCS_SCALE_SITE_SEARCH_VW")
 public class ScaleSiteSearchEntity {
 
+  /** Attribute names, for sorts and Specifications. */
+  public static final String SCALE_SITE_ID_NMBR_ATTRIBUTE = "scaleSiteIdNmbr";
+
   private static final String METHOD_SEPARATOR = ", ";
 
   @Id

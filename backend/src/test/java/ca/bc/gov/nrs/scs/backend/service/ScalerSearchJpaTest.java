@@ -202,7 +202,8 @@ class ScalerSearchJpaTest {
     SecurityContextHolder.getContext().setAuthentication(new ScsAuthenticationToken(
         "guid", List.of(), UserAccessScope.ofClients(Set.of("00001074", "00048273"))));
 
-    assertThrows(ForbiddenException.class, () -> search(none()));
+    Criteria criteria = none();
+    assertThrows(ForbiddenException.class, () -> search(criteria));
   }
 
   /**

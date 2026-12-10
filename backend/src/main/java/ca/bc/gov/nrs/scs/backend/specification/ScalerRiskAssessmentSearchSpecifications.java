@@ -1,6 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.specification;
 
-import static ca.bc.gov.nrs.scs.backend.specification.RiskAssessmentSearchPredicates.equal;
+import static ca.bc.gov.nrs.scs.backend.specification.RiskAssessmentSearchPredicates.equalTo;
 import static ca.bc.gov.nrs.scs.backend.specification.RiskAssessmentSearchPredicates.like;
 import static ca.bc.gov.nrs.scs.backend.specification.RiskAssessmentSearchPredicates.riskQuestionnaireId;
 
@@ -62,7 +62,7 @@ public final class ScalerRiskAssessmentSearchSpecifications {
       like(where, cb, root.get("riskTypeCode"), criteria.riskTypeCode());
       like(where, cb, root.get("completeInd"), criteria.completeInd());
       like(where, cb, root.get("scalerLicenceNo"), criteria.scalerLicenceNo());
-      equal(where, cb, root.get("orgUnitNo"), criteria.orgUnitNo());
+      equalTo(where, cb, root.get("orgUnitNo"), criteria.orgUnitNo());
       like(where, cb, root.get("clientNumber"), criteria.clientNumber());
 
       String licenceType = criteria.scalerLicenceTypeCode();

@@ -8,11 +8,9 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRiskAssessmentSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.specification.ScalerRiskAssessmentSearchSpecifications;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -100,26 +98,12 @@ public class ScalerRiskAssessmentSearchService {
    * whose order the database is free to swap.
    */
   static Sort order(List<ScalerRiskAssessmentSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<ScalerRiskAssessmentSortColumn> seen = EnumSet.noneOf(ScalerRiskAssessmentSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        ScalerRiskAssessmentSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        for (String property : properties(column)) {
-          orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-        }
-      }
+    HeaderSort<ScalerRiskAssessmentSortColumn> sort = HeaderSort.of(
+        ScalerRiskAssessmentSortColumn.class, sortBy, sortDirection, ScalerRiskAssessmentSearchService::properties);
+    if (!sort.has(ScalerRiskAssessmentSortColumn.ASSESSMENT_ID)) {
+      sort.thenAsc("riskQuestionnaireId");
     }
-    if (!seen.contains(ScalerRiskAssessmentSortColumn.ASSESSMENT_ID)) {
-      orders.add(Sort.Order.asc("riskQuestionnaireId"));
-    }
-    return Sort.by(orders);
+    return sort.toSort();
   }
 
   private static List<String> properties(ScalerRiskAssessmentSortColumn column) {

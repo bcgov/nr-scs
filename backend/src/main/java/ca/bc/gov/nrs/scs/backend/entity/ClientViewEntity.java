@@ -22,6 +22,10 @@ import org.hibernate.annotations.Immutable;
 @Table(name = "SCS_CLIENT_VW")
 public class ClientViewEntity {
 
+  /** Attribute names, for sorts and Specifications. */
+  public static final String CLIENT_NUMBER_ATTRIBUTE = "clientNumber";
+  public static final String CLIENT_LOCN_CODE_ATTRIBUTE = "clientLocnCode";
+
   @Id
   @Column(name = "CLIENT_NUMBER", nullable = false, length = 8)
   private String clientNumber;
@@ -58,17 +62,17 @@ public class ClientViewEntity {
     // JPA
   }
 
-  /** For tests: the view is read-only in the application. */
+  /**
+   * For tests: the view is read-only in the application. The search tests need only the key, names and
+   * city; the phone numbers and email address stay null.
+   */
   public ClientViewEntity(
       String clientNumber,
       String clientLocnCode,
       String companyName,
       String lastName,
       String firstName,
-      String city,
-      String businessPhone,
-      String cellPhone,
-      String emailAddress) {
+      String city) {
     this.clientNumber = clientNumber;
     this.clientLocnCode = clientLocnCode;
     this.client = clientNumber + " / " + clientLocnCode;
@@ -76,9 +80,6 @@ public class ClientViewEntity {
     this.lastName = lastName;
     this.firstName = firstName;
     this.city = city;
-    this.businessPhone = businessPhone;
-    this.cellPhone = cellPhone;
-    this.emailAddress = emailAddress;
   }
 
   public String getClientNumber() {

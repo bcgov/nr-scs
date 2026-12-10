@@ -8,11 +8,9 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils;
 import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications;
+import ca.bc.gov.nrs.scs.backend.util.HeaderSort;
 import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -107,7 +105,7 @@ public class ScalerSearchService {
     return repository
         .findAll(
             ScalerSearchSpecifications.suggesting(term, restricted),
-            PageRequest.of(0, SUGGESTION_LIMIT, Sort.by("scalerLicenceNo")))
+            PageRequest.of(0, SUGGESTION_LIMIT, Sort.by(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE)))
         .getContent()
         .stream()
         .map(ScalerSearchService::toResult)
@@ -120,30 +118,17 @@ public class ScalerSearchService {
    * whose order the database is free to swap.
    */
   static Sort order(List<ScalerSortColumn> sortBy, List<SortDirection> sortDirection) {
-    List<Sort.Order> orders = new ArrayList<>();
-    Set<ScalerSortColumn> seen = EnumSet.noneOf(ScalerSortColumn.class);
-    if (sortBy != null) {
-      for (int i = 0; i < sortBy.size(); i++) {
-        ScalerSortColumn column = sortBy.get(i);
-        if (column == null || !seen.add(column)) {
-          continue;
-        }
-        boolean descending = sortDirection != null
-            && i < sortDirection.size()
-            && sortDirection.get(i) == SortDirection.DESC;
-        String property = property(column);
-        orders.add(descending ? Sort.Order.desc(property) : Sort.Order.asc(property));
-      }
+    HeaderSort<ScalerSortColumn> sort = HeaderSort.of(
+        ScalerSortColumn.class, sortBy, sortDirection, c -> List.of(property(c)));
+    if (!sort.has(ScalerSortColumn.LICENCE)) {
+      sort.thenAsc(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE);
     }
-    if (!seen.contains(ScalerSortColumn.LICENCE)) {
-      orders.add(Sort.Order.asc("scalerLicenceNo"));
-    }
-    return Sort.by(orders);
+    return sort.toSort();
   }
 
   private static String property(ScalerSortColumn column) {
     return switch (column) {
-      case LICENCE -> "scalerLicenceNo";
+      case LICENCE -> ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE;
       case REG_DIST -> "orgUnitName";
       case LAST_NAME -> "clientName";
       case FIRST_NAME -> "legalFirstName";

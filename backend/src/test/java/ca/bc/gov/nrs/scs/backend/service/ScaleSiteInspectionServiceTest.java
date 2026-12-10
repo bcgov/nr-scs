@@ -317,9 +317,10 @@ class ScaleSiteInspectionServiceTest {
     doThrow(new ForbiddenException("You do not have access to this record."))
         .when(clientScopeGuard).assertRecordSiteInScope("SITE001");
 
-    assertThrows(ForbiddenException.class, () -> service.updateScaleSiteInspection(
-        new InspectionUpdateCommand(12345L, LocalDate.of(2026, 3, 11), "Jordan Smith",
-            YesNo.Y, "Updated comments", List.of())));
+    InspectionUpdateCommand command = new InspectionUpdateCommand(12345L, LocalDate.of(2026, 3, 11),
+        "Jordan Smith", YesNo.Y, "Updated comments", List.of());
+
+    assertThrows(ForbiddenException.class, () -> service.updateScaleSiteInspection(command));
 
     verify(clientScopeGuard).assertRecordSiteInScope("SITE001");
     verify(scaleSiteInspectionRepository, never()).updateScaleSiteInspectionBase(any());
@@ -1484,9 +1485,10 @@ class ScaleSiteInspectionServiceTest {
         .inspector("22222222-2222-2222-2222-222222222222")
         .siteOperatorPresentInd(ScaleSiteInspectionCreateRequest.SiteOperatorPresentIndEnum.Y);
 
+    InspectionCreateCommand command = ScaleSiteInspectionApiMapper.toCreateCommand("SITE001", request);
+
     FieldValidationException ex = assertThrows(FieldValidationException.class,
-        () -> withRealValidator.createScaleSiteInspection(
-            ScaleSiteInspectionApiMapper.toCreateCommand("SITE001", request)));
+        () -> withRealValidator.createScaleSiteInspection(command));
 
     assertEquals(
         List.of(new FieldErrorDetail(

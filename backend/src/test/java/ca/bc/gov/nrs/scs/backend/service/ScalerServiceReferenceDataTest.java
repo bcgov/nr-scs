@@ -88,7 +88,9 @@ class ScalerServiceReferenceDataTest {
   void updateRefusesRetiredOrgUnit() {
     when(scalerRepository.getScaler("0001")).thenReturn(persisted(RETIRED_REGION));
 
-    assertThatThrownBy(() -> service.updateScaler(update(RETIRED_REGION)))
+    ScalerUpdateCommand command = update(RETIRED_REGION);
+
+    assertThatThrownBy(() -> service.updateScaler(command))
         .isInstanceOf(FieldValidationException.class)
         .satisfies(ex -> assertThat(((FieldValidationException) ex).getFieldErrors())
             .containsExactly(new FieldErrorDetail(

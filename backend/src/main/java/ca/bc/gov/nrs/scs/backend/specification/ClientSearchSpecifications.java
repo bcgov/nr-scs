@@ -55,8 +55,8 @@ public final class ClientSearchSpecifications {
       like(where, cb, root.get("businessPhone"), criteria.businessPhone());
       like(where, cb, root.get("cellPhone"), criteria.cellPhone());
       like(where, cb, root.get("emailAddress"), criteria.emailAddress());
-      like(where, cb, root.get("clientNumber"), criteria.clientNumber());
-      like(where, cb, root.get("clientLocnCode"), criteria.clientLocnCode());
+      like(where, cb, root.get(ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE), criteria.clientNumber());
+      like(where, cb, root.get(ClientViewEntity.CLIENT_LOCN_CODE_ATTRIBUTE), criteria.clientLocnCode());
 
       return cb.and(where.toArray(Predicate[]::new));
     };
@@ -78,7 +78,7 @@ public final class ClientSearchSpecifications {
       List<Predicate> where = new ArrayList<>();
       String trimmed = term.trim();
       if (trimmed.chars().allMatch(Character::isDigit)) {
-        where.add(cb.like(root.get("clientNumber"), "%" + trimmed + "%"));
+        where.add(cb.like(root.get(ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE), "%" + trimmed + "%"));
       } else {
         String contains = "%" + trimmed.toUpperCase() + "%";
         where.add(cb.or(
@@ -88,10 +88,10 @@ public final class ClientSearchSpecifications {
             cb.like(cb.upper(root.get("city")), contains)));
       }
       if (!blank(clientLocnCode)) {
-        where.add(cb.equal(root.get("clientLocnCode"), clientLocnCode.trim()));
+        where.add(cb.equal(root.get(ClientViewEntity.CLIENT_LOCN_CODE_ATTRIBUTE), clientLocnCode.trim()));
       }
       if (!blank(restrictedClientNumber)) {
-        where.add(cb.equal(root.get("clientNumber"), restrictedClientNumber));
+        where.add(cb.equal(root.get(ClientViewEntity.CLIENT_NUMBER_ATTRIBUTE), restrictedClientNumber));
       }
       return cb.and(where.toArray(Predicate[]::new));
     };

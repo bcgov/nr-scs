@@ -181,8 +181,10 @@ class InspectionValidatorTest {
 
     @Test
     void nonPositivePreviousInspectionIdThrows() {
+      InspectionCreateCommand command = create(0L, List.of());
+      List<String> types = List.of("W");
       assertThrows(BadRequestException.class,
-          () -> validator.validateCreate(create(0L, List.of()), "COM", List.of("W"), validAnswerCodes));
+          () -> validator.validateCreate(command, "COM", types, validAnswerCodes));
     }
 
     @Test
@@ -193,9 +195,10 @@ class InspectionValidatorTest {
 
     @Test
     void invalidAnswerCodeOnCreateThrows() {
+      InspectionCreateCommand command = create(null, List.of(response(777L, "NOPE")));
+      List<String> types = List.of("W");
       assertThrows(FieldValidationException.class,
-          () -> validator.validateCreate(
-              create(null, List.of(response(777L, "NOPE"))), "COM", List.of("W"), validAnswerCodes));
+          () -> validator.validateCreate(command, "COM", types, validAnswerCodes));
     }
   }
 }

@@ -42,6 +42,9 @@ import org.hibernate.annotations.Synchronize;
 @Synchronize({"SCALER", "ORG_UNIT", "V_CLIENT_PUBLIC", "SCALER_ASSIGNED_LIC_TYPE", "SCALER_LICENCE_TYPE_CODE"})
 public class ScalerSearchEntity {
 
+  /** Attribute names, for sorts and Specifications. */
+  public static final String SCALER_LICENCE_NO_ATTRIBUTE = "scalerLicenceNo";
+
   @Id
   @Column(name = "SCALER_LICENCE_NO")
   private String scalerLicenceNo;
