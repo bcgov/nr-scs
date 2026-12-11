@@ -163,8 +163,8 @@ describe('Queries — Clients', () => {
     );
   });
 
-  it.each([['00012345-'], ['00012345 x 01'], ['00012345\t01'], ['1234567890'], [`1${' '.repeat(50000)}x`]])(
-    'filters nothing by client for other text (%#)',
+  it.each([['ACME'], ['00012345-'], ['00012345 x 01'], ['00012345\t01'], ['1234567890'], [`1${' '.repeat(50000)}x`]])(
+    'refuses other client text with an inline error instead of searching without a client (%#)',
     async (typed) => {
       apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
       const { container } = renderPage();
@@ -172,15 +172,59 @@ describe('Queries — Clients', () => {
       fireEvent.change(controlById(container, 'clientNumber'), { target: { value: typed } });
       search();
 
-      await waitFor(() =>
-        expect(apiMock.client.searchClients).toHaveBeenCalledWith(
-          expect.objectContaining({ clientNumber: undefined, clientLocnCode: undefined }),
-          expect.anything(),
-          expect.anything(),
-        ),
-      );
+      expect(await screen.findByText('Pick a client from the list or type a client number')).toBeInTheDocument();
+      expect(apiMock.client.searchClients).not.toHaveBeenCalled();
     },
   );
+
+  it('drops the client error once the text is corrected, and then searches', async () => {
+    apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
+    const { container } = renderPage();
+    const client = controlById(container, 'clientNumber');
+
+    fireEvent.change(client, { target: { value: 'ACME' } });
+    search();
+    expect(await screen.findByText('Pick a client from the list or type a client number')).toBeInTheDocument();
+
+    fireEvent.change(client, { target: { value: '00012345' } });
+    expect(screen.queryByText('Pick a client from the list or type a client number')).not.toBeInTheDocument();
+    search();
+
+    await waitFor(() =>
+      expect(apiMock.client.searchClients).toHaveBeenCalledWith(
+        expect.objectContaining({ clientNumber: '00012345' }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('searches without a client once the client text is emptied', async () => {
+    apiMock.client.searchClients.mockResolvedValue(pageOf([]) as never);
+    const { container } = renderPage();
+    const client = controlById(container, 'clientNumber');
+
+    fireEvent.change(client, { target: { value: 'ACME' } });
+    fireEvent.change(client, { target: { value: '' } });
+    fireEvent.change(controlById(container, 'companyName'), { target: { value: 'Acme' } });
+    search();
+
+    await waitFor(() =>
+      expect(apiMock.client.searchClients).toHaveBeenCalledWith(
+        expect.objectContaining({ clientNumber: undefined, companyName: 'Acme' }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('caps the name criteria at the legacy lengths (Company 60, Last 30, First 30)', () => {
+    const { container } = renderPage();
+
+    expect(controlById(container, 'companyName')).toHaveAttribute('maxlength', '60');
+    expect(controlById(container, 'lastName')).toHaveAttribute('maxlength', '30');
+    expect(controlById(container, 'firstName')).toHaveAttribute('maxlength', '30');
+  });
 
   it('keeps a typed company name', () => {
     const { container } = renderPage();
