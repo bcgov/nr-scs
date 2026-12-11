@@ -36,6 +36,11 @@ interface FormData {
   clientLocnCode: string;
   /** The picked suggestion's label, shown in the type-ahead (not a criterion). */
   clientLabel?: string;
+  /**
+   * Text in the Client type-ahead that is neither a picked client nor a client number: Search refuses
+   * it rather than silently searching without a client.
+   */
+  clientTextUnrecognised?: boolean;
   companyName: string;
   lastName: string;
   firstName: string;
@@ -64,6 +69,12 @@ const parseTypedClient = (term: string): { clientNumber: string; clientLocnCode:
   return validSeparator ? { clientNumber, clientLocnCode } : null;
 };
 const DEFAULT_PAGE_SIZE = 20;
+
+/** Shown under the Client type-ahead when its text is neither a pick nor a client number. */
+const UNRECOGNISED_CLIENT_MESSAGE = "Pick a client from the list or type a client number";
+
+/** Legacy clientSearch.jsp's maxlengths. */
+const MAX_LENGTH = { companyName: 60, lastName: 30, firstName: 30 } as const;
 
 type ClientSearchPageProps = {
   // When true, this page is rendered in a modal; infer modal-specific UI like no breadcrumbs and no gutters.
@@ -125,6 +136,8 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     [],
     persist,
   );
+  // The Client type-ahead's inline error, set by Search and cleared as soon as the field changes.
+  const [clientError, setClientError] = useState<string | null>(null);
   // Bumped by Search, so pressing it again with the same criteria re-runs the query.
   const [searchRun, setSearchRun] = useState(0);
 
@@ -252,6 +265,10 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   };
 
   const doSearch = () => {
+    if (!isClientRestricted && formData.clientTextUnrecognised) {
+      setClientError(UNRECOGNISED_CLIENT_MESSAGE);
+      return;
+    }
     // Back to page one: the previous page number belongs to the previous result set.
     setPage(0);
     setSubmitted({
@@ -275,10 +292,12 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
         isClientRestricted && restrictedClient ? restrictedClient : "",
       clientLocnCode: "",
       clientLabel: "",
+      clientTextUnrecognised: false,
       companyName: "",
       lastName: "",
       firstName: "",
     });
+    setClientError(null);
     setSubmitted(undefined);
     setPage(0);
     setPageSize(DEFAULT_PAGE_SIZE);
@@ -315,30 +334,38 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
           titleText="Client"
           placeholder="Search for a client"
           selectedLabel={formData.clientLabel ?? ""}
-          onSelect={(client) =>
+          onSelect={(client) => {
+            setClientError(null);
             setFormData((prev) => ({
               ...prev,
               clientNumber: client?.clientNumber ?? "",
               clientLocnCode: client?.clientLocnCode ?? "",
               clientLabel: client ? clientLabel(client) : "",
-            }))
-          }
+              clientTextUnrecognised: false,
+            }));
+          }}
           // Typed rather than picked: a client number ("00012345") searches by number, and one with a
-          // location ("00012345-01", "00012345 / 01") by both. Other text filters nothing.
+          // location ("00012345-01", "00012345 / 01") by both. Any other text is not a client: Search
+          // refuses it with an inline error rather than searching without a client.
           onTermChange={(term) => {
             const typed = parseTypedClient(term);
+            setClientError(null);
             setFormData((prev) => ({
               ...prev,
               clientNumber: typed?.clientNumber ?? "",
               clientLocnCode: typed?.clientLocnCode ?? "",
               clientLabel: "",
+              clientTextUnrecognised: term.trim() !== "" && typed === null,
             }));
           }}
+          invalid={Boolean(clientError)}
+          invalidText={clientError ?? undefined}
         />
       )}
       <TextInput
         id="companyName"
         name="companyName"
+        maxLength={MAX_LENGTH.companyName}
         labelText="Company Name"
         value={formData.companyName}
         onChange={handleInputChange}
@@ -346,6 +373,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
       <TextInput
         id="lastName"
         name="lastName"
+        maxLength={MAX_LENGTH.lastName}
         labelText="Last Name"
         value={formData.lastName}
         onChange={handleInputChange}
@@ -353,6 +381,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
       <TextInput
         id="firstName"
         name="firstName"
+        maxLength={MAX_LENGTH.firstName}
         labelText="First Name"
         value={formData.firstName}
         onChange={handleInputChange}
