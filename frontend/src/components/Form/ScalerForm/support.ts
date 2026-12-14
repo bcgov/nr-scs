@@ -97,7 +97,7 @@ export const useScalerFormLovOptions = () => {
     cacheKey: SCALER_TRAINING_TYPE_LOV,
   });
 
-  const appointmentOptions: ScalerAppointmentOption[] = useMemo(
+  const builtAppointmentOptions: ScalerAppointmentOption[] = useMemo(
     () =>
       appointmentTypes
         .filter((item) => item.code && item.description)
@@ -109,6 +109,12 @@ export const useScalerFormLovOptions = () => {
         })),
     [appointmentTypes],
   );
+  // The same array for as long as its contents are the same. The forms feed it to their validation
+  // options, which re-run validation (and set state) whenever they change — so an array rebuilt on every
+  // render (a loader handing back a fresh list each time) would re-render the form for ever.
+  const appointmentOptionsKey = JSON.stringify(builtAppointmentOptions);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the contents, deliberately
+  const appointmentOptions = useMemo(() => builtAppointmentOptions, [appointmentOptionsKey]);
 
   const trainingOptions: ScalerTrainingOption[] = useMemo(
     () =>

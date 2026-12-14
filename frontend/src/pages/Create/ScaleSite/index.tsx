@@ -1,6 +1,6 @@
 import { Column, Grid } from '@carbon/react';
 import { Save as SaveIcon } from '@carbon/icons-react';
-import { type FC, useCallback, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
@@ -15,10 +15,12 @@ import {
   resolveScaleSiteServerErrors,
   toSiteTypeSelectOptions,
   createEmptyScaleSiteFormValues,
+  scaleSiteErrorKey,
   validateScaleSiteForm,
 } from '@/components/Form/ScaleSiteForm/logic';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import type { ScaleMethodTypeLov } from '@/services/lov.service';
@@ -34,17 +36,12 @@ const ScaleSiteCreatePage: FC = () => {
   const { userToken } = useAuth();
 
   const [values, setValues] = useState<ScaleSiteFormValues>(createEmptyScaleSiteFormValues);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner, and what the server refused per field) is kept apart from the form's own
+  // rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<ScaleSiteFormErrors>({});
+  const [serverErrors, setServerErrors] = useState<ScaleSiteFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleFieldChange = useCallback(
-    <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => {
-      setValues((prev) => ({ ...prev, [field]: value }));
-    },
-    [],
-  );
 
   const loadScaleMethodTypes = useCallback(async () => {
     const token = await userToken();
@@ -60,19 +57,36 @@ const ScaleSiteCreatePage: FC = () => {
     errorMessage: 'Could not load site type options.',
   });
 
-  const siteTypeOptions: ScaleSiteSiteTypeOption[] = (scaleMethodTypes ?? [])
-    .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
-    .map((m) => ({ code: m.code, description: m.description }));
+  const siteTypeOptions: ScaleSiteSiteTypeOption[] = useMemo(
+    () =>
+      (scaleMethodTypes ?? [])
+        .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
+        .map((m) => ({ code: m.code, description: m.description })),
+    [scaleMethodTypes],
+  );
 
   // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
   const districts = useCurrentDistricts();
-  const validationOptions = {
-    currentDistricts: districts.ready ? districts.options : undefined,
-    currentSiteTypes:
-      !isLoadingScaleMethodTypes && !scaleMethodTypesError
-        ? toSiteTypeSelectOptions(siteTypeOptions)
-        : undefined,
-  };
+  const siteTypesReady = !isLoadingScaleMethodTypes && !scaleMethodTypesError;
+  const validationOptions = useMemo(
+    () => ({
+      currentDistricts: districts.ready ? districts.options : undefined,
+      currentSiteTypes: siteTypesReady ? toSiteTypeSelectOptions(siteTypeOptions) : undefined,
+    }),
+    [districts.ready, districts.options, siteTypesReady, siteTypeOptions],
+  );
+
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(() => validateScaleSiteForm(values, validationOptions), [values, validationOptions]);
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.errors, serverErrors);
+
+  const handleFieldChange = useCallback(
+    <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => {
+      setValues((prev) => ({ ...prev, [field]: value }));
+      change(scaleSiteErrorKey(field));
+    },
+    [change],
+  );
 
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const handleCancel = () => {
@@ -84,11 +98,8 @@ const ScaleSiteCreatePage: FC = () => {
   };
 
   const handleSave = async () => {
-    setSubmitAttempted(true);
-    const { ok, errors } = validateScaleSiteForm(values, validationOptions);
-    setFieldErrors(errors);
     setFormError(null);
-    if (!ok) {
+    if (!submit()) {
       scrollToError();
       return;
     }
@@ -105,7 +116,7 @@ const ScaleSiteCreatePage: FC = () => {
       setFormError('Scale site was created, but no scale site number was returned.');
     } catch (error) {
       const mapped = resolveScaleSiteServerErrors(error, 'Could not create scale site.');
-      setFieldErrors(mapped.fieldErrors);
+      setServerErrors(mapped.fieldErrors);
       setFormError(mapped.formError);
     } finally {
       setIsSubmitting(false);
@@ -118,14 +129,22 @@ const ScaleSiteCreatePage: FC = () => {
     // Laid out as nr-cbr's Add Site: the title with Cancel / Save beside it, the form's sections
     // as white cards on a grey pane (styles/_cbr-layout.scss).
     <Grid fullWidth className="default-grid create-scale-site">
-      <PageTitle title="Scale Site - Create" breadCrumbs={[{ name: 'Create' }]}>
+      <PageTitle title="Scale Site - Create">
         <div className="page-title-actions">
-          <Button kind="secondary" type="button" onClick={handleCancel} disabled={isSubmitting} noIcon>
+          <Button
+            kind="secondary"
+            type="button"
+            onMouseDown={holdFocus}
+            onClick={handleCancel}
+            disabled={isSubmitting}
+            noIcon
+          >
             Cancel
           </Button>
           <Button
             kind="primary"
             type="button"
+            onMouseDown={holdFocus}
             onClick={handleSave}
             renderIcon={SaveIcon}
             disabled={isSubmitting}
@@ -143,8 +162,8 @@ const ScaleSiteCreatePage: FC = () => {
             mode="create"
             values={values}
             onChange={handleFieldChange}
-            errors={fieldErrors}
-            submitAttempted={submitAttempted}
+            errors={shown as ScaleSiteFormErrors}
+            onFieldBlur={leave}
             isSubmitting={isSubmitting}
             formError={formError}
             loadError={scaleMethodTypesError}

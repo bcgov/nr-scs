@@ -3,7 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import ScalerForm, { type ScalerFormValues } from '@/components/Form/ScalerForm';
-import { buildUpdateRequest, createEmptyScalerFormValues, toScalerFormValues, validateScalerForm } from '@/components/Form/ScalerForm/logic';
+import {
+  buildUpdateRequest,
+  createEmptyScalerFormValues,
+  SCALER_SECTION_FIELDS,
+  scalerErrorKey,
+  toScalerFormValues,
+  validateScalerForm,
+} from '@/components/Form/ScalerForm/logic';
 import {
   EDIT_VISIBLE_FIELD_KEYS,
   resolveServerErrors,
@@ -11,6 +18,7 @@ import {
 } from '@/components/Form/ScalerForm/support';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { ScalerDetail } from '@/services/scalers.service';
 import { scrollToError } from '@/utils/scrollToError';
@@ -30,8 +38,8 @@ interface Props {
  * The Summary card's edit in place (legacy updateScaler.jsp, tile P009), as nr-cbr edits a card:
  * "Edit Summary" turns the card's values into the form, Cancel / Save changes turn it back. Fetches
  * the record when opened — the cached summary can't seed the form (the appointment/exam gate and raw
- * licence type codes only exist on the detail). Delete is not part of the edit: it is the record's
- * title-bar action (`useScalerDelete`).
+ * licence type codes only exist on the detail). Delete is not part of the edit: a scaler is deleted
+ * from its Scaler Search result row (`pages/Queries/Scalers/useScalerDelete`).
  */
 const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => {
   const open = true;
@@ -40,11 +48,10 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
   const queryClient = useQueryClient();
 
   const [values, setValues] = useState<ScalerFormValues>(createEmptyScalerFormValues);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  // A failed save (the banner) and the appointment-or-exam rule (shown in its section) are kept apart.
+  // A failed save (the banner) is kept apart from the form's own rules, which are worked out from the
+  // values on every render and shown as nr-cbr shows them (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [sectionError, setSectionError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isResetting, setIsResetting] = useState(false);
 
   const detailQuery = useQuery<ScalerDetail, Error>({
@@ -63,16 +70,6 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
     [detailQuery.data],
   );
 
-  // Re-seeds on open and on every (re)fetch — Reset relies on this
-  useEffect(() => {
-    if (open && detailQuery.data) {
-      setValues(toScalerFormValues(detailQuery.data));
-      setSubmitAttempted(false);
-      setFormError(null);
-      setSectionError(null);
-      setFieldErrors({});
-    }
-  }, [open, detailQuery.data]);
 
   const { appointmentOptions, trainingOptions, appointmentTypesError, trainingTypesError } =
     useScalerFormLovOptions();
@@ -80,27 +77,51 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
   // A Reg / Dist no longer in the current list (e.g. an obsolete region) fails validation on save.
   const districts = useCurrentDistricts();
   const validationOptions = useMemo(
-    () => ({ enforceApptExamXor, currentDistricts: districts.ready ? districts.options : undefined }),
-    [enforceApptExamXor, districts.ready, districts.options],
+    () => ({
+      enforceApptExamXor,
+      currentDistricts: districts.ready ? districts.options : undefined,
+      appointmentOptions,
+    }),
+    [enforceApptExamXor, districts.ready, districts.options, appointmentOptions],
   );
+
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(
+    () => validateScalerForm(values, 'edit', validationOptions),
+    [values, validationOptions],
+  );
+  const {
+    shown,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+    submitted,
+    anyVisited,
+  } = useFieldErrors<string>(validation.nextErrors, serverErrors);
+
+  // Re-seeds on open and on every (re)fetch — Reset relies on this
+  useEffect(() => {
+    if (open && detailQuery.data) {
+      setValues(toScalerFormValues(detailQuery.data));
+      setFormError(null);
+      setServerErrors({});
+      resetFieldErrors();
+    }
+  }, [open, detailQuery.data, resetFieldErrors]);
+
+  // The appointment-or-exam rule belongs to the section, not one field: shown after Save, or once the
+  // user has left any field of the section.
+  const sectionError =
+    validation.formError && (submitted || anyVisited(SCALER_SECTION_FIELDS)) ? validation.formError : null;
 
   const handleFieldChange = useCallback(
     <K extends keyof ScalerFormValues>(field: K, value: ScalerFormValues[K]) => {
       setValues((prev) => ({ ...prev, [field]: value }));
+      change(scalerErrorKey(field));
     },
-    [],
+    [change],
   );
-
-  useEffect(() => {
-    if (!submitAttempted) {
-      return;
-    }
-
-    const result = validateScalerForm(values, 'edit', validationOptions);
-    setFieldErrors(result.nextErrors);
-    setSectionError(result.formError);
-    setFormError(null);
-  }, [submitAttempted, values, validationOptions]);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -123,17 +144,16 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
     },
     onError: (error: unknown) => {
       const resolved = resolveServerErrors(error, 'Could not update scaler.', EDIT_VISIBLE_FIELD_KEYS);
-      setFieldErrors((prev) => ({ ...prev, ...resolved.fieldErrors }));
+      setServerErrors(resolved.fieldErrors);
       setFormError(resolved.formError);
     },
   });
 
   // Legacy Reset is a DB reload (viewUpdate) — refetch, then re-seed
   const handleReset = () => {
-    setSubmitAttempted(false);
     setFormError(null);
-    setSectionError(null);
-    setFieldErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setIsResetting(true);
     void detailQuery
       .refetch()
@@ -146,12 +166,9 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
   };
 
   const handleSave = () => {
-    setSubmitAttempted(true);
-    const result = validateScalerForm(values, 'edit', validationOptions);
-    setFieldErrors(result.nextErrors);
-    setSectionError(result.formError);
     setFormError(null);
-    if (!result.ok) {
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
@@ -179,10 +196,10 @@ const ScalerEditForm: FC<Props> = ({ onDone, scalerLicenceNo, orgUnitName }) => 
       layout="inline"
       values={values}
       onChange={handleFieldChange}
-      fieldErrors={fieldErrors}
+      fieldErrors={shown as Record<string, string>}
+      onFieldBlur={leave}
       formError={formError}
       sectionError={sectionError}
-      submitAttempted={submitAttempted}
       isSubmitting={updateMutation.isPending}
       appointmentOptions={appointmentOptions}
       trainingOptions={trainingOptions}

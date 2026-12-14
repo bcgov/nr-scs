@@ -156,6 +156,13 @@ $page-bottom: 2rem;
   }
 }
 
+// A results row's Actions cell (SearchResultsTable `rowActions`): a ghost button carries its own inline
+// padding, which set "Delete" in from the "Actions" header above it. Pull the first button back by that
+// padding so its icon/label starts where the header's text does.
+.search-results__actions .cds--btn:first-child {
+  margin-inline-start: calc(-1 * #{$spacing-05});
+}
+
 // A required field's asterisk (utils/requiredLabel), red everywhere — on a page, in a card, in a
 // dialog — as nr-cbr's `.required-asterisk`. `line-height: 0` keeps the larger glyph out of the line
 // box, so a required field's box sits level with an optional one beside it; on the baseline, it

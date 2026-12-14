@@ -337,3 +337,22 @@ describe('Edit Scaler Authorization — fully populated record', () => {
     expect(controlById(container, 'effective-date')).toHaveValue('');
   });
 });
+
+describe('Edit Scaler Authorization — inline validation', () => {
+  it("shows a field's error once it is left, before any Save", async () => {
+    const { container } = renderPage();
+    await loaded(container);
+
+    fireEvent.change(controlById(container, 'cancellation-date'), { target: { value: '2026-06-01' } });
+    fireEvent.change(controlById(container, 'expiry-date'), { target: { value: '' } });
+    expect(screen.queryByText('Expiry Date is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(controlById(container, 'expiry-date'));
+
+    expect(await screen.findByText('Expiry Date is required.')).toBeInTheDocument();
+    // The cancellation pairing is not shown: Cancellation Reason has not been visited.
+    expect(
+      screen.queryByText('If either Cancellation Date or Cancellation Reason is entered then both are required.'),
+    ).not.toBeInTheDocument();
+    expect(apiMock.scalerAuthorizations.updateScalerAuthorization).not.toHaveBeenCalled();
+  });
+});

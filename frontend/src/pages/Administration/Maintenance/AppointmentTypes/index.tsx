@@ -234,6 +234,7 @@ const AppointmentTypesAdminPage: FC = () => {
         onBack={crud.cancelEdit}
         isSubmitting={crud.isSubmitting}
         renderViewFields={() => <AppointmentTypesViewFields formState={crud.formState} />}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <AppointmentTypesFormFields
             formState={crud.formState}

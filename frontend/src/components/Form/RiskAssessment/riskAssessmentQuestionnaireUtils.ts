@@ -6,6 +6,25 @@ export const MAX_COMMENTS_LENGTH = 4000;
 /** Map of questionId -> selected answerId (null when no answer is selected). */
 export type Selections = Record<number, number | null>;
 
+/** The message under a question's Response when it has no answer. */
+export const ANSWER_REQUIRED_MESSAGE = 'An answer is required.';
+
+/**
+ * The every-question rule applied to the answers as they are now: each unanswered question's
+ * Response message, keyed by its question id (as a string).
+ */
+export const unansweredQuestionErrors = (
+  sections: RiskAssessmentSection[],
+  selections: Selections,
+): Record<string, string> =>
+  Object.fromEntries(
+    sections.flatMap((section) =>
+      (section.questions ?? [])
+        .filter((question) => question.questionId != null && selections[question.questionId] == null)
+        .map((question) => [String(question.questionId), ANSWER_REQUIRED_MESSAGE]),
+    ),
+  );
+
 /** Weight of the answer currently selected for a question, or null when unanswered. */
 export const selectedWeight = (
   section: RiskAssessmentSection,

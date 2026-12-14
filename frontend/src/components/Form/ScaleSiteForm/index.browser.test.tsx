@@ -31,6 +31,7 @@ const renderForm = (
   props: { isLoadingSiteTypes?: boolean } = {},
 ) => {
   const onChange = vi.fn();
+  const onFieldBlur = vi.fn();
   const utils = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ScaleSiteForm
@@ -39,7 +40,7 @@ const renderForm = (
         values={{ ...createEmptyScaleSiteFormValues(), regDist: '43', primarySiteType: 'WT', ...overrides }}
         onChange={onChange}
         errors={{}}
-        submitAttempted={false}
+        onFieldBlur={onFieldBlur}
         isSubmitting={false}
         formError={null}
         loadError={null}
@@ -50,7 +51,7 @@ const renderForm = (
       />
     </QueryClientProvider>,
   );
-  return { ...utils, onChange };
+  return { ...utils, onChange, onFieldBlur };
 };
 
 const optionTexts = (select: HTMLSelectElement) =>
@@ -92,5 +93,12 @@ describe('ScaleSiteForm — coded selects', () => {
     const { container, onChange } = renderForm();
     fireEvent.change(container.querySelector('#site-type-tertiary')!, { target: { value: 'PC' } });
     expect(onChange).toHaveBeenCalledWith('tertiarySiteType', 'PC');
+  });
+
+  it('reports a site type select it leaves, and the site types group with it', () => {
+    const { container, onFieldBlur } = renderForm();
+    fireEvent.focusOut(container.querySelector('#site-type-secondary')!);
+    expect(onFieldBlur).toHaveBeenCalledWith('secondarySiteType');
+    expect(onFieldBlur).toHaveBeenCalledWith('siteTypes');
   });
 });

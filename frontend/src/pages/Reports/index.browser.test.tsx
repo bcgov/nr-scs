@@ -400,6 +400,20 @@ describe('Reports parameter screens', () => {
       expect(mockSubmit.mock.calls[0][0]).toMatchObject({ outputFormat: 'XLS' });
     });
 
+    it('reports the range error once the To date is left, before any Send', async () => {
+      renderScreen(Component);
+      await screen.findByRole('heading', { level: 1, name: heading });
+
+      // Typed, not yet left: nothing shows.
+      fireEvent.change(screen.getByLabelText(dates.toLabel), { target: { value: '2024-01-01' } });
+      expect(screen.queryByText(dates.message)).not.toBeInTheDocument();
+
+      invertWindow(dates);
+
+      expect(await screen.findByText(dates.message)).toBeInTheDocument();
+      expect(mockSubmit).not.toHaveBeenCalled();
+    });
+
     it('blocks the submit and reports the range error on its To field', async () => {
       renderScreen(Component);
       await screen.findByRole('heading', { level: 1, name: heading });
@@ -536,15 +550,20 @@ describe('Reports parameter screens', () => {
       expect(mockSubmit).not.toHaveBeenCalled();
     });
 
-    it('does not flag a half-filled window until Send is pressed', async () => {
-      // Half-filled is the normal state between the two dates; nagging mid-entry would red-flag a form the
-      // user has not finished. The rule gates dispatch, not typing.
+    it('flags a half-filled window once its date is left, not while it is being typed', async () => {
+      // nr-cbr's rule (useFieldErrors): a field's error shows once the user leaves it. DateInput commits
+      // what was typed on blur, so typing alone shows nothing; leaving the half-filled window flags it.
       await renderPage();
 
-      setDate('Effective From Date', '2024-01-01');
-
+      const from = screen.getByLabelText('Effective From Date');
+      fireEvent.change(from, { target: { value: '2024-01-01' } });
       expect(screen.queryByText(EFFECTIVE_PAIRED)).not.toBeInTheDocument();
-      expect(screen.getByLabelText('Effective From Date')).not.toHaveAttribute('aria-invalid');
+      expect(from).not.toHaveAttribute('aria-invalid');
+
+      fireEvent.focusOut(from);
+
+      expect(await screen.findByText(EFFECTIVE_PAIRED)).toBeInTheDocument();
+      expect(mockSubmit).not.toHaveBeenCalled();
     });
 
     it('sends all four dates in their own payload fields', async () => {

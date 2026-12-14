@@ -1,5 +1,6 @@
-import { Search as SearchIcon } from '@carbon/icons-react';
+import { Search as SearchIcon, TrashCan } from '@carbon/icons-react';
 import {
+  Button as CarbonButton,
   Column,
   Form,
   Grid,
@@ -17,11 +18,16 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import ClientCombo from '@/components/core/ClientCombo';
+import Dialog, { DialogActions } from '@/components/core/Dialog';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
 import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
+import LockedClientField from '@/components/core/LockedClientField';
 import { useActiveClient } from '@/context/activeClient/useActiveClient';
 import { useAuth } from '@/context/auth/useAuth';
+import { usePermissions } from '@/context/auth/usePermissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
@@ -34,6 +40,7 @@ import { APPOINTMENT_TYPE_LOV } from '@/utils/lovCache';
 
 import { sortParams, type SortOrder } from '@/utils/headerSort';
 
+import { useScalerDelete } from './useScalerDelete';
 import './index.scss';
 interface ScalerSearchForm {
   scalerLicenceNo: string;
@@ -42,6 +49,11 @@ interface ScalerSearchForm {
   clientLocnCode: string;
   /** The picked client's label in the type-ahead ('' when none is picked). Display only. */
   clientLabel: string;
+  /**
+   * Text in the Scaler (Client) type-ahead that is neither a picked client nor a client number:
+   * Search refuses it rather than silently searching without a client.
+   */
+  clientTextUnrecognised?: boolean;
   scalerLicenceTypeCode: string;
   clientName: string;
   legalFirstName: string;
@@ -68,6 +80,9 @@ const DEFAULT_FORM: ScalerSearchForm = {
 const PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 20;
 
+/** Shown under the Scaler (Client) type-ahead when its text is neither a pick nor a client number. */
+const UNRECOGNISED_CLIENT_MESSAGE = 'Pick a client from the list or type a client number';
+
 
 
 type ScalerSearchPageProps = {
@@ -84,6 +99,9 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
 }) => {
   const { userToken, user } = useAuth();
   const navigate = useNavigate();
+  // Leaving for the create page carries the breadcrumb trail (context/breadcrumbTrail), so the
+  // create page shows how it was reached; opened from the Create menu it carries none.
+  const trailNavigate = useTrailNavigate();
 
   const isClientRestricted = user?.isClientRestricted ?? false;
   // The client currently switched to, not simply the first one held: a multi-client user searches as
@@ -93,6 +111,10 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   // Persist list state across navigation only for the standalone route, never for the modal picker.
   const isModal = Boolean(modalMode);
   const persist = !isModal;
+  const { can } = usePermissions();
+  // nr-cbr's Site Search: Delete sits on the result row, for a role that may delete. Never in the picker.
+  const canDelete = !isModal && can(PERMISSIONS.SCALER_DELETE);
+  const scalerDelete = useScalerDelete();
 
   const [formData, setFormData] = usePersistentState<ScalerSearchForm>('scalerQuery.formData', DEFAULT_FORM, persist);
 
@@ -136,9 +158,36 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const [errorDismissed, setErrorDismissed] = useState(false);
   const searchFailed = query.isError && !errorDismissed;
 
+  // A filled-in Check Scale # (page only) opens that check scale and ignores the other criteria.
+  const checkScaleId = formData.checkScaleIdDisplay.trim();
+  const usesCheckScale = !isModal && Boolean(checkScaleId);
+  // The criteria's inline errors, from the criteria on every render, shown as nr-cbr shows errors
+  // (useFieldErrors): a field's once it has been left, all of them on Search. The Scaler (Client)
+  // type-ahead refuses text that is not a client, unless the check scale # search ignores it.
+  const validation = useMemo(
+    () => ({
+      checkScaleIdDisplay:
+        usesCheckScale && !/^-?\d+$/.test(checkScaleId) ? 'Check Scale # must be a number.' : undefined,
+      scalerClient:
+        !usesCheckScale && !isClientRestricted && formData.clientTextUnrecognised
+          ? UNRECOGNISED_CLIENT_MESSAGE
+          : undefined,
+    }),
+    [checkScaleId, formData.clientTextUnrecognised, isClientRestricted, usesCheckScale],
+  );
   // The check scale # search looks the record up before leaving the form, as legacy
-  // QueriesScalersSearchAction.search() did: a miss is a field error here, not the view's generic one.
-  const [checkScaleError, setCheckScaleError] = useState<string | null>(null);
+  // QueriesScalersSearchAction.search() did: a miss is a field error here, not the view's generic one,
+  // shown until the field is changed.
+  const [lookupErrors, setLookupErrors] = useState<{ checkScaleIdDisplay?: string }>({});
+  const {
+    shown: criteriaErrors,
+    leave,
+    change,
+    submit: showAllErrors,
+    reset: resetFieldErrors,
+  } = useFieldErrors<'checkScaleIdDisplay' | 'scalerClient'>(validation, lookupErrors);
+  const checkScaleError = criteriaErrors.checkScaleIdDisplay;
+  const clientError = criteriaErrors.scalerClient;
   const checkScaleLookup = useMutation({
     mutationFn: async (checkScaleId: string) => {
       const token = await userToken();
@@ -149,7 +198,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         // The record's own id, so "0042" opens /check-scales/view/42.
         navigate(`/check-scales/view/${checkScale.checkScaleId}`);
       } else {
-        setCheckScaleError('No records were found.');
+        setLookupErrors({ checkScaleIdDisplay: 'No records were found.' });
       }
     },
   });
@@ -301,7 +350,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const handleElementChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     if (name === 'checkScaleIdDisplay') {
-      setCheckScaleError(null);
+      change('checkScaleIdDisplay');
     }
     setFormData((prev) => ({
       ...prev,
@@ -311,23 +360,23 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
 
 
   const doSearch = () => {
+    // The last lookup's miss is replaced by this search's outcome.
+    setLookupErrors({});
+    checkScaleLookup.reset();
     // An empty check scale # falls through to the parameter search, as it did in legacy.
-    const checkScaleId = formData.checkScaleIdDisplay.trim();
-    if (!isModal && checkScaleId) {
-      checkScaleLookup.reset();
+    if (usesCheckScale) {
       // Drop a failed parameter search's banner so it can't sit beside the check scale # result.
       setErrorDismissed(true);
-      if (!/^-?\d+$/.test(checkScaleId)) {
-        setCheckScaleError('Check Scale # must be a number.');
+      if (!showAllErrors()) {
         return;
       }
-      setCheckScaleError(null);
       checkScaleLookup.mutate(checkScaleId);
       return;
     }
 
-    checkScaleLookup.reset();
-    setCheckScaleError(null);
+    if (!showAllErrors()) {
+      return;
+    }
     setErrorDismissed(false);
     setPage(0);
 
@@ -364,7 +413,8 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     setSort([]);
     setErrorDismissed(false);
     checkScaleLookup.reset();
-    setCheckScaleError(null);
+    setLookupErrors({});
+    resetFieldErrors();
   };
 
   const busy = query.isFetching || checkScaleLookup.isPending;
@@ -373,6 +423,15 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     // Four criteria per row, as Client Search and nr-cbr's Site Search. Ordering is by the results'
     // column headers.
     <div className="scaler-search__criteria">
+      {/* A client-restricted user's own client, as read-only text: first, since it scopes every other
+          criterion. */}
+      {isClientRestricted ? (
+        <div className="scaler-search__client-loc">
+          {/* An external user only ever searches their own client (the API enforces it too): shown as
+              read-only text, number and name. */}
+          <LockedClientField label="Scaler (Client)" clientNumber={formData.clientNumber} valueId="scalerClient" />
+        </div>
+      ) : null}
       <TextInput
         id="scalerLicenceNo"
         name="scalerLicenceNo"
@@ -390,18 +449,10 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         placeholder="Any district"
         disabled={query.isFetching}
       />
-      <div className="scaler-search__client-loc">
-        {isClientRestricted ? (
-          // An external user only ever searches their own client (the API enforces it too).
-          <TextInput
-            id="scalerClient"
-            labelText="Scaler (Client)"
-            value={formData.clientNumber}
-            readOnly
-          />
-        ) : (
-          // nr-cbr's type-ahead client picker. A scaler is always client location 00, so only
-          // location-00 clients are suggested.
+      {isClientRestricted ? null : (
+        <div className="scaler-search__client-loc" onBlur={() => leave('scalerClient')}>
+          {/* nr-cbr's type-ahead client picker. A scaler is always client location 00, so only
+              location-00 clients are suggested. */}
           <ClientCombo
             // Not "clientNumber": the client-search dialog (also mounted on this page) uses that id.
             id="scalerClient"
@@ -410,25 +461,32 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
             clientLocnCode="00"
             selectedLabel={formData.clientLabel}
             disabled={query.isFetching}
-            onSelect={(client) =>
+            onSelect={(client) => {
               setFormData((prev) => ({
                 ...prev,
                 clientNumber: client?.clientNumber ?? '',
                 clientLabel: client ? clientLabel(client) : '',
-              }))
-            }
+                clientTextUnrecognised: false,
+              }));
+            }}
             // A client number typed in full (all digits) still searches by number, as the old
-            // client box allowed; other text that matches no suggestion filters nothing.
-            onTermChange={(term) =>
+            // client box allowed. Any other text is not a client: Search refuses it with an inline
+            // error rather than searching without a client.
+            onTermChange={(term) => {
+              const typed = term.trim();
+              const isNumber = /^\d{1,8}$/.test(typed);
               setFormData((prev) => ({
                 ...prev,
-                clientNumber: /^\d{1,8}$/.test(term.trim()) ? term.trim() : '',
+                clientNumber: isNumber ? typed : '',
                 clientLabel: '',
-              }))
-            }
+                clientTextUnrecognised: typed !== '' && !isNumber,
+              }));
+            }}
+            invalid={Boolean(clientError)}
+            invalidText={clientError}
           />
-        )}
-      </div>
+        </div>
+      )}
       <Select
         id="scalerLicenceTypeCode"
         name="scalerLicenceTypeCode"
@@ -500,7 +558,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
           picker dialog chooses a scaler. */}
       {!isModal && (
         <PermissionGate permission={PERMISSIONS.CHECK_SCALE_QUERY}>
-          <div className="scaler-search__check-scale">
+          <div className="scaler-search__check-scale" onBlur={() => leave('checkScaleIdDisplay')}>
             <TextInput
               id="checkScaleIdDisplay"
               name="checkScaleIdDisplay"
@@ -510,7 +568,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
               onChange={handleElementChange}
               maxLength={15}
               invalid={Boolean(checkScaleError)}
-              invalidText={checkScaleError ?? undefined}
+              invalidText={checkScaleError}
               readOnly={checkScaleLookup.isPending}
             />
           </div>
@@ -583,8 +641,54 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       }}
       sort={sort}
       onSortChange={handleSortChange}
+      rowActions={
+        canDelete
+          ? (scaler) =>
+              scaler.scalerLicenceNo ? (
+                // danger--ghost with the word, as nr-cbr's Site Search and every Actions column here;
+                // the licence it deletes is read out to a screen reader.
+                <CarbonButton
+                  kind="danger--ghost"
+                  size="sm"
+                  type="button"
+                  renderIcon={TrashCan}
+                  data-testid={`scaler-delete-${scaler.scalerLicenceNo}`}
+                  disabled={scalerDelete.isDeleting}
+                  onClick={() => scalerDelete.requestDelete(String(scaler.scalerLicenceNo))}
+                >
+                  Delete <span className="cds--visually-hidden">scaler {scaler.scalerLicenceNo}</span>
+                </CarbonButton>
+              ) : null
+          : undefined
+      }
     />
   );
+
+  const deleteDialog = scalerDelete.pending ? (
+    <Dialog
+      open
+      heading={`Delete Scaler ${scalerDelete.pending}`}
+      variant="confirm"
+      data-testid="scaler-delete-dialog"
+      onRequestClose={scalerDelete.cancelDelete}
+    >
+      <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+      <DialogActions>
+        <CarbonButton kind="tertiary" size="md" type="button" onClick={scalerDelete.cancelDelete}>
+          Cancel
+        </CarbonButton>
+        <CarbonButton
+          kind="danger"
+          size="md"
+          type="button"
+          onClick={scalerDelete.confirmDelete}
+          disabled={scalerDelete.isDeleting}
+        >
+          Delete
+        </CarbonButton>
+      </DialogActions>
+    </Dialog>
+  ) : null;
 
   // The picker dialog (choosing a scaler from another screen): no page title or breadcrumb, and
   // results under the form once a search has been run.
@@ -627,7 +731,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         {/* A page action, at the right of the title: available whether or not a search has run. */}
         <PermissionGate permission={PERMISSIONS.SCALER_CREATE}>
           <div className="page-title-actions">
-            <Button type="button" kind="primary" onClick={() => navigate('/scalers/create')}>
+            <Button type="button" kind="primary" onClick={() => trailNavigate('/scalers/create')}>
               Create Scaler
             </Button>
           </div>
@@ -652,6 +756,8 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
           {resultsTable}
         </Column>
       )}
+
+      {deleteDialog}
     </Grid>
   );
 };

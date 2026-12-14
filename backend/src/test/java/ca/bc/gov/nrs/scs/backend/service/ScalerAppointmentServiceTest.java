@@ -193,7 +193,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 1 year(s) after the appointment effective date for appointment type A.",
+        "An Acting appointment can only be in effect for up to 1 year.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }
@@ -209,7 +209,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 2 year(s) after the appointment effective date for appointment type L.",
+        "A Licenced appointment can only be in effect for up to 2 years.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }
@@ -225,7 +225,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 5 year(s) after the appointment effective date for appointment type O.",
+        "An Official appointment can only be in effect for up to 5 years.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }

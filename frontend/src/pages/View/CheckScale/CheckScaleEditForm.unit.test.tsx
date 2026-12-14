@@ -267,6 +267,20 @@ describe('Check Scale — edit in place', () => {
     expect(screen.getByTestId('check-scale-edit-form')).toBeInTheDocument();
   });
 
+  it('shows a field\'s error once the field is left, before Save changes', async () => {
+    const { container } = renderPage();
+
+    await loaded(container);
+    fireEvent.change(controlById(container, 'orig-net'), { target: { value: 'abc' } });
+    // Still in the field: quiet until it is left.
+    expect(screen.queryByText('Original Scale Net Value must be a number.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(controlById(container, 'orig-net'));
+
+    expect(screen.getByText('Original Scale Net Value must be a number.')).toBeInTheDocument();
+    expect(apiMock.checkScale.updateCheckScale).not.toHaveBeenCalled();
+  });
+
   it('does not save merely by loading', async () => {
     const { container } = renderPage();
 

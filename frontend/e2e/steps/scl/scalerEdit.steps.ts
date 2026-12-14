@@ -103,21 +103,29 @@ When('I set an expiry date earlier than the effective date', async ({ scalerView
   await scalerViewPage.setExpiryDate(expiryBeforeEffectiveDates.expiryDate);
 });
 
-When("I delete the scaler from the record's title bar", async ({ scalerViewPage }) => {
-  await scalerViewPage.deleteFromTitle();
+When('I delete the scaler from its Scaler Search result row', async ({ scalerSearchPage, world }) => {
+  await scalerSearchPage.goto();
+  await scalerSearchPage.deleteFromResults(world.scalerLicenceNo as string);
 });
 
 // --- Then ----------------------------------------------------------------------------------------
 
-Then('the scaler edit form offers no Delete', async ({ scalerViewPage }) => {
+Then('the scaler record offers no Delete', async ({ scalerViewPage }) => {
   await scalerViewPage.expectEditModalOpen();
   await expect(scalerViewPage.editModal.getByRole('button', { name: /Delete/ })).toHaveCount(0);
-  // Delete is the record's own action, beside its title.
-  await expect(scalerViewPage.titleDeleteButton).toBeVisible();
+  // Nor in the title bar: a scaler is deleted from its search result row.
+  await expect(scalerViewPage.titleDeleteButton).toHaveCount(0);
 });
 
-Then('I should be taken to the scaler create form', async ({ page }) => {
-  await expect(page).toHaveURL(/\/scalers\/create$/);
+Then('I am told the scaler was deleted', async ({ page, world }) => {
+  await expect(page.locator('.cds--toast-notification').getByText(`Scaler ${world.scalerLicenceNo} deleted`))
+    .toBeVisible();
+});
+
+Then('the scaler is gone from the search results', async ({ page, world }) => {
+  // The search runs again after the delete, so the row goes without another search.
+  await expect(page.getByTestId(`scaler-delete-${world.scalerLicenceNo}`)).toHaveCount(0);
+  await expect(page.getByText('No scalers found.')).toBeVisible();
 });
 
 // API read-back: the deleted scaler no longer resolves (GET answers 404). Teardown's DELETE then 404s,

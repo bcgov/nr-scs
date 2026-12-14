@@ -1,6 +1,15 @@
 import { Add, Edit, RuleCancelled, Save, Tag, Tree } from '@carbon/icons-react';
 import { Column, Form, FormLabel, Grid, InlineNotification, TextArea, TextInput } from '@carbon/react';
-import { type ChangeEvent, type Dispatch, type FC, type SetStateAction, useEffect, useState } from 'react';
+import {
+  type ChangeEvent,
+  type Dispatch,
+  type FC,
+  type FocusEvent,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
@@ -16,6 +25,7 @@ import TableResource from '@/components/Form/TableResource';
 import { type TableHeaderType } from '@/components/Form/TableResource/types';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import {
   DISTRICT_WIDE_OPTIONS,
   MARK_SITE_DESIGNATION_SERVER_FIELDS,
@@ -71,6 +81,16 @@ type MarkSiteSaveValues = MarkSiteBasicValues & {
 };
 
 type MarkSiteFieldSetter = Dispatch<SetStateAction<Record<string, string>>>;
+
+/**
+ * A blur handler for a cell holding more than one control (an input and its button): reports the
+ * field left only when focus moves out of the cell, not from the input to its button.
+ */
+const onLeavingCell = (leave: () => void) => (event: FocusEvent<HTMLDivElement>) => {
+  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+    leave();
+  }
+};
 
 type TimberMarkLookupDeps = {
   timberMark: string;
@@ -397,6 +417,8 @@ const MarkSiteBasicsSection: FC<{
   onUpdateTimberMark: () => void;
   showError: (key: string) => boolean;
   fieldErrors: Record<string, string>;
+  /** A field's blur: its error shows from then on (useFieldErrors' `leave`). */
+  onFieldBlur: (field: string) => void;
 }> = ({
   timberMark,
   setTimberMark,
@@ -430,12 +452,13 @@ const MarkSiteBasicsSection: FC<{
   onUpdateTimberMark,
   showError,
   fieldErrors,
+  onFieldBlur,
 }) => (
   <RecordCard title="MSD Authorization" icon={Tag} testId="msd-authorization">
     <div className="criteria-grid">
       <div>
       </div>
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={onLeavingCell(() => onFieldBlur('timberMark'))}>
         <FormLabel style={{ marginBottom: '8px' }}>
           {requiredLabel('Timber Mark', 'scs__required')}
         </FormLabel>
@@ -477,7 +500,7 @@ const MarkSiteBasicsSection: FC<{
       <div>
         <TextInput id="mark-status" value={markStatus} onChange={() => undefined} labelText="Mark Status" disabled />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('effectiveDate')}>
         <DateInput
           id="effective-date"
           value={effectiveDate}
@@ -490,7 +513,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.effectiveDate}
         />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('expiryDate')}>
         <DateInput
           id="expiry-date"
           value={expiryDate}
@@ -503,7 +526,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.expiryDate}
         />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('regDist')}>
         <DistrictSelect
           value={regDist}
           onChange={setRegDist}
@@ -513,7 +536,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.regDist}
         />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('districtWideInd')}>
         <FormSelect
           id="district-wide"
           value={districtWideInd}
@@ -527,13 +550,13 @@ const MarkSiteBasicsSection: FC<{
       <div>
         <TextInput id="population" value={population} onChange={(e: ChangeEvent<HTMLInputElement>) => setPopulation(e.target.value)} labelText="Population" maxLength={4} />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('estimatedVolume')}>
         <TextInput id="estimated-volume" value={estimatedVolume} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedVolume(e.target.value)} labelText="Est. Volume" maxLength={6} invalid={showError('estimatedVolume')} invalidText={fieldErrors.estimatedVolume} />
       </div>
-      <div>
+      <div onBlur={() => onFieldBlur('estimatedTruckLoads')}>
         <TextInput id="estimated-truck-loads" value={estimatedTruckLoads} onChange={(e: ChangeEvent<HTMLInputElement>) => setEstimatedTruckLoads(e.target.value)} labelText="Est. Truck Loads" maxLength={6} invalid={showError('estimatedTruckLoads')} invalidText={fieldErrors.estimatedTruckLoads} />
       </div>
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={() => onFieldBlur('geographicLocation')}>
         <TextArea
           id="geographic-location"
           value={geographicLocation}
@@ -544,7 +567,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.geographicLocation}
         />
       </div>
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={() => onFieldBlur('timberDescription')}>
         <TextArea
           id="timber-description"
           value={timberDescription}
@@ -555,7 +578,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.timberDescription}
         />
       </div>
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={() => onFieldBlur('transportationDateDesc')}>
         <TextArea
           id="transportation-date-desc"
           value={transportationDateDesc}
@@ -566,7 +589,7 @@ const MarkSiteBasicsSection: FC<{
           invalidText={fieldErrors.transportationDateDesc}
         />
       </div>
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={() => onFieldBlur('otherRequirements')}>
         <TextArea
           id="other-requirements"
           value={otherRequirements}
@@ -804,14 +827,53 @@ const MarkSiteDesignationCreateForm: FC = () => {
   const [speciesDraft, setSpeciesDraft] = useState<SpeciesContentDraft>({ speciesCode: '', contentPercent: '' });
   const [selectedExceptions, setSelectedExceptions] = useState<StaticLov[]>([]);
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // What an action reported against a field: the server's refusal of a save, a Timber Mark lookup
+  // with nothing typed, a Site # or species that could not be added. Shown at once, until the field
+  // changes. The form's own rules are worked out from the values on every render instead, and shown
+  // as nr-cbr shows them (useFieldErrors).
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
 
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(
+    () =>
+      validateMarkSiteSave(
+        { timberMark, effectiveDate, expiryDate, regDist, districtWideInd },
+        scaleSites.length,
+        estimatedVolume,
+        estimatedTruckLoads,
+        // The free-text fields, grouped for the shared column-length rule.
+        { geographicLocation, timberDescription, transportationDateDesc, otherRequirements },
+        currentDistricts,
+      ),
+    [
+      timberMark,
+      effectiveDate,
+      expiryDate,
+      regDist,
+      districtWideInd,
+      scaleSites.length,
+      estimatedVolume,
+      estimatedTruckLoads,
+      geographicLocation,
+      timberDescription,
+      transportationDateDesc,
+      otherRequirements,
+      currentDistricts,
+    ],
+  );
+  const { shown, leave, submit } = useFieldErrors<string>(validation.nextErrors, actionErrors);
+  const fieldErrors = shown as Record<string, string>;
+
+  /**
+   * For a field's change: what an action said about its old value no longer applies. Dropped from the
+   * state rather than through useFieldErrors' `change`, which would also hide what the next action
+   * (another Add) reports against the same field.
+   */
   const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
+    setActionErrors((prev) => {
       if (!prev || !Object.hasOwn(prev, key)) {
         return prev;
       }
@@ -821,15 +883,15 @@ const MarkSiteDesignationCreateForm: FC = () => {
     });
   };
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
-  /** The free-text fields, grouped for the shared column-length rule. */
-  const textValues = {
-    geographicLocation,
-    timberDescription,
-    transportationDateDesc,
-    otherRequirements,
-  };
+  /** A setter that also drops the action's message about the field's old value. */
+  const changing =
+    <T,>(key: string, set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      clearFieldError(key);
+    };
 
   const onUpdateTimberMark = () => {
     detached(lookupTimberMarkHolder({
@@ -841,7 +903,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       setMarkStatus,
       setFormError,
       setLookingUp: setIsLookingUp,
-      setFieldErrors,
+      setFieldErrors: setActionErrors,
     }));
   };
 
@@ -858,7 +920,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       userToken,
       setScaleSites,
       setScaleSiteInput,
-      setFieldErrors,
+      setFieldErrors: setActionErrors,
       clearFieldError,
       setAdding: setIsAddingScaleSite,
     }));
@@ -866,21 +928,15 @@ const MarkSiteDesignationCreateForm: FC = () => {
 
   const onRemoveScaleSite = (scaleSiteIdNmbr: string) => {
     setScaleSites((prev) => prev.filter((site) => site.scaleSiteIdNmbr !== scaleSiteIdNmbr));
+    clearFieldError('scaleSites');
   };
 
   const onSaveRecord = () => {
-    setSubmitAttempted(true);
-    const result = validateMarkSiteSave(
-      { timberMark, effectiveDate, expiryDate, regDist, districtWideInd },
-      scaleSites.length,
-      estimatedVolume,
-      estimatedTruckLoads,
-      textValues,
-      currentDistricts,
-    );
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
+    // Save starts afresh: what earlier actions reported is dropped, and every rule's error shows.
+    setActionErrors({});
+    setFormError(validation.formError);
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
@@ -908,7 +964,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
       navigate: goToCreated,
       setSubmitting: setIsSubmitting,
       setFormError,
-      setFieldErrors,
+      setFieldErrors: setActionErrors,
     }));
   };
 
@@ -916,12 +972,18 @@ const MarkSiteDesignationCreateForm: FC = () => {
     // Laid out as nr-cbr's Add Site: the title with Cancel and Save beside it, then the form's sections
     // as cards on a grey pane.
     <Grid fullWidth className="default-grid create-mark-site-designation">
-      <PageTitle title="Add Mark Site Designation" breadCrumbs={[{ name: 'Create' }]}>
+      <PageTitle title="Add Mark Site Designation">
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onCancel} disabled={isSubmitting} noIcon>
+          <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancel} disabled={isSubmitting} noIcon>
             Cancel
           </Button>
-          <Button kind="primary" onClick={onSaveRecord} renderIcon={Save} disabled={isSubmitting}>
+          <Button
+            kind="primary"
+            onMouseDown={holdFocus}
+            onClick={onSaveRecord}
+            renderIcon={Save}
+            disabled={isSubmitting}
+          >
             {isSubmitting ? 'Saving…' : 'Save'}
           </Button>
         </div>
@@ -936,7 +998,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
 
           <MarkSiteBasicsSection
             timberMark={timberMark}
-            setTimberMark={setTimberMark}
+            setTimberMark={changing('timberMark', setTimberMark)}
             markHolderClient={markHolderClient}
             markHolderLoc={markHolderLoc}
             markHolderName={markHolderName}
@@ -946,14 +1008,15 @@ const MarkSiteDesignationCreateForm: FC = () => {
             population={population}
             setPopulation={setPopulation}
             effectiveDate={effectiveDate}
-            setEffectiveDate={setEffectiveDate}
+            setEffectiveDate={changing('effectiveDate', setEffectiveDate)}
             expiryDate={expiryDate}
-            setExpiryDate={setExpiryDate}
+            setExpiryDate={changing('expiryDate', setExpiryDate)}
             regDist={regDist}
-            setRegDist={setRegDist}
+            setRegDist={changing('regDist', setRegDist)}
             districtWideInd={districtWideInd}
             setDistrictWideInd={(value) => {
               setDistrictWideInd(value);
+              clearFieldError('districtWideInd');
               // Scale Sites shows only while District Wide is No; any other choice drops its list.
               if (value !== 'N') {
                 setScaleSites([]);
@@ -974,6 +1037,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
             onUpdateTimberMark={onUpdateTimberMark}
             showError={showError}
             fieldErrors={fieldErrors}
+            onFieldBlur={leave}
           />
 
           <ScaleSitesSection
@@ -996,6 +1060,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
             // Add-time errors are not submit-gated — see the same note on the edit screen.
             invalid={Boolean(fieldErrors.scaleSites)}
             invalidText={fieldErrors.scaleSites}
+            onFieldBlur={() => leave('scaleSites')}
           />
           <SpeciesContentSection
             speciesRows={speciesRows}
@@ -1004,7 +1069,7 @@ const MarkSiteDesignationCreateForm: FC = () => {
             speciesDraft={speciesDraft}
             setSpeciesDraft={setSpeciesDraft}
             fieldErrors={fieldErrors}
-            setFieldErrors={setFieldErrors}
+            setFieldErrors={setActionErrors}
             clearFieldError={clearFieldError}
           />
           <ExceptionsSection

@@ -8,6 +8,7 @@ import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
+import { holdFocus } from '@/hooks/useFieldErrors';
 import { detached } from '@/utils/detached';
 
 import { CheckScaleCreateNotices, CheckScaleReturnFields } from './CheckScaleCreateParts';
@@ -42,15 +43,21 @@ const CheckScaleCreatePage: FC = () => {
     <Grid fullWidth className="default-grid create-check-scale">
       <PageTitle title="Check Scale - Create">
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onCancel} disabled={busy} noIcon>
+          <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancel} disabled={busy} noIcon>
             Cancel
           </Button>
           {flow.onStepTwo ? (
-            <Button kind="primary" onClick={flow.onCreate} renderIcon={SaveIcon} disabled={isSaving}>
+            <Button
+              kind="primary"
+              onMouseDown={holdFocus}
+              onClick={flow.onCreate}
+              renderIcon={SaveIcon}
+              disabled={isSaving}
+            >
               {isSaving ? 'Saving…' : 'Save'}
             </Button>
           ) : (
-            <Button kind="primary" onClick={flow.onNext} disabled={isValidating}>
+            <Button kind="primary" onMouseDown={holdFocus} onClick={flow.onNext} disabled={isValidating}>
               {isValidating ? 'Validating…' : 'Next'}
             </Button>
           )}
@@ -69,6 +76,7 @@ const CheckScaleCreatePage: FC = () => {
                 checkScaleTypeOptions={flow.checkScaleTypeOptions}
                 errors={flow.formErrors}
                 onChange={flow.handleFormChange}
+                onFieldBlur={flow.leaveFormField}
                 checkScaleNumber={flow.checkScaleNumber}
               />
 

@@ -108,6 +108,19 @@ describe('AppointmentTypesAdminPage', () => {
     expect(await screen.findByText('Maintain Appointment Types - Create')).toBeInTheDocument();
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByText('Check Scaler');
+    fireEvent.click(screen.getByRole('button', { name: /Add Appointment Type/ }));
+    await screen.findByText('Maintain Appointment Types - Create');
+
+    expect(screen.queryByText('Code is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('appointment-code')!);
+
+    expect(await screen.findByText('Code is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('shows validation errors and does not save an empty create form', async () => {
     renderPage();
     await screen.findByText('Check Scaler');

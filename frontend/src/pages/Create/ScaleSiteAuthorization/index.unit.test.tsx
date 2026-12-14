@@ -205,3 +205,23 @@ describe('Create Scale Site Authorization — through to save', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 });
+
+describe('Create Scale Site Authorization — inline validation', () => {
+  it("shows a field's error once it is left, before any Save, and follows the correction", async () => {
+    const { container } = renderPage();
+
+    fireEvent.change(controlById(container, 'expected-annual-scale-volume'), { target: { value: 'abc' } });
+    expect(screen.queryByText('Expected Annual Scale Volume must be a number.')).not.toBeInTheDocument();
+    fireEvent.focusOut(controlById(container, 'expected-annual-scale-volume'));
+
+    expect(await screen.findByText('Expected Annual Scale Volume must be a number.')).toBeInTheDocument();
+    // A field not yet visited stays quiet until Save.
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+
+    fireEvent.change(controlById(container, 'expected-annual-scale-volume'), { target: { value: '10' } });
+    await waitFor(() =>
+      expect(screen.queryByText('Expected Annual Scale Volume must be a number.')).not.toBeInTheDocument(),
+    );
+    expect(apiMock.scaleSiteAuthorizations.createScaleSiteAuthorization).not.toHaveBeenCalled();
+  });
+});

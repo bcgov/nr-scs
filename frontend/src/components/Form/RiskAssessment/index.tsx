@@ -13,6 +13,7 @@ import AuditFields from '@/components/core/AuditFields';
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import type {
   RiskAssessmentDetailBase,
   RiskAssessmentSaveRequest,
@@ -23,7 +24,7 @@ import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
 import RiskAssessmentQuestionnaire from './RiskAssessmentQuestionnaire';
-import { buildSelections, type Selections } from './riskAssessmentQuestionnaireUtils';
+import { buildSelections, unansweredQuestionErrors, type Selections } from './riskAssessmentQuestionnaireUtils';
 
 import './index.scss';
 
@@ -117,22 +118,14 @@ type Snapshot = {
 };
 
 /**
- * Every question in the active template must be answered before a new assessment can be created
- * (matches the backend "full save" rule); returns true when no question is left unanswered.
+ * Every question in the active template must be answered before an assessment can be saved (matches
+ * the backend "full save" rule). The rule's message when a question has no answer: shown over the
+ * questions, not as a banner.
  */
-/** The save rule's message when a question has no answer: shown over the questions, not as a banner. */
 const UNANSWERED_MESSAGE = 'All questions must be answered in order to save the assessment.';
 
-function allQuestionsAnswered(
-  sections: RiskAssessmentSection[],
-  selections: Selections,
-): boolean {
-  return sections.every((section) =>
-    (section.questions ?? []).every(
-      (question) => question.questionId == null || selections[question.questionId] != null,
-    ),
-  );
-}
+/** No answers to check while the assessment is only being viewed. */
+const NO_ANSWER_ERRORS: Record<string, string> = {};
 
 function toResponses(sections: RiskAssessmentSection[], selections: Selections) {
   return sections.flatMap((section) =>
@@ -208,12 +201,13 @@ function RiskAssessmentTitleActions({
   if (isCreate) {
     return (
       <div className="page-title-actions">
-        <Button kind="secondary" onClick={onCancelCreate} disabled={isSubmitting} noIcon>
+        <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancelCreate} disabled={isSubmitting} noIcon>
           Cancel
         </Button>
         <Button
           kind="primary"
           renderIcon={SaveIcon}
+          onMouseDown={holdFocus}
           onClick={onSave}
           disabled={isSubmitting || isLoading || !hasDetail}
         >
@@ -296,10 +290,24 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const [isSubmitting, setIsSubmitting] = useState(false);
   // A failed load or save (the banner), apart from the every-question rule (shown over the questions).
   const [formError, setFormError] = useState<string | null>(null);
-  const [unansweredError, setUnansweredError] = useState<string | null>(null);
 
   const resolvedId = useMemo(() => Number(riskQuestionnaireId ?? 0), [riskQuestionnaireId]);
   const sections = useMemo(() => detail?.sections ?? [], [detail]);
+
+  // The every-question rule, applied to the answers as they are now and shown as nr-cbr shows a
+  // form's errors (useFieldErrors): a question's mark once it is left unanswered, every one after Save.
+  const answerErrors = useMemo(
+    () => (isEditing ? unansweredQuestionErrors(sections, selections) : NO_ANSWER_ERRORS),
+    [isEditing, sections, selections],
+  );
+  const {
+    shown: shownAnswerErrors,
+    leave,
+    submit,
+    reset: resetAnswerErrors,
+  } = useFieldErrors<string>(answerErrors);
+  // The rule's message over the questions shows whenever a question is marked.
+  const unansweredError = Object.keys(shownAnswerErrors).length > 0 ? UNANSWERED_MESSAGE : null;
   const riskRatings = useMemo(() => detail?.riskRatings ?? [], [detail]);
   const headerFields = config.headerFields(detail);
 
@@ -357,7 +365,6 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
   const onSelect = (questionId: number, value: string) => {
     setSelections((prev) => ({ ...prev, [questionId]: value === '' ? null : Number(value) }));
     setFormError(null);
-    setUnansweredError(null);
   };
 
   const resetToSnapshot = () => {
@@ -367,7 +374,6 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     setSelections(snapshot.selections);
     setComments(snapshot.comments);
     setFormError(null);
-    setUnansweredError(null);
   };
 
   /**
@@ -376,6 +382,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
    */
   const leaveEditInPlace = () => {
     setEditingInPlace(false);
+    resetAnswerErrors();
     if (mode === 'edit' && resolvedId > 0) {
       detached(navigate(`${config.listPath}/view/${resolvedId}`, { replace: true }));
     }
@@ -440,7 +447,6 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
     }
     try {
       setFormError(null);
-      setUnansweredError(null);
 
       // Always send the box value (an empty string explicitly clears the comment). Omitting the
       // field is reserved as the API's "leave unchanged" signal, which the UI never intends.
@@ -460,8 +466,7 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
       // out, so it would silently vanish from the Risk Rating tab and every search. Guarding here
       // keeps the user on the form with a clear message instead of letting the under-complete save
       // reach the API (where the vanished record then surfaced a misleading "record not found" 404).
-      if (!allQuestionsAnswered(sections, selections)) {
-        setUnansweredError(UNANSWERED_MESSAGE);
+      if (!submit()) {
         scrollToError();
         return;
       }
@@ -514,7 +519,10 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
           onCancelCreate={onCancelCreate}
           onCancelEdit={cancelEditInPlace}
           onSave={() => detached(onSave())}
-          onStartEdit={() => setEditingInPlace(true)}
+          onStartEdit={() => {
+            resetAnswerErrors();
+            setEditingInPlace(true);
+          }}
         />
       </PageTitle>
       <Column lg={16} md={8} sm={4}>
@@ -560,6 +568,8 @@ function RiskAssessmentForm<D extends RiskAssessmentDetailBase>({
               onCommentsChange={setComments}
               assessmentId={resolvedId > 0 ? String(resolvedId) : ''}
               unansweredError={unansweredError}
+              answerErrors={shownAnswerErrors}
+              onQuestionBlur={(questionId) => leave(String(questionId))}
             />
           </div>
         </Form>

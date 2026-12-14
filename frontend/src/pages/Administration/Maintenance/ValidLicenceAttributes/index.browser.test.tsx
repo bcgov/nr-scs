@@ -123,6 +123,19 @@ describe('ValidLicenceAttributesAdminPage', () => {
     expect(mockGet).toHaveBeenCalledWith('B', 'A', 'token');
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Coastal' });
+    fireEvent.click(screen.getByRole('button', { name: /Add Attribute/ }));
+    await screen.findByText('Maintain Valid Licence Attributes - Create');
+
+    expect(screen.queryByText('Grading System Code is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('vla-grading-system')!);
+
+    expect(await screen.findByText('Grading System Code is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form (grading system and appointment type required)', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'Coastal' });

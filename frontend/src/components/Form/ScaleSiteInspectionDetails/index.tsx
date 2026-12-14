@@ -11,7 +11,7 @@ import { requiredLabel } from '@/utils/requiredLabel';
 
 import { INSPECTION_COMMENTS_MAX_LENGTH } from './limits';
 
-type EditableFieldName =
+export type EditableFieldName =
   | 'previousInspectionId'
   | 'recipient'
   | 'siteOperatorPresentInd'
@@ -63,6 +63,8 @@ type Props = {
   disabled?: boolean;
   requiredIndicatorClassName: string;
   onFieldChange: (field: EditableFieldName, value: string) => void;
+  /** Reports a field the user has left (its error shows from then on: `useFieldErrors`). */
+  onFieldBlur?: (field: EditableFieldName) => void;
   /** The card's header action, e.g. the record's "Edit Inspection Report Details". Optional. */
   action?: ReactNode;
 };
@@ -89,10 +91,13 @@ const ScaleSiteInspectionDetails = ({
   disabled = false,
   requiredIndicatorClassName,
   onFieldChange,
+  onFieldBlur,
   action,
 }: Props) => {
   const isCreate = mode === 'create';
   const isView = mode === 'view';
+  // Leaving a field reports it (React's onBlur bubbles, so its cell hears any input inside).
+  const leaving = (field: EditableFieldName) => (onFieldBlur ? () => onFieldBlur(field) : undefined);
 
   // The read-only view: label-over-value fields in nr-cbr's four-column grid. Each value keeps the id
   // its read-only input carried, which the E2E suite reads it by.
@@ -220,7 +225,7 @@ const ScaleSiteInspectionDetails = ({
         />
 
         {isCreate ? (
-          <div>
+          <div onBlur={leaving('previousInspectionId')}>
             <TextInput
               id="previous-inspection-id"
               labelText="Follow-up to Inspection #"
@@ -262,7 +267,7 @@ const ScaleSiteInspectionDetails = ({
           />
         )}
 
-        <div>
+        <div onBlur={leaving('siteOperatorPresentInd')}>
           <FormSelect
             id="site-operator-present"
             labelText={requiredLabel('Site Operator present during Inspection', requiredIndicatorClassName)}
@@ -275,7 +280,7 @@ const ScaleSiteInspectionDetails = ({
           />
         </div>
 
-        <div>
+        <div onBlur={leaving('inspector')}>
           <TextInput
             id="inspector"
             // Required on create as on edit: both forms refuse a blank (or non-GUID) Inspector #.
@@ -290,7 +295,7 @@ const ScaleSiteInspectionDetails = ({
           />
         </div>
 
-        <div>
+        <div onBlur={leaving('inspectionDate')}>
           <DateInput
             id="inspection-date"
             value={formValues.inspectionDate}
@@ -303,7 +308,7 @@ const ScaleSiteInspectionDetails = ({
           />
         </div>
 
-        <div className="record-card__field--wide">
+        <div className="record-card__field--wide" onBlur={leaving('comments')}>
           <TextArea
             id="inspection-comments"
             labelText="General Comments"

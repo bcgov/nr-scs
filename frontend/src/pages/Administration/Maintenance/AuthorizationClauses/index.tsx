@@ -272,6 +272,7 @@ const AuthorizationClausesAdminPage: FC = () => {
         renderViewFields={() => (
           <AuthorizationClausesViewFields selected={crud.selected} methodTypes={methodTypes} />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <AuthorizationClausesFormFields
             selected={crud.selected}

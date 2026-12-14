@@ -76,6 +76,17 @@ describe('PerformanceRemarksAction — create mode', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("shows a field's error once it is left, before any Save, and keeps the others quiet", async () => {
+    const { container } = setup();
+
+    expect(screen.queryByText('Description is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(container.querySelector('#performance-remark-description') as HTMLElement);
+
+    expect(await screen.findByText('Description is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Date of Incident is required.')).not.toBeInTheDocument();
+    expect(apiMock.scalerPerformanceRemarks.createScalerPerformanceRemark).not.toHaveBeenCalled();
+  });
+
   it('cancels without saving', async () => {
     setup();
 

@@ -38,6 +38,7 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
     formError,
     fieldErrors,
     clearFieldError,
+    leaveField,
     showError,
     isSubmitting,
     conditions,
@@ -56,7 +57,7 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
 
   const basicFields = (
     <>
-      <div>
+      <div onBlur={() => leaveField('scaleSiteNumber')}>
         <ScaleSiteCombo
           id="scale-site-number"
           titleText={requiredLabel('Scale Site #', REQUIRED)}
@@ -70,7 +71,7 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('effectiveDate')}>
         <DateInput
           id="effective-date"
           value={effectiveDate}
@@ -88,7 +89,7 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('expiryDate')}>
         <DateInput
           id="expiry-date"
           value={expiryDate}
@@ -106,7 +107,7 @@ const ScaleSiteAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('expectedAnnualScaleVolume')}>
         <TextInput
           id="expected-annual-scale-volume"
           value={expectedAnnualScaleVolume}

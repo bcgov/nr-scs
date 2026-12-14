@@ -54,6 +54,7 @@ interface ReadOnlyProps extends CommonProps {
   errors?: never;
   isSubmitting?: never;
   onChange?: never;
+  onFieldBlur?: never;
 }
 
 /** Editable variant (create / edit): the change handler and option lists are required. */
@@ -72,6 +73,8 @@ interface EditableProps extends CommonProps {
   errors: PerformanceRemarkFormErrors;
   isSubmitting?: boolean;
   onChange: ChangeHandler;
+  /** A field was left: its error, if any, shows from now on (useFieldErrors' `leave`). */
+  onFieldBlur?: (field: keyof PerformanceRemarkFormValues) => void;
 }
 
 type Props = ReadOnlyProps | EditableProps;
@@ -91,7 +94,11 @@ const PerformanceRemarksForm: FC<Props> = ({
   errors = {},
   isSubmitting = false,
   onChange,
+  onFieldBlur,
 }) => {
+  // React's onBlur bubbles, so a wrapper reports leaving any input inside it (selects, date pickers).
+  const blurOf = (field: keyof PerformanceRemarkFormValues) => () => onFieldBlur?.(field);
+
   // Required markers on the editable form (the read-only view has its own labels below).
   const label = (text: string) => requiredLabel(text, 'view-scaler__required');
 
@@ -171,16 +178,18 @@ const PerformanceRemarksForm: FC<Props> = ({
       ) : null}
 
       <Column lg={8} md={4} sm={4}>
-        <DateInput
-          id="performance-remark-logged-timestamp"
-          value={values.loggedTimestamp}
-          onChange={(value) => onChange?.('loggedTimestamp', value)}
-          labelText={label('Date of Incident')}
-          hideLabel={false}
-          invalid={Boolean(errors.loggedTimestamp)}
-          invalidText={errors.loggedTimestamp}
-          disabled={isSubmitting}
-        />
+        <div onBlur={blurOf('loggedTimestamp')}>
+          <DateInput
+            id="performance-remark-logged-timestamp"
+            value={values.loggedTimestamp}
+            onChange={(value) => onChange?.('loggedTimestamp', value)}
+            labelText={label('Date of Incident')}
+            hideLabel={false}
+            invalid={Boolean(errors.loggedTimestamp)}
+            invalidText={errors.loggedTimestamp}
+            disabled={isSubmitting}
+          />
+        </div>
       </Column>
 
       <Column lg={8} md={4} sm={4}>
@@ -197,104 +206,122 @@ const PerformanceRemarksForm: FC<Props> = ({
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        {values.issueType === 'ACTION' ? (
-          <FormSelect
-            id="performance-remark-action-code"
-            value={values.scalerPerformanceActnCode}
-            options={actionOptions}
-            retiredText={actionRetiredText}
-            optionsReady={actionOptionsReady}
-            onChange={(value) => onChange?.('scalerPerformanceActnCode', value)}
-            labelText={label('Action')}
-            invalid={Boolean(errors.scalerPerformanceActnCode)}
-            invalidText={errors.scalerPerformanceActnCode}
-            disabled={isSubmitting}
-          />
-        ) : (
-          <FormSelect
-            id="performance-remark-outcome-code"
-            value={values.scalerPerformanceOutcmCode}
-            options={outcomeOptions}
-            retiredText={outcomeRetiredText}
-            optionsReady={outcomeOptionsReady}
-            onChange={(value) => onChange?.('scalerPerformanceOutcmCode', value)}
-            labelText={label('Outcome')}
-            invalid={Boolean(errors.scalerPerformanceOutcmCode)}
-            invalidText={errors.scalerPerformanceOutcmCode}
-            disabled={isSubmitting}
-          />
-        )}
+        <div
+          onBlur={blurOf(
+            values.issueType === 'ACTION' ? 'scalerPerformanceActnCode' : 'scalerPerformanceOutcmCode',
+          )}
+        >
+          {values.issueType === 'ACTION' ? (
+            <FormSelect
+              id="performance-remark-action-code"
+              value={values.scalerPerformanceActnCode}
+              options={actionOptions}
+              retiredText={actionRetiredText}
+              optionsReady={actionOptionsReady}
+              onChange={(value) => onChange?.('scalerPerformanceActnCode', value)}
+              labelText={label('Action')}
+              invalid={Boolean(errors.scalerPerformanceActnCode)}
+              invalidText={errors.scalerPerformanceActnCode}
+              disabled={isSubmitting}
+            />
+          ) : (
+            <FormSelect
+              id="performance-remark-outcome-code"
+              value={values.scalerPerformanceOutcmCode}
+              options={outcomeOptions}
+              retiredText={outcomeRetiredText}
+              optionsReady={outcomeOptionsReady}
+              onChange={(value) => onChange?.('scalerPerformanceOutcmCode', value)}
+              labelText={label('Outcome')}
+              invalid={Boolean(errors.scalerPerformanceOutcmCode)}
+              invalidText={errors.scalerPerformanceOutcmCode}
+              disabled={isSubmitting}
+            />
+          )}
+        </div>
       </Column>
 
       <Column lg={16} md={8} sm={4}>
-        <TextArea
-          id="performance-remark-description"
-          labelText={label('Description')}
-          value={values.performanceRemarkDesc}
-          onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
-            onChange?.('performanceRemarkDesc', event.target.value)
-          }
-          invalid={Boolean(errors.performanceRemarkDesc)}
-          invalidText={errors.performanceRemarkDesc}
-          disabled={isSubmitting}
-          rows={4}
-          maxLength={4000}
-        />
+        <div onBlur={blurOf('performanceRemarkDesc')}>
+          <TextArea
+            id="performance-remark-description"
+            labelText={label('Description')}
+            value={values.performanceRemarkDesc}
+            onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
+              onChange?.('performanceRemarkDesc', event.target.value)
+            }
+            invalid={Boolean(errors.performanceRemarkDesc)}
+            invalidText={errors.performanceRemarkDesc}
+            disabled={isSubmitting}
+            rows={4}
+            maxLength={4000}
+          />
+        </div>
       </Column>
 
       <Column lg={16} md={8} sm={4}>
-        <TextArea
-          id="performance-remark-outcome-description"
-          labelText="Outcome Description"
-          value={values.outcomeDesc}
-          onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
-            onChange?.('outcomeDesc', event.target.value)
-          }
-          invalid={Boolean(errors.outcomeDesc)}
-          invalidText={errors.outcomeDesc}
-          disabled={isSubmitting}
-          rows={4}
-          maxLength={4000}
-        />
+        <div onBlur={blurOf('outcomeDesc')}>
+          <TextArea
+            id="performance-remark-outcome-description"
+            labelText="Outcome Description"
+            value={values.outcomeDesc}
+            onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
+              onChange?.('outcomeDesc', event.target.value)
+            }
+            invalid={Boolean(errors.outcomeDesc)}
+            invalidText={errors.outcomeDesc}
+            disabled={isSubmitting}
+            rows={4}
+            maxLength={4000}
+          />
+        </div>
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        <DateInput
-          id="performance-remark-suspend-start-date"
-          value={values.suspendStartDate}
-          onChange={(value) => onChange?.('suspendStartDate', value)}
-          labelText="Suspension Start Date"
-          hideLabel={false}
-          invalid={Boolean(errors.suspendStartDate)}
-          invalidText={errors.suspendStartDate}
-          disabled={isSubmitting}
-        />
+        <div onBlur={blurOf('suspendStartDate')}>
+          <DateInput
+            id="performance-remark-suspend-start-date"
+            value={values.suspendStartDate}
+            onChange={(value) => onChange?.('suspendStartDate', value)}
+            labelText="Suspension Start Date"
+            hideLabel={false}
+            invalid={Boolean(errors.suspendStartDate)}
+            invalidText={errors.suspendStartDate}
+            disabled={isSubmitting}
+          />
+        </div>
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        <DateInput
-          id="performance-remark-suspend-end-date"
-          value={values.suspendEndDate}
-          onChange={(value) => onChange?.('suspendEndDate', value)}
-          labelText="Suspension End Date"
-          hideLabel={false}
-          invalid={Boolean(errors.suspendEndDate)}
-          invalidText={errors.suspendEndDate}
-          disabled={isSubmitting}
-        />
+        <div onBlur={blurOf('suspendEndDate')}>
+          <DateInput
+            id="performance-remark-suspend-end-date"
+            value={values.suspendEndDate}
+            onChange={(value) => onChange?.('suspendEndDate', value)}
+            labelText="Suspension End Date"
+            hideLabel={false}
+            invalid={Boolean(errors.suspendEndDate)}
+            invalidText={errors.suspendEndDate}
+            disabled={isSubmitting}
+          />
+        </div>
       </Column>
 
       <Column lg={8} md={4} sm={4}>
-        <TextInput
-          id="performance-remark-check-scale-id"
-          labelText="Associated Check Scale #"
-          value={values.checkScaleId}
-          onChange={(event: ChangeEvent<HTMLInputElement>) => onChange?.('checkScaleId', event.target.value)}
-          invalid={Boolean(errors.checkScaleId)}
-          invalidText={errors.checkScaleId}
-          disabled={isSubmitting}
-          maxLength={15}
-        />
+        <div onBlur={blurOf('checkScaleId')}>
+          <TextInput
+            id="performance-remark-check-scale-id"
+            labelText="Associated Check Scale #"
+            value={values.checkScaleId}
+            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+              onChange?.('checkScaleId', event.target.value)
+            }
+            invalid={Boolean(errors.checkScaleId)}
+            invalidText={errors.checkScaleId}
+            disabled={isSubmitting}
+            maxLength={15}
+          />
+        </div>
       </Column>
     </Grid>
   );

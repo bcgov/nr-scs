@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -151,5 +151,29 @@ describe('MarkSiteDesignationEditForm — selects, asterisks and save validation
     expect(
       await screen.findByText('Reg / Dist is no longer available. Choose a current district.'),
     ).toBeTruthy();
+  });
+});
+
+describe('MarkSiteDesignationEditForm — inline validation', () => {
+  beforeEach(() => {
+    mockUpdate.mockReset();
+    mockUpdate.mockResolvedValue({});
+  });
+
+  it("shows a field's error once it is left, before any Save, and follows the correction", async () => {
+    const { container } = renderForm(record({ orgUnitNo: 1834 }));
+    const message = 'Reg / Dist is no longer available. Choose a current district.';
+    // Opened on a retired district: quiet until the field is left.
+    expect(screen.queryByText(message)).toBeNull();
+
+    fireEvent.focusOut(container.querySelector('#district')!);
+    expect(await screen.findByText(message)).toBeTruthy();
+    // A field not yet visited stays quiet.
+    fireEvent.change(container.querySelector('#estimated-volume')!, { target: { value: 'x' } });
+    expect(screen.queryByText('Est. Volume must be an integer.')).toBeNull();
+
+    fireEvent.change(container.querySelector('#district')!, { target: { value: '43' } });
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,7 @@ export const CheckScaleCreateNotices: FC<FlowProps> = ({ flow }) =>
 
 /** Step 1's fields: the Return Type on its own row, then the check and original DDN/DDV pairs. */
 export const CheckScaleReturnFields: FC<FlowProps & { inDialog?: boolean }> = ({ flow, inDialog = false }) => {
-  const { values, setValue, fieldErrors } = flow;
+  const { values, setValue, fieldErrors, leaveReturnField } = flow;
 
   const tallyField = (
     id: string,
@@ -29,7 +29,8 @@ export const CheckScaleReturnFields: FC<FlowProps & { inDialog?: boolean }> = ({
     maxLength: number,
     className?: string,
   ) => (
-    <div className={className}>
+    // React's onBlur bubbles: leaving the input shows its error from then on (useFieldErrors).
+    <div className={className} onBlur={() => leaveReturnField(errorKey)}>
       <TextInput
         id={id}
         labelText={requiredLabel(label, 'scs__required')}
@@ -46,7 +47,7 @@ export const CheckScaleReturnFields: FC<FlowProps & { inDialog?: boolean }> = ({
 
   return (
     <div className={inDialog ? 'scs-dialog__fields' : 'criteria-grid'}>
-      <div className={inDialog ? 'scs-dialog__wide' : 'criteria-grid__wide'}>
+      <div className={inDialog ? 'scs-dialog__wide' : 'criteria-grid__wide'} onBlur={() => leaveReturnField('returnType')}>
         <RadioButtonGroup
           legendText={requiredLabel('Return Type', 'scs__required')}
           name="returnType"

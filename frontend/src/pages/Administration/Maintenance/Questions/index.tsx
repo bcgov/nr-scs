@@ -80,8 +80,6 @@ const crudConfig: MaintenanceCrudConfig<
   buildCreatePayload: buildPayload,
   buildUpdatePayload: (form) => buildPayload(form),
   validate,
-  // Preserve the original per-field live validation feedback as the user edits.
-  revalidateOnChange: true,
   messages: {
     load: 'Could not load questions.',
     detail: 'Could not load question details.',
@@ -212,6 +210,7 @@ const QuestionsAdminPage: FC = () => {
             validResponses={validResponses}
           />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <QuestionsFormFields
             selected={crud.selected}

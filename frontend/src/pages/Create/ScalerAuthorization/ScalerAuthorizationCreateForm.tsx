@@ -46,8 +46,8 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
     setDistrictWideInd,
     formError,
     fieldErrors,
-    setFieldErrors,
     clearFieldError,
+    leaveField,
     showError,
     isSubmitting,
     conditions,
@@ -83,7 +83,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
 
   const basicFields = (
     <>
-      <div>
+      <div onBlur={() => leaveField('scalerLicenceNo')}>
         <ScalerCombo
           id="authorized-scaler-licence"
           titleText={requiredLabel('Authorized Scaler Licence #', REQUIRED)}
@@ -97,7 +97,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('effectiveDate')}>
         <DateInput
           id="effective-date"
           value={effectiveDate}
@@ -115,7 +115,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('expiryDate')}>
         <DateInput
           id="expiry-date"
           value={expiryDate}
@@ -133,7 +133,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('regDist')}>
         <DistrictSelect
           value={regDist}
           onChange={(v) => {
@@ -147,7 +147,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div>
+      <div onBlur={() => leaveField('districtWideInd')}>
         <FormSelect
           id="district-wide"
           value={districtWideInd}
@@ -155,14 +155,11 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
           onChange={(value) => {
             setDistrictWideInd(value as '' | 'Y' | 'N');
             clearFieldError('districtWideInd');
-            // Scale Sites hides unless District Wide is No: its errors go with it.
+            // Scale Sites hides unless District Wide is No: its errors go with it (its own rule only
+            // applies while District Wide is No, so it drops by itself).
             if (value !== 'N') {
               setScaleSitesError(null);
-              setFieldErrors((p) => {
-                const q = { ...p };
-                delete q.scaleSites;
-                return q;
-              });
+              clearFieldError('scaleSites');
             }
           }}
           labelText={requiredLabel('District Wide?', REQUIRED)}
@@ -177,7 +174,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
   const wideClass = 'criteria-grid__wide';
   const productFields = (
     <>
-      <div className={wideClass}>
+      <div className={wideClass} onBlur={() => leaveField('jobFunctions')}>
         <ActiveMultiSelect<StaticLov>
           id="job-functions"
           items={jobFunctionOptions}
@@ -194,7 +191,7 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         />
       </div>
 
-      <div className={wideClass}>
+      <div className={wideClass} onBlur={() => leaveField('sfpProducts')}>
         <ActiveMultiSelect<StaticLov>
           id="sfp-products"
           items={authForestProducts}
@@ -236,7 +233,11 @@ const ScalerAuthorizationCreateForm: FC<Props> = ({ form }) => {
         clearFieldError('scaleSites');
         handleScaleSiteSelect(site);
       }}
-      onRemoveScaleSite={onRemoveScaleSite}
+      onRemoveScaleSite={(scaleSiteIdNmbr) => {
+        onRemoveScaleSite(scaleSiteIdNmbr);
+        clearFieldError('scaleSites');
+      }}
+      onFieldBlur={() => leaveField('scaleSites')}
       addDisabled={isSubmitting || !scaleSiteInput.trim()}
       pickDisabled={isSubmitting}
       labelText={requiredLabel('Site #', REQUIRED)}

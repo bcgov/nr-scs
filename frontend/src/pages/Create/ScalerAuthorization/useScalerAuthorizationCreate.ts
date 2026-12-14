@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import {
   resolveServerFieldErrors,
   SCALER_AUTHORIZATION_SERVER_FIELDS,
@@ -44,9 +45,11 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
   const [regDist, setRegDist] = useState('');
   const [districtWideInd, setDistrictWideInd] = useState<'' | 'Y' | 'N'>('');
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner, and the server's per-field refusals) is kept apart from the form's own
+  // rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>([]);
@@ -61,21 +64,25 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
 
   // Reg / Dist must be a current district; skipped while the list loads (the server still checks).
   const districts = useCurrentDistricts();
-  const referenceData = { currentDistricts: districts.ready ? districts.options : undefined };
+  const currentDistricts = districts.ready ? districts.options : undefined;
 
-  const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
-      if (!prev || !Object.hasOwn(prev, key)) {
-        return prev;
-      }
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
-  const validate = () =>
-    validateScalerAuthorization({
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(
+    () =>
+      validateScalerAuthorization(
+        {
+          scalerLicenceNo,
+          effectiveDate,
+          expiryDate,
+          regDist,
+          districtWideInd,
+          selectedJobFunctions,
+          scaleSites,
+          selectedForestProducts,
+        },
+        { currentDistricts },
+      ),
+    [
       scalerLicenceNo,
       effectiveDate,
       expiryDate,
@@ -84,7 +91,11 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
       selectedJobFunctions,
       scaleSites,
       selectedForestProducts,
-    }, referenceData);
+      currentDistricts,
+    ],
+  );
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.nextErrors, serverErrors);
+  const fieldErrors = shown as Record<string, string>;
 
   // The job function and special forest product choices load with the page.
   useEffect(() => {
@@ -118,11 +129,10 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
   }, [userToken]);
 
   const onSaveRecord = async () => {
-    setSubmitAttempted(true);
-    const result = validate();
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
+    setFormError(null);
+    setServerErrors({});
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
@@ -143,7 +153,7 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
       backstop.scaleSites = 'At least one Scale Site is required when District Wide is No.';
     }
     if (Object.keys(backstop).length > 0) {
-      setFieldErrors(backstop);
+      setServerErrors(backstop);
       scrollToError();
       return;
     }
@@ -193,14 +203,14 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
         'Could not create scaler authorization.',
         SCALER_AUTHORIZATION_SERVER_FIELDS,
       );
-      setFieldErrors(resolved.fieldErrors);
+      setServerErrors(resolved.fieldErrors);
       setFormError(resolved.formError);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
   return {
     scalerLicenceNo,
@@ -215,8 +225,10 @@ export const useScalerAuthorizationCreate = ({ initialScalerLicenceNo = '', onCr
     setDistrictWideInd,
     formError,
     fieldErrors,
-    setFieldErrors,
-    clearFieldError,
+    /** For a field's change: drops the server's message about its old value. */
+    clearFieldError: change,
+    /** For a field's blur: its error shows from now on. */
+    leaveField: leave,
     showError,
     isSubmitting,
     conditions,

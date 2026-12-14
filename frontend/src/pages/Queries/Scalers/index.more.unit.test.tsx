@@ -52,12 +52,23 @@ describe('Queries — Scalers — lookups', () => {
 
 describe('Queries — Scalers — a client-restricted user', () => {
   it('is pinned to their own client and offered no client search', async () => {
+    // Their client as read-only text (number and name), in place of the type-ahead: no input at all.
+    apiMock.client.searchClients.mockResolvedValue({
+      content: [{ clientNumber: '00012345', clientLocnCode: '00', companyName: 'ACME LOGGING LTD.' }],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 0,
+      pageSize: 1,
+    } as never);
     const { container } = renderPage({ roles: ['SCS_INDUSTRY_SCALER'], clientNumbers: ['00012345'] });
 
-    // A read-only box with their client, in place of the type-ahead.
-    await waitFor(() => expect(controlById(container, 'scalerClient')).toHaveValue('00012345'));
-    expect(controlById(container, 'scalerClient')).toHaveAttribute('readonly');
-    expect(container.querySelector('[role="combobox"]#scalerClient')).toBeNull();
+    await waitFor(() =>
+      expect(container.querySelector('#scalerClient')).toHaveTextContent('00012345 · ACME LOGGING LTD.'),
+    );
+    expect(container.querySelector('#scalerClient')?.tagName).toBe('SPAN');
+    // First in the criteria: it scopes every other criterion.
+    expect(container.querySelector('.scaler-search__criteria > :first-child #scalerClient')).not.toBeNull();
+    expect(container.querySelector('input#scalerClient, [role="combobox"]#scalerClient')).toBeNull();
   });
 });
 
@@ -81,6 +92,12 @@ describe('Queries — Scalers — after a search', () => {
     const create = await screen.findByRole('button', { name: /Create Scaler/i });
     expect(container.querySelector('.title-container .page-title-actions')).toContainElement(create);
     fireEvent.click(create);
-    expect(navigate).toHaveBeenCalledWith('/scalers/create');
+    // With the breadcrumb trail, so the create page shows the way it was reached.
+    expect(navigate).toHaveBeenCalledWith(
+      '/scalers/create',
+      expect.objectContaining({ state: expect.objectContaining({ trail: expect.any(Array) }) }),
+    );
+    const [, options] = navigate.mock.calls.at(-1) as [string, { state: { trail: { path?: string }[] } }];
+    expect(options.state.trail.length).toBeGreaterThan(0);
   });
 });

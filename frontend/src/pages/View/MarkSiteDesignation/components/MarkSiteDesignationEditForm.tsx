@@ -1,6 +1,6 @@
 import { RuleCancelled, Tag, Tree } from '@carbon/icons-react';
 import { Form, InlineNotification, TextArea, TextInput } from '@carbon/react';
-import { type Dispatch, type FC, type ReactNode, type SetStateAction, useState } from 'react';
+import { type Dispatch, type FC, type ReactNode, type SetStateAction, useMemo, useState } from 'react';
 
 import Button from '@/components/core/Button';
 import DateInput from '@/components/core/DateInput';
@@ -13,6 +13,7 @@ import AuthorizationConditionsSection from '@/components/Form/AuthorizationCondi
 import ScaleSitesSection, { type SelectedScaleSite } from '@/components/Form/ScaleSitesSection';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import {
   DISTRICT_WIDE_OPTIONS,
   MARK_SITE_DESIGNATION_SERVER_FIELDS,
@@ -446,8 +447,10 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>(() => toConditions(record));
 
   // Form status
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // What an action reported against a field: the server's refusal of a save, a Site # or species
+  // that could not be added. Shown at once, until the field changes. The form's own rules are worked
+  // out from the values on every render instead, and shown as nr-cbr shows them (useFieldErrors).
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -459,11 +462,22 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
   // is the cached one DistrictSelect reads; validateSave still skips it once a letter exists.
   const districts = useCurrentDistricts();
 
-  const set = (field: keyof EditFormState) => (value: string) =>
-    setValues((prev) => ({ ...prev, [field]: value }));
+  // The form's own rules, applied to the values as they are now.
+  const currentDistricts = districts.ready ? districts.options : undefined;
+  const validationErrors = useMemo(
+    () => validateSave(values, letterExists, scaleSites.length, currentDistricts),
+    [values, letterExists, scaleSites.length, currentDistricts],
+  );
+  const { shown, leave, submit } = useFieldErrors<string>(validationErrors, actionErrors);
+  const fieldErrors = shown as Record<string, string>;
 
+  /**
+   * For a field's change: what an action said about its old value no longer applies. Dropped from the
+   * state rather than through useFieldErrors' `change`, which would also hide what the next action
+   * (another Add) reports against the same field.
+   */
   const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
+    setActionErrors((prev) => {
       if (!Object.hasOwn(prev, key)) {
         return prev;
       }
@@ -472,8 +486,14 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
       return next;
     });
   };
+  const setFieldErrors = setActionErrors;
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const set = (field: keyof EditFormState) => (value: string) => {
+    setValues((prev) => ({ ...prev, [field]: value }));
+    clearFieldError(field);
+  };
+
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
   // Add takes the site # typed in full; a pick from the Site # type-ahead goes through the same
   // lookup and duplicate check, as the search dialog's pick followed by Add did.
@@ -522,16 +542,11 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
   };
 
   const onSaveRecord = () => {
-    setSubmitAttempted(true);
-    const errors = validateSave(
-      values,
-      letterExists,
-      scaleSites.length,
-      districts.ready ? districts.options : undefined,
-    );
-    setFieldErrors(errors);
+    // Save starts afresh: what earlier actions reported is dropped, and every rule's error shows.
+    setActionErrors({});
     setFormError(null);
-    if (Object.keys(errors).length > 0) {
+    const fieldsOk = submit();
+    if (!fieldsOk) {
       scrollToError();
       return;
     }
@@ -613,7 +628,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
     label: string,
     field: 'geographicLocation' | 'timberDescription' | 'transportationDateDesc' | 'otherRequirements',
   ) => (
-    <div className="criteria-grid__wide">
+    <div className="criteria-grid__wide" onBlur={() => leave(field)}>
       <TextArea
         id={id}
         labelText={label}
@@ -689,7 +704,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
           {locked ? (
             <ReadOnlyField label="Effective Date" valueId="effective-date" value={values.effectiveDate} />
           ) : (
-            <div>
+            <div onBlur={() => leave('effectiveDate')}>
               <DateInput
                 id="effective-date"
                 value={values.effectiveDate}
@@ -703,7 +718,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
               />
             </div>
           )}
-          <div>
+          <div onBlur={() => leave('expiryDate')}>
             <DateInput
               id="expiry-date"
               value={values.expiryDate}
@@ -742,7 +757,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
             </>
           ) : (
             <>
-              <div>
+              <div onBlur={() => leave('regDist')}>
                 <DistrictSelect
                   value={values.regDist}
                   onChange={set('regDist')}
@@ -752,7 +767,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
                   invalidText={fieldErrors.regDist}
                 />
               </div>
-              <div>
+              <div onBlur={() => leave('districtWideInd')}>
                 <FormSelect
                   id="district-wide"
                   value={values.districtWideInd}
@@ -778,7 +793,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
                   maxLength={4}
                 />
               </div>
-              <div>
+              <div onBlur={() => leave('estimatedVolume')}>
                 <TextInput
                   id="estimated-volume"
                   labelText="Est. Volume"
@@ -789,7 +804,7 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
                   invalidText={fieldErrors.estimatedVolume}
                 />
               </div>
-              <div>
+              <div onBlur={() => leave('estimatedTruckLoads')}>
                 <TextInput
                   id="estimated-truck-loads"
                   labelText="Est. Truck Loads"
@@ -822,18 +837,20 @@ const MarkSiteDesignationEditForm: FC<Props> = ({
             onAddScaleSite(String(site.scaleSiteIdNmbr));
           }
         }}
-        onRemoveScaleSite={(id) => setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id))}
+        onRemoveScaleSite={(id) => {
+          setScaleSites((prev) => prev.filter((s) => s.scaleSiteIdNmbr !== id));
+          clearFieldError('scaleSites');
+        }}
         isAddingScaleSite={isAddingScaleSite}
         addDisabled={isAddingScaleSite}
         readOnly={locked}
         // Shown only while District Wide is No, when save requires a site (unless a letter locks it).
         labelText={lockedLabel('Site #')}
-        // NOT submit-gated (unlike the record-level fields below/above, which use showError). The
-        // Add button raises its errors at add time, so gating them behind submitAttempted hid them
-        // until a save — and validateSave then overwrote fieldErrors, clearing them unseen. That was
-        // UC-MSD-002 Divergence #2; QA's ticket is the decision to surface them at add time.
+        // Add-time errors show at once (UC-MSD-002 Divergence #2: QA's ticket is the decision to
+        // surface them at add time); the list's own rule shows once the Site # row is left, or on Save.
         invalid={Boolean(fieldErrors.scaleSites)}
         invalidText={fieldErrors.scaleSites}
+        onFieldBlur={() => leave('scaleSites')}
       />
 
       <SpeciesContentSection

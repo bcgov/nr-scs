@@ -59,7 +59,7 @@ export class ScalerSearchPage {
     this.resultsTotal = this.results.locator('.cds--data-table-header__title');
     this.noResults = this.results.getByText('No scalers found.', { exact: true });
     // The "Scaler (Client)" field (2026-12-02): nr-cbr's type-ahead (`ClientCombo`, #scalerClient) for
-    // internal users, a read-only box holding their own client for client-restricted ones. It replaced
+    // internal users; for client-restricted ones, read-only text (LockedClientField) under the same id. It replaced
     // `ClientLocSearch` (a Client # box, a read-only "/ 00" box and a Search button opening the client
     // picker). Scoped to the field's column all the same.
     const clientLoc = page.locator('.scaler-search__client-loc');
@@ -83,6 +83,24 @@ export class ScalerSearchPage {
 
   async fill(fieldLabel: string, value: string): Promise<void> {
     await this.fieldInput(fieldLabel).fill(value);
+  }
+
+  /**
+   * Delete a scaler from its result row (nr-cbr's Site Search): search for its licence #, press the row's
+   * danger--ghost Delete, and confirm the dialog's danger "Delete".
+   */
+  async deleteFromResults(licenceNo: string): Promise<void> {
+    await this.licenceInput.fill(licenceNo);
+    await this.clickSearch();
+    const rowDelete = this.page.getByTestId(`scaler-delete-${licenceNo}`);
+    await expect(rowDelete).toBeVisible({ timeout: 30000 });
+    await rowDelete.click();
+    const dialog = this.page.getByTestId('scaler-delete-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Are you sure you want to delete this record?')).toBeVisible();
+    // Carbon prefixes a danger button's name with a visually hidden "danger".
+    await dialog.getByRole('button', { name: /Delete$/ }).click();
+    await expect(dialog).toBeHidden();
   }
 
   async clickSearch(): Promise<void> {

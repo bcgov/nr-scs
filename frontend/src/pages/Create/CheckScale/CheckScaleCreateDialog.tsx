@@ -6,6 +6,7 @@ import Dialog, { DialogActions } from '@/components/core/Dialog';
 import SpeciesProductGradeSummary from '@/components/core/SpeciesProductGradeSummary';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { holdFocus } from '@/hooks/useFieldErrors';
 
 import { CheckScaleCreateNotices, CheckScaleReturnFields } from './CheckScaleCreateParts';
 import { useCheckScaleCreate } from './useCheckScaleCreate';
@@ -52,6 +53,7 @@ export const CheckScaleCreateDialog: FC<DialogProps> = ({ onClose }) => {
             checkScaleTypeOptions={flow.checkScaleTypeOptions}
             errors={flow.formErrors}
             onChange={flow.handleFormChange}
+            onFieldBlur={flow.leaveFormField}
             checkScaleNumber={flow.checkScaleNumber}
           />
 
@@ -63,13 +65,34 @@ export const CheckScaleCreateDialog: FC<DialogProps> = ({ onClose }) => {
           </section>
 
           <DialogActions>
-            <Button kind="tertiary" size="md" noIcon onClick={onClose} disabled={isSaving}>
+            <Button
+              kind="tertiary"
+              size="md"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={onClose}
+              disabled={isSaving}
+            >
               Cancel
             </Button>
-            <Button kind="secondary" size="md" noIcon onClick={flow.onBack} disabled={isSaving}>
+            <Button
+              kind="secondary"
+              size="md"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={flow.onBack}
+              disabled={isSaving}
+            >
               Back
             </Button>
-            <Button kind="primary" size="md" noIcon onClick={flow.onCreate} disabled={isSaving}>
+            <Button
+              kind="primary"
+              size="md"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={flow.onCreate}
+              disabled={isSaving}
+            >
               {isSaving ? 'Saving…' : 'Add'}
             </Button>
           </DialogActions>
@@ -79,10 +102,24 @@ export const CheckScaleCreateDialog: FC<DialogProps> = ({ onClose }) => {
           <CheckScaleReturnFields flow={flow} inDialog />
 
           <DialogActions>
-            <Button kind="tertiary" size="md" noIcon onClick={onClose} disabled={isValidating}>
+            <Button
+              kind="tertiary"
+              size="md"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={onClose}
+              disabled={isValidating}
+            >
               Cancel
             </Button>
-            <Button kind="primary" size="md" noIcon onClick={flow.onNext} disabled={isValidating}>
+            <Button
+              kind="primary"
+              size="md"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={flow.onNext}
+              disabled={isValidating}
+            >
               {isValidating ? 'Validating…' : 'Next'}
             </Button>
           </DialogActions>

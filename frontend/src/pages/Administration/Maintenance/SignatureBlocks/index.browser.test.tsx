@@ -76,6 +76,19 @@ describe('SignatureBlocksAdminPage', () => {
     expect(screen.getByText('Doe, Jane')).toBeInTheDocument();
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '5' });
+    fireEvent.click(screen.getByRole('button', { name: /Add Signatory/ }));
+    await screen.findByText('Signature Block - Create');
+
+    expect(screen.queryByText('First Name is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('block-first-name')!);
+
+    expect(await screen.findByText('First Name is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form', async () => {
     renderPage();
     await screen.findByRole('button', { name: '5' });

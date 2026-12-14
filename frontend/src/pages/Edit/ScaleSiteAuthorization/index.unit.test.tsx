@@ -197,3 +197,17 @@ describe('Edit Scale Site Authorization — sparse and fully populated records',
     expect(container.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
   });
 });
+
+describe('Edit Scale Site Authorization — inline validation', () => {
+  it("shows a field's error once it is left, before any Save", async () => {
+    const { container } = renderPage();
+
+    await waitFor(() => expect(controlById(container, 'scale-site-number')).toHaveValue('SS-1'));
+    fireEvent.change(controlById(container, 'expected-annual-scale-volume'), { target: { value: '' } });
+    expect(screen.queryByText('Expected Annual Scale Volume is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(controlById(container, 'expected-annual-scale-volume'));
+
+    expect(await screen.findByText('Expected Annual Scale Volume is required.')).toBeInTheDocument();
+    expect(apiMock.scaleSiteAuthorizations.updateScaleSiteAuthorization).not.toHaveBeenCalled();
+  });
+});

@@ -100,6 +100,21 @@ describe('Maintain — System', () => {
     expect(apiMock.systemSettings.updateSystemSetting).not.toHaveBeenCalled();
   });
 
+  it('shows a blanked Current News once the field is left, before any Save', async () => {
+    const { container } = renderPage();
+
+    await waitFor(() =>
+      expect(controlById(container, 'current-news')).toHaveValue('All systems normal.'),
+    );
+    fireEvent.change(controlById(container, 'current-news'), { target: { value: '' } });
+    expect(screen.queryByText('Current News is required.')).toBeNull();
+
+    fireEvent.focusOut(controlById(container, 'current-news'));
+
+    expect(await screen.findByText('Current News is required.')).toBeInTheDocument();
+    expect(apiMock.systemSettings.updateSystemSetting).not.toHaveBeenCalled();
+  });
+
   it('restores the loaded value on reset', async () => {
     const { container } = renderPage();
 

@@ -86,7 +86,7 @@ the re-grounded truth asserted directly, not a divergence — see Verified V1.)_
 ### Coverage gap #4 — appointment/exam sub-field required guards — deferred
 - **What's not tested (plain):** the conditional-required guards inside the chosen section — **Province Wide
   is required.**, **Appointment Effective Date is required.**, **Appointment is required.** (appointment
-  path) and **Exam / Upgrade is required.**, **Completed By is required.** (exam path) —
+  path) and **Exam / Upgrade is required.** (exam path; Completed By is optional, as in legacy, since 2026-12-14) —
   `ScalerForm/index.tsx:202-219`. The happy paths fill these positively (so the fields work), but the
   required-guards themselves aren't asserted.
 - **Why deferred:** the S02 outline covers the *core* required fields (Client/District/Effective Date/Oath);

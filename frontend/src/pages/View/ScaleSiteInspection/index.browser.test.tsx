@@ -310,6 +310,21 @@ describe('ScaleSiteInspectionViewPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  it('shows an edited field\'s error once it is left, before Save changes', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Site Inspection' }));
+    await screen.findByTestId('inspection-edit-form');
+    const inspectorInput = await screen.findByLabelText(/Inspector #/i);
+    fireEvent.change(inspectorInput, { target: { value: 'not-a-guid' } });
+    expect(screen.queryByText('Inspector must be a valid user GUID.')).toBeNull();
+
+    fireEvent.focusOut(inspectorInput);
+
+    expect(await screen.findByText('Inspector must be a valid user GUID.')).toBeTruthy();
+    expect(mockUpdateScaleSiteInspection).not.toHaveBeenCalled();
+  });
+
   it('Cancel returns to the values without saving', async () => {
     renderPage();
 

@@ -122,11 +122,11 @@ class JWTServiceTest {
     JWTService jwtService = new JWTService();
     TokenFixture fixture = configureServiceWithRsaProvider(jwtService);
 
-    // FAM delivers the external role client-scoped as SCS_OWNER_<clientNumber>; grant the base role.
+    // FAM delivers the external role client-scoped as SCS_OWNER_FOREST_CLIENT-<clientNumber>; grant the base role.
     String token = buildToken(
         fixture.privateKey(),
         Instant.now().plusSeconds(600),
-        Map.of("client_roles", List.of("SCS_OWNER_00001074")));
+        Map.of("client_roles", List.of("SCS_OWNER_FOREST_CLIENT-00001074")));
 
     List<String> authorities = jwtService.extractAuthorities(token).stream()
         .map(GrantedAuthority::getAuthority)
@@ -227,7 +227,7 @@ class JWTServiceTest {
 
   @Test
   void extractForestClientNumbers_returnsSingleClientPadded() {
-    Claims claims = Jwts.claims().add("client_roles", List.of("SCS_INDUSTRY_SCALER_1074")).build();
+    Claims claims = Jwts.claims().add("client_roles", List.of("SCS_INDUSTRY_SCALER_FOREST_CLIENT-1074")).build();
 
     assertEquals(Set.of("00001074"), service.extractForestClientNumbers(claims));
   }
@@ -235,7 +235,8 @@ class JWTServiceTest {
   @Test
   void extractForestClientNumbers_returnsAllClientsForMultiClientUser() {
     Claims claims = Jwts.claims()
-        .add("client_roles", List.of("SCS_INDUSTRY_SCALER_1074", "SCS_INDUSTRY_SCALER_5821"))
+        .add("client_roles",
+            List.of("SCS_INDUSTRY_SCALER_FOREST_CLIENT-1074", "SCS_INDUSTRY_SCALER_FOREST_CLIENT-5821"))
         .build();
 
     assertEquals(Set.of("00001074", "00005821"), service.extractForestClientNumbers(claims));
@@ -243,22 +244,57 @@ class JWTServiceTest {
 
   @Test
   void extractForestClientNumbers_recognisesOwnerRole() {
-    Claims claims = Jwts.claims().add("client_roles", List.of("SCS_OWNER_55")).build();
+    Claims claims = Jwts.claims().add("client_roles", List.of("SCS_OWNER_FOREST_CLIENT-55")).build();
 
     assertEquals(Set.of("00000055"), service.extractForestClientNumbers(claims));
   }
 
   @Test
+  void extractAuthorities_refusesTheOlderUnscopedForm() throws Exception {
+    JWTService jwtService = new JWTService();
+    TokenFixture fixture = configureServiceWithRsaProvider(jwtService);
+
+    // Only FAM's <role>_FOREST_CLIENT-<clientNumber> is accepted; <role>_<clientNumber> grants nothing.
+    String token = buildToken(
+        fixture.privateKey(),
+        Instant.now().plusSeconds(600),
+        Map.of("client_roles", List.of("SCS_OWNER_00000001", "SCS_INDUSTRY_SCALER_1074")));
+
+    assertTrue(jwtService.extractAuthorities(token).isEmpty());
+    assertTrue(jwtService.extractForestClientNumbers(token).isEmpty());
+  }
+
+  @Test
+  void extractForestClientNumbers_readsFamForestClientScope_caseInsensitively_andPads() {
+    Claims claims = Jwts.claims()
+        .add("client_roles",
+            List.of("scs_industry_scaler_forest_client-1074", "SCS_OWNER_FOREST_CLIENT-00000055"))
+        .build();
+
+    assertEquals(Set.of("00001074", "00000055"), service.extractForestClientNumbers(claims));
+  }
+
+  @Test
+  void extractForestClientNumbers_refusesAForestClientScopeWithoutAnAllDigitsNumber() {
+    Claims claims = Jwts.claims()
+        .add("client_roles",
+            List.of("SCS_OWNER_FOREST_CLIENT-", "SCS_OWNER_FOREST_CLIENT-12A", "SCS_OWNER_DISTRICT-DCC"))
+        .build();
+
+    assertTrue(service.extractForestClientNumbers(claims).isEmpty());
+  }
+
+  @Test
   void extractForestClientNumbers_leavesAlreadyPaddedClientNumberUnchanged() {
     Claims claims =
-        Jwts.claims().add("client_roles", List.of("SCS_INDUSTRY_SCALER_00001074")).build();
+        Jwts.claims().add("client_roles", List.of("SCS_INDUSTRY_SCALER_FOREST_CLIENT-00001074")).build();
 
     assertEquals(Set.of("00001074"), service.extractForestClientNumbers(claims));
   }
 
   @Test
   void extractForestClientNumbers_matchesRoleCaseInsensitively() {
-    Claims claims = Jwts.claims().add("client_roles", List.of("scs_industry_scaler_1074")).build();
+    Claims claims = Jwts.claims().add("client_roles", List.of("scs_industry_scaler_forest_client-1074")).build();
 
     assertEquals(Set.of("00001074"), service.extractForestClientNumbers(claims));
   }
@@ -276,7 +312,7 @@ class JWTServiceTest {
   @Test
   void extractForestClientNumbers_keepsOnlyTheClientScopedGroupFromAMixedSet() {
     Claims claims = Jwts.claims()
-        .add("client_roles", List.of("SCS_SYS_ADMIN", "SCS_INDUSTRY_SCALER_1074"))
+        .add("client_roles", List.of("SCS_SYS_ADMIN", "SCS_INDUSTRY_SCALER_FOREST_CLIENT-1074"))
         .build();
 
     assertEquals(Set.of("00001074"), service.extractForestClientNumbers(claims));
@@ -321,7 +357,7 @@ class JWTServiceTest {
     String token = buildToken(
         fixture.privateKey(),
         Instant.now().plusSeconds(600),
-        Map.of("client_roles", List.of("SCS_OWNER_1074")));
+        Map.of("client_roles", List.of("SCS_OWNER_FOREST_CLIENT-1074")));
 
     assertEquals(Set.of("00001074"), jwtService.extractForestClientNumbers(token));
   }
@@ -488,11 +524,11 @@ class JWTServiceTest {
     Claims claims = Jwts.claims()
         .add("client_roles", List.of("SCS_CLERICAL"))
         .add("resource_access", Map.of(
-            CLIENT_ID, Map.of("roles", List.of("SCS_OWNER_00001074", "SCS_CLERICAL")),
+            CLIENT_ID, Map.of("roles", List.of("SCS_OWNER_FOREST_CLIENT-00001074", "SCS_CLERICAL")),
             "account", Map.of("roles", List.of("manage-account"))))
         .build();
 
-    assertEquals(List.of("SCS_CLERICAL", "SCS_OWNER_00001074"), jwtService.extractRoleClaims(claims));
+    assertEquals(List.of("SCS_CLERICAL", "SCS_OWNER_FOREST_CLIENT-00001074"), jwtService.extractRoleClaims(claims));
   }
 
   @Test

@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
+import { holdFocus } from '@/hooks/useFieldErrors';
 import { useCreatePageExit } from '@/pages/authorizations/useCreatePageExit';
 
 import ScaleSiteAuthorizationCreateForm from './ScaleSiteAuthorizationCreateForm';
@@ -29,13 +30,19 @@ const ScaleSiteAuthorizationCreatePage: FC = () => {
     // Laid out as nr-cbr's Add Site: the title with Cancel and Save beside it, the form's sections as
     // cards on a grey pane.
     <Grid fullWidth className="default-grid scale-site-authorization-create">
-      <PageTitle title="Add Scale Site Authorization" breadCrumbs={[{ name: 'Create' }]}>
+      <PageTitle title="Add Scale Site Authorization">
         {/* Outside the form's fieldset, so each carries the fieldset's disabled-while-saving. */}
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onCancel} disabled={isSubmitting} noIcon>
+          <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancel} disabled={isSubmitting} noIcon>
             Cancel
           </Button>
-          <Button kind="primary" onClick={onSaveRecord} renderIcon={SaveIcon} disabled={isSubmitting}>
+          <Button
+            kind="primary"
+            onMouseDown={holdFocus}
+            onClick={onSaveRecord}
+            renderIcon={SaveIcon}
+            disabled={isSubmitting}
+          >
             {isSubmitting ? 'Saving…' : 'Save'}
           </Button>
         </div>

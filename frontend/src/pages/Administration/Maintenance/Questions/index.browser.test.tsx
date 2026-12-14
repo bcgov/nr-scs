@@ -145,6 +145,19 @@ describe('QuestionsAdminPage', () => {
     );
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '42' });
+    fireEvent.click(screen.getByRole('button', { name: /Add Question/ }));
+    await screen.findByText('Maintain Questions - Create');
+
+    expect(screen.queryByText('Question is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('question-text')!);
+
+    expect(await screen.findByText('Question is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form', async () => {
     renderPage();
     await screen.findByRole('button', { name: '42' });

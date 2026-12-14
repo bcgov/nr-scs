@@ -22,6 +22,7 @@ import type {
 } from '@/services/riskAssessment.types';
 
 import {
+  ANSWER_REQUIRED_MESSAGE,
   MAX_COMMENTS_LENGTH,
   computeGrandTotal,
   computeMaxTotal,
@@ -63,10 +64,17 @@ interface Props {
   /** Value for the read-only "Risk Assessment ID" field; omit/empty on create (no id yet). */
   assessmentId?: string;
   /**
-   * The "every question answered" rule's message, after a save found unanswered questions: shown over
-   * the questions, and each unanswered question's Response is marked. Client-side, so no banner.
+   * The "every question answered" rule's message: shown over the questions. Client-side, so no banner.
+   * Without `answerErrors`, each unanswered question's Response is marked while it shows.
    */
   unansweredError?: string | null;
+  /**
+   * The Responses to mark, keyed by question id (as a string) — those the user has left unanswered, or
+   * every unanswered one after Save (useFieldErrors' `shown`).
+   */
+  answerErrors?: Partial<Record<string, string>>;
+  /** A question's Response was left: its error, if any, shows from now on (useFieldErrors' `leave`). */
+  onQuestionBlur?: (questionId: number) => void;
 }
 
 /**
@@ -86,7 +94,16 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
   onCommentsChange,
   assessmentId,
   unansweredError,
+  answerErrors,
+  onQuestionBlur,
 }) => {
+  const answerError = (questionId: number, selected: number | null | undefined): string | undefined => {
+    if (answerErrors) {
+      return answerErrors[String(questionId)];
+    }
+    return unansweredError && selected == null ? ANSWER_REQUIRED_MESSAGE : undefined;
+  };
+
   const grandTotal = useMemo(
     () => computeGrandTotal(sections, selections),
     [sections, selections],
@@ -138,6 +155,7 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
                   const weight = selectedWeight(section, questionId, selections);
                   const answers = (question.answers ?? []).filter((answer) => answer.answerId != null);
                   const selectedAnswer = answers.find((answer) => answer.answerId === selected);
+                  const error = answerError(questionId, selected);
                   return (
                     <TableRow key={questionId}>
                       <TableCell>
@@ -153,20 +171,23 @@ const RiskAssessmentQuestionnaire: FC<Props> = ({
                             {selectedAnswer ? toPlainText(selectedAnswer.answerText) || '—' : '—'}
                           </span>
                         ) : (
-                          <FormSelect
-                            id={`question-${questionId}`}
-                            labelText={toPlainText(question.questionText)}
-                            hideLabel
-                            disabled={disabled}
-                            value={selected != null ? String(selected) : ''}
-                            options={answers.map((answer) => ({
-                              value: String(answer.answerId),
-                              text: toPlainText(answer.answerText),
-                            }))}
-                            onChange={(value) => onSelect(questionId, value)}
-                            invalid={Boolean(unansweredError) && selected == null}
-                            invalidText="An answer is required."
-                          />
+                          // React's onBlur bubbles: the wrapper reports leaving the select.
+                          <div onBlur={() => onQuestionBlur?.(questionId)}>
+                            <FormSelect
+                              id={`question-${questionId}`}
+                              labelText={toPlainText(question.questionText)}
+                              hideLabel
+                              disabled={disabled}
+                              value={selected != null ? String(selected) : ''}
+                              options={answers.map((answer) => ({
+                                value: String(answer.answerId),
+                                text: toPlainText(answer.answerText),
+                              }))}
+                              onChange={(value) => onSelect(questionId, value)}
+                              invalid={Boolean(error)}
+                              invalidText={error}
+                            />
+                          </div>
                         )}
                       </TableCell>
                       <TableCell className="risk-assessment__weight-cell">

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -44,6 +45,8 @@ type DistrictSelectMockProps = {
 
 const mockNavigate = vi.fn();
 const mockCreateScaler = vi.fn();
+/** The existing-scaler lookup by client number; by default the client has none. */
+const mockSearchScalers = vi.fn();
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -65,6 +68,7 @@ vi.mock('@/services/APIs', () => ({
   default: {
     scalers: {
       createScaler: (...args: unknown[]) => mockCreateScaler(...args),
+      searchScalers: (...args: unknown[]) => mockSearchScalers(...args),
     },
     lov: {
       getGradingCodeAppointmentTypeLov: vi.fn(),
@@ -165,6 +169,8 @@ describe('ScalerCreatePage', () => {
   });
 
   beforeEach(() => {
+    mockSearchScalers.mockReset();
+    mockSearchScalers.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0, pageNumber: 0, pageSize: 1 });
     mockNavigate.mockReset();
     mockCreateScaler.mockReset();
     mockCreateScaler.mockResolvedValue({ scalerLicenceNo: '1234' });
@@ -212,9 +218,11 @@ describe('ScalerCreatePage', () => {
 
   const renderPage = () => {
     render(
-      <MemoryRouter>
-        <ScalerCreatePage />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <ScalerCreatePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
   };
 
@@ -224,6 +232,38 @@ describe('ScalerCreatePage', () => {
     fireEvent.change(screen.getByLabelText('Effective Date'), { target: { value: '2025-01-15' } });
     fireEvent.change(document.getElementById('scaler-oath-taken') as HTMLSelectElement, { target: { value: 'Yes' } });
   };
+
+  it('says at once that the chosen client already has a scaler, without waiting for Save', async () => {
+    mockSearchScalers.mockResolvedValue({
+      content: [{ scalerLicenceNo: '0001', clientNumber: '12345678' }],
+      totalElements: 1,
+      totalPages: 1,
+      pageNumber: 0,
+      pageSize: 1,
+    });
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText('Scaler Client'), { target: { value: '12345678' } });
+
+    expect(
+      await screen.findAllByText('A scaler already exists for this client (licence 0001).'),
+    ).not.toHaveLength(0);
+    expect(mockSearchScalers).toHaveBeenCalledWith(
+      { clientNumber: '12345678' },
+      { pageNumber: 0, pageSize: 1 },
+      expect.anything(),
+    );
+    expect(mockCreateScaler).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about a client that has no scaler yet', async () => {
+    renderPage();
+
+    fireEvent.change(screen.getByLabelText('Scaler Client'), { target: { value: '12345678' } });
+
+    await waitFor(() => expect(mockSearchScalers).toHaveBeenCalled());
+    expect(screen.queryByText(/A scaler already exists for this client/)).toBeNull();
+  });
 
   it('keeps location fixed at 00', () => {
     renderPage();
@@ -284,6 +324,42 @@ describe('ScalerCreatePage', () => {
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/scalers/view/1234');
     });
+  });
+
+  /**
+   * nr-cbr's rule (useFieldErrors): a field's error shows once the user leaves it, then follows their
+   * corrections live; untouched fields stay quiet until Save.
+   */
+  it('shows a field error as soon as the field is left, before any Save', async () => {
+    renderPage();
+    const oath = document.getElementById('scaler-oath-taken') as HTMLSelectElement;
+
+    expect(screen.queryByText('Scaler Oath Taken is required.')).toBeNull();
+
+    fireEvent.focusOut(oath);
+
+    expect(await screen.findAllByText('Scaler Oath Taken is required.')).not.toHaveLength(0);
+    // Only the field left: the other required fields stay quiet until Save.
+    expect(screen.queryByText('Effective Date is required.')).toBeNull();
+    expect(mockCreateScaler).not.toHaveBeenCalled();
+
+    fireEvent.change(oath, { target: { value: 'Yes' } });
+    await waitFor(() => expect(screen.queryByText('Scaler Oath Taken is required.')).toBeNull());
+  });
+
+  it("shows the appointment type's longest term on the Expiry Date once it is left", async () => {
+    renderPage();
+    fireEvent.change(document.getElementById('appointment') as HTMLSelectElement, { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Appointment Effective Date'), { target: { value: '2025-01-15' } });
+    const expiry = document.getElementById('appointment-expiry-date') as HTMLInputElement;
+    fireEvent.change(expiry, { target: { value: '2030-01-16' } });
+
+    fireEvent.focusOut(expiry);
+
+    expect(
+      await screen.findAllByText('An Official appointment can only be in effect for up to 5 years.'),
+    ).not.toHaveLength(0);
+    expect(mockCreateScaler).not.toHaveBeenCalled();
   });
 
   it('shows the appointment-or-exam rule in its section, with no banner', async () => {

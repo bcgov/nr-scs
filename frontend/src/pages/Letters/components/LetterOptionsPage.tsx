@@ -13,6 +13,7 @@ import { useReportDownload } from '@/components/core/ReportPage/useReportDownloa
 import SectionError from '@/components/core/SectionError';
 import { useAuth } from '@/context/auth/useAuth';
 import { trailFromState } from '@/context/breadcrumbTrail';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { RegionDistrictRollupLov } from '@/services/lov.service';
 import type { ScaleSignatoryBlock } from '@/services/signatureBlocks.service';
@@ -26,6 +27,9 @@ const SIGNATURE_REQUIRED_MESSAGE = 'Signature block is required.';
 const PREVIEW_EMAIL_REQUIRED_MESSAGE =
   'If Preview Report has been set to No then the Email Recipient is required.';
 const EMAIL_INVALID_MESSAGE = 'Email Recipient must be a valid email address.';
+
+/** The fields this page checks before sending. */
+type LetterField = 'signature' | 'emailRecipient';
 
 const YES_NO_OPTIONS = [
   { value: 'Y', text: 'Yes' },
@@ -96,11 +100,9 @@ const LetterOptionsPage: FC<Props> = ({
   const [selectedBlockId, setSelectedBlockId] = useState('');
   const [emailRecipient, setEmailRecipient] = useState('');
   const [previewReport, setPreviewReport] = useState('Yes');
-  // API failures (a failed send) only: the banner. A missing signatory shows under its select.
+  // API failures (a failed send) only: the banner. A missing signatory shows under its select, the
+  // email / preview rule under Email Recipient; both are worked out from the values on every render.
   const [error, setError] = useState<string | null>(null);
-  const [signatureError, setSignatureError] = useState<string | null>(null);
-  // The email / preview rule, shown under Email Recipient.
-  const [emailError, setEmailError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [orgUnits, setOrgUnits] = useState<RegionDistrictRollupLov[]>([]);
@@ -243,12 +245,22 @@ const LetterOptionsPage: FC<Props> = ({
     return null;
   }, [emailRecipient, previewReport]);
 
-  // Clear the email error once what was typed satisfies the rule.
-  useEffect(() => {
-    if (emailError && !emailRuleError()) {
-      setEmailError(null);
-    }
-  }, [emailError, emailRuleError]);
+  // The page's own rules, applied to the values as they are now, and shown as nr-cbr shows a form's
+  // errors (useFieldErrors): once the field is left, and all of them on Send. A failed signatory lookup
+  // has its own notification by the picker (and disables Send), so it raises no "required" too.
+  const validationErrors = useMemo(
+    () => ({
+      signature:
+        signatureBlockRequired && !signatureBlocksError && !selectedBlockId
+          ? SIGNATURE_REQUIRED_MESSAGE
+          : undefined,
+      emailRecipient: emailRuleError() ?? undefined,
+    }),
+    [emailRuleError, selectedBlockId, signatureBlockRequired, signatureBlocksError],
+  );
+  const { shown, leave, submit } = useFieldErrors<LetterField>(validationErrors);
+  const signatureError = shown.signature ?? null;
+  const emailError = shown.emailRecipient ?? null;
 
   const payload: LetterReportRequest = useMemo(
     () => ({
@@ -274,13 +286,13 @@ const LetterOptionsPage: FC<Props> = ({
   );
 
   const handleSend = useCallback(async () => {
-    const outputError = emailRuleError();
-    if (outputError) {
-      setEmailError(outputError);
+    if (!submit()) {
+      // Client-side validation: each under its field, no banner.
+      setError(null);
       setSuccess(null);
+      scrollToError();
       return;
     }
-    setEmailError(null);
 
     if (!letterId || letterId <= 0) {
       setError('Invalid letter id.');
@@ -292,16 +304,6 @@ const LetterOptionsPage: FC<Props> = ({
       return;
     }
 
-    if (signatureBlockRequired && !selectedBlockId) {
-      // Client-side validation: under the select, no banner.
-      setError(null);
-      setSuccess(null);
-      setSignatureError(SIGNATURE_REQUIRED_MESSAGE);
-      scrollToError();
-      return;
-    }
-
-    setSignatureError(null);
     setError(null);
     setSuccess(null);
     setIsLoading(true);
@@ -328,13 +330,11 @@ const LetterOptionsPage: FC<Props> = ({
     createLetter,
     downloadReport,
     emailRecipient,
-    emailRuleError,
     onBack,
     payload,
     previewReport,
-    selectedBlockId,
-    signatureBlockRequired,
     signatureBlocksError,
+    submit,
     userToken,
   ]);
 
@@ -344,12 +344,13 @@ const LetterOptionsPage: FC<Props> = ({
     <Grid fullWidth className="default-grid letter-options-page">
       <PageTitle title={title} breadCrumbs={[{ name: recordLabel, path: recordPath }]}>
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onCancel} disabled={isLoading} noIcon>
+          <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancel} disabled={isLoading} noIcon>
             Cancel
           </Button>
           <Button
             kind="primary"
             renderIcon={Send}
+            onMouseDown={holdFocus}
             onClick={() => void handleSend()}
             // A failed signatory lookup blocks sending outright; the notification in the card says why.
             disabled={isLoading || signatureBlocksError != null}
@@ -385,7 +386,8 @@ const LetterOptionsPage: FC<Props> = ({
                 />
               </div>
 
-              <div>
+              {/* React's onBlur bubbles: the wrapper reports leaving the select. */}
+              <div onBlur={() => leave('signature')}>
                 {/*
                   Required on every letter but the advisory one (signatureBlockRequired, the rule handleSend
                   enforces), so the asterisk follows it. On the advisory letter blank means "no signatory".
@@ -395,13 +397,10 @@ const LetterOptionsPage: FC<Props> = ({
                   labelText={requiredLabelIf(signatureBlockRequired, 'Select Letter Signature')}
                   required={signatureBlockRequired}
                   value={selectedBlockId}
-                  onChange={(value) => {
-                    setSelectedBlockId(value);
-                    setSignatureError(null);
-                  }}
+                  onChange={setSelectedBlockId}
                   options={signatureBlockOptions}
                   placeholder={signatureBlockRequired ? 'Select…' : 'None'}
-                  invalid={Boolean(signatureError) && !selectedBlockId}
+                  invalid={Boolean(signatureError)}
                   invalidText={signatureError ?? undefined}
                   disabled={isLoading || signatureBlocks.length === 0}
                 />
@@ -467,7 +466,15 @@ const LetterOptionsPage: FC<Props> = ({
 
           {/* The report pages' output options (ReportOutputOptions, as cells of a criteria grid). */}
           <RecordCard title="Output Options" icon={Email} testId="letter-output-options">
-            <div className="criteria-grid">
+            {/* Leaving Email Recipient (not the Preview choice) shows its rule's message from then on. */}
+            <div
+              className="criteria-grid"
+              onBlur={(event) => {
+                if (event.target.id === 'email-recipient') {
+                  leave('emailRecipient');
+                }
+              }}
+            >
               <ReportOutputOptions
                 emailRecipient={emailRecipient}
                 onEmailRecipientChange={setEmailRecipient}

@@ -148,7 +148,6 @@ describe('permissions', () => {
      */
     it.each([
       ['SCS_CLERICAL' as const],
-      ['SCS_BRANCH_SYS_SUPPORT' as const],
       ['SCS_REGIONAL_MANAGER' as const],
     ])('grants %s exactly what RolePermissions.readOnlyInternalColumn() does', (role) => {
       const permissionsSource = readBackendSource('constants', 'Permissions.java');
@@ -189,6 +188,30 @@ describe('permissions', () => {
       expect(body).toContain('Permissions.SCALER_LICENCE_CANCEL');
     });
 
+    /**
+     * Branch System Support is the shared column plus check-scale read (legacy parity: legacy granted it
+     * `checkScaleView`; business decision 2026-12-14), mirrored as that union like the District Manager.
+     */
+    it('grants SCS_BRANCH_SYS_SUPPORT the shared column plus CHECK_SCALE_QUERY', () => {
+      const permissionsSource = readBackendSource('constants', 'Permissions.java');
+      const rolesSource = readBackendSource('security', 'RolePermissions.java');
+      const shared = namesInBlock(
+        backendBlock(
+          rolesSource,
+          /readOnlyInternalColumn\(\)\s*\{\s*return\s+Set\.of\(([\s\S]*?)\);/,
+        ),
+        backendConstants(permissionsSource),
+      );
+
+      const expected = [...shared, PERMISSIONS.CHECK_SCALE_QUERY].sort();
+      expect([...PERMISSIONS_BY_ROLE.SCS_BRANCH_SYS_SUPPORT].sort()).toEqual(expected);
+
+      // The Java side adds exactly that one name to the shared list, and nothing else.
+      const body = backendBlock(rolesSource, /branchSystemSupport\(\)\s*\{([\s\S]*?)\n {2}\}/);
+      expect(body).toContain('readOnlyInternalColumn()');
+      expect(body).toContain('Permissions.CHECK_SCALE_QUERY');
+    });
+
     it('grants the C&E Technician exactly what RolePermissions.ceTechnician() does', () => {
       const permissionsSource = readBackendSource('constants', 'Permissions.java');
       const rolesSource = readBackendSource('security', 'RolePermissions.java');
@@ -227,7 +250,6 @@ describe('permissions', () => {
      */
     it.each([
       ['clerical', 'readOnlyInternalColumn'],
-      ['branchSystemSupport', 'readOnlyInternalColumn'],
       ['regionalManager', 'readOnlyInternalColumn'],
       ['districtScalingManager', 'scalingManagerColumn'],
       ['regionalScalingManager', 'scalingManagerColumn'],
@@ -805,9 +827,14 @@ describe('permissions', () => {
   describe('branch system support', () => {
     const granted = PERMISSIONS_BY_ROLE.SCS_BRANCH_SYS_SUPPORT;
 
-    /** §3 gives CLE and SUP identical cells; the only difference is org-unit breadth on the Work Bench. */
-    it('holds the same column as the clerical role', () => {
-      expect([...granted].sort()).toEqual([...PERMISSIONS_BY_ROLE.SCS_CLERICAL].sort());
+    /**
+     * The clerical column plus check-scale read: legacy granted this role `checkScaleView`, which the
+     * clerical role never held, and the business kept that (2026-12-14).
+     */
+    it('holds the clerical column plus CHECK_SCALE_QUERY', () => {
+      expect([...granted].sort()).toEqual(
+        [...PERMISSIONS_BY_ROLE.SCS_CLERICAL, PERMISSIONS.CHECK_SCALE_QUERY].sort(),
+      );
     });
 
     it('is strictly read-only — every SUP cell in the matrix is R or -', () => {
@@ -845,9 +872,9 @@ describe('permissions', () => {
   describe('regional manager', () => {
     const granted = PERMISSIONS_BY_ROLE.SCS_REGIONAL_MANAGER;
 
-    it('holds the same column as the clerical and branch support roles', () => {
+    it('holds the same column as the clerical role (branch support also reads check scales)', () => {
       expect([...granted].sort()).toEqual([...PERMISSIONS_BY_ROLE.SCS_CLERICAL].sort());
-      expect([...granted].sort()).toEqual([...PERMISSIONS_BY_ROLE.SCS_BRANCH_SYS_SUPPORT].sort());
+      expect(granted).not.toContain(PERMISSIONS.CHECK_SCALE_QUERY);
     });
 
     it('is strictly read-only — every RM cell in the matrix is R or -', () => {

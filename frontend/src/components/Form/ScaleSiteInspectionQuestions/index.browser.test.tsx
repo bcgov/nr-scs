@@ -84,6 +84,14 @@ describe("ScaleSiteInspectionQuestions", () => {
     emptyStateDescription: "No questions are required for this inspection.",
     onFieldChange: vi.fn(),
   } as const;
+  it("reports a question's field the user leaves, by row and field", () => {
+    const onFieldBlur = vi.fn();
+    render(<ScaleSiteInspectionQuestions {...baseProps} onFieldBlur={onFieldBlur} />);
+
+    fireEvent.focusOut(document.getElementById("question-comments-101")!);
+
+    expect(onFieldBlur).toHaveBeenCalledWith(0, "commentsText");
+  });
   it("renders question tables with the existing styling hooks", () => {
     render(<ScaleSiteInspectionQuestions {...baseProps} />);
 

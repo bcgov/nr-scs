@@ -5,7 +5,8 @@ import type {
   ScalerAppointmentDetail,
   ScalerAppointmentUpdateRequest,
 } from '@/services/scalerAppointments.types';
-import { compareDateOnly, isValidDateOnly, parseDateOnly } from '@/utils/dateOnly';
+import { appointmentTermError } from '@/utils/appointmentTerm';
+import { compareDateOnly, isValidDateOnly } from '@/utils/dateOnly';
 import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
 export type AppointmentFormMode = 'create' | 'edit';
@@ -161,36 +162,6 @@ export function buildUpdateRequest(
   };
 }
 
-function validateAppointmentDuration(
-  scalerAppointmentType: string,
-  issuedDate: string,
-  expiryDate: string,
-): string | null {
-  const maxYears = getMaxAppointmentYears(scalerAppointmentType);
-
-  if (maxYears == null) {
-    return null;
-  }
-
-  const issued = parseDateOnly(issuedDate);
-  const expiry = parseDateOnly(expiryDate);
-  if (!issued || !expiry) {
-    return null;
-  }
-
-  const maxExpiry = new Date(issued);
-  maxExpiry.setFullYear(maxExpiry.getFullYear() + maxYears);
-
-  if (expiry.getTime() > maxExpiry.getTime()) {
-    return (
-      `Appointment expiry date cannot be more than ${maxYears} year(s) after the appointment effective date ` +
-      `for appointment type ${scalerAppointmentType}.`
-    );
-  }
-
-  return null;
-}
-
 function applyCoreValidation(
   errors: AppointmentFormErrors,
   values: ScalerAppointmentFormValues,
@@ -248,7 +219,7 @@ function applyDateValidation(
   }
 
   if (selectedAppointment && values.issuedDate && values.expiryDate) {
-    const durationError = validateAppointmentDuration(
+    const durationError = appointmentTermError(
       selectedAppointment.scalerAppointmentType,
       values.issuedDate,
       values.expiryDate,
@@ -294,18 +265,6 @@ function applyCancellationValidation(
   }
 }
 
-function getMaxAppointmentYears(scalerAppointmentType: string): number | null {
-  switch (scalerAppointmentType) {
-    case 'A':
-      return 1;
-    case 'L':
-      return 2;
-    case 'O':
-      return 5;
-    default:
-      return null;
-  }
-}
 
 
 function toOptionalNumber(value: string): number | undefined {

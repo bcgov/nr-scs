@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type {
   CheckScaleFormEditableField,
@@ -8,6 +8,7 @@ import type {
 } from '@/components/Form/CheckScaleForm';
 import { checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type {
   CheckScaleApiModel,
@@ -214,6 +215,71 @@ const mapBackendField = (field: FieldErrorField): string | null => {
   }
 };
 
+/** Step 1's inputs, each under the error key its messages (and HBS's) are filed under. */
+export type CheckScaleReturnField = 'checkDdn' | 'checkDdv' | 'originalDdn' | 'originalDdv';
+export const RETURN_FIELD_ERROR_KEY: Record<CheckScaleReturnField | 'returnType', string> = {
+  returnType: 'returnType',
+  checkDdn: 'checkScaleDdn',
+  checkDdv: 'checkScaleDdv',
+  originalDdn: 'originalScaleDdn',
+  originalDdv: 'originalScaleDdv',
+};
+
+/** Step 1's rules (legacy P075): the Return Type and the check / original DDN / DDV pairs. */
+const validateStep1 = (values: CheckScaleFormValues): Record<string, string> => {
+  const nextErrors: Record<string, string> = {};
+  const required = (key: string, ok: boolean, message: string) => {
+    if (!ok) {
+      nextErrors[key] = message;
+    }
+  };
+  // DDV is a whole-number version (legacy validates it with OAValidator.isInteger); a non-numeric
+  // entry gets the legacy "must be a number" message rather than passing through to the backend.
+  const requireInteger = (key: string, value: string, label: string) => {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      nextErrors[key] = 'Required.';
+    } else if (!/^\d+$/.test(trimmed)) {
+      nextErrors[key] = `${label} must be a number.`;
+    }
+  };
+
+  required(
+    'returnType',
+    values.returnType === 'Log Tally' || values.returnType === 'Sample Log Tally',
+    'Return Type is required.',
+  );
+  required('checkScaleDdn', values.checkDdn.trim().length > 0, 'Required.');
+  requireInteger('checkScaleDdv', values.checkDdv, 'Check Scale DDV');
+  required('originalScaleDdn', values.originalDdn.trim().length > 0, 'Required.');
+  requireInteger('originalScaleDdv', values.originalDdv, 'Original Scale DDV');
+  return nextErrors;
+};
+
+/** Step 2's rules (legacy P076): the outcome fields. */
+const validateStep2 = (values: CheckScaleFormValues, checkScaleTypeOptions: StaticLov[]): CheckScaleFormErrors => {
+  const next: CheckScaleFormErrors = {};
+  const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
+  if (typeError) {
+    next.checkScaleType = typeError;
+  }
+  if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
+    next.followedGoodPractices = 'Followed Good Practices is required.';
+  }
+  if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
+    next.originalWithinStandard = 'Original within Standard is required.';
+  }
+  const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
+  if (originalNetValueError) {
+    next.originalNetValue = originalNetValueError;
+  }
+  const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
+  if (checkNetValueError) {
+    next.checkNetValue = checkNetValueError;
+  }
+  return next;
+};
+
 export interface UseCheckScaleCreateOptions {
   /** Called with the new check scale's id once the create succeeds (the caller navigates to it). */
   onCreated: (checkScaleId: string) => void;
@@ -236,9 +302,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
   const [productLov, setProductLov] = useState<StaticLov[]>([]);
   const [gradeLov, setGradeLov] = useState<StaticLov[]>([]);
   const [values, setValues] = useState<CheckScaleFormValues>(initialValues);
-  const setValue = <K extends keyof CheckScaleFormValues>(key: K, value: CheckScaleFormValues[K]) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -272,43 +335,34 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     };
   }, [userToken]);
 
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
   const [serverError, setServerError] = useState('');
   const [apiResponse, setApiResponse] = useState<CheckScaleApiResponse | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const validate = () => {
-    const nextErrors: Record<string, string> = {};
-    const required = (key: string, ok: boolean, message: string) => {
-      if (!ok) {
-        nextErrors[key] = message;
-      }
-    };
-    // DDV is a whole-number version (legacy validates it with OAValidator.isInteger); a non-numeric
-    // entry gets the legacy "must be a number" message rather than passing through to the backend.
-    const requireInteger = (key: string, value: string, label: string) => {
-      const trimmed = value.trim();
-      if (trimmed.length === 0) {
-        nextErrors[key] = 'Required.';
-      } else if (!/^\d+$/.test(trimmed)) {
-        nextErrors[key] = `${label} must be a number.`;
-      }
-    };
+  // Each step's own rules, applied to the values as they are now, and shown as nr-cbr shows them
+  // (useFieldErrors): once a field is left, or every one on the step's Next / Save. What HBS or the
+  // server refused shows beside its field until that field is changed.
+  const [step1ServerErrors, setStep1ServerErrors] = useState<Record<string, string>>({});
+  const [step2ServerErrors, setStep2ServerErrors] = useState<CheckScaleFormErrors>({});
+  const step1Errors = useMemo(() => validateStep1(values), [values]);
+  const step2Errors = useMemo(() => validateStep2(values, checkScaleTypeOptions), [values, checkScaleTypeOptions]);
+  const step1 = useFieldErrors<string>(step1Errors, step1ServerErrors);
+  const step2 = useFieldErrors<CheckScaleFormEditableField>(step2Errors, step2ServerErrors);
+  const { change: changeStep1 } = step1;
+  const { change: changeStep2 } = step2;
 
-    required(
-      'returnType',
-      values.returnType === 'Log Tally' || values.returnType === 'Sample Log Tally',
-      'Return Type is required.',
-    );
-    required('checkScaleDdn', values.checkDdn.trim().length > 0, 'Required.');
-    requireInteger('checkScaleDdv', values.checkDdv, 'Check Scale DDV');
-    required('originalScaleDdn', values.originalDdn.trim().length > 0, 'Required.');
-    requireInteger('originalScaleDdv', values.originalDdv, 'Original Scale DDV');
-
-    return { ok: Object.keys(nextErrors).length === 0, nextErrors };
-  };
+  const setValue = useCallback(
+    <K extends keyof CheckScaleFormValues>(key: K, value: CheckScaleFormValues[K]) => {
+      setValues((prev) => ({ ...prev, [key]: value }));
+      if (key in RETURN_FIELD_ERROR_KEY) {
+        changeStep1(RETURN_FIELD_ERROR_KEY[key as keyof typeof RETURN_FIELD_ERROR_KEY]);
+      } else {
+        changeStep2(key as CheckScaleFormEditableField);
+      }
+    },
+    [changeStep1, changeStep2],
+  );
 
   const applyFieldErrors = (errors: FieldError[]) => {
     const mapped: Record<string, string> = {};
@@ -321,7 +375,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
         unplaced.push(err.message);
       }
     }
-    setFieldErrors(mapped);
+    setStep1ServerErrors(mapped);
     // Placed errors show under their fields; only what names no field goes to the banner.
     setServerError(unplaced.join(' '));
     if (Object.keys(mapped).length > 0) {
@@ -331,9 +385,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
 
   /** Step 1's "Next": validate the DDN/DDV pairs here, then against HBS. */
   const onNext = async () => {
-    const result = validate();
-    setFieldErrors(result.nextErrors);
-    if (!result.ok) {
+    if (!step1.submit()) {
       scrollToError();
       return;
     }
@@ -354,6 +406,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
             orgSampleLogTallyVer: values.originalDdv ? Number.parseInt(values.originalDdv, 10) : undefined,
           };
 
+    setStep1ServerErrors({});
     setIsValidating(true);
     try {
       const token = await userToken();
@@ -362,7 +415,10 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
       if (res?.ok) {
         setApiResponse(res);
         setServerError('');
-        setFieldErrors({});
+        setStep1ServerErrors({});
+        // Step 2 opens fresh: nothing left yet, nothing saved yet.
+        setStep2ServerErrors({});
+        step2.reset();
       } else {
         applyFieldErrors(res?.errors ?? []);
         setApiResponse(null);
@@ -381,34 +437,9 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     setServerError('');
   };
 
-  const validateStep2 = () => {
-    const next: Record<string, string> = {};
-    const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
-    if (typeError) {
-      next.checkScaleType = typeError;
-    }
-    if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
-      next.followedGoodPractices = 'Followed Good Practices is required.';
-    }
-    if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
-      next.originalWithinStandard = 'Original within Standard is required.';
-    }
-    const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
-    if (originalNetValueError) {
-      next.originalNetValue = originalNetValueError;
-    }
-    const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
-    if (checkNetValueError) {
-      next.checkNetValue = checkNetValueError;
-    }
-    return { ok: Object.keys(next).length === 0, next };
-  };
-
   /** Step 2's create: validate the outcome fields, then POST the check scale. */
   const onCreate = async () => {
-    const step2 = validateStep2();
-    setFieldErrors(step2.next);
-    if (!step2.ok) {
+    if (!step2.submit()) {
       scrollToError();
       return;
     }
@@ -442,6 +473,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
           }),
     };
 
+    setStep2ServerErrors({});
     setIsSaving(true);
     try {
       const token = await userToken();
@@ -456,7 +488,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
       const typeFieldError = extractFieldErrors(err).find((fe) => fe.field === 'checkScaleTypeCode');
       if (typeFieldError) {
         // Under Check Scale Type, not in the banner.
-        setFieldErrors((prev) => ({ ...prev, checkScaleType: typeFieldError.message }));
+        setStep2ServerErrors({ checkScaleType: typeFieldError.message });
         setServerError('');
         scrollToError();
       } else {
@@ -493,15 +525,6 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     }));
   }, [apiResponse, speciesLov, productLov, gradeLov]);
 
-  const formErrors: CheckScaleFormErrors = {
-    checkScaleType: fieldErrors.checkScaleType,
-    followedGoodPractices: fieldErrors.followedGoodPractices,
-    originalWithinStandard: fieldErrors.originalWithinStandard,
-    comment: fieldErrors.comment,
-    originalNetValue: fieldErrors.originalNetValue,
-    checkNetValue: fieldErrors.checkNetValue,
-  };
-
   const handleFormChange = (field: CheckScaleFormEditableField, value: string) => {
     setValue(field, value as CheckScaleFormValues[typeof field]);
   };
@@ -510,8 +533,14 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
     values,
     setValue,
     checkScaleTypeOptions,
-    fieldErrors,
-    formErrors,
+    /** Step 1's errors to show, keyed by RETURN_FIELD_ERROR_KEY. */
+    fieldErrors: step1.shown as Record<string, string>,
+    /** For a step 1 field's onBlur, by its error key. */
+    leaveReturnField: step1.leave,
+    /** Step 2's errors to show. */
+    formErrors: step2.shown as CheckScaleFormErrors,
+    /** For a step 2 field's onBlur. */
+    leaveFormField: step2.leave,
     serverError,
     /** Step 2 once validation resolved the pairs. */
     onStepTwo: apiResponse !== null,

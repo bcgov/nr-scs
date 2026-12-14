@@ -73,6 +73,9 @@ Feature: Read-only internal column — API access
       | SCS_BRANCH_SYS_SUPPORT | /api/scale-sites/inspection/322429       |
       | SCS_BRANCH_SYS_SUPPORT | /api/mark-site-designations/1101         |
       | SCS_BRANCH_SYS_SUPPORT | /api/scaler-authorizations/workbench     |
+      # Legacy parity (2026-12-14): legacy granted this role checkScaleView, so unlike the clerical and
+      # regional manager columns it reads the check-scale record (CHECK_SCALE_QUERY).
+      | SCS_BRANCH_SYS_SUPPORT | /api/check-scales/search?checkScaleId=145988 |
 
     Examples: SCS_REGIONAL_MANAGER — sampled across the matrix sections
       | role                 | endpoint                                 |
@@ -117,10 +120,10 @@ Feature: Read-only internal column — API access
     # withheld (§I is "-"), so the check-scale record and its unscoped lookup-by-number are closed, while
     # SCALER_CHECK_SCALE_QUERY and SCALE_SITE_CHECK_SCALE_QUERY keep both history tabs open (allowed
     # above: /api/scale-sites/520/check-scales). The two live side by side on purpose.
+    # Branch System Support is the exception: it reads the record (legacy parity, allowed above).
     Examples: the check-scale record — withheld while both check-scale tabs are allowed
       | role                   | endpoint                                    |
       | SCS_CLERICAL           | /api/check-scales/search?checkScaleId=145988 |
-      | SCS_BRANCH_SYS_SUPPORT | /api/check-scales/search?checkScaleId=145988 |
       | SCS_REGIONAL_MANAGER   | /api/check-scales/search?checkScaleId=145988 |
 
     Examples: reference-data maintenance — every §J row is "-"

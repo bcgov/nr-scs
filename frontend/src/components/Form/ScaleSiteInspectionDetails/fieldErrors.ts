@@ -84,3 +84,73 @@ export function mergeQuestionAnswerErrors<T extends { inspectionAnswerCode?: str
     return message ? { ...row, inspectionAnswerCode: message } : row;
   });
 }
+
+/** The inspection forms' errors: the details' own fields, then one row of errors per question. */
+type InspectionErrorsShape = {
+  questionResponses?: ReadonlyArray<Partial<Record<string, string>>>;
+};
+
+/** The flat key `useFieldErrors` tracks one question's field under (its row, then the field). */
+export const questionErrorKey = (index: number, field: string): string =>
+  `questionResponses.${index}.${field}`;
+
+const QUESTION_ERROR_KEY = /^questionResponses\.(\d+)\.(\w+)$/;
+
+/**
+ * An inspection form's errors as one flat map, for `useFieldErrors`: a detail field under its own name,
+ * a question's field under {@link questionErrorKey}.
+ */
+export function flattenInspectionErrors(errors: InspectionErrorsShape): Record<string, string> {
+  const flat: Record<string, string> = {};
+  Object.entries(errors).forEach(([key, message]) => {
+    if (key !== 'questionResponses' && typeof message === 'string' && message) {
+      flat[key] = message;
+    }
+  });
+  errors.questionResponses?.forEach((row, index) =>
+    Object.entries(row).forEach(([field, message]) => {
+      if (message) {
+        flat[questionErrorKey(index, field)] = message;
+      }
+    }),
+  );
+  return flat;
+}
+
+/** The flat map back in the forms' shape (the inverse of {@link flattenInspectionErrors}). */
+export function nestInspectionErrors<E extends InspectionErrorsShape>(
+  flat: Partial<Record<string, string>>,
+  questionCount: number,
+): E {
+  const nested: Record<string, unknown> = {};
+  const rows: Record<string, string>[] = Array.from({ length: questionCount }, () => ({}));
+  let anyQuestionError = false;
+  Object.entries(flat).forEach(([key, message]) => {
+    if (!message) {
+      return;
+    }
+    const match = QUESTION_ERROR_KEY.exec(key);
+    if (!match) {
+      nested[key] = message;
+      return;
+    }
+    const row = rows[Number(match[1])];
+    if (row) {
+      row[match[2]] = message;
+      anyQuestionError = true;
+    }
+  });
+  if (anyQuestionError) {
+    nested.questionResponses = rows;
+  }
+  return nested as E;
+}
+
+/** What a failed save refused, per field, as the flat map `useFieldErrors` takes for the server's errors. */
+export function inspectionServerFieldErrors(mapped: MappedInspectionFieldErrors): Record<string, string> {
+  const flat: Record<string, string> = { ...(mapped.errors as Record<string, string>) };
+  Object.entries(mapped.questionAnswerErrors).forEach(([index, message]) => {
+    flat[questionErrorKey(Number(index), 'inspectionAnswerCode')] = message;
+  });
+  return flat;
+}

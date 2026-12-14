@@ -28,7 +28,7 @@ export const AVAILABLE_ROLES = [
 
 export type ROLE_TYPE = (typeof AVAILABLE_ROLES)[number];
 
-/** External FAM roles delivered forest-client-scoped, as `<role>_<clientNumber>` client roles. */
+/** External FAM roles delivered forest-client-scoped, as `<role>_FOREST_CLIENT-<clientNumber>` client roles. */
 export const EXTERNAL_CLIENT_ROLES = ['SCS_INDUSTRY_SCALER', 'SCS_OWNER'] as const;
 
 /**

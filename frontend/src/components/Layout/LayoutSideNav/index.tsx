@@ -35,9 +35,35 @@ export const LayoutSideNav: FC = () => {
     [user, can],
   );
 
-  /** On this page, or on a record page beneath it (e.g. /scalers/123 under Scalers). */
-  const isOnLink = (item: NavLinkItem) =>
-    location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
+  /** On this page, or on a record page beneath it (e.g. /scalers/view/123 under Scalers). */
+  const matches = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
+
+  /**
+   * The one entry the user is on: of every link that matches, the most specific (longest path). Without
+   * this, /scalers/create lit both Create › Scaler and Queries › Scalers, whose /scalers it starts with.
+   */
+  const activePath = useMemo(() => {
+    const paths: string[] = [];
+    const collect = (items: readonly (NavLinkItem | NavGroupItem)[]) => {
+      for (const item of items) {
+        if (isNavGroup(item)) {
+          collect(item.children);
+        } else if (matches(item.path)) {
+          paths.push(item.path);
+        }
+      }
+    };
+    collect(visibleItems);
+    return paths.reduce<string | undefined>(
+      (best, path) => (!best || path.length > best.length ? path : best),
+      undefined,
+    );
+    // `matches` reads only location.pathname.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleItems, location.pathname]);
+
+  const isOnLink = (item: NavLinkItem) => item.path === activePath;
 
   /** The deepest link in this group the user is on, if any. */
   const activeLink = (group: NavGroupItem): NavLinkItem | undefined => {

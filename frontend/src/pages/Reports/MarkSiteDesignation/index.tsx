@@ -7,24 +7,20 @@ import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
 import { dedupeCaseInsensitive } from '@/utils/dedupeCaseInsensitive';
 import { requiredLabelIf } from '@/utils/requiredLabel';
-import {
-  hasReportDateErrors,
-  noReportDateErrors,
-  validateReportDateRange,
-  type ReportDateRangeErrors,
-} from '@/utils/reportDateRange';
+import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 import type { StaticLov } from '@/services/lov.service';
 import type { MarkSiteDesignationReportRequest } from '@/services/reports.service';
 // The two date windows on this screen are ALL-OR-NOTHING: legacy `MarkSiteDesignationReportBo.validateDates`
 // raised `errors.mark_site_eff_date_both` / `errors.mark_site_exp_date_both` when exactly one half of a pair
 // was filled. This is the only screen legacy applied that rule to, hence the opt-in flag rather than a change
-// to the shared helper's defaults. Hoisted to module scope so the change-mode and submit-mode call sites
-// below cannot drift apart on the rule set or the labels.
+// to the shared helper's defaults. Hoisted to module scope so the rule set and labels stay stable (they feed
+// the validation memo below).
 const EFFECTIVE_WINDOW = {
   fromLabel: 'Effective Date (From)',
   toLabel: 'Effective Date (To)',
@@ -57,10 +53,6 @@ const MarkSiteDesignationPage: FC = () => {
   const [expiryFrom, setExpiryFrom] = useState('');
   const [expiryTo, setExpiryTo] = useState('');
   const { userToken } = useAuth();
-  // TWO independent windows on this screen, so two error sets — and each names its own fields, because a
-  // generic "To Date must be on or after From Date." could not tell the user which window is wrong.
-  const [effectiveErrors, setEffectiveErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
-  const [expiryErrors, setExpiryErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
   const [invalidSiteMarks, setInvalidSiteMarks] = useState<string[]>([]);
   const { isLoading, error, setError, success, outputParams, outputOptions, resetOutput, clearMessages, submit } =
     useReportSubmission({ downloadBaseName: 'Mark-Site-Designation' });
@@ -86,10 +78,21 @@ const MarkSiteDesignationPage: FC = () => {
       text: String(opt.description ?? '').trim(),
     })), [staticLovs]);
 
-  useEffect(() => {
-    setEffectiveErrors(validateReportDateRange(effectiveFrom, effectiveTo, 'change', EFFECTIVE_WINDOW));
-    setExpiryErrors(validateReportDateRange(expiryFrom, expiryTo, 'change', EXPIRY_WINDOW));
-  }, [effectiveFrom, effectiveTo, expiryFrom, expiryTo]);
+  // TWO independent windows on this screen, each naming its own fields, because a generic "To Date must be
+  // on or after From Date." could not tell the user which window is wrong. Their errors come from the dates
+  // on every render and show as nr-cbr shows them (useFieldErrors): a date's once it has been left (then
+  // live as it is corrected), all of them on Send.
+  const validation = useMemo(
+    () => ({
+      ...reportDateFieldErrors(effectiveFrom, effectiveTo, EFFECTIVE_WINDOW, {
+        from: 'effectiveFrom',
+        to: 'effectiveTo',
+      }),
+      ...reportDateFieldErrors(expiryFrom, expiryTo, EXPIRY_WINDOW, { from: 'expiryFrom', to: 'expiryTo' }),
+    }),
+    [effectiveFrom, effectiveTo, expiryFrom, expiryTo],
+  );
+  const { shown: dateErrors, leave, submit: showAllErrors, reset: resetFieldErrors } = useFieldErrors(validation);
 
   // Drop the "does not exist" flags as soon as the entered values (or the Mark/Site toggle) change,
   // so a corrected value clears its red state without waiting for the next Send.
@@ -107,8 +110,7 @@ const MarkSiteDesignationPage: FC = () => {
     setExpiryFrom('');
     setExpiryTo('');
     resetOutput();
-    setEffectiveErrors(noReportDateErrors);
-    setExpiryErrors(noReportDateErrors);
+    resetFieldErrors();
     setInvalidSiteMarks([]);
   };
 
@@ -152,11 +154,7 @@ const MarkSiteDesignationPage: FC = () => {
     clearMessages();
 
     // Validate BOTH windows before entering the loading state.
-    const nextEffective = validateReportDateRange(effectiveFrom, effectiveTo, 'submit', EFFECTIVE_WINDOW);
-    const nextExpiry = validateReportDateRange(expiryFrom, expiryTo, 'submit', EXPIRY_WINDOW);
-    setEffectiveErrors(nextEffective);
-    setExpiryErrors(nextExpiry);
-    if (hasReportDateErrors(nextEffective) || hasReportDateErrors(nextExpiry)) {
+    if (!showAllErrors()) {
       return;
     }
 
@@ -203,7 +201,7 @@ const MarkSiteDesignationPage: FC = () => {
       (token) => API.reports.submitMarkSiteDesignationReport(payload, token),
       { checks: checkSitesAndMarks },
     );
-  }, [clearMessages, effectiveFrom, effectiveTo, expiryFrom, expiryTo, normalizedSpecificValues, payload, setError, submit]);
+  }, [clearMessages, normalizedSpecificValues, payload, setError, showAllErrors, submit]);
 
   const specificLabel = markOrSite === 'MARK' ? 'Specific Timber Marks' : 'Scale Site #';
 
@@ -225,6 +223,7 @@ const MarkSiteDesignationPage: FC = () => {
         ...outputOptions,
         onReset,
         onSend: handleSend,
+        onSendRefused: showAllErrors,
         layout: 'form',
         showHeading: true,
       }}
@@ -271,55 +270,63 @@ const MarkSiteDesignationPage: FC = () => {
           Each date window is all-or-nothing (EFFECTIVE_WINDOW / EXPIRY_WINDOW `pairedRequired`): once one
           half is filled the other is required, so it carries the asterisk from then on — and only then.
         */}
-        <DateInput
-          id="effective-from"
-          value={effectiveFrom}
-          onChange={(v: string) => setEffectiveFrom(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="Effective From Date"
-          labelText={requiredLabelIf(Boolean(effectiveTo), 'Effective Date (From)')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(effectiveErrors.fromError)}
-          invalidText={effectiveErrors.fromError ?? undefined}
-        />
-        <DateInput
-          id="effective-to"
-          value={effectiveTo}
-          onChange={(v: string) => setEffectiveTo(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="Effective To Date"
-          labelText={requiredLabelIf(Boolean(effectiveFrom), 'Effective Date (To)')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(effectiveErrors.toError)}
-          invalidText={effectiveErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('effectiveFrom')}>
+          <DateInput
+            id="effective-from"
+            value={effectiveFrom}
+            onChange={(v: string) => setEffectiveFrom(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="Effective From Date"
+            labelText={requiredLabelIf(Boolean(effectiveTo), 'Effective Date (From)')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.effectiveFrom)}
+            invalidText={dateErrors.effectiveFrom}
+          />
+        </div>
+        <div onBlur={() => leave('effectiveTo')}>
+          <DateInput
+            id="effective-to"
+            value={effectiveTo}
+            onChange={(v: string) => setEffectiveTo(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="Effective To Date"
+            labelText={requiredLabelIf(Boolean(effectiveFrom), 'Effective Date (To)')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.effectiveTo)}
+            invalidText={dateErrors.effectiveTo}
+          />
+        </div>
 
-        <DateInput
-          id="expiry-from"
-          value={expiryFrom}
-          onChange={(v: string) => setExpiryFrom(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="Expiry From Date"
-          labelText={requiredLabelIf(Boolean(expiryTo), 'Expiry Date (From)')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(expiryErrors.fromError)}
-          invalidText={expiryErrors.fromError ?? undefined}
-        />
-        <DateInput
-          id="expiry-to"
-          value={expiryTo}
-          onChange={(v: string) => setExpiryTo(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="Expiry To Date"
-          labelText={requiredLabelIf(Boolean(expiryFrom), 'Expiry Date (To)')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(expiryErrors.toError)}
-          invalidText={expiryErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('expiryFrom')}>
+          <DateInput
+            id="expiry-from"
+            value={expiryFrom}
+            onChange={(v: string) => setExpiryFrom(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="Expiry From Date"
+            labelText={requiredLabelIf(Boolean(expiryTo), 'Expiry Date (From)')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.expiryFrom)}
+            invalidText={dateErrors.expiryFrom}
+          />
+        </div>
+        <div onBlur={() => leave('expiryTo')}>
+          <DateInput
+            id="expiry-to"
+            value={expiryTo}
+            onChange={(v: string) => setExpiryTo(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="Expiry To Date"
+            labelText={requiredLabelIf(Boolean(expiryFrom), 'Expiry Date (To)')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.expiryTo)}
+            invalidText={dateErrors.expiryTo}
+          />
+        </div>
       </div>
     </ReportPage>
   );

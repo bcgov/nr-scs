@@ -49,21 +49,21 @@ get:
 
     - name: clientName
       in: query
-      description: Client name (partial match supported with %)
+      description: Last name (client name); matches anywhere in the name, ignoring case
       required: false
       schema:
         type: string
         maxLength: 60
-        example: "%Smith%"
+        example: "Smith"
 
     - name: legalFirstName
       in: query
-      description: Legal first name (partial match supported with %)
+      description: Legal first name; matches anywhere in the name, ignoring case
       required: false
       schema:
         type: string
         maxLength: 30
-        example: "John%"
+        example: "John"
 
     - name: scalarTrainingType
       in: query

@@ -295,9 +295,10 @@ public class JWTService {
         if (!groups.isEmpty()) {
             // Map every defined role present in the token to a granted authority, using the canonical
             // role name so downstream authorization rules match it exactly. Matching is case-insensitive
-            // and exact, except external roles which FAM delivers client-scoped as <role>_<clientNumber>
-            // (e.g. SCS_OWNER_00001074) — those grant the base role authority; the client number is data
-            // scope, read separately by extractForestClientNumbers.
+            // and exact, except external roles which FAM delivers client-scoped as
+            // <role>_FOREST_CLIENT-<clientNumber> (e.g. SCS_OWNER_FOREST_CLIENT-00001074) — those grant the
+            // base role authority; the client number is data scope, read separately by
+            // extractForestClientNumbers.
             // Note: what each role reaches beyond the welcome page is decided by RolePermissions, which
             // is being filled in one role at a time; a role not yet enabled holds WELCOME_READ alone.
             for (String role : Roles.ALL_ROLES) {
@@ -312,28 +313,44 @@ public class JWTService {
 
     /**
      * True when a role claim grants the given role: an exact (case-insensitive) match, or — for an
-     * external role FAM delivers client-scoped as {@code <role>_<clientNumber>} — the prefixed form
-     * with an all-digits client suffix (e.g. {@code SCS_OWNER_00001074} grants {@code SCS_OWNER}).
+     * external role FAM delivers client-scoped — the role with a forest client attached (see
+     * {@link #scopedClientNumber}), e.g. {@code SCS_OWNER_FOREST_CLIENT-00001074} grants {@code SCS_OWNER}.
      */
     private static boolean groupGrantsRole(String group, String role) {
         if (role.equalsIgnoreCase(group)) {
             return true;
         }
-        if (Roles.isClientScoped(role)) {
-            String prefix = role + "_";
-            if (group.regionMatches(true, 0, prefix, 0, prefix.length())) {
-                String suffix = group.substring(prefix.length());
-                return !suffix.isEmpty() && suffix.chars().allMatch(Character::isDigit);
-            }
+        return Roles.isClientScoped(role) && scopedClientNumber(group, role) != null;
+    }
+
+    /** FAM's scope suffix for a forest client: {@code _FOREST_CLIENT-<clientNumber>} after the role. */
+    private static final String FOREST_CLIENT_SCOPE = "FOREST_CLIENT-";
+
+    /**
+     * The client number a group scopes the given role to, or {@code null} if the group is not that role
+     * with a forest client attached. Only FAM's format for a scoped grant is accepted:
+     * {@code <role>_FOREST_CLIENT-<clientNumber>} (its {@code <CODE>_<SCOPE_TYPE>-<value>} convention,
+     * as other NRIDS apps read it), e.g. {@code SCS_OWNER_FOREST_CLIENT-00001074}. The bare
+     * {@code <role>_FOREST_CLIENT-<clientNumber>} form is refused. The client number must be all digits.
+     */
+    static String scopedClientNumber(String group, String role) {
+        if (group == null) {
+            return null;
         }
-        return false;
+        String prefix = role + "_" + FOREST_CLIENT_SCOPE;
+        if (!group.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            return null;
+        }
+        String clientNumber = group.substring(prefix.length());
+        boolean allDigits = !clientNumber.isEmpty() && clientNumber.chars().allMatch(Character::isDigit);
+        return allDigits ? clientNumber : null;
     }
 
     /**
      * Extracts the set of forest client numbers that scope an external (BCeID) user's data access.
      * Reads the same role claims as {@link #extractAuthorities}, but is additive and
-     * independent: the FAM forest-client-scoped groups have the shape {@code <role>_<clientNumber>}
-     * (e.g. {@code SCS_OWNER_00001074}), so a group whose prefix is a recognised external role
+     * independent: the FAM forest-client-scoped groups have the shape {@code <role>_FOREST_CLIENT-<clientNumber>}
+     * (e.g. {@code SCS_OWNER_FOREST_CLIENT-00001074}), so a group whose prefix is a recognised external role
      * contributes its (padded) numeric client-number suffix. Returns an empty set for internal users
      * (no such groups). Role gating stays in {@link #extractAuthorities} — this method never
      * contributes authorities.
@@ -362,7 +379,7 @@ public class JWTService {
      * {@code resource_access.<client-id>.roles} (stock Keycloak), trimmed, de-duplicated, with FAM's
      * {@code FAM:} bookkeeping entries dropped. Both locations are read because which one is populated
      * depends on how the integration is configured, and a switch would otherwise silently leave every
-     * user with no roles. FAM delivers external roles client-scoped ({@code SCS_OWNER_00001074}) in the
+     * user with no roles. FAM delivers external roles client-scoped ({@code SCS_OWNER_FOREST_CLIENT-00001074}) in the
      * same list; {@link #extractAuthorities} and {@link #extractForestClientNumbers} parse them as before.
      */
     List<String> extractRoleClaims(Claims claims) {
@@ -389,24 +406,15 @@ public class JWTService {
     }
 
     /**
-     * Parses a single FAM forest-client-scoped group of the form {@code <role>_<clientNumber>}
-     * (e.g. {@code SCS_OWNER_00001074}). Returns the padded client number when the group starts with a
-     * recognised external role followed by an underscore and an all-digits client number; otherwise
-     * {@code null} (unrecognised role, or a non-numeric / empty suffix). Requiring a numeric suffix
-     * keeps a longer role that shares the prefix (e.g. {@code SCS_OWNER_MANAGER_…}) from being
-     * mistaken for a client number.
+     * Parses a single FAM forest-client-scoped group ({@code SCS_OWNER_FOREST_CLIENT-00001074}; see
+     * {@link #scopedClientNumber}). Returns the padded client number for a recognised external role,
+     * otherwise {@code null}.
      */
     private static String clientNumberFromGroup(String group) {
-        if (group == null) {
-            return null;
-        }
         for (String role : Roles.CLIENT_SCOPED_ROLES) {
-            String prefix = role + "_";
-            if (group.regionMatches(true, 0, prefix, 0, prefix.length())) {
-                String value = group.substring(prefix.length());
-                if (!value.isEmpty() && value.chars().allMatch(Character::isDigit)) {
-                    return padClientNumber(value);
-                }
+            String value = scopedClientNumber(group, role);
+            if (value != null) {
+                return padClientNumber(value);
             }
         }
         return null;

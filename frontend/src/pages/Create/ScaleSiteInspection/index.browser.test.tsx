@@ -182,6 +182,40 @@ describe('ScaleSiteInspectionCreatePage', () => {
     expect(mockGetScaleSiteInspectionCreateInit).not.toHaveBeenCalled();
   });
 
+  it('shows a stage-1 field\'s error once it is left, before Next', async () => {
+    renderPage();
+
+    const inspectionTypeSelect = await screen.findByRole('combobox', { name: /Inspection Type/i });
+    expect(screen.queryByText('Inspection Type is required.')).toBeNull();
+
+    fireEvent.focusOut(inspectionTypeSelect);
+
+    expect(await screen.findByText('Inspection Type is required.')).toBeTruthy();
+    // A field not yet visited stays quiet.
+    expect(screen.queryByText('Site Type is required.')).toBeNull();
+    // From then on it follows the value live.
+    fireEvent.change(inspectionTypeSelect, { target: { value: 'COM' } });
+    expect(screen.queryByText('Inspection Type is required.')).toBeNull();
+  });
+
+  it('shows a stage-2 field\'s error once it is left, before Save', async () => {
+    renderPage();
+
+    const inspectionTypeSelect = await screen.findByRole('combobox', { name: /Inspection Type/i });
+    fireEvent.change(inspectionTypeSelect, { target: { value: 'COM' } });
+    await toggleSiteTypeCheckbox('Weight Scale');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('Inspection Report Details');
+
+    const inspectorInput = await screen.findByLabelText(/Inspector #/i);
+    fireEvent.change(inspectorInput, { target: { value: '' } });
+    expect(screen.queryByText('Inspector # is required.')).toBeNull();
+    fireEvent.focusOut(inspectorInput);
+
+    expect(await screen.findByText('Inspector # is required.')).toBeTruthy();
+    expect(mockCreateScaleSiteInspection).not.toHaveBeenCalled();
+  });
+
   it('loads the stage-2 create form after valid stage-1 selections', async () => {
     renderPage();
 

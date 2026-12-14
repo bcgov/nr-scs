@@ -6,16 +6,18 @@ import { useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
-import ClientLocSearch from '@/components/core/ClientLocSearch';
 import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
 import PermissionLink from '@/components/core/PermissionLink';
 import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
+import LockedClientField from '@/components/core/LockedClientField';
 import ActiveMultiSelect from '@/components/Form/ActiveMultiSelect';
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
 import { usePermissions } from '@/context/auth/usePermissions';
+import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import usePersistentState from '@/hooks/usePersistentState';
 import API from '@/services/APIs';
@@ -98,6 +100,9 @@ const COLUMNS: SearchResultsColumn<ScaleSiteSearchResult, ScaleSiteSortColumn>[]
 const ScaleSitesSearchPage: React.FC = () => {
   const { userToken, user } = useAuth();
   const navigate = useNavigate();
+  // Leaving for the create page carries the breadcrumb trail (context/breadcrumbTrail), so the
+  // create page shows how it was reached; opened from the Create menu it carries none.
+  const trailNavigate = useTrailNavigate();
 
   const isClientRestricted = user?.isClientRestricted ?? false;
   const restrictedClient = user?.clientNumbers?.[0];
@@ -139,7 +144,28 @@ const ScaleSitesSearchPage: React.FC = () => {
   const [sort, setSort] = usePersistentState<SortOrder<ScaleSiteSortColumn>>('scaleSiteQuery.sortOrder', []);
   // Bumped by Search, so pressing it again with the same criteria re-runs the query.
   const [searchRun, setSearchRun] = useState(0);
+  // What an inspection # search's answer could not be used for, shown in the banner.
   const [clientError, setClientError] = useState<string | null>(null);
+  // A filled-in Inspection # opens that inspection directly and the other criteria are ignored; left
+  // blank, Search runs the criteria (as Scaler Search's Check Scale #). Its error is computed from the
+  // field on every render and shown as nr-cbr shows errors (useFieldErrors): once the field has been
+  // left, and on Search.
+  const inspectionIdValue = canSearchInspection ? trimToUndefined(formData.inspectionId) : undefined;
+  const validation = useMemo(() => {
+    const inspectionId = Number(inspectionIdValue);
+    return {
+      inspectionId:
+        inspectionIdValue && (!Number.isInteger(inspectionId) || inspectionId <= 0)
+          ? 'Inspection id must be a positive whole number.'
+          : undefined,
+    };
+  }, [inspectionIdValue]);
+  const {
+    shown: criteriaErrors,
+    leave,
+    submit: showAllErrors,
+    reset: resetFieldErrors,
+  } = useFieldErrors<'inspectionId'>(validation);
 
   // One page at a time, paged, sorted and counted in the database (as Scaler Search): any change of
   // criteria, page, page size or sort is a different query.
@@ -247,19 +273,14 @@ const ScaleSitesSearchPage: React.FC = () => {
 
   const doSearch = () => {
     setClientError(null);
-    // A filled-in Inspection # opens that inspection directly and the other criteria are ignored; left
-    // blank, Search runs the criteria (as Scaler Search's Check Scale #).
-    const inspectionIdValue = canSearchInspection ? trimToUndefined(formData.inspectionId) : undefined;
     if (inspectionIdValue) {
       setSearchMode('inspection');
       setErrorDismissed(true);
       inspectionMutation.reset();
-      const inspectionId = Number(inspectionIdValue);
-      if (!Number.isInteger(inspectionId) || inspectionId <= 0) {
-        setClientError('Inspection id must be a positive whole number.');
+      if (!showAllErrors()) {
         return;
       }
-      inspectionMutation.mutate(inspectionId);
+      inspectionMutation.mutate(Number(inspectionIdValue));
       return;
     }
     setSearchMode('parameters');
@@ -299,6 +320,7 @@ const ScaleSitesSearchPage: React.FC = () => {
     setSort([]);
     setErrorDismissed(false);
     setClientError(null);
+    resetFieldErrors();
     inspectionMutation.reset();
   };
 
@@ -332,6 +354,19 @@ const ScaleSitesSearchPage: React.FC = () => {
   // column headers.
   const formFields = (
     <div className="criteria-grid">
+      {/* A client-restricted user's own client, as read-only text: first, since it scopes every other
+          criterion. */}
+      {isClientRestricted ? (
+        <div className="scale-site-search__client-loc">
+          {/* An external user only ever searches their own client (the API enforces it too): shown as
+              read-only text, number and name, across all of the client's locations. */}
+          <LockedClientField
+            label="Site Owner (Client)"
+            clientNumber={formData.ownerClientNumber}
+            valueId="ownerClientNumber"
+          />
+        </div>
+      ) : null}
       <TextInput
         id="scaleSiteIdNmbr"
         name="scaleSiteIdNmbr"
@@ -384,23 +419,9 @@ const ScaleSitesSearchPage: React.FC = () => {
       </div>
 
       {/* One grid column, as the other criteria. */}
-      <div className="scale-site-search__client-loc">
-        {isClientRestricted ? (
-          // An external user only ever searches their own client (the API enforces it too); only the
-          // location is theirs to choose.
-          <ClientLocSearch
-            labelText="Site Owner (Client / Loc)"
-            client={formData.ownerClientNumber}
-            loc={formData.ownerClientLocnCode}
-            onClientChange={(value) => setFormData((prev) => ({ ...prev, ownerClientNumber: value }))}
-            onLocChange={(value) => setFormData((prev) => ({ ...prev, ownerClientLocnCode: value }))}
-            showSearchButton={false}
-            clientId="ownerClientNumber"
-            locId="ownerClientLocnCode"
-            clientReadOnly
-          />
-        ) : (
-          // nr-cbr's type-ahead client picker, across every location.
+      {isClientRestricted ? null : (
+        <div className="scale-site-search__client-loc">
+          {/* nr-cbr's type-ahead client picker, across every location. */}
           <ClientLocCombo
             id="ownerClientNumber"
             titleText="Site Owner (Client / Loc)"
@@ -410,8 +431,8 @@ const ScaleSitesSearchPage: React.FC = () => {
               setFormData((prev) => ({ ...prev, ownerClientNumber, ownerClientLocnCode }))
             }
           />
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Legacy's "OR enter inspection #": a filled-in Inspection # opens that inspection directly and the
           criteria are ignored; left blank, Search runs the criteria. Gated on the permission behind the
@@ -427,8 +448,11 @@ const ScaleSitesSearchPage: React.FC = () => {
           helperText="Opens that inspection directly; the other criteria are ignored."
           value={formData.inspectionId}
           onChange={handleInputChange}
+          onBlur={() => leave('inspectionId')}
           maxLength={10}
           disabled={isBusy}
+          invalid={Boolean(criteriaErrors.inspectionId)}
+          invalidText={criteriaErrors.inspectionId}
         />
       ) : null}
     </div>
@@ -437,11 +461,12 @@ const ScaleSitesSearchPage: React.FC = () => {
   // Clear / Search on a row of their own, right-aligned (nr-cbr, Scaler Search).
   const actions = (
     <div className="criteria-actions scale-site-search__actions">
-      <Button type="button" kind="ghost" onClick={handleReset} disabled={isBusy}>
+      <Button type="button" kind="ghost" onMouseDown={holdFocus} onClick={handleReset} disabled={isBusy}>
         Clear
       </Button>
       <Button
         type="submit"
+        onMouseDown={holdFocus}
         onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.preventDefault();
           doSearch();
@@ -491,7 +516,7 @@ const ScaleSitesSearchPage: React.FC = () => {
         {/* A page action, at the right of the title: available whether or not a search has run. */}
         <PermissionGate permission={PERMISSIONS.SCALE_SITE_CREATE}>
           <div className="page-title-actions">
-            <Button type="button" kind="primary" onClick={() => navigate('/scale-sites/create')}>
+            <Button type="button" kind="primary" onClick={() => trailNavigate('/scale-sites/create')}>
               Create Scale Site
             </Button>
           </div>

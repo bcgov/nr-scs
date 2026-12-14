@@ -52,7 +52,7 @@ export const expiryBeforeEffectiveMessage =
   'Appointment effective date must be on or before the appointment expiry date.';
 /** Acting (type A) caps at 1 year — the message embeds the max years and the type letter. */
 export const durationExceedsMaxMessage =
-  'Appointment expiry date cannot be more than 1 year(s) after the appointment effective date for appointment type A.';
+  'An Acting appointment can only be in effect for up to 1 year.';
 
 /** Short label → { form action, message } for the S03 required-field outline. */
 export const REQUIRED_APPOINTMENT_FIELD: Record<

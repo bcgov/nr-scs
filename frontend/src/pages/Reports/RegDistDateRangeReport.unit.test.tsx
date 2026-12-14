@@ -55,6 +55,38 @@ describe('RegDistDateRangeReport', () => {
     await waitFor(() => expect(submit).not.toHaveBeenCalled());
   });
 
+  it('shows a required date once the field is left, before any Send', async () => {
+    const submit = okSubmit();
+    renderWithProviders(
+      <RegDistDateRangeReport {...baseProps} dateRules={DATE_RULES} submit={submit} />,
+    );
+
+    expect(screen.queryByText('From Date is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(screen.getByLabelText(/^From Date/));
+
+    expect(await screen.findByText('From Date is required.')).toBeInTheDocument();
+    // The untouched To Date stays quiet until Send.
+    expect(screen.queryByText('To Date is required.')).not.toBeInTheDocument();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('shows every criteria error when Send is refused for the output options', async () => {
+    const submit = okSubmit();
+    renderWithProviders(
+      <RegDistDateRangeReport {...baseProps} dateRules={DATE_RULES} submit={submit} />,
+    );
+
+    fireEvent.change(document.getElementById('email-recipient') as HTMLInputElement, {
+      target: { value: 'not-an-email' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    expect(await screen.findByText('From Date is required.')).toBeInTheDocument();
+    expect(screen.getByText('To Date is required.')).toBeInTheDocument();
+    expect(screen.getByText('Email Recipient must be a valid email address.')).toBeInTheDocument();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it('submits the standard payload, defaulting Reg/Dist to ALL', async () => {
     const submit = okSubmit();
     renderWithProviders(

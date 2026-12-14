@@ -115,7 +115,7 @@ class SecurityConfigAuthorizationTest {
   }
 
   /**
-   * A misconfigured FAM group ({@code SCS_OWNER} rather than {@code SCS_OWNER_00001074}) is refused the
+   * A misconfigured FAM group ({@code SCS_OWNER} rather than {@code SCS_OWNER_FOREST_CLIENT-00001074}) is refused the
    * API at <b>this</b> gate. Until 2026-08-20 the role authority survived, so the caller cleared this
    * rule and was refused by method security instead — one 403 per handler rather than no access. The
    * assertion is on the composed behaviour: the real token, against the real rules.

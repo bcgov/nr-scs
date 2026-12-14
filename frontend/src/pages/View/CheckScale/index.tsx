@@ -135,6 +135,7 @@ const CheckScaleTitleActions: React.FC<CheckScaleTitleActionsProps> = ({
 }) => {
     if (showEditor) {
         return (
+            // PageEditActions keeps focus in the field being typed in (holdFocus on its buttons).
             <div className="page-title-actions">
                 <PageEditActions
                     onCancel={onCancelEdit}

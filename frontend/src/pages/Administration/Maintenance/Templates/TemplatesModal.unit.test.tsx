@@ -82,6 +82,22 @@ describe('TemplatesModal — create mode', () => {
     expect(handleFieldChange).toHaveBeenCalledWith('orgUnitNo', '43');
   });
 
+  it("shows a field's error once the field is left, not before", () => {
+    const { container } = setup();
+
+    expect(screen.queryByText('Template Name is required.')).toBeNull();
+    fireEvent.focusOut(container.querySelector('#tmpl-name')!);
+
+    expect(screen.getByText('Template Name is required.')).toBeInTheDocument();
+    expect(handleSave).not.toHaveBeenCalled();
+  });
+
+  it('shows a server refusal beside its field', () => {
+    setup({ serverFieldErrors: { orgUnitNo: 'Reg / Dist is no longer available.' } });
+
+    expect(screen.getByText('Reg / Dist is no longer available.')).toBeInTheDocument();
+  });
+
   it('saves nothing on its own', () => {
     setup();
 

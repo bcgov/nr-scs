@@ -1,7 +1,7 @@
 import { Column, Form, Grid, InlineNotification } from '@carbon/react';
 import { Save as SaveIcon, Scales, Tree } from '@carbon/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type FC, useEffect, useState } from 'react';
+import { type FC, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
@@ -32,7 +32,12 @@ import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { SummaryCheckScaleCreateRequest } from '@/services/summaryCheckScales.service';
 
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useSummaryCheckScaleLovs } from '@/hooks/useSummaryCheckScaleLovs';
+
+/** The Load Arrival # / Weigh Slip # pair, whose "exactly one" rule belongs to neither field alone. */
+const LOAD_WEIGH_FIELDS = ['loadArrivalNumber', 'weighSlipNumber'] as const;
+
 const SummaryCheckScaleCreatePage: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,11 +54,10 @@ const SummaryCheckScaleCreatePage: FC = () => {
   const [header, setHeader] = useState<SummaryCheckScaleHeaderValues>(initialHeader);
   const [spgRow, setSpgRow] = useState<SummaryCheckScaleSpgRowValues>(EMPTY_SPG_ROW);
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  // A failed save (the banner), apart from the Load Arrival / Weigh Slip rule (shown under that pair).
+  // A failed save (the banner), and the fields the server refused, kept apart from the form's own rules,
+  // which are worked out from the values on every render and shown as nr-cbr shows them (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [loadWeighError, setLoadWeighError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
   // Bumped on each failed save attempt; the effect below scrolls to the first error post-commit
   // (so it works on the async server-error path too, where the invalid class isn't in the DOM yet
@@ -65,6 +69,27 @@ const SummaryCheckScaleCreatePage: FC = () => {
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
 
+  // The form's own rules — the header's and the one SPG row's — applied to the values as they are now.
+  const xrefIndex = useMemo(() => buildSpeciesXrefIndex(spgXref), [spgXref]);
+  const headerResult = useMemo(
+    () => validateHeader(header, { checkScaleTypeOptions }),
+    [header, checkScaleTypeOptions],
+  );
+  const spgResult = useMemo(
+    () => validateSpgRow(header.returnType, spgRow, { speciesLov, productLov, gradeLov, xrefIndex }),
+    [header.returnType, spgRow, speciesLov, productLov, gradeLov, xrefIndex],
+  );
+  const ownErrors = useMemo(
+    () => ({ ...headerResult.errors, ...spgResult.errors }),
+    [headerResult, spgResult],
+  );
+  const { shown, leave, change, submit, submitted, anyVisited } = useFieldErrors<string>(
+    ownErrors,
+    serverErrors,
+  );
+  // Shown after Save, or once the user has left either field of the pair.
+  const loadWeighError =
+    headerResult.formError && (submitted || anyVisited(LOAD_WEIGH_FIELDS)) ? headerResult.formError : null;
 
   // Scroll to the first error after the render that applied the invalid state has committed.
   useEffect(() => {
@@ -75,32 +100,24 @@ const SummaryCheckScaleCreatePage: FC = () => {
 
   const onHeaderChange = (field: SummaryCheckScaleHeaderField, value: string) => {
     setHeader((prev) => ({ ...prev, [field]: value as SummaryCheckScaleHeaderValues[typeof field] }));
+    change(field);
   };
 
   const onSpgChange = (field: keyof SummaryCheckScaleSpgRowValues, value: string) => {
     setSpgRow((prev) => nextSpgRowAfterChange(prev, field, value, header.returnType));
+    change(field);
   };
 
   const onReturnTypeChange = (value: ReturnTypeLabel) => {
     setHeader((prev) => ({ ...prev, returnType: value }));
+    change('returnType');
     // Legacy returnTypeChange(): reset the SPG row so Product/Grade re-gate on the new type.
     setSpgRow((prev) => ({ ...prev, speciesCode: '', productCode: '', gradeCode: '' }));
   };
 
   const onSaveRecord = async () => {
-    setSubmitAttempted(true);
-    const headerResult = validateHeader(header, { checkScaleTypeOptions });
-    const spgResult = validateSpgRow(header.returnType, spgRow, {
-      speciesLov,
-      productLov,
-      gradeLov,
-      xrefIndex: buildSpeciesXrefIndex(spgXref),
-    });
-    const mergedErrors = { ...headerResult.errors, ...spgResult.errors };
-    setFieldErrors(mergedErrors);
-    setLoadWeighError(headerResult.formError);
     setFormError(null);
-    if (Object.keys(mergedErrors).length > 0) {
+    if (!submit()) {
       setScrollTick((t) => t + 1);
       return;
     }
@@ -126,6 +143,7 @@ const SummaryCheckScaleCreatePage: FC = () => {
       spgRows: [buildSpgRowRequest(header.returnType, spgRow)],
     };
 
+    setServerErrors({});
     try {
       setIsSaving(true);
       const token = await userToken();
@@ -141,7 +159,7 @@ const SummaryCheckScaleCreatePage: FC = () => {
       if (serverFieldErrors && serverFieldErrors.length > 0) {
         // Inline the server-side referential errors (e.g. scaler/timber mark/scale site not found).
         const { errors, banner } = mapServerFieldErrors(serverFieldErrors);
-        setFieldErrors((prev) => ({ ...prev, ...errors }));
+        setServerErrors(errors);
         // Placed fields need no banner; only what could not be placed shows there.
         setFormError(banner ?? null);
         setScrollTick((t) => t + 1);
@@ -168,10 +186,10 @@ const SummaryCheckScaleCreatePage: FC = () => {
     <Grid fullWidth className="default-grid create-summary-check-scale">
       <PageTitle title="Summary Check Scale - Create">
         <div className="page-title-actions">
-          <Button kind="secondary" onClick={onCancel} disabled={isSaving} noIcon>
+          <Button kind="secondary" onMouseDown={holdFocus} onClick={onCancel} disabled={isSaving} noIcon>
             Cancel
           </Button>
-          <Button kind="primary" onClick={onSaveRecord} renderIcon={SaveIcon} disabled={isSaving}>
+          <Button kind="primary" onMouseDown={holdFocus} onClick={onSaveRecord} renderIcon={SaveIcon} disabled={isSaving}>
             {isSaving ? 'Saving…' : 'Save'}
           </Button>
         </div>
@@ -188,8 +206,8 @@ const SummaryCheckScaleCreatePage: FC = () => {
             <SummaryCheckScaleForm
               values={header}
               onChange={onHeaderChange}
-              errors={fieldErrors}
-              showErrors={submitAttempted}
+              errors={shown as Record<string, string>}
+              onFieldBlur={leave}
               checkScaleTypeOptions={checkScaleTypeOptions}
               onReturnTypeChange={onReturnTypeChange}
               loadWeighError={loadWeighError}
@@ -200,8 +218,8 @@ const SummaryCheckScaleCreatePage: FC = () => {
             <SpgRowFields
               values={spgRow}
               onChange={onSpgChange}
-              errors={fieldErrors}
-              showErrors={submitAttempted}
+              errors={shown as Record<string, string>}
+              onFieldBlur={leave}
               returnType={header.returnType}
               speciesLov={speciesLov}
               productLov={productLov}

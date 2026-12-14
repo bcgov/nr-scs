@@ -315,6 +315,32 @@ describe('SummaryCheckScaleUpdatePage', () => {
     expect(mockAddSpgRow).not.toHaveBeenCalled();
   });
 
+  it('shows a header field\'s error once the field is left, before Save changes', async () => {
+    renderPage();
+    await screen.findByDisplayValue('persisted comment');
+
+    fireEvent.change(document.getElementById('timber-mark') as HTMLInputElement, { target: { value: '' } });
+    expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(document.getElementById('timber-mark') as HTMLElement);
+
+    expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
+    // The Add form is its own: its empty row stays quiet.
+    expect(screen.queryByText('Species is required.')).not.toBeInTheDocument();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('shows an Add row field\'s error once the field is left, before Add', async () => {
+    renderPage();
+    await screen.findByDisplayValue('persisted comment');
+
+    fireEvent.focusOut(document.getElementById('original-pieces') as HTMLElement);
+
+    expect(await screen.findByText('Original Pieces is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Species is required.')).not.toBeInTheDocument();
+    expect(mockAddSpgRow).not.toHaveBeenCalled();
+  });
+
   /**
    * The route requires SUMMARY_CHECK_SCALE_UPDATE, so Cancel / Save changes need no second gate, and
    * the letter is its own capability. Deleting the record is not part of this edit for anyone: it is

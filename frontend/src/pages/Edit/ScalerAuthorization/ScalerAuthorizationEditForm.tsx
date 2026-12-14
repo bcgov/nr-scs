@@ -20,6 +20,7 @@ import TableResource from '@/components/Form/TableResource';
 import { type PageableResponse, type TableHeaderType } from '@/components/Form/TableResource/types';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import {
   DISTRICT_WIDE_OPTIONS,
   resolveServerFieldErrors,
@@ -92,16 +93,6 @@ const lovText = (items: StaticLov[]) =>
 
 const lovCodes = (items: StaticLov[] | null | undefined) =>
   (items ?? []).map((item) => String(item.code ?? '')).filter(Boolean);
-
-/** Drops one key from the field errors, keeping the same object when there is nothing to drop. */
-const withoutFieldError = (prev: Record<string, string>, key: string) => {
-  if (!prev || !Object.hasOwn(prev, key)) {
-    return prev;
-  }
-  const next = { ...prev };
-  delete next[key];
-  return next;
-};
 
 type EditValues = {
   scalerLicenceNo: string;
@@ -269,9 +260,11 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
     mapSelectedOptions(record.authForestProducts ?? [], sfpLovs ?? []),
   );
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner, and the server's per-field refusals) is kept apart from the form's own
+  // rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -309,37 +302,59 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
   const regDistText =
     districts.options.find((option) => option.value === regDist.trim().toUpperCase())?.text ?? regDist;
 
-  const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => withoutFieldError(prev, key));
-  };
+  // Built from the state pieces, so it (and the validation below) changes only when a value does.
+  const values = useMemo<EditValues>(
+    () => ({
+      scalerLicenceNo,
+      effectiveDate,
+      expiryDate,
+      regDist,
+      districtWideInd,
+      cancellationDate,
+      cancellationReasonTxt,
+      conditions,
+      selectedJobFunctions,
+      selectedForestProducts,
+      scaleSites,
+    }),
+    [
+      scalerLicenceNo,
+      effectiveDate,
+      expiryDate,
+      regDist,
+      districtWideInd,
+      cancellationDate,
+      cancellationReasonTxt,
+      conditions,
+      selectedJobFunctions,
+      selectedForestProducts,
+      scaleSites,
+    ],
+  );
 
-  const values: EditValues = {
-    scalerLicenceNo,
-    effectiveDate,
-    expiryDate,
-    regDist,
-    districtWideInd,
-    cancellationDate,
-    cancellationReasonTxt,
-    conditions,
-    selectedJobFunctions,
-    selectedForestProducts,
-    scaleSites,
-  };
+  // The form's own rules, applied to the values as they are now.
+  const currentDistricts = districts.ready ? districts.options : undefined;
+  const validation = useMemo(
+    () => validateEdit(values, letterExists, currentDistricts),
+    [values, letterExists, currentDistricts],
+  );
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.nextErrors, serverErrors);
+  const fieldErrors = shown as Record<string, string>;
+  /** For a field's change: drops the server's message about its old value. */
+  const clearFieldError = change;
 
   const onSaveRecord = async () => {
-    setSubmitAttempted(true);
-    const result = validateEdit(values, letterExists, districts.ready ? districts.options : undefined);
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
+    setFormError(null);
+    setServerErrors({});
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
 
     const backstop = saveBackstop(values, letterExists);
     if (Object.keys(backstop).length > 0) {
-      setFieldErrors(backstop);
+      setServerErrors(backstop);
       scrollToError();
       return;
     }
@@ -369,7 +384,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
         'Could not update scaler authorization.',
         SCALER_AUTHORIZATION_SERVER_FIELDS,
       );
-      setFieldErrors(resolved.fieldErrors);
+      setServerErrors(resolved.fieldErrors);
       setFormError(resolved.formError);
     } finally {
       setIsSubmitting(false);
@@ -378,7 +393,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
 
   usePageEditForm(pageEdit, () => detached(onSaveRecord()), isSubmitting);
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
   return (
     <Form
@@ -409,7 +424,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                   value={scalerLicenceNo}
                 />
               ) : (
-                <div>
+                <div onBlur={() => leave('scalerLicenceNo')}>
                   <FormLabel style={{ marginBottom: '8px' }}>
                     {label('Authorized Scaler Licence #')}
                   </FormLabel>
@@ -460,7 +475,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                 </>
               ) : (
                 <>
-                  <div>
+                  <div onBlur={() => leave('effectiveDate')}>
                     <DateInput
                       id="effective-date"
                       value={effectiveDate}
@@ -478,7 +493,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                     />
                   </div>
 
-                  <div>
+                  <div onBlur={() => leave('expiryDate')}>
                     <DateInput
                       id="expiry-date"
                       value={expiryDate}
@@ -496,7 +511,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                     />
                   </div>
 
-                  <div>
+                  <div onBlur={() => leave('regDist')}>
                     <DistrictSelect
                       value={regDist}
                       onChange={(v) => {
@@ -510,7 +525,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                     />
                   </div>
 
-                  <div>
+                  <div onBlur={() => leave('districtWideInd')}>
                     <FormSelect
                       id="district-wide"
                       value={districtWideInd}
@@ -520,11 +535,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                         clearFieldError('districtWideInd');
                         if (value === 'Y') {
                           setScaleSitesError(null);
-                          setFieldErrors((p) => {
-                            const q = { ...p };
-                            delete q.scaleSites;
-                            return q;
-                          });
+                          clearFieldError('scaleSites');
                         }
                       }}
                       labelText={label('District Wide?')}
@@ -535,7 +546,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                 </>
               )}
 
-              <div>
+              <div onBlur={() => leave('cancellationDate')}>
                 <DateInput
                   id="cancellation-date"
                   value={cancellationDate}
@@ -553,7 +564,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                 />
               </div>
 
-              <div className="criteria-grid__wide">
+              <div className="criteria-grid__wide" onBlur={() => leave('cancellationReasonTxt')}>
                 <TextArea
                   id="cancellation-reason"
                   labelText="Cancellation Reason"
@@ -596,7 +607,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
               </div>
             ) : (
               <div className="criteria-grid">
-                <div className="criteria-grid__wide">
+                <div className="criteria-grid__wide" onBlur={() => leave('jobFunctions')}>
                   <ActiveMultiSelect<StaticLov>
                     id="job-functions"
                     items={jobFunctionOptions}
@@ -611,7 +622,7 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                     invalidText={fieldErrors.jobFunctions}
                   />
                 </div>
-                <div className="criteria-grid__wide">
+                <div className="criteria-grid__wide" onBlur={() => leave('sfpProducts')}>
                   <ActiveMultiSelect<StaticLov>
                     id="sfp-products"
                     items={sfpLovs}
@@ -648,7 +659,15 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
               {letterExists ? null : (
                 <div className="criteria-grid scaler-authorization-edit__scale-site-controls">
                   <div className="criteria-grid__wide">
-                    <div className="scaler-authorization-create__input-row">
+                    {/* Leaving the row (not moving from the type-ahead to Add) shows the list's error. */}
+                    <div
+                      className="scaler-authorization-create__input-row"
+                      onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                          leave('scaleSites');
+                        }
+                      }}
+                    >
                       {/* The Site # type-ahead: a pick goes straight into the list (as the search
                         dialog's pick did); a site # typed in full is added with Add. */}
                       <ScaleSiteCombo
@@ -682,7 +701,10 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
               <ScaleSitesList
                 scaleSites={scaleSites}
                 letterExists={letterExists}
-                onRemoveScaleSite={onRemoveScaleSite}
+                onRemoveScaleSite={(scaleSiteIdNmbr) => {
+                  onRemoveScaleSite(scaleSiteIdNmbr);
+                  clearFieldError('scaleSites');
+                }}
               />
             </RecordCard>
           ) : null}

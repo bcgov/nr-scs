@@ -72,6 +72,23 @@ describe('Letter options page', () => {
     expect(container.querySelector('hr, .scs__form__divider')).toBeNull();
   });
 
+  it("shows Email Recipient's error once it is left, before any Send, and follows corrections", async () => {
+    const { container } = setup();
+    const email = controlById(container, 'email-recipient');
+
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    expect(screen.queryByText('Email Recipient must be a valid email address.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(email);
+    expect(await screen.findByText('Email Recipient must be a valid email address.')).toBeInTheDocument();
+
+    fireEvent.change(email, { target: { value: 'someone@example.com' } });
+    await waitFor(() =>
+      expect(screen.queryByText('Email Recipient must be a valid email address.')).not.toBeInTheDocument(),
+    );
+    expect(createLetter).not.toHaveBeenCalled();
+  });
+
   it('labels the signature toggle with the wording the host supplies', () => {
     const { container } = setup({
       showSignatureBlockToggle: true,

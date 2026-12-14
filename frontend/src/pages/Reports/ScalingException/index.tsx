@@ -1,16 +1,12 @@
-import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
-import {
-  hasReportDateErrors,
-  noReportDateErrors,
-  validateReportDateRange,
-  type ReportDateRangeErrors,
-} from '@/utils/reportDateRange';
+import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 import type { ScalingExceptionReportRequest } from '@/services/reports.service';
 
@@ -24,21 +20,24 @@ const sortMap: Record<string, number> = {
 // (the Scale Site Register report had exactly that bug — Reset restored a different sort order).
 const DEFAULT_PRIMARY_SORT = 'Date of Scale';
 
+const SCALE_DATE_LABELS = { fromLabel: 'From Scale Date', toLabel: 'To Scale Date' };
+
 const ScalingExceptionPage: FC = () => {
   const [regDist, setRegDist] = useState('');
   const [fromScaleDate, setFromScaleDate] = useState('');
   const [toScaleDate, setToScaleDate] = useState('');
   const [primarySort, setPrimarySort] = useState(DEFAULT_PRIMARY_SORT);
   const [secondarySort, setSecondarySort] = useState('');
-  const [dateErrors, setDateErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
   const { isLoading, error, success, outputParams, outputOptions, resetOutput, clearMessages, submit } =
     useReportSubmission({ downloadBaseName: 'Scaling-Exception' });
 
-  // Cross-field date rules re-run as the window is edited, so an inverted range is called out as
-  // soon as the second date is entered rather than only when Send is pressed.
-  useEffect(() => {
-    setDateErrors(validateReportDateRange(fromScaleDate, toScaleDate, 'change', { fromLabel: 'From Scale Date', toLabel: 'To Scale Date' }));
-  }, [fromScaleDate, toScaleDate]);
+  // The window's errors, from its dates on every render, shown as nr-cbr shows them (useFieldErrors): a
+  // date's once it has been left (then live as it is corrected), all of them on Send.
+  const validation = useMemo(
+    () => reportDateFieldErrors(fromScaleDate, toScaleDate, SCALE_DATE_LABELS),
+    [fromScaleDate, toScaleDate],
+  );
+  const { shown: dateErrors, leave, submit: showAllErrors, reset: resetFieldErrors } = useFieldErrors(validation);
 
   const onReset = () => {
     setRegDist('');
@@ -47,7 +46,7 @@ const ScalingExceptionPage: FC = () => {
     setPrimarySort(DEFAULT_PRIMARY_SORT);
     setSecondarySort('');
     resetOutput();
-    setDateErrors(noReportDateErrors);
+    resetFieldErrors();
   };
 
   const payload: ScalingExceptionReportRequest = useMemo(() => ({
@@ -64,14 +63,12 @@ const ScalingExceptionPage: FC = () => {
 
     // Validate BEFORE entering the loading state, so a rejected window never shows
     // "Report Generating...".
-    const errors = validateReportDateRange(fromScaleDate, toScaleDate, 'submit', { fromLabel: 'From Scale Date', toLabel: 'To Scale Date' });
-    setDateErrors(errors);
-    if (hasReportDateErrors(errors)) {
+    if (!showAllErrors()) {
       return;
     }
 
     await submit((token) => API.reports.submitScalingExceptionReport(payload, token));
-  }, [clearMessages, fromScaleDate, payload, submit, toScaleDate]);
+  }, [clearMessages, payload, showAllErrors, submit]);
 
   return (
     <ReportPage
@@ -86,6 +83,7 @@ const ScalingExceptionPage: FC = () => {
         ...outputOptions,
         onReset,
         onSend: handleSend,
+        onSendRefused: showAllErrors,
         layout: 'form',
         showHeading: true,
       }}
@@ -106,31 +104,35 @@ const ScalingExceptionPage: FC = () => {
       <div className="criteria-grid">
         <RegDistSelect value={regDist} onChange={setRegDist} hideLabel={false} labelText="Reg / Dist" disabled={isLoading} grouped />
 
-        <DateInput
-          id="from-scale-date"
-          value={fromScaleDate}
-          onChange={(v: string) => setFromScaleDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="From Scale Date"
-          labelText="From Scale Date"
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.fromError)}
-          invalidText={dateErrors.fromError ?? undefined}
-        />
+        <div onBlur={() => leave('fromDate')}>
+          <DateInput
+            id="from-scale-date"
+            value={fromScaleDate}
+            onChange={(v: string) => setFromScaleDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="From Scale Date"
+            labelText="From Scale Date"
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.fromDate)}
+            invalidText={dateErrors.fromDate}
+          />
+        </div>
 
-        <DateInput
-          id="to-scale-date"
-          value={toScaleDate}
-          onChange={(v: string) => setToScaleDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="To Scale Date"
-          labelText="To Scale Date"
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.toError)}
-          invalidText={dateErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('toDate')}>
+          <DateInput
+            id="to-scale-date"
+            value={toScaleDate}
+            onChange={(v: string) => setToScaleDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="To Scale Date"
+            labelText="To Scale Date"
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.toDate)}
+            invalidText={dateErrors.toDate}
+          />
+        </div>
       </div>
     </ReportPage>
   );

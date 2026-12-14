@@ -67,7 +67,9 @@ describe('Queries — Clients — more', () => {
   it('pins a client-restricted user to their client', async () => {
     const { container } = renderWithProviders(<QueriesClient />, { roles: ['SCS_INDUSTRY_SCALER'], clientNumbers: ['00012345'] });
 
-    await waitFor(() => expect(controlById(container, 'clientNumber')).toHaveValue('00012345'));
+    // Shown as read-only text, not an input.
+    await waitFor(() => expect(container.querySelector('#clientNumber')).toHaveTextContent('00012345'));
+    expect(container.querySelector('input#clientNumber, [role="combobox"]#clientNumber')).toBeNull();
   });
 
   it('lets a failed search be dismissed', async () => {
@@ -88,5 +90,32 @@ describe('Queries — Clients — more', () => {
 
     expect(controlById(container, 'companyName')).toBeInTheDocument();
     expect(container.querySelector('.client-search-results')).toBeNull();
+  });
+});
+
+describe('Queries — Clients — the Client type-ahead', () => {
+  const message = 'Pick a client from the list or type a client number';
+
+  it('shows text that is not a client once the field is left, before any Search', async () => {
+    const { container } = renderWithProviders(<QueriesClient />);
+    const client = controlById(container, 'clientNumber');
+
+    fireEvent.change(client, { target: { value: 'ACME' } });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+    fireEvent.focusOut(client);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(apiMock.client.searchClients).not.toHaveBeenCalled();
+  });
+
+  it('refuses the Search with the same inline error', async () => {
+    const { container } = renderWithProviders(<QueriesClient />);
+
+    fireEvent.change(controlById(container, 'clientNumber'), { target: { value: 'ACME' } });
+    search();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(apiMock.client.searchClients).not.toHaveBeenCalled();
   });
 });

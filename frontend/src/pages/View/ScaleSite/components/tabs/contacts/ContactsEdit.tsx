@@ -1,11 +1,12 @@
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FC } from 'react';
+import { useMemo, useState, type FC } from 'react';
 
 import Button from '@/components/core/Button';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ScaleSiteContact } from '@/services/scaleSiteContacts.types';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { scrollToError } from '@/utils/scrollToError';
 
 import ScaleSiteContactForm from './ScaleSiteContactForm';
@@ -35,7 +36,11 @@ const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
   const queryClient = useQueryClient();
 
   const [formValues, setFormValues] = useState<ContactFormValues>(() => toContactFormValues(contact));
-  const [formErrors, setFormErrors] = useState<ContactFormErrors>({});
+  // A failed save's field errors are kept apart from the form's own rules, which are worked out from the
+  // values on every render and shown as nr-cbr shows them (useFieldErrors).
+  const [serverErrors, setServerErrors] = useState<ContactFormErrors>({});
+  const validation = useMemo(() => validateContactForm(formValues), [formValues]);
+  const { shown, leave, change, submit } = useFieldErrors<keyof ContactFormValues>(validation, serverErrors);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
 
   const updateMutation = useMutation({
@@ -63,8 +68,8 @@ const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
     onError: (error: unknown) => {
       // API field errors go under their inputs; only what has no input here goes in the banner.
       const { errors, banner } = mapContactSaveError(error, 'Could not update contact.');
+      setServerErrors(errors);
       if (Object.keys(errors).length > 0) {
-        setFormErrors((prev) => ({ ...prev, ...errors }));
         scrollToError();
       }
       setBannerMessage(banner);
@@ -75,14 +80,12 @@ const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
 
   const handleFieldChange = <K extends keyof ContactFormValues>(field: K, value: ContactFormValues[K]) => {
     setFormValues((prev) => ({ ...prev, [field]: value }));
-    setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+    change(field);
     setBannerMessage(null);
   };
 
   const handleSave = () => {
-    const nextErrors = validateContactForm(formValues);
-    setFormErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    if (!submit()) {
       setBannerMessage(null);
       scrollToError();
       return;
@@ -106,15 +109,32 @@ const ContactsEdit: FC<Props> = ({ scaleSiteIdNmbr, contact, onDone }) => {
       <ScaleSiteContactForm
         values={formValues}
         onChange={handleFieldChange}
-        errors={formErrors}
+        errors={shown}
+        onFieldBlur={leave}
         isSubmitting={isSubmitting}
         readOnlyClientId
       />
       <div className="record-edit__actions">
-        <Button kind="tertiary" size="sm" type="button" noIcon onClick={onDone} disabled={isSubmitting}>
+        <Button
+          kind="tertiary"
+          size="sm"
+          type="button"
+          noIcon
+          onMouseDown={holdFocus}
+          onClick={onDone}
+          disabled={isSubmitting}
+        >
           Cancel
         </Button>
-        <Button kind="primary" size="sm" type="button" noIcon onClick={handleSave} disabled={isSubmitting}>
+        <Button
+          kind="primary"
+          size="sm"
+          type="button"
+          noIcon
+          onMouseDown={holdFocus}
+          onClick={handleSave}
+          disabled={isSubmitting}
+        >
           {isSubmitting ? 'Saving…' : 'Save changes'}
         </Button>
       </div>

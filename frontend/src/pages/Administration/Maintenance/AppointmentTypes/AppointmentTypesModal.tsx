@@ -57,7 +57,7 @@ export const AppointmentTypesFormFields = ({
   isEdit,
 }: FormFieldsProps) => (
   <Grid className="scs__form__grid">
-    <Column lg={8} md={4} sm={4}>
+    <Column data-field="code" lg={8} md={4} sm={4}>
       {/* The code is the record's key: chosen on create, fixed once it exists. */}
       {isEdit ? (
         <ReadOnlyField label="Appointment Type" valueId="appointment-code" value={formState.code} />
@@ -77,7 +77,7 @@ export const AppointmentTypesFormFields = ({
       )}
     </Column>
 
-    <Column lg={8} md={4} sm={4}>
+    <Column data-field="acting" lg={8} md={4} sm={4}>
       <FormSelect
         id="appointment-acting"
         labelText={requiredLabel('Acting?', 'scs__required')}
@@ -90,7 +90,7 @@ export const AppointmentTypesFormFields = ({
       />
     </Column>
 
-    <Column lg={8} md={4} sm={4}>
+    <Column data-field="effectiveDate" lg={8} md={4} sm={4}>
       <DateInput
         id="appointment-effective-date"
         value={formState.effectiveDate}
@@ -104,7 +104,7 @@ export const AppointmentTypesFormFields = ({
       />
     </Column>
 
-    <Column lg={8} md={4} sm={4}>
+    <Column data-field="expiryDate" lg={8} md={4} sm={4}>
       <DateInput
         id="appointment-expiry-date"
         value={formState.expiryDate}
@@ -118,7 +118,7 @@ export const AppointmentTypesFormFields = ({
       />
     </Column>
 
-    <Column lg={16} md={8} sm={4}>
+    <Column data-field="description" lg={16} md={8} sm={4}>
       <TextArea
         id="appointment-description"
         labelText={requiredLabel('Appointment Description', 'scs__required')}

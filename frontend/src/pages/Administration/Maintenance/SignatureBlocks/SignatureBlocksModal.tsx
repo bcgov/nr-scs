@@ -85,7 +85,7 @@ export const SignatureBlocksFormFields = ({
           </Column>
         ) : null}
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="firstName" lg={8} md={8} sm={4}>
           <TextInput
             id="block-first-name"
             labelText={requiredLabel('First Name', 'scs__required')}
@@ -97,7 +97,7 @@ export const SignatureBlocksFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="middleName" lg={8} md={8} sm={4}>
           <TextInput
             id="block-middle-name"
             labelText="Middle Name"
@@ -109,7 +109,7 @@ export const SignatureBlocksFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="lastName" lg={8} md={8} sm={4}>
           <TextInput
             id="block-last-name"
             labelText={requiredLabel('Last Name', 'scs__required')}
@@ -121,7 +121,7 @@ export const SignatureBlocksFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="signatureTitle" lg={8} md={8} sm={4}>
           <TextInput
             id="block-position"
             labelText={requiredLabel('Position', 'scs__required')}
@@ -133,7 +133,7 @@ export const SignatureBlocksFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="orgUnitNo" lg={8} md={8} sm={4}>
           <RegDistSelect
             id="block-regdist"
             labelText={requiredLabel('Reg / Dist', 'scs__required')}

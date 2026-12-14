@@ -110,12 +110,11 @@ export function validateReportDateRange(
     if (pairedRequired && Boolean(fromDate) !== Boolean(toDate)) {
       fromError = `If a value is entered in either ${fromLabel} or ${toLabel}, then a value must be entered in both.`;
     }
-    // Calendar validity is reported on SUBMIT, matching legacy: the user is free to type an impossible
-    // date and is told about it when they try to send, not while they are mid-entry. That is also what
-    // every other form in the app does (`useMaintenanceCrud` defaults `revalidateOnChange` to false, and
-    // the check-scale header validates in its save handler), so the report screens stay consistent with
-    // both. The value itself survives on screen either way - `DateInput` keeps unparseable text in the
-    // field - so the message lands next to what the user actually typed.
+    // Calendar validity is a send-time rule too: the user is free to type an impossible date and is told
+    // about it once they leave the field or try to send (the report screens show these through
+    // `useFieldErrors`, via `reportDateFieldErrors`), not while they are mid-entry. The value itself
+    // survives on screen either way - `DateInput` keeps unparseable text in the field - so the message
+    // lands next to what the user actually typed.
     if (fromDate && !parseDateOnly(fromDate)) {
       fromError = `${fromLabel} must be a valid date.`;
     }
@@ -151,6 +150,24 @@ export function validateReportDateRange(
   }
 
   return { fromError, toError, rangeError };
+}
+
+/**
+ * A window's errors under every rule Send applies (`'submit'` mode), keyed by its two fields for
+ * `useFieldErrors`, which decides when each shows: once that date has been left, or on Send. Call it in a
+ * `useMemo` over the two dates (and `options`, which must then be stable — module-scoped or memoized).
+ */
+export function reportDateFieldErrors<F extends string = 'fromDate', T extends string = 'toDate'>(
+  fromDate: string,
+  toDate: string,
+  options: ReportDateRangeOptions = {},
+  keys: { from: F; to: T } = { from: 'fromDate', to: 'toDate' } as { from: F; to: T },
+): Partial<Record<F | T, string>> {
+  const errors = validateReportDateRange(fromDate, toDate, 'submit', options);
+  return {
+    ...(errors.fromError ? { [keys.from]: errors.fromError } : {}),
+    ...(errors.toError ? { [keys.to]: errors.toError } : {}),
+  } as Partial<Record<F | T, string>>;
 }
 
 /** True when nothing failed — lets a `handleSend` bail out without inspecting each field. */

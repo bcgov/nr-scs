@@ -57,6 +57,15 @@ public class ScalerAppointmentService {
         scalerAppointmentRepository.insert(scalerLicenceNo, command));
   }
 
+  /**
+   * The checks {@link #createScalerAppointment} runs on a new appointment (province wide / district,
+   * reference data, the type's longest term), for a caller inserting it itself — Create Scaler, whose
+   * scaler does not exist yet when this runs.
+   */
+  public void validateNewAppointment(ScalerAppointmentCommand command) {
+    validateCommand(command);
+  }
+
   @Transactional
   public ScalerAppointmentDetail updateScalerAppointment(
       String scalerLicenceNo,
@@ -189,24 +198,23 @@ public class ScalerAppointmentService {
       return;
     }
 
-    Integer maxYears = switch (scalerAppointmentType) {
+    // Legacy ScalerLicenceAttributeBo.validateLicencePeriod. The forms check it on the Expiry Date too
+    // (frontend utils/appointmentTerm.ts), in the same words.
+    String limit = switch (scalerAppointmentType) {
+      case "A" -> "An Acting appointment can only be in effect for up to 1 year.";
+      case "L" -> "A Licenced appointment can only be in effect for up to 2 years.";
+      case "O" -> "An Official appointment can only be in effect for up to 5 years.";
+      default -> null;
+    };
+    int maxYears = switch (scalerAppointmentType) {
       case "A" -> 1;
       case "L" -> 2;
       case "O" -> 5;
-      default -> null;
+      default -> 0;
     };
 
-    if (maxYears == null) {
-      return;
-    }
-
-    if (expiryDate.isAfter(issuedDate.plusYears(maxYears))) {
-      throw new BadRequestException(
-          "Appointment expiry date cannot be more than "
-              + maxYears
-              + " year(s) after the appointment effective date for appointment type "
-              + scalerAppointmentType
-              + ".");
+    if (limit != null && expiryDate.isAfter(issuedDate.plusYears(maxYears))) {
+      throw new BadRequestException(limit);
     }
   }
 

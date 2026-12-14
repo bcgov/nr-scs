@@ -50,7 +50,7 @@ describe('authUtils', () => {
       const user = parseToken({
         bceid_username: 'bceiduser',
         identity_provider: 'bceidbusiness',
-        client_roles: ['SCS_INDUSTRY_SCALER_00001074'],
+        client_roles: ['SCS_INDUSTRY_SCALER_FOREST_CLIENT-00001074'],
       });
       expect(user).toMatchObject({
         userName: 'bceiduser',
@@ -94,13 +94,13 @@ describe('authUtils', () => {
     it('reads CSS client_roles and this client\'s resource_access roles, de-duplicated', () => {
       expect(
         extractClientRoles({
-          client_roles: ['SCS_CLERICAL', ' SCS_OWNER_00001074 '],
+          client_roles: ['SCS_CLERICAL', ' SCS_OWNER_FOREST_CLIENT-00001074 '],
           resource_access: {
             'scs-client': { roles: ['SCS_CLERICAL', 'SCS_CHECK_SCALER'] },
             account: { roles: ['manage-account'] },
           },
         }),
-      ).toEqual(['SCS_CLERICAL', 'SCS_OWNER_00001074', 'SCS_CHECK_SCALER']);
+      ).toEqual(['SCS_CLERICAL', 'SCS_OWNER_FOREST_CLIENT-00001074', 'SCS_CHECK_SCALER']);
     });
     it('drops FAM bookkeeping roles', () => {
       expect(
@@ -116,21 +116,21 @@ describe('authUtils', () => {
 
   describe('extractForestClientNumbers', () => {
     it('extracts a single client from an external role group', () => {
-      expect(extractForestClientNumbers(['SCS_INDUSTRY_SCALER_00001074'])).toEqual(['00001074']);
+      expect(extractForestClientNumbers(['SCS_INDUSTRY_SCALER_FOREST_CLIENT-00001074'])).toEqual(['00001074']);
     });
     it('extracts all clients for a multi-client user', () => {
       expect(
-        extractForestClientNumbers(['SCS_INDUSTRY_SCALER_00001074', 'SCS_OWNER_00005821']),
+        extractForestClientNumbers(['SCS_INDUSTRY_SCALER_FOREST_CLIENT-00001074', 'SCS_OWNER_FOREST_CLIENT-00005821']),
       ).toEqual(['00001074', '00005821']);
     });
     it('recognises the owner role', () => {
-      expect(extractForestClientNumbers(['SCS_OWNER_55'])).toEqual(['55']);
+      expect(extractForestClientNumbers(['SCS_OWNER_FOREST_CLIENT-55'])).toEqual(['55']);
     });
     it('ignores SYS_ADMIN and unrelated groups (internal user is empty)', () => {
       expect(extractForestClientNumbers(['SCS_SYS_ADMIN', 'SomeOtherGroup'])).toEqual([]);
     });
     it('keeps only the client-scoped group from a mixed set', () => {
-      expect(extractForestClientNumbers(['SCS_SYS_ADMIN', 'SCS_INDUSTRY_SCALER_1074'])).toEqual(['1074']);
+      expect(extractForestClientNumbers(['SCS_SYS_ADMIN', 'SCS_INDUSTRY_SCALER_FOREST_CLIENT-1074'])).toEqual(['1074']);
     });
     it('ignores a role with no client suffix', () => {
       expect(extractForestClientNumbers(['SCS_INDUSTRY_SCALER'])).toEqual([]);
@@ -142,10 +142,44 @@ describe('authUtils', () => {
       expect(extractForestClientNumbers(['SCS_INDUSTRY_SCALER_MANAGER_1074'])).toEqual([]);
     });
     it('matches the role case-insensitively', () => {
-      expect(extractForestClientNumbers(['scs_industry_scaler_1074'])).toEqual(['1074']);
+      expect(extractForestClientNumbers(['scs_industry_scaler_forest_client-1074'])).toEqual(['1074']);
     });
     it('returns an empty array for no groups', () => {
       expect(extractForestClientNumbers([])).toEqual([]);
+    });
+  });
+
+  describe("FAM's forest-client scope (<role>_FOREST_CLIENT-<clientNumber>)", () => {
+    it('grants the base role and reads the client number', () => {
+      expect(extractRoles(['SCS_OWNER_FOREST_CLIENT-00000001'])).toEqual(['SCS_OWNER']);
+      expect(extractForestClientNumbers(['SCS_OWNER_FOREST_CLIENT-00000001'])).toEqual(['00000001']);
+    });
+
+    it('reads it case-insensitively', () => {
+      expect(extractForestClientNumbers(['scs_industry_scaler_forest_client-1074'])).toEqual(['1074']);
+    });
+
+    it('refuses the older <role>_<clientNumber> form', () => {
+      const groups = ['SCS_OWNER_00000001', 'SCS_INDUSTRY_SCALER_1074'];
+      expect(extractRoles(groups)).toEqual([]);
+      expect(extractForestClientNumbers(groups)).toEqual([]);
+    });
+
+    it('refuses a scope without an all-digits client number, or another scope type', () => {
+      const groups = ['SCS_OWNER_FOREST_CLIENT-', 'SCS_OWNER_FOREST_CLIENT-12A', 'SCS_OWNER_DISTRICT-DCC'];
+      expect(extractRoles(groups)).toEqual([]);
+      expect(extractForestClientNumbers(groups)).toEqual([]);
+    });
+
+    it('lets an owner with a FAM-scoped grant past the welcome gate', () => {
+      const user = parseToken({
+        display_name: 'Owner, Olive',
+        identity_provider: 'bceidbusiness',
+        bceid_username: 'OOWNER',
+        client_roles: ['SCS_OWNER_FOREST_CLIENT-00000001'],
+      });
+      expect(user).toMatchObject({ clientNumbers: ['00000001'], isClientRestricted: true });
+      expect(hasWelcomeAccess(user)).toBe(true);
     });
   });
 

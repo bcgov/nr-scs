@@ -1,5 +1,5 @@
 import { TextInput } from '@carbon/react';
-import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import FormSelect from '@/components/core/FormSelect';
@@ -7,14 +7,10 @@ import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
-import {
-  hasReportDateErrors,
-  noReportDateErrors,
-  validateReportDateRange,
-  type ReportDateRangeErrors,
-} from '@/utils/reportDateRange';
+import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleSiteRegisterReportRequest } from '@/services/reports.service';
@@ -55,7 +51,6 @@ const ScaleSiteRegisterPage: FC = () => {
   const [secondarySort, setSecondarySort] = useState('');
   const [authorizationStatus, setAuthorizationStatus] = useState('ALL');
   const { userToken } = useAuth();
-  const [dateErrors, setDateErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
   const [siteNumberError, setSiteNumberError] = useState<string | null>(null);
   const { isLoading, error, success, outputParams, outputOptions, resetOutput, clearMessages, submit } =
     useReportSubmission({ downloadBaseName: 'Scale-Site-Register' });
@@ -81,11 +76,10 @@ const ScaleSiteRegisterPage: FC = () => {
       text: String(opt.description ?? '').trim(),
     })), [scaleTypeLovs]);
 
-  // Cross-field date rules re-run as the window is edited, so an inverted range is called out as
-  // soon as the second date is entered rather than only when Send is pressed.
-  useEffect(() => {
-    setDateErrors(validateReportDateRange(fromDate, toDate, 'change'));
-  }, [fromDate, toDate]);
+  // The window's errors, from its dates on every render, shown as nr-cbr shows them (useFieldErrors): a
+  // date's once it has been left (then live as it is corrected), all of them on Send.
+  const validation = useMemo(() => reportDateFieldErrors(fromDate, toDate), [fromDate, toDate]);
+  const { shown: dateErrors, leave, submit: showAllErrors, reset: resetFieldErrors } = useFieldErrors(validation);
 
   const onReset = () => {
     setRegDist('');
@@ -97,7 +91,7 @@ const ScaleSiteRegisterPage: FC = () => {
     resetOutput();
     setSiteNumber('');
     setAuthorizationStatus('ALL');
-    setDateErrors(noReportDateErrors);
+    resetFieldErrors();
     setSiteNumberError(null);
   };
 
@@ -133,9 +127,7 @@ const ScaleSiteRegisterPage: FC = () => {
 
     // Validate BEFORE entering the loading state, so a rejected window never shows
     // "Report Generating...".
-    const errors = validateReportDateRange(fromDate, toDate, 'submit');
-    setDateErrors(errors);
-    if (hasReportDateErrors(errors)) {
+    if (!showAllErrors()) {
       return;
     }
 
@@ -169,7 +161,7 @@ const ScaleSiteRegisterPage: FC = () => {
       (token) => API.reports.submitScaleSiteRegisterReport(payload, token),
       { checks: checkSiteNumber, checksBeforeLoading: true },
     );
-  }, [clearMessages, fromDate, payload, siteNumber, submit, toDate]);
+  }, [clearMessages, payload, showAllErrors, siteNumber, submit]);
 
   return (
     <ReportPage
@@ -184,6 +176,7 @@ const ScaleSiteRegisterPage: FC = () => {
         ...outputOptions,
         onReset,
         onSend: handleSend,
+        onSendRefused: showAllErrors,
         layout: 'form',
         showHeading: true,
       }}
@@ -248,31 +241,35 @@ const ScaleSiteRegisterPage: FC = () => {
           disabled={isLoading}
         />
 
-        <DateInput
-          id="from-date"
-          value={fromDate}
-          onChange={(v: string) => setFromDate(v)}
-          disabled={isLoading}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="From Date"
-          labelText="From Date"
-          hideLabel={false}
-          invalid={Boolean(dateErrors.fromError)}
-          invalidText={dateErrors.fromError ?? undefined}
-        />
+        <div onBlur={() => leave('fromDate')}>
+          <DateInput
+            id="from-date"
+            value={fromDate}
+            onChange={(v: string) => setFromDate(v)}
+            disabled={isLoading}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="From Date"
+            labelText="From Date"
+            hideLabel={false}
+            invalid={Boolean(dateErrors.fromDate)}
+            invalidText={dateErrors.fromDate}
+          />
+        </div>
 
-        <DateInput
-          id="to-date"
-          value={toDate}
-          onChange={(v: string) => setToDate(v)}
-          disabled={isLoading}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="To Date"
-          labelText="To Date"
-          hideLabel={false}
-          invalid={Boolean(dateErrors.toError)}
-          invalidText={dateErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('toDate')}>
+          <DateInput
+            id="to-date"
+            value={toDate}
+            onChange={(v: string) => setToDate(v)}
+            disabled={isLoading}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="To Date"
+            labelText="To Date"
+            hideLabel={false}
+            invalid={Boolean(dateErrors.toDate)}
+            invalidText={dateErrors.toDate}
+          />
+        </div>
       </div>
     </ReportPage>
   );

@@ -21,6 +21,7 @@ import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import { useAuth } from '@/context/auth/useAuth';
 import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useSortableTable, type UseSortableTableResult } from '@/hooks/useSortableTable';
 import { asText, ynToDisplay } from '@/pages/View/Scaler/utils';
 import API from '@/services/APIs';
@@ -229,10 +230,24 @@ const AppointmentEditorDialog: FC<AppointmentEditorDialogProps> = ({
     {children}
 
     <DialogActions>
-      <CarbonButton kind="tertiary" size="md" type="button" onClick={onClose} disabled={isSubmitting}>
+      <CarbonButton
+        kind="tertiary"
+        size="md"
+        type="button"
+        onMouseDown={holdFocus}
+        onClick={onClose}
+        disabled={isSubmitting}
+      >
         Cancel
       </CarbonButton>
-      <CarbonButton kind="primary" size="md" type="button" onClick={onSave} disabled={saveDisabled}>
+      <CarbonButton
+        kind="primary"
+        size="md"
+        type="button"
+        onMouseDown={holdFocus}
+        onClick={onSave}
+        disabled={saveDisabled}
+      >
         {saveButtonLabel(mode, isSubmitting)}
       </CarbonButton>
     </DialogActions>
@@ -252,7 +267,9 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<ScalerAppointmentDetail | null>(null);
   const [formValues, setFormValues] = useState<ScalerAppointmentFormValues>(createEmptyAppointmentFormValues());
-  const [formErrors, setFormErrors] = useState<AppointmentFormErrors>({});
+  // What the last save was refused for, per field; the form's own rules are worked out from the values
+  // on every render and shown as nr-cbr shows them (useFieldErrors).
+  const [serverErrors, setServerErrors] = useState<AppointmentFormErrors>({});
   const [editorError, setEditorError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ScalerAppointmentDetail | null>(null);
@@ -378,9 +395,9 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     const mapped = Object.keys(fieldErrors).length > 0;
     if (mapped) {
       // Placed under their fields: no banner for these.
-      setFormErrors((previous) => ({ ...previous, ...fieldErrors }));
       scrollToError();
     }
+    setServerErrors(fieldErrors);
     if (unmapped.length > 0) {
       setEditorError(unmapped.join(' '));
     } else {
@@ -410,6 +427,21 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       setDeleteCandidate(null);
     },
   });
+
+  // The form's own rules, applied to the values as they are now.
+  const districtOptions = currentDistricts.ready ? currentDistricts.options : undefined;
+  const validationErrors = useMemo(
+    () =>
+      validateAppointmentForm(formValues, appointmentOptions, editorMode, { currentDistricts: districtOptions }),
+    [formValues, appointmentOptions, editorMode, districtOptions],
+  );
+  const {
+    shown: formErrors,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<keyof ScalerAppointmentFormValues>(validationErrors, serverErrors);
 
   const appointments: ScalerAppointmentDetail[] = appointmentsQuery.data ?? [];
   const { sortedRows, sortKey, sortDirection, onSortChange } = useSortableTable(appointments);
@@ -441,7 +473,10 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       return next;
     });
 
-    setFormErrors((previous) => ({ ...previous, [field]: undefined }));
+    change(field);
+    if (field === 'provinceWideInd' && value === 'Y') {
+      change('orgUnitNo');
+    }
     setEditorError(null);
   };
 
@@ -449,7 +484,8 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditorMode('create');
     setEditingAppointment(null);
     setFormValues(createEmptyAppointmentFormValues());
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setEditorError(null);
     setEditorOpen(true);
   };
@@ -458,7 +494,8 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditorMode('edit');
     setEditingAppointment(appointment);
     setFormValues(toAppointmentFormValues(appointment, appointmentOptions));
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setEditorError(null);
     setEditorOpen(true);
   };
@@ -467,17 +504,13 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditorOpen(false);
     setEditingAppointment(null);
     setFormValues(createEmptyAppointmentFormValues());
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setEditorError(null);
   };
 
   const handleSave = () => {
-    const nextErrors = validateAppointmentForm(formValues, appointmentOptions, editorMode, {
-      currentDistricts: currentDistricts.ready ? currentDistricts.options : undefined,
-    });
-    setFormErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) {
+    if (!submit()) {
       // Client-side validation: each error shows under its field, no banner.
       setEditorError(null);
       scrollToError();
@@ -585,6 +618,7 @@ const AppointmentsTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
             appointmentRetiredText={appointmentRetiredText}
             appointmentOptionsReady={!appointmentLovQuery.isLoading}
             onChange={handleFieldChange}
+            onFieldBlur={leave}
           />
         </AppointmentEditorDialog>
       ) : null}
