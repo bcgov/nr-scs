@@ -20,7 +20,31 @@ jobs:
     secrets:
       oc_namespace: ${{ secrets.oc_namespace }}
       oc_token: ${{ secrets.oc_token }}
+      # As nr-cbr: without this the helper falls back to its built-in default
+      # (https://api.silver.devops.gov.bc.ca:6443) and the login fails with 401, because the token
+      # belongs to the cluster in vars.oc_server, where every other workflow deploys.
+      oc_server: ${{ vars.oc_server }}
     with:
+      # Deletes `all,cm,pvc,secret` labelled app=nr-scs-<PR#>, the label both templates put on every
+      # object (NAME=repo name, ZONE=PR number), so the helper's default label value fits as is.
       cleanup: label
       packages: backend frontend
+
+  # `oc delete all` (used by the helper above) does not include NetworkPolicies, and both templates
+  # create per-PR ones, so they would pile up in the namespace. Same label as the helper uses.
+  cleanup-networkpolicies:
+    name: Cleanup PR NetworkPolicies
+    needs: cleanup
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Delete per-PR NetworkPolicies
+        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        with:
+          oc_namespace: ${{ secrets.oc_namespace }}
+          oc_token: ${{ secrets.oc_token }}
+          oc_server: ${{ vars.oc_server }}
+          commands: |
+            set -eu
+            oc delete networkpolicy -l "app=${{ github.event.repository.name }}-${{ github.event.number }}" --ignore-not-found
 

@@ -138,7 +138,10 @@ const SuggestCombo = <T,>({
       selectedItem={selectedLabel ? ({ __label: selectedLabel } as unknown as T) : null}
       onInputChange={(next: string = '') => {
         setTerm(next);
-        if (next === justPicked.current) {
+        // Carbon echoes a pick's label back as input; that is the pick, not typing. With nothing
+        // picked the marker is '' — and emptying the field must still be reported, or text typed and
+        // then cleared would stay the caller's criterion.
+        if (justPicked.current !== '' && next === justPicked.current) {
           return;
         }
         justPicked.current = '';
