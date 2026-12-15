@@ -146,8 +146,9 @@ export const authorizedScaleSiteId = '121';
 export const apiAuthorizedScaleSiteId = '12U';
 
 /**
- * The scaler bridge anchor: a scaler of a THIRD forest client, reachable only while it holds an in-force
- * authorization at a site this client owns. `roles-permissions.md` §4's first bullet ("select information
+ * The scaler bridge anchor: a scaler of a THIRD forest client, seeded with an in-force authorization at a
+ * site this client owns. Until 2026-12-15 that authorization made its record readable to the owner; now
+ * the owner sees it as a licence number only and the record stays refused. `roles-permissions.md` §4's first bullet ("select information
  * on scalers authorized to scale at their sites") and §1's legend both describe this population, and
  * `ClientScopeGuard.assertScalerInScope` implements it as the mirror of the industry scaler's site
  * bridge. Without it the site record's Authorized Scalers tab linked every row to a 403, since the
@@ -158,7 +159,8 @@ export const apiAuthorizedScaleSiteId = '12U';
  * `fullyParallel` while the seed was live, the same hazard `authorizedScaleSiteId` documents.
  *
  * Ground-truthed on the live stack 2026-08-20: 403 → seed (`001A` authorized at `313`) → 200 →
- * teardown → 403.
+ * teardown → 403. Since 2026-12-15 the owner opens no scaler record, so the seeded authorization no longer
+ * admits it: the scenarios now assert the refusal holds while the authorization is live.
  */
 export const bridgedScalerLicenceNo = '001A';
 
@@ -290,24 +292,14 @@ export const readableScaleSiteTabs = [
 export const withheldScaleSiteTab = 'Risk Rating';
 
 /**
- * The Scaler Record tabs the role reads (the address is on Summary now). Two of the original three exist because of a **recorded
- * decision, not a plain matrix reading**: §3.C is `-` for `OWN` on both "Scaler Record – Address" and
- * "– Exams / Upgrades", while §4 says the owner views "addresses, exam and upgrade history" for scalers
- * at their sites. §4 was taken as authoritative for those two rows only
- * (`RolePermissions.scaleSiteOwner()` decision 1, Jonah 2026-08-18).
- *
- * If that decision is ever reverted to §3, this list becomes `['Summary']` and Exams / Upgrades moves to
- * `withheldScalerTabs` (the address cards on Summary would then need hiding too) — which is precisely why
- * the two lists are separate constants.
+ * The tabs of the owner's OWN scaler record (`ownScalerLicenceNo`). The owner sees other people's scalers
+ * as licence numbers only (business decision, 2026-12-15) and opens none of their records; its own it
+ * reads — Summary (which carries the address) and Exams / Upgrades (`RolePermissions.scaleSiteOwner()`
+ * decision 1).
  */
-// Address is no longer a tab: its cards are on Summary (2026-12-03), so Summary carries that decision too.
 export const readableScalerTabs = ['Summary', 'Exams / Upgrades'] as const;
 
-/**
- * The scaler tabs withheld. §3 and §4 agree on all six: the owner reads a scaler's identity,
- * address and qualifications, never its authorizations, check-scale history, appointments, conduct
- * record or risk rating.
- */
+/** The scaler-record tabs withheld from the owner, even on its own scaler record. */
 export const withheldScalerTabs = [
   'Authorizations',
   'Check Scales',

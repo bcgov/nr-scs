@@ -19,6 +19,8 @@ export type SearchResultsColumn<Row, Column extends string> = {
   column: Column;
   label: string;
   value: (row: Row) => ReactNode;
+  /** False for a column the search cannot sort by: a plain header, with no sort control. */
+  sortable?: boolean;
 };
 
 type Props<Row, Column extends string> = {
@@ -97,17 +99,21 @@ const SearchResultsTable = <Row, Column extends string>({
         <Table useZebraStyles size="lg">
           <TableHead>
             <TableRow>
-              {columns.map(({ column, label }) => (
-                <SortableHeader
-                  key={column}
-                  column={column}
-                  sort={sort}
-                  onSortChange={onSortChange}
-                  data-testid={`${testId}-sort-${column}`}
-                >
-                  {label}
-                </SortableHeader>
-              ))}
+              {columns.map(({ column, label, sortable = true }) =>
+                sortable ? (
+                  <SortableHeader
+                    key={column}
+                    column={column}
+                    sort={sort}
+                    onSortChange={onSortChange}
+                    data-testid={`${testId}-sort-${column}`}
+                  >
+                    {label}
+                  </SortableHeader>
+                ) : (
+                  <TableHeader key={column}>{label}</TableHeader>
+                ),
+              )}
               {renderRowActions && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>

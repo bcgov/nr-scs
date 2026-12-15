@@ -40,8 +40,7 @@ import {
  * `I should be refused with the unauthorized page`, `the API should allow it / refuse it / refuse it with
  * 403`, `the same call should succeed for a system administrator`, `the {string} menu should be offered`,
  * `the {string} control should (not) be offered`, `I open the side navigation`, `I open the Scalers query
- * page`, `I search scalers with the locked filter`, `the record should load`, and
- * `I should be told I have no access to that record`.
+ * page`, `the record should load`, and `I should be told I have no access to that record`.
  *
  * Visibility, not presence, is asserted throughout — Carbon mounts modal contents (Save Record, Confirm
  * Delete) into the DOM while hidden, so a presence check reports write controls this role is correctly
@@ -56,10 +55,6 @@ When('I open my own scale site record', async ({ roleSession }) => {
 
 When('I open my own scale site record on the {string} tab', async ({ roleSession }, tab) => {
   await roleSession.visit(`/scale-sites/view/${ownScaleSiteId}?tab=${tab}`);
-});
-
-When('I open a scaler record of my own client', async ({ roleSession }) => {
-  await roleSession.visit(`/scalers/view/${ownScalerLicenceNo}`);
 });
 
 Then('the Queries menu should offer exactly the scale site owner screens', async ({ roleSession }) => {
@@ -108,33 +103,61 @@ Then('the scale site record should offer the Risk Rating tab', async ({ roleSess
   await expect(roleSession.tab(withheldScaleSiteTab)).toBeVisible();
 });
 
-Then("the scaler record should offer only the owner's readable tabs", async ({ roleSession }) => {
+// --- the owner's own scaler record (decided 2026-12-15) ---
+
+When('I open my own scaler record as a scale site owner', async ({ roleSession }) => {
+  await roleSession.visit(`/scalers/view/${ownScalerLicenceNo}`);
+});
+
+Then('my own scaler record should offer only its Summary and Exams tabs', async ({ roleSession }) => {
   for (const tab of readableScalerTabs) {
     await expect(
       roleSession.tab(tab),
-      `the owner reads the scaler's "${tab}" tab — Summary from §3.C, Address and Exams / Upgrades from ` +
-        `the §4-over-§3 decision recorded in RolePermissions.scaleSiteOwner()`,
-    ).toBeVisible();
+      `the owner reads its own scaler's "${tab}" tab — RolePermissions.scaleSiteOwner() decision 1`,
+    ).toBeVisible({ timeout: 30_000 });
   }
-});
-
-Then('the scaler record should not offer the tabs withheld from an owner', async ({ roleSession }) => {
   for (const tab of withheldScalerTabs) {
     await expect(
       roleSession.tab(tab),
-      `the scaler's "${tab}" tab is withheld from OWN — §3 and §4 agree on this one`,
+      `the scaler's "${tab}" tab is withheld from OWN, even on its own scaler record`,
     ).toBeHidden();
   }
 });
 
-Then('the scaler record should offer the tabs withheld from an owner', async ({ roleSession }) => {
-  for (const tab of withheldScalerTabs) {
-    await expect(
-      roleSession.tab(tab),
-      `"${tab}" must exist for an administrator — otherwise the owner's deny assertion for the same tab ` +
-        `passes vacuously`,
-    ).toBeVisible();
-  }
+// --- the Authorized Scalers tab: licence numbers only (business decision, 2026-12-15) ---
+
+When('I open the Authorized Scalers tab of the site that scaler is authorized at', async ({ roleSession }) => {
+  await roleSession.visit(`/scale-sites/view/${permissionProbeSeedScaleSiteId}?tab=authorized-scalers`);
+});
+
+/**
+ * The owner sees the scalers at its site as licence numbers only: no Name column (the API sends no name
+ * either), and the licence # as plain text, since the owner opens no scaler record.
+ */
+Then('the authorized scaler should be listed by licence number only', async ({ roleSession }) => {
+  const table = roleSession.page.getByRole('table', { name: 'Authorized scalers' });
+  await expect(
+    table.getByRole('cell', { name: permissionProbeScalerLicenceNo, exact: true }),
+    `scaler ${permissionProbeScalerLicenceNo} is authorized at site ${permissionProbeSeedScaleSiteId}, so its ` +
+      'licence # must be listed — an empty tab would make the checks below pass for the wrong reason',
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    table.getByRole('link', { name: permissionProbeScalerLicenceNo, exact: true }),
+    'the licence # must not link to the scaler record, which an owner may not open',
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole('columnheader', { name: 'Name' }),
+    "an owner must not be shown the scalers' names",
+  ).toHaveCount(0);
+});
+
+Then('the authorized scaler should be listed with its name and record link', async ({ roleSession }) => {
+  const table = roleSession.page.getByRole('table', { name: 'Authorized scalers' });
+  await expect(
+    table.getByRole('link', { name: permissionProbeScalerLicenceNo, exact: true }),
+    "the licence # links to the record for an administrator — otherwise the owner's unlinked cell proves nothing",
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(table.getByRole('columnheader', { name: 'Name' })).toBeVisible();
 });
 
 // --- the Contacts tab: the column-removal case ---
@@ -252,33 +275,66 @@ Given('a scaler is authorized to scale at a site I own', async ({ seedOwnerScale
     await seedOwnerScalerBridge(permissionProbeScalerLicenceNo, permissionProbeSeedScaleSiteId);
 });
 
-When('I open the readable scaler record', async ({ roleSession }) => {
+When('I open the record of the scaler authorized at my site', async ({ roleSession }) => {
   await roleSession.visit(`/scalers/view/${permissionProbeScalerLicenceNo}`);
 });
 
-Then('the scaler client filter should be locked to my client', async ({ scalerSearchPage }) => {
-  await expect(scalerSearchPage.clientInput).toContainText(ownClientNumber);
-  await expect(
-    scalerSearchPage.page.locator('.scaler-search__client-loc input'),
-    'a client-restricted owner must not be able to widen the scaler search either — legacy rendered this',
-  ).toHaveCount(0);
+/** An owner's list is fixed, so the page loads it straight away: no criteria and no Search. */
+When('I open the Scalers query page as a scale site owner', async ({ roleSession, scalerSearchPage }) => {
+  await roleSession.visit('/scalers');
+  await expect(scalerSearchPage.results).toBeVisible({ timeout: 30_000 });
 });
 
-/**
- * Deliberately WIDER than what the role can open: this lists the scalers filed under the caller's client,
- * and `ClientScopeGuard` refuses any of them not authorized at a site that client owns. The paired
- * refusal scenarios assert the other side of exactly that. Accepted, not a defect — see the file header.
- */
-Then("only my own client's scaler should be listed", async ({ scalerSearchPage }) => {
+Then('the Scalers page should offer no search form', async ({ scalerSearchPage }) => {
   await expect(
-    scalerSearchPage.licenceLink(ownScalerLicenceNo),
-    `scaler ${ownScalerLicenceNo} is filed under ${ownClientNumber}, so the locked filter must list it — `
-      + 'whether or not its record can then be opened',
+    scalerSearchPage.licenceInput,
+    'an owner is listed its scalers straight away — there is nothing to search by',
+  ).toHaveCount(0);
+  await expect(scalerSearchPage.searchButton).toHaveCount(0);
+  await expect(scalerSearchPage.page.locator('.scaler-search__client-loc')).toHaveCount(0);
+  for (const label of ['Last Name', 'First Name', 'Licence Type', 'Appointment Type', 'Exam / Upgrade']) {
+    await expect(
+      scalerSearchPage.page.getByLabel(label, { exact: true }),
+      `"${label}" must not be offered: searching by it would tell an owner whose licence is whose`,
+    ).toHaveCount(0);
+  }
+});
+
+/** Licence numbers only: listed, unlinked, with "—" in every other column. */
+Then('the scaler authorized at my site should be listed by licence number only', async ({ scalerSearchPage }) => {
+  await expect(
+    scalerSearchPage.results.getByRole('cell', { name: permissionProbeScalerLicenceNo, exact: true }),
+    `scaler ${permissionProbeScalerLicenceNo} is authorized at site ${permissionProbeSeedScaleSiteId}, which ` +
+      `${ownClientNumber} owns, so its licence # must be listed`,
   ).toBeVisible({ timeout: 30_000 });
   await expect(
-    scalerSearchPage.licenceLink(otherScalerLicenceNo),
-    `scaler ${otherScalerLicenceNo} belongs to client ${otherClientNumber} and must never appear`,
-  ).toBeHidden();
+    scalerSearchPage.licenceLink(permissionProbeScalerLicenceNo),
+    'the licence # must not link to the scaler record, which an owner may not open',
+  ).toHaveCount(0);
+  // Every column is there, but another person's scaler is a licence number: the rest of its row is "—".
+  const row = scalerSearchPage.results.getByRole('row').filter({
+    has: scalerSearchPage.page.getByRole('cell', { name: permissionProbeScalerLicenceNo, exact: true }),
+  });
+  await expect(
+    row.getByRole('cell', { name: '—', exact: true }),
+    "an owner sees nothing of another person's scaler but its licence # — every other cell reads \"—\"",
+  ).toHaveCount(6);
+});
+
+/** The owner's own client's scaler is listed in full and links to its record (decided 2026-12-15). */
+Then("my own client's scaler should be listed with a link to its record", async ({ scalerSearchPage }) => {
+  await expect(
+    scalerSearchPage.licenceLink(ownScalerLicenceNo),
+    `scaler ${ownScalerLicenceNo} is filed under ${ownClientNumber}: the owner's own, so listed and linked`,
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+Then("another client's scaler should not be listed", async ({ scalerSearchPage }) => {
+  await expect(
+    scalerSearchPage.results.getByRole('cell', { name: otherScalerLicenceNo, exact: true }),
+    `scaler ${otherScalerLicenceNo} belongs to ${otherClientNumber} and holds no in-force authorization at a ` +
+      `site ${ownClientNumber} owns, so it must not appear`,
+  ).toHaveCount(0);
 });
 
 // =============================================================================== client scoping — URL
@@ -407,30 +463,22 @@ When('I request that same site as an industry scaler of my own client', async ({
   );
 });
 
-/**
- * The scaler DETAIL read specifically. It carries a second, service-level guard of its own
- * (`ScalerService.getScaler`), and when the bridge was first added that guard still compared employers
- * only — so the interceptor admitted the request and the service refused it, leaving §4's grant dead.
- * The tab endpoints below had no such guard and passed, which is exactly why nothing caught it.
- */
+/** The scaler detail read: refused to an owner, even for a scaler authorized at its own site. */
 When('I request the scaler authorized at my site from the API', async ({ apiAs, world }) => {
   const probe = await apiAs([SCALE_SITE_OWNER_ROLE], [ownClientNumber]);
   world.apiStatus = await probe.status('GET', `/api/scalers/${bridgedScalerLicenceNo}`);
 });
 
-/** The two tabs §4 names — "addresses, exam and upgrade history" — on the bridged scaler. */
+/** The address and exams of the same scaler, which an owner read from 2026-08-18 until 2026-12-15. */
 When("I request that scaler's address and exam history from the API", async ({ apiAs, world }) => {
   const probe = await apiAs([SCALE_SITE_OWNER_ROLE], [ownClientNumber]);
   world.apiStatus = await probe.status('GET', `/api/scalers/${bridgedScalerLicenceNo}/address`);
   world.baselineApiStatus = await probe.status('GET', `/api/scalers/${bridgedScalerLicenceNo}/exams`);
 });
 
-Then('the API should allow both of them', async ({ world }) => {
-  expect(world.apiStatus, 'the bridged scaler\'s address must be readable — §4 names it').toBe(200);
-  expect(
-    world.baselineApiStatus,
-    'the bridged scaler\'s exam / upgrade history must be readable — §4 names it too',
-  ).toBe(200);
+Then('the API should refuse both of them', async ({ world }) => {
+  expect(world.apiStatus, "an owner may not read a scaler's address").toBe(403);
+  expect(world.baselineApiStatus, "an owner may not read a scaler's exam / upgrade history").toBe(403);
 });
 
 /**
@@ -466,26 +514,52 @@ Then('the API should return only my own scale sites', async ({ world }) => {
   ).toEqual([...ownedScaleSiteIds].sort());
 });
 
-/** The scaler equivalent: `ScalerService.searchScalers` performs the same override. */
+/**
+ * The scaler equivalent, which goes further: an owner's search ignores every criterion but the licence #
+ * and answers with the licence numbers authorized at its sites, nothing else (business decision,
+ * 2026-12-15). So ask for another client AND a name, and check what comes back.
+ */
 When("I search the API for another client's scalers", async ({ apiAs, world }) => {
   const probe = await apiAs([SCALE_SITE_OWNER_ROLE], [ownClientNumber]);
-  world.scopedScalerLicences = (
-    await probe.json<{ content: { scalerLicenceNo?: string }[] }>(
-      `/api/scalers/search?clientNumber=${otherClientNumber}`,
+  const rows = (
+    await probe.json<{ content: Record<string, unknown>[] }>(
+      `/api/scalers/search?clientNumber=${otherClientNumber}&clientName=A&pageSize=200`,
     )
-  ).content.map((row) => String(row.scalerLicenceNo));
+  ).content;
+  world.scopedScalerLicences = rows.map((row) => String(row.scalerLicenceNo));
+  // Any field but the licence # that carries a value, on a row that is not the owner's own: there must
+  // be none. The owner's own scaler comes back in full.
+  world.scopedScalerExtraFields = rows
+    .filter((row) => row.scalerLicenceNo !== ownScalerLicenceNo)
+    .flatMap((row) =>
+      Object.entries(row)
+        .filter(([key, value]) => key !== 'scalerLicenceNo' && value !== null && value !== undefined)
+        .map(([key]) => key),
+    );
 });
 
-Then("the API should return only my own client's scalers", async ({ world }) => {
+Then('the API should return the licence numbers authorized at my sites, and my own scaler in full', async ({ world }) => {
   const returned = world.scopedScalerLicences ?? [];
-  expect(returned.length, 'the search must still return a row').toBeGreaterThan(0);
   expect(
     returned,
-    `the request asked for client ${otherClientNumber}'s scalers and must have been rebound to `
-      + `${ownClientNumber}; scaler ${otherScalerLicenceNo} appearing here means the override is gone`,
+    `scaler ${permissionProbeScalerLicenceNo} is authorized at a site ${ownClientNumber} owns and must be ` +
+      'returned, whatever client and name the request asked for',
+  ).toContain(permissionProbeScalerLicenceNo);
+  expect(
+    returned,
+    `scaler ${ownScalerLicenceNo} is filed under ${ownClientNumber}: the owner's own, so it is returned`,
+  ).toContain(ownScalerLicenceNo);
+  expect(
+    returned,
+    `the request asked for client ${otherClientNumber}; scaler ${otherScalerLicenceNo} appearing here means ` +
+      "the request widened the owner's search",
   ).not.toContain(otherScalerLicenceNo);
-  expect(returned).toEqual([ownScalerLicenceNo]);
+  expect(
+    world.scopedScalerExtraFields ?? [],
+    "an owner sees other people's scalers as licence numbers only — no name, district, licence type or client",
+  ).toEqual([]);
 });
+
 
 /**
  * 403-before-404: the interceptor resolves the record before the handler runs, so a scoped caller asking

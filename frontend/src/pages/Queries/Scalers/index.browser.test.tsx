@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -53,7 +53,12 @@ vi.mock('@/services/APIs', () => ({
 }));
 
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, subtitle }: { title: string; subtitle?: string }) => (
+    <div>
+      {title}
+      {subtitle ? <p>{subtitle}</p> : null}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/core/DistrictSelect', () => ({
@@ -183,22 +188,27 @@ describe('ScalersSearchPage — permission gating', () => {
         },
       });
 
-    it('seeds and locks the filter to the switched-to client, not the first one held', () => {
+    // An Industry Scaler is listed its own client's scaler straight away: no form (as on Clients), and
+    // the header names the switched-to client, not the first one held.
+    it('names the switched-to client in the header, not the first one held, with no search form', () => {
       restrictedUser(['00001074', '00002000', '00003111']);
 
       renderPage('00002000', ['00001074', '00002000', '00003111']);
 
-      expect(lockedClient()).toHaveTextContent('00002000');
-      expect(document.querySelector('input#scalerClient')).toBeNull();
+      expect(screen.getByText('Scaler record of: 00002000')).toBeInTheDocument();
+      expect(lockedClient()).toBeNull();
       expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Licence #')).not.toBeInTheDocument();
     });
 
-    it('seeds a single-client user with their only client', () => {
+    it('lists a single-client user their scaler straight away, linked', async () => {
       restrictedUser(['00001074']);
+      mockSearchScalers.mockResolvedValue(pageOf([{ scalerLicenceNo: 'IB60', scalerClientLoc: '00001074 / 00' }]));
 
       renderPage('00001074', ['00001074']);
 
-      expect(lockedClient()).toHaveTextContent('00001074');
+      expect(screen.getByText('Scaler record of: 00001074')).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'IB60' })).toHaveAttribute('href', '/scalers/view/IB60');
     });
 
     it('leaves the filter free for an internal user', () => {
@@ -210,30 +220,73 @@ describe('ScalersSearchPage — permission gating', () => {
     });
 
     /**
-     * The Scale Site Owner is seeded and locked exactly like the Industry Scaler, matching legacy
-     * (`scalerSearch.jsp:37` keyed the field's `readonly` on `isRestrictUserToClient()`, which was
-     * `isOwner() || isIndustryScaler()`).
-     *
-     * <p>The role's scaler *records* are narrower than this list: since 2026-08-20 it opens only scalers
-     * authorized at a site its client owns, so some listed rows answer 403. Those dead links are accepted
-     * deliberately — the client number is the criterion this field states, and the list is the correct
-     * answer to it. Do not unlock the field to "fix" them; that was tried and reverted.
+     * A Scale Site Owner sees scalers as licence numbers only — those authorized at its sites — and
+     * searches by licence # alone (business decision, 2026-12-15): no client field, no name or code
+     * criteria, and a results table with the Licence # column alone, as plain text (no scaler record).
      */
-    it('seeds and locks the filter for a Scale Site Owner too', () => {
-      mockUseAuth.mockReturnValue({
-        ...createAuthContextValue(),
-        user: {
-          roles: ['SCS_OWNER'],
-          privileges: {},
-          clientNumbers: ['00001074'],
-          isClientRestricted: true,
-        },
+    describe('Scale Site Owner', () => {
+      const signInAsOwner = () =>
+        mockUseAuth.mockReturnValue({
+          ...createAuthContextValue(),
+          user: {
+            roles: ['SCS_OWNER'],
+            privileges: {},
+            clientNumbers: ['00001074'],
+            isClientRestricted: true,
+          },
+        });
+
+      it('has no search form: the header names the client whose sites are listed', () => {
+        signInAsOwner();
+
+        renderPage('00001074', ['00001074']);
+
+        expect(screen.getByText('Scaler')).toBeInTheDocument();
+        expect(screen.queryByText('Scaler Search')).not.toBeInTheDocument();
+        // The header names the owner's client, whose sites the listed scalers are authorized at.
+        expect(
+          screen.getByText('Scalers currently authorized at the scale sites of: 00001074'),
+        ).toBeInTheDocument();
+        expect(screen.queryByLabelText('Licence #')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Search$/ })).not.toBeInTheDocument();
+        expect(lockedClient()).toBeNull();
+        expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
+        for (const label of ['Last Name', 'First Name', 'Licence Type', 'Appointment Type', 'Exam / Upgrade']) {
+          expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+        }
+        expect(screen.queryByText('District Select')).not.toBeInTheDocument();
       });
 
-      renderPage('00001074', ['00001074']);
+      // The owner's own client's scaler comes back in full and is the one row that opens (2026-12-15).
+      it("links the owner's own scaler record, and no other", async () => {
+        signInAsOwner();
+        mockSearchScalers.mockResolvedValue(
+          pageOf([{ scalerLicenceNo: 'IB60', scalerClientLoc: '00001074 / 00' }, { scalerLicenceNo: '554D' }]),
+        );
 
-      expect(lockedClient()).toHaveTextContent('00001074');
-      expect(document.querySelector('input#scalerClient')).toBeNull();
+        renderPage('00001074', ['00001074']);
+
+        expect(await screen.findByRole('link', { name: 'IB60' })).toHaveAttribute('href', '/scalers/view/IB60');
+        expect(screen.getByText('554D')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: '554D' })).toBeNull();
+      });
+
+      it('lists every column straight away, with "—" for another person\'s scaler, unlinked', async () => {
+        signInAsOwner();
+        mockSearchScalers.mockResolvedValue(pageOf([{ scalerLicenceNo: '554D' }]));
+
+        renderPage('00001074', ['00001074']);
+
+        await waitFor(() => expect(screen.getByText('554D')).toBeInTheDocument());
+        expect(mockSearchScalers.mock.calls[0][0]).toEqual({});
+        expect(screen.queryByRole('link', { name: '554D' })).toBeNull();
+        // Every column, but another person's scaler is a licence number: the rest of its row reads "—".
+        const row = screen.getByText('554D').closest('tr') as HTMLElement;
+        expect(within(row).getAllByText('—')).toHaveLength(6);
+        // Only the licence # sorts: the other headers are plain, with no sort control.
+        expect(screen.getByText('Last Name').closest('button')).toBeNull();
+        expect(screen.getByText('Scaler (Client / Loc)').closest('button')).toBeNull();
+      });
     });
   });
 

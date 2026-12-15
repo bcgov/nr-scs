@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.scs.backend.security;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.isUuidLike;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.trimToNull;
 
+import ca.bc.gov.nrs.scs.backend.constants.Roles;
 import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
 import java.util.Set;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -103,9 +104,8 @@ public final class SecurityContextUtils {
    * matches exactly the names in {@code Roles}.
    *
    * <p>Used where two client-restricted roles need <i>different data scopes</i> rather than different
-   * permissions — see {@link ClientScopeGuard}, where the owner reaches scalers authorized at a site it
-   * owns and the industry scaler reaches sites its own scalers are authorized at. A permission cannot
-   * express that: both roles hold {@code SCALER_READ}, and it is the reachable rows that differ.
+   * permissions — see {@link ClientScopeGuard}, where the industry scaler reaches sites its own scalers
+   * are authorized at, and {@link #seesScalerLicencesOnly}.
    */
   public static boolean hasRole(String role) {
     if (role == null) {
@@ -120,6 +120,24 @@ public final class SecurityContextUtils {
   }
 
   /**
+   * Whether the caller is a Scale Site Owner who may see other people's scalers only as licence numbers:
+   * the scalers currently authorized at the owner's sites, and nothing about them but the licence #
+   * (business decision, 2026-12-15 — what the public Harvest Billing System page shows). Its own
+   * client's scaler is its own data and is shown in full. Drives the owner's Scalers search
+   * ({@code ScalerSearchService}) and the scaler names left out of the Authorized Scalers tab
+   * ({@code ScaleSiteAuthorizedScalerService}).
+   *
+   * <p>A caller who is also an Industry Scaler is not: that role searches its own client's scalers in
+   * full (see {@link ClientScopeGuard}). FAM delivers one external role
+   * per account today, so nothing holds both.
+   */
+  public static boolean seesScalerLicencesOnly() {
+    return isClientRestricted()
+        && hasRole(Roles.SCS_OWNER)
+        && !hasRole(Roles.SCS_INDUSTRY_SCALER);
+  }
+
+  /**
    * Per-record access guard for detail/summary reads: refuses with 403 when the current user is
    * client-restricted and {@code recordClientNumber} is not their forest client. A no-op for
    * internal users. Port of legacy {@code SecurityUtils.hasScalerAccess}; call after the record is
@@ -128,9 +146,7 @@ public final class SecurityContextUtils {
    * <p><b>Ownership equality only — no role knows anything here.</b> For a scaler or a scale site, use
    * {@link ClientScopeGuard} instead ({@code assertScalerRecordInScope} /
    * {@code assertScaleSiteInScope}): those honour the per-role bridges, and this one silently does not.
-   * Using it on a scaler is how a Scale Site Owner's §4 access to "scalers authorized to scale at their
-   * sites" came to be admitted by the interceptor and then refused by the service. It has no production
-   * callers left for exactly that reason; it survives as the primitive those guards are built on.
+   * It has no production callers left; it survives as the primitive those guards are built on.
    */
   public static void assertClientAccess(String recordClientNumber) {
     if (isClientRestricted() && !currentUserClientNumber().equals(recordClientNumber)) {

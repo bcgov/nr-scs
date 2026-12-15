@@ -12,7 +12,9 @@ import { type FC } from 'react';
 
 import StatusTag from '@/components/core/StatusTag';
 import PermissionLink from '@/components/core/PermissionLink';
+import { seesScalerLicencesOnly } from '@/context/auth/authUtils';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useAuth } from '@/context/auth/useAuth';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
 
 import PermissionGate from '@/components/PermissionGate';
@@ -36,6 +38,10 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
   // "Add Authorization" opens the Add Scaler Authorization page; its breadcrumbs (and Cancel) lead back
   // to this record and tab.
   const navigate = useTrailNavigate();
+  // A Scale Site Owner sees the scalers at its site by licence # only: no Name column, and the API sends
+  // no name (business decision, 2026-12-15).
+  const { user } = useAuth();
+  const showName = !seesScalerLicencesOnly(user);
 
   const normalizedScaleSiteIdNmbr = scaleSiteIdNmbr.trim();
 
@@ -116,7 +122,9 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
                     <TableRow>
                       <SortableTableHeader label="Authorization #" sortKeyName="scalerAuthorizationId" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
                       <SortableTableHeader label="Licence #" sortKeyName="scalerLicenceNo" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
-                      <SortableTableHeader label="Name" sortKeyName="clientName" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      {showName ? (
+                        <SortableTableHeader label="Name" sortKeyName="clientName" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
+                      ) : null}
                       <SortableTableHeader label="Status" sortKeyName="status" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
                       <SortableTableHeader label="Appointment" sortKeyName="scalerAppointmentTypes" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
                       <SortableTableHeader label="Effective Date" sortKeyName="authorizationEffectiveDate" activeSortKey={sortKey} sortDirection={sortDirection} onSort={onSortChange} />
@@ -140,15 +148,16 @@ const AuthorizedScalersTab: FC<Props> = ({ isActive, scaleSiteIdNmbr }) => {
                             )}
                           </TableCell>
                           <TableCell>
-                            {licenceNo ? (
+                            {/* Plain text for an owner, who opens no other scaler's record. */}
+                            {licenceNo && showName ? (
                               <PermissionLink permission={PERMISSIONS.SCALER_READ} to={`/scalers/view/${encodeURIComponent(licenceNo)}`}>
                                 {licenceNo}
                               </PermissionLink>
                             ) : (
-                              '—'
+                              licenceNo || '—'
                             )}
                           </TableCell>
-                          <TableCell>{asText(scaler.clientName)}</TableCell>
+                          {showName ? <TableCell>{asText(scaler.clientName)}</TableCell> : null}
                           <TableCell>{scaler.status ? <StatusTag status={scaler.status} /> : '—'}</TableCell>
                           <TableCell>{asText(scaler.scalerAppointmentTypes)}</TableCell>
                           <TableCell className="record-card__nowrap">{asText(scaler.authorizationEffectiveDate)}</TableCell>

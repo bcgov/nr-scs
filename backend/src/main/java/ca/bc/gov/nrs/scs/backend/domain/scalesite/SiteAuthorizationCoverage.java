@@ -21,4 +21,24 @@ public record SiteAuthorizationCoverage(
     String districtWideInd,
     LocalDate authorizationEffectiveDate,
     LocalDate authorizationExpiryDate,
-    LocalDate cancellationDate) {}
+    LocalDate cancellationDate) {
+
+  /**
+   * Whether this authorization currently entitles its scaler to the site. The coverage query returns
+   * every state, so without this a long-expired authorization would count for ever.
+   *
+   * <p>Cancellation and expiry mirror {@code scs_authorized_scalers_vw}'s status derivation (both
+   * {@code <= sysdate}), so what counts matches what the screen labels Active. That makes an
+   * authorization out of force <b>on</b> its expiry date — the database's boundary, not one chosen here.
+   * The effective date is honoured too, which that status does not do.
+   */
+  public boolean isInForce(LocalDate today) {
+    if (cancellationDate != null && !cancellationDate.isAfter(today)) {
+      return false;
+    }
+    if (authorizationEffectiveDate != null && today.isBefore(authorizationEffectiveDate)) {
+      return false;
+    }
+    return authorizationExpiryDate == null || authorizationExpiryDate.isAfter(today);
+  }
+}

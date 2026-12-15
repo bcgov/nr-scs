@@ -7,7 +7,9 @@ import { PERMISSIONS, PERMISSIONS_BY_ROLE, type PERMISSION_TYPE } from '@/contex
 
 import {
   NAVIGATION_ITEMS,
+  RELEASED_NAV_PATHS,
   filterNavigation,
+  releasedNavigation,
   isNavGroup,
   type NavItem,
   type NavLinkItem,
@@ -582,5 +584,27 @@ describe('navigation', () => {
     it('shows nothing when the user holds no permissions at all', () => {
       expect(filterNavigation(NAVIGATION_ITEMS, () => false)).toEqual([]);
     });
+  });
+});
+
+/** The menu entries released to the business for testing (RELEASED_NAV_PATHS). */
+describe('releasedNavigation', () => {
+  it('names only paths that are menu entries, so a typo cannot silently release nothing', () => {
+    const menuPaths = new Set(flatten(NAVIGATION_ITEMS).map((item) => item.path));
+    for (const path of RELEASED_NAV_PATHS) {
+      expect(menuPaths, `${path} is not a menu entry`).toContain(path);
+    }
+  });
+
+  it('keeps the released entries, in menu order, and drops groups left empty', () => {
+    const released = releasedNavigation(NAVIGATION_ITEMS);
+
+    expect(released.map((item) => item.name)).toEqual(['Dashboard', 'Queries', 'Create']);
+    expect(flatten(released).map((item) => item.path)).toEqual([
+      '/dashboard',
+      '/client',
+      '/scalers',
+      '/scalers/create',
+    ]);
   });
 });

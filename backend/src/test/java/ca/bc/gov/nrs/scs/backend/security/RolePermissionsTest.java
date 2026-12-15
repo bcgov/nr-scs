@@ -291,18 +291,21 @@ class RolePermissionsTest {
     }
 
     /**
-     * The one place §3 and §4 disagree, pinned so the resolution cannot drift silently. §3 is
-     * {@code -} on "Scaler Record – Address" and "– Exams / Upgrades"; §4 grants the owner
-     * "addresses, exam and upgrade history". §4 won — but only for those two rows, so the other five
-     * scaler tabs stay denied. See {@code RolePermissions.scaleSiteOwner()} decision (1).
+     * The business decided on 2026-12-15 that an owner sees other people's scalers as licence numbers
+     * only (the Scalers search). The scaler reads are held for the owner's OWN scaler record — Summary
+     * (with the address) and Exams / Upgrades — and {@code ClientScopeGuard} confines them to it. The
+     * other tabs stay withheld. See {@code RolePermissions.scaleSiteOwner()} decision (1).
      */
     @Test
-    @DisplayName("reads a scaler's Summary, Address and Exams only — §4 over §3, and no further")
-    void holdsOnlyTheScalerTabsSection4Names() {
-      assertTrue(granted.contains(Permissions.SCALER_ADDRESS_READ),
-          () -> "§4 grants the owner scaler addresses");
-      assertTrue(granted.contains(Permissions.SCALER_EXAM_QUERY),
-          () -> "§4 grants the owner scaler exam and upgrade history");
+    @DisplayName("reads its own scaler's Summary and Exams only, and no other scaler tab")
+    void readsOnlyItsOwnScalersSummaryAndExams() {
+      for (String held : List.of(
+          Permissions.SCALER_QUERY,
+          Permissions.SCALER_READ,
+          Permissions.SCALER_ADDRESS_READ,
+          Permissions.SCALER_EXAM_QUERY)) {
+        assertTrue(granted.contains(held), () -> "the owner reads its own scaler record: " + held);
+      }
 
       for (String denied : List.of(
           Permissions.SCALER_AUTHORIZATION_QUERY,
@@ -311,7 +314,8 @@ class RolePermissionsTest {
           Permissions.SCALER_PERFORMANCE_REMARK_QUERY,
           Permissions.SCALER_RISK_RATING_QUERY)) {
         assertFalse(granted.contains(denied),
-            () -> "§3 and §4 agree the Scale Site Owner is denied " + denied);
+            () -> "the Scale Site Owner reads only its own scaler's Summary and Exams, so is denied "
+                + denied);
       }
     }
 

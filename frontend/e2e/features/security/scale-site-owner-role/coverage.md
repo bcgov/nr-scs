@@ -15,6 +15,14 @@ this file: [`coverage-guide.md`](../../../coverage-guide.md).
 > that one lives on the **scaler** record and reaches a site only through its own authorizations. Several
 > rows below exist purely to pin that inversion, and are marked *(inversion)*.
 
+**Licence numbers only (business decision, 2026-12-15) — NOT YET RUN against the stack.** The owner now
+reaches **only its own client's scaler record** (Summary and Exams, decided the same day); for everyone else it sees the scalers holding an in-force authorization at its sites as licence
+numbers only, on the Scalers page (listed straight away with no search form; every column, "—" except on its own scaler) and on its site's
+Authorized Scalers tab (no Name column, no record link). `ClientScopeGuard` confines `SCALER_READ`, `SCALER_ADDRESS_READ` and
+`SCALER_EXAM_QUERY` to the owner's own client's scaler. The
+scenarios below were rewritten to that rule (bddgen + `typecheck:e2e` clean) but have not been run; the
+rows marked *(2026-12-15)* are the ones that changed. This supersedes the 2026-08-20 scaler rules below.
+
 **Run state (2026-08-20):** `npm test -- --grep "@OWN"`. Both client-scoping rules were replaced this day
 after PR review — **site scope → the sites my client owns, and nothing else; scaler scope → the scalers
 authorized at those sites, and nothing else** — and the scaler search was bound to the same population as
@@ -59,16 +67,16 @@ level is the only place they can be caught regressing.
 | SCS Home Page — `R` | §3.A | `routePaths.tsx` `/dashboard` (no permission) | url-access `@p0` outline | covered | — |
 | Work Bench — `-` | §3.A | `WORKBENCH_QUERY` withheld | url-access `@p0` (`/workbench`); api-access `@p0` (both work benches) | covered | — |
 | Queries – Clients (+ Results `R (ltd)`) | §3.B | `CLIENT_QUERY` | gui-access `@p0` (nav); url-access `@p0`; api-access `@p0` | covered | — |
-| Queries – Scalers (+ Results) — `R (ltd)` | §3.C | `SCALER_QUERY` | gui-access `@p0` (nav); url-access `@p0`; api-access `@p0`; client-scoping `@p0` (locked filter) | covered | — |
+| Queries – Scalers (+ Results) — licence numbers only *(2026-12-15)* | §3.C + business decision | `SCALER_QUERY`; licence # of scalers authorized at owned sites | gui-access `@p0` (nav); url-access `@p0`; api-access `@p0`; client-scoping `@p0` (listed straight away, no search form; the authorized scaler listed unlinked; own-client and third-party scalers absent; API rows carry the licence # alone) | covered (not yet run) | — |
 | Scaler – Create — `-` | §3.C | `SCALER_CREATE` withheld | url-access `@p0` (`/scalers/create`) | covered | — |
-| Scaler Record – Summary — `R (ltd)` | §3.C | `SCALER_READ` | gui-access `@p0` (tab list); api-access `@p0` | covered | — |
+| Scaler Record – Summary — own scaler only *(2026-12-15)* | business decision | `SCALER_READ`, confined to the owner's own client | gui-access `@p0` (own record opens with Summary + Exams; another's refused); url-access `@p0`; api-access `@p0` (`IB60` allowed, `4313` refused) | covered (not yet run) | — |
 | Scaler Record – Summary – Edit — `-` | §3.C | `SCALER_UPDATE` withheld | api-access `@p0` (write outline) | covered | — |
-| **Scaler Record – Address — `-` in §3, granted per §4** | §3.C vs §4 | `SCALER_ADDRESS_READ` granted (decision 1) | gui-access `@p0` (tab present); api-access `@p0` | covered | Spec gap #1 |
-| **Scaler Record – Exams / Upgrades — `-` in §3, granted per §4** | §3.C vs §4 | `SCALER_EXAM_QUERY` granted (decision 1) | gui-access `@p0` (tab present); api-access `@p0` | covered | Spec gap #1 |
-| Scaler Record – Authorizations — `-` *(inversion)* | §3.C | `SCALER_AUTHORIZATION_QUERY` withheld | gui-access `@p0` (tab hidden); api-access `@p0` | covered | — |
-| Scaler Record – Check Scales — `-` *(inversion)* | §3.C | `SCALER_CHECK_SCALE_QUERY` withheld | gui-access `@p0`; api-access `@p0` (detail + summary) | covered | — |
-| Scaler Record – Appointments — `-` | §3.C | `SCALER_APPOINTMENT_QUERY` withheld | gui-access `@p0`; api-access `@p0` | covered | — |
-| Scaler Record – Performance Remarks — `-` | §3.C | `SCALER_PERFORMANCE_REMARK_QUERY` withheld | gui-access `@p0`; api-access `@p0` | covered | — |
+| Scaler Record – Address — own scaler only *(2026-12-15)* | business decision | `SCALER_ADDRESS_READ`, own client only | api-access `@p0`; client-scoping `@p0` (API, with the authorization live) | covered (not yet run) | Spec gap #1 (resolved) |
+| Scaler Record – Exams / Upgrades — own scaler only *(2026-12-15)* | business decision | `SCALER_EXAM_QUERY`, own client only | api-access `@p0`; client-scoping `@p0` (API, with the authorization live) | covered (not yet run) | Spec gap #1 (resolved) |
+| Scaler Record – Authorizations — `-` *(inversion)* | §3.C | `SCALER_AUTHORIZATION_QUERY` withheld | api-access `@p0` | covered | — |
+| Scaler Record – Check Scales — `-` *(inversion)* | §3.C | `SCALER_CHECK_SCALE_QUERY` withheld | api-access `@p0` (detail + summary) | covered | — |
+| Scaler Record – Appointments — `-` | §3.C | `SCALER_APPOINTMENT_QUERY` withheld | api-access `@p0` | covered | — |
+| Scaler Record – Performance Remarks — `-` | §3.C | `SCALER_PERFORMANCE_REMARK_QUERY` withheld | api-access `@p0` | covered | — |
 | Scaler Authorization (single) — `-` | §3.E | `SCALER_AUTHORIZATION_READ` withheld | url-access `@p0` (`/scaler-authorizations/view/…`) | covered | — |
 | **Queries – Scale Sites — `R`** *(inversion)* | §3.D | `SCALE_SITE_QUERY` granted | gui-access `@p0` (nav); url-access `@p0` + its own scenario; api-access `@p0`; client-scoping `@p0` | covered | — |
 | Queries – Scale Sites – Results — `R (ltd)` | §3.D | `ScaleSiteService.searchScaleSites` owner override | client-scoping `@p0` (exactly the 5 owned sites) | covered | — |
@@ -82,7 +90,7 @@ level is the only place they can be caught regressing.
 | Scale Site Record – Site Authorizations — `R (ltd)`, no `C` | §3.D | `SCALE_SITE_AUTHORIZATION_QUERY`; `_CREATE` withheld | gui-access `@p0` (tab + no Add); api-access `@p0` | covered | — |
 | Scale Site Authorization (single) — `R (ltd)` | §3.E | `SCALE_SITE_AUTHORIZATION_READ` | url-access `@p0` (`/view/239313`); api-access `@p0` | covered | — |
 | Scale Site Authorization – Create/Edit — `-` | §3.E | `_CREATE`/`_UPDATE`/`_DELETE` withheld | url-access `@p0` (create + edit); api-access `@p0` (bodyless DELETE) | covered | — |
-| Scale Site Record – Authorized Scalers — `R (ltd)`, no `C` | §3.D | `SCALE_SITE_AUTHORIZED_SCALER_QUERY` | gui-access `@p0` (tab + no Add); api-access `@p0` | covered | — |
+| Scale Site Record – Authorized Scalers — `R (ltd)`, no `C`; licence numbers only *(2026-12-15)* | §3.D + business decision | `SCALE_SITE_AUTHORIZED_SCALER_QUERY`; no scaler name, no record link | gui-access `@p0` (tab + no Add; licence # unlinked, no Name column, with an administrator contrast); api-access `@p0` | covered (not yet run) | — |
 | Scale Site Record – MSD — `R (ltd)` | §3.D | `SCALE_SITE_MSD_QUERY` | gui-access `@p0` (tab + no Add); api-access `@p0` | covered | — |
 | **Standalone Mark / Site Designations — `-` throughout** | §3.F | `MSD_QUERY` / `MSD_READ` withheld | gui-access `@p0` (no nav leaf); url-access `@p0` (3 routes); api-access `@p0` | covered | — |
 | Scale Site Record – Inspections — `R (ltd)`, no `C` | §3.D | `SCALE_SITE_INSPECTION_QUERY` | gui-access `@p0` (tab + no Add); api-access `@p0` | covered | — |
@@ -109,10 +117,9 @@ level is the only place they can be caught regressing.
 | Own scale site record readable | §4 "their scale sites" | `ClientScopeInterceptor` allows | client-scoping `@p0` (URL + API) | covered | — |
 | Another client's scale site refused | SEC-7 AC 4 | `ClientScopeGuard.assertScaleSiteInScope` deny branch | client-scoping `@p0` (URL card + API 403) | covered | — |
 | **Site scope is owner-only — the authorized-at branch is NOT this role's** | §4 + `assertScaleSiteInScope` per-role split | owner takes the ownership branch only | client-scoping `@p0` (one scenario each URL + API: refused → seed → still refused; API adds an industry scaler of the same client admitted on the same live row) | covered | — |
-| **Scaler scope is authorized-at-a-site-I-own, and nothing else** | §4 bullet 1 + §1 legend + `assertScalerInScope` | the bridge is the whole rule — association with the caller's client is not access | client-scoping `@p0` (URL + API: refused → seed → admitted; API also asserts the detail read, which carries a second service-level guard) | covered | — |
-| **Scaler search bound to the same population as the record rule** | §3.C `(ltd)` + §4 bullet 1 | `ScalerService.searchScalers` filters on `ClientScopeGuard.scalerLicencesAtOwnedSites`; client field NOT locked for this role | client-scoping `@p0` (free filter; the authorized scaler listed, the own-client scaler and a third party's both absent) | covered | — |
-| Another client's scaler refused when not authorized at an owned site | SEC-7 AC 4 | `ClientScopeGuard.assertScalerInScope` → 403 | client-scoping `@p0` (URL + API, on an anchor no scenario ever seeds) | covered | — |
-| **The client's own scaler refused when not authorized at an owned site** | §4 bullet 1 read strictly | association with the caller's client is not a grant — a deliberate narrowing of legacy `SecurityUtils.hasScalerAccess` | client-scoping `@p0` (URL + API, on `IB60`, which holds no in-force authorization anywhere) | covered | Spec gap #3 |
+| **No scaler record, even one authorized at an owned site** *(2026-12-15)* | business decision | `ClientScopeGuard.assertScalerInScope` refuses every scaler to the role, before any lookup | client-scoping `@p0` (URL + API, with the authorization seeded and live; API includes address and exams) | covered (not yet run) | — |
+| Another client's scaler refused | SEC-7 AC 4 | refused by route permission (URL) and `ClientScopeGuard` (API, 403) | client-scoping `@p0` (URL + API) | covered (not yet run) | — |
+| The client's own scaler opens *(2026-12-15)* | team decision | the owner's own data, read in full; listed and linked on the Scalers page | client-scoping `@p0` (GUI listed + linked; URL + API, on `IB60`) | covered (not yet run) | Spec gap #3 |
 | 403 before 404 for a scoped caller | `ClientScopeInterceptor` javadoc | interceptor runs before the handler | client-scoping `@p1` (owner 403) + `@p1` (admin 404 contrast) | covered | — |
 | Multi-client owner (active-client switcher) | `ActiveClientResolver` | `X-Active-Client` header | — | deferred | Coverage gap #1 |
 | Legacy blanked the Inspections / MSD tabs for a non-owned site | legacy `ScaleSiteInspectionsAction:62`, `ScaleSiteMSDAction:43` | not ported | — | deferred | Coverage gap #2 |
@@ -131,7 +138,7 @@ refusal can pass because a screen, control, selector or endpoint was broken or r
 | gui-access — hidden nav groups | *An administrator is offered the menus…* `@p1` |
 | gui-access — hidden site-record write controls | *An administrator is offered the "<control>" control…* `@p1` |
 | ~~gui-access — Risk Rating tab hidden~~ | retired 2026-09-02: the tab is now **offered**, so it needs no administrator contrast |
-| gui-access — scaler tabs withheld | *An administrator is offered the scaler tabs the owner is not* `@p1` |
+| gui-access — Authorized Scalers tab by licence # only | *An administrator sees the scaler's name and record link on the same tab* `@p1` |
 | gui-access — no Actions column on Contacts | *An administrator gets the contacts Actions column…* `@p1` |
 | gui-access — no Create Scale Site | *An administrator is offered Create Scale Site…* `@p1` |
 | url-access — 23 refused routes | *An administrator reaches <route>…* `@p1` (4-route sample) |
