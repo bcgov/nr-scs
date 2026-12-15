@@ -1,6 +1,6 @@
 import { InlineNotification } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type FC, type ReactNode, useState } from 'react';
+import { type FC, type ReactNode, useMemo, useState } from 'react';
 
 import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import CheckScaleForm, {
@@ -8,14 +8,14 @@ import CheckScaleForm, {
   type CheckScaleFormErrors,
   type CheckScaleFormValues,
 } from '@/components/Form/CheckScaleForm';
-import { buildFormValues, checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
+import { buildFormValues, validateCheckScaleOutcome } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { CheckScaleApiModel, CheckScaleUpdateRequest } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
 import { detached } from '@/utils/detached';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
-import { validateNetValue } from '@/utils/netValue';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
@@ -51,46 +51,36 @@ const CheckScaleEditForm: FC<Props> = ({
   const queryClient = useQueryClient();
 
   const [values, setValues] = useState<CheckScaleFormValues>(() => buildFormValues(checkScale, 2));
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // What the server refused (a type no longer in effect), apart from the form's own rules, which are
+  // worked out from the values on every render and shown as nr-cbr shows them (useFieldErrors).
+  const [serverErrors, setServerErrors] = useState<CheckScaleFormErrors>({});
   const [serverError, setServerError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(
+    () => validateCheckScaleOutcome(values, checkScaleTypeOptions),
+    [values, checkScaleTypeOptions],
+  );
+  const { shown, leave, change, submit } = useFieldErrors<CheckScaleFormEditableField>(
+    validation,
+    serverErrors,
+  );
+
   const handleFormChange = (field: CheckScaleFormEditableField, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value as CheckScaleFormValues[typeof field] }));
-  };
-
-  const validate = (): { ok: boolean; next: Record<string, string> } => {
-    const next: Record<string, string> = {};
-    const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
-    if (typeError) {
-      next.checkScaleType = typeError;
-    }
-    if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
-      next.followedGoodPractices = 'Followed Good Practices is required.';
-    }
-    if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
-      next.originalWithinStandard = 'Original within Standard is required.';
-    }
-    const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
-    if (originalNetValueError) {
-      next.originalNetValue = originalNetValueError;
-    }
-    const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
-    if (checkNetValueError) {
-      next.checkNetValue = checkNetValueError;
-    }
-    return { ok: Object.keys(next).length === 0, next };
+    change(field);
   };
 
   const onSave = () => {
-    const result = validate();
-    setFieldErrors(result.next);
-    if (!result.ok || !checkScaleId) {
+    const ok = submit();
+    if (!ok || !checkScaleId) {
       scrollToError();
       return;
     }
 
     setServerError('');
+    setServerErrors({});
     const payload: CheckScaleUpdateRequest = {
       checkScaleTypeCode: values.checkScaleType,
       followedGoodPracticeInd: values.followedGoodPractices === 'Yes' ? 'Y' : 'N',
@@ -116,7 +106,7 @@ const CheckScaleEditForm: FC<Props> = ({
         // A type no longer in effect (the server's ReferenceDataValidator) shows under its select.
         const typeFieldError = extractFieldErrors(err).find((fe) => fe.field === 'checkScaleTypeCode');
         if (typeFieldError) {
-          setFieldErrors((prev) => ({ ...prev, checkScaleType: typeFieldError.message }));
+          setServerErrors({ checkScaleType: typeFieldError.message });
           scrollToError();
         } else {
           setServerError(extractApiError(err, 'Save failed'));
@@ -129,15 +119,6 @@ const CheckScaleEditForm: FC<Props> = ({
 
   usePageEditForm(pageEdit, onSave, isSaving);
 
-  const formErrors: CheckScaleFormErrors = {
-    checkScaleType: fieldErrors.checkScaleType,
-    followedGoodPractices: fieldErrors.followedGoodPractices,
-    originalWithinStandard: fieldErrors.originalWithinStandard,
-    comment: fieldErrors.comment,
-    originalNetValue: fieldErrors.originalNetValue,
-    checkNetValue: fieldErrors.checkNetValue,
-  };
-
   return (
     <>
       {/* A failed save only: client-side validation shows under the fields. */}
@@ -149,8 +130,9 @@ const CheckScaleEditForm: FC<Props> = ({
         mode="edit"
         values={values}
         checkScaleTypeOptions={checkScaleTypeOptions}
-        errors={formErrors}
+        errors={shown}
         onChange={handleFormChange}
+        onFieldBlur={leave}
         checkScaleNumber={checkScaleNumber}
         cardAction={cardAction}
       />

@@ -233,6 +233,13 @@ export const SITE_TYPE_SLOTS = [
   { key: 'tertiarySiteType', label: 'Tertiary site type', required: false },
 ] as const;
 
+/**
+ * The error key a field's value is checked under, for `useFieldErrors`' change(): the description's
+ * error is `siteLocation`; every other field's is its own name.
+ */
+export const scaleSiteErrorKey = (field: keyof ScaleSiteFormValues): string =>
+  field === 'siteLocationDescription' ? 'siteLocation' : field;
+
 export interface ValidateScaleSiteFormOptions {
   /**
    * The current districts (`useCurrentDistricts`), once loaded. A Reg / Dist not among them (a site held

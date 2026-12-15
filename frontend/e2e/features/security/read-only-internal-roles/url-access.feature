@@ -58,6 +58,8 @@ Feature: Read-only internal column — URL access
       | SCS_BRANCH_SYS_SUPPORT | /scalers/view/001B                       |
       | SCS_BRANCH_SYS_SUPPORT | /scale-sites/view/520                    |
       | SCS_BRANCH_SYS_SUPPORT | /scale-sites/520/inspections/view/322429 |
+      # Legacy parity (2026-12-14): legacy granted this role checkScaleView
+      | SCS_BRANCH_SYS_SUPPORT | /check-scales/view/145988                |
       | SCS_BRANCH_SYS_SUPPORT | /reports/scaler-register                 |
 
     Examples: SCS_REGIONAL_MANAGER
@@ -152,7 +154,8 @@ Feature: Read-only internal column — URL access
     Examples:
       | role                   | route                      |
       | SCS_BRANCH_SYS_SUPPORT | /scalers/create            |
-      | SCS_BRANCH_SYS_SUPPORT | /check-scales/view/145988  |
+      # Branch support reads the check-scale record (legacy parity) but still edits nothing
+      | SCS_BRANCH_SYS_SUPPORT | /check-scales/edit/145988  |
       | SCS_BRANCH_SYS_SUPPORT | /scalers/001B/risk-assessments/create |
       | SCS_BRANCH_SYS_SUPPORT | /maintenance/questions     |
       | SCS_REGIONAL_MANAGER   | /scalers/create            |

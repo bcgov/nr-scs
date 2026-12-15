@@ -178,3 +178,20 @@ describe('Create Scaler Authorization — save gate', () => {
     expect(apiMock.scalerAuthorizations.createScalerAuthorization).not.toHaveBeenCalled();
   });
 });
+
+describe('Create Scaler Authorization — inline validation', () => {
+  it("shows a field's error once it is left, before any Save, and follows the correction", async () => {
+    const { container } = renderPage();
+
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(controlById(container, 'effective-date'));
+
+    expect(await screen.findByText('Effective Date is required.')).toBeInTheDocument();
+    // A field not yet visited stays quiet until Save.
+    expect(screen.queryByText('Expiry Date is required.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Licence # is required')).not.toBeInTheDocument();
+
+    fireEvent.change(controlById(container, 'effective-date'), { target: { value: '2026-01-01' } });
+    await waitFor(() => expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument());
+  });
+});

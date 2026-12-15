@@ -8,20 +8,17 @@ import PageTitle from '@/components/core/PageTitle';
 import ScaleSiteForm, {
   type ScaleSiteFormErrors,
   type ScaleSiteFormValues,
-  type ScaleSiteSiteTypeOption,
 } from '@/components/Form/ScaleSiteForm';
 import {
   buildCreateRequest,
   resolveScaleSiteServerErrors,
-  toSiteTypeSelectOptions,
   createEmptyScaleSiteFormValues,
-  validateScaleSiteForm,
+  scaleSiteErrorKey,
 } from '@/components/Form/ScaleSiteForm/logic';
+import { useScaleSiteValidation } from '@/components/Form/ScaleSiteForm/useScaleSiteValidation';
 import { useAuth } from '@/context/auth/useAuth';
-import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
-import { useLovOptions } from '@/hooks/useLovOptions';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
-import type { ScaleMethodTypeLov } from '@/services/lov.service';
 import { detached } from '@/utils/detached';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -34,45 +31,24 @@ const ScaleSiteCreatePage: FC = () => {
   const { userToken } = useAuth();
 
   const [values, setValues] = useState<ScaleSiteFormValues>(createEmptyScaleSiteFormValues);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner, and what the server refused per field) is kept apart from the form's own
+  // rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<ScaleSiteFormErrors>({});
+  const [serverErrors, setServerErrors] = useState<ScaleSiteFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // The site type list and the form's own rules, applied to the values as they are now.
+  const { siteTypeOptions, isLoadingSiteTypes, siteTypesError, validation } = useScaleSiteValidation(values);
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.errors, serverErrors);
 
   const handleFieldChange = useCallback(
     <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => {
       setValues((prev) => ({ ...prev, [field]: value }));
+      change(scaleSiteErrorKey(field));
     },
-    [],
+    [change],
   );
-
-  const loadScaleMethodTypes = useCallback(async () => {
-    const token = await userToken();
-    return API.lov.getScaleMethodTypeLov(undefined, token);
-  }, [userToken]);
-
-  const {
-    data: scaleMethodTypes,
-    isLoading: isLoadingScaleMethodTypes,
-    error: scaleMethodTypesError,
-  } = useLovOptions<ScaleMethodTypeLov>(loadScaleMethodTypes, {
-    cacheKey: 'scale-method-type-lov',
-    errorMessage: 'Could not load site type options.',
-  });
-
-  const siteTypeOptions: ScaleSiteSiteTypeOption[] = (scaleMethodTypes ?? [])
-    .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
-    .map((m) => ({ code: m.code, description: m.description }));
-
-  // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
-  const districts = useCurrentDistricts();
-  const validationOptions = {
-    currentDistricts: districts.ready ? districts.options : undefined,
-    currentSiteTypes:
-      !isLoadingScaleMethodTypes && !scaleMethodTypesError
-        ? toSiteTypeSelectOptions(siteTypeOptions)
-        : undefined,
-  };
 
   // Cancel leaves the page the way the user came: to the caller's `backTo`, else back.
   const handleCancel = () => {
@@ -84,11 +60,8 @@ const ScaleSiteCreatePage: FC = () => {
   };
 
   const handleSave = async () => {
-    setSubmitAttempted(true);
-    const { ok, errors } = validateScaleSiteForm(values, validationOptions);
-    setFieldErrors(errors);
     setFormError(null);
-    if (!ok) {
+    if (!submit()) {
       scrollToError();
       return;
     }
@@ -105,7 +78,7 @@ const ScaleSiteCreatePage: FC = () => {
       setFormError('Scale site was created, but no scale site number was returned.');
     } catch (error) {
       const mapped = resolveScaleSiteServerErrors(error, 'Could not create scale site.');
-      setFieldErrors(mapped.fieldErrors);
+      setServerErrors(mapped.fieldErrors);
       setFormError(mapped.formError);
     } finally {
       setIsSubmitting(false);
@@ -118,14 +91,22 @@ const ScaleSiteCreatePage: FC = () => {
     // Laid out as nr-cbr's Add Site: the title with Cancel / Save beside it, the form's sections
     // as white cards on a grey pane (styles/_cbr-layout.scss).
     <Grid fullWidth className="default-grid create-scale-site">
-      <PageTitle title="Scale Site - Create" breadCrumbs={[{ name: 'Create' }]}>
+      <PageTitle title="Scale Site - Create">
         <div className="page-title-actions">
-          <Button kind="secondary" type="button" onClick={handleCancel} disabled={isSubmitting} noIcon>
+          <Button
+            kind="secondary"
+            type="button"
+            onMouseDown={holdFocus}
+            onClick={handleCancel}
+            disabled={isSubmitting}
+            noIcon
+          >
             Cancel
           </Button>
           <Button
             kind="primary"
             type="button"
+            onMouseDown={holdFocus}
             onClick={handleSave}
             renderIcon={SaveIcon}
             disabled={isSubmitting}
@@ -143,14 +124,14 @@ const ScaleSiteCreatePage: FC = () => {
             mode="create"
             values={values}
             onChange={handleFieldChange}
-            errors={fieldErrors}
-            submitAttempted={submitAttempted}
+            errors={shown as ScaleSiteFormErrors}
+            onFieldBlur={leave}
             isSubmitting={isSubmitting}
             formError={formError}
-            loadError={scaleMethodTypesError}
+            loadError={siteTypesError}
             onSave={handleSave}
             siteTypeOptions={siteTypeOptions}
-            isLoadingSiteTypes={isLoadingScaleMethodTypes}
+            isLoadingSiteTypes={isLoadingSiteTypes}
           />
         </div>
       </Column>

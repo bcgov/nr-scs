@@ -41,11 +41,12 @@ When('I open the Scalers query page', async ({ roleSession, scalerSearchPage }) 
 });
 
 Then('the client filter should be locked to my own client', async ({ scalerSearchPage }) => {
-  await expect(scalerSearchPage.clientInput).toHaveValue(ownClientNumber);
+  // Read-only text ("<client #> · <name>", LockedClientField), not an input: nothing to widen it with.
+  await expect(scalerSearchPage.clientInput).toContainText(ownClientNumber);
   await expect(
-    scalerSearchPage.clientInput,
+    scalerSearchPage.page.locator('.scaler-search__client-loc input'),
     'a client-restricted user must not be able to widen the search beyond their own client',
-  ).not.toBeEditable();
+  ).toHaveCount(0);
 });
 
 Then('the client filter should be free to edit', async ({ scalerSearchPage }) => {

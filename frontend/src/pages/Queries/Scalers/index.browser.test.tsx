@@ -40,6 +40,10 @@ vi.mock('@/services/APIs', () => ({
     scalers: {
       searchScalers: (...args: unknown[]) => mockSearchScalers(...args),
     },
+    // The locked client's name lookup (LockedClientField); no name found, so the number stands alone.
+    client: {
+      searchClients: vi.fn().mockResolvedValue({ content: [] }),
+    },
     lov: {
       getAppointmentTypeLov: vi.fn(),
       getScalerTrainingTypeLov: vi.fn(),
@@ -67,7 +71,8 @@ vi.mock('@/components/core/ClientCombo', () => ({
 const pageOf = (content: unknown[]) => ({ content, totalElements: content.length, totalPages: 1, pageNumber: 0, pageSize: 20 });
 
 /** The read-only client box an external (client-restricted) user sees in place of the type-ahead. */
-const lockedClient = () => document.querySelector<HTMLInputElement>('#scalerClient');
+/** A restricted user's client, shown as read-only text (LockedClientField), not an input. */
+const lockedClient = () => document.querySelector<HTMLElement>('span#scalerClient');
 
 /**
  * Focused on the permission gating of this page's two entry points, which are separate matrix rows:
@@ -183,8 +188,8 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00002000', ['00001074', '00002000', '00003111']);
 
-      expect(lockedClient()).toHaveValue('00002000');
-      expect(lockedClient()).toHaveAttribute('readonly');
+      expect(lockedClient()).toHaveTextContent('00002000');
+      expect(document.querySelector('input#scalerClient')).toBeNull();
       expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
     });
 
@@ -193,7 +198,7 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00001074', ['00001074']);
 
-      expect(lockedClient()).toHaveValue('00001074');
+      expect(lockedClient()).toHaveTextContent('00001074');
     });
 
     it('leaves the filter free for an internal user', () => {
@@ -227,8 +232,8 @@ describe('ScalersSearchPage — permission gating', () => {
 
       renderPage('00001074', ['00001074']);
 
-      expect(lockedClient()).toHaveValue('00001074');
-      expect(lockedClient()).toHaveAttribute('readonly');
+      expect(lockedClient()).toHaveTextContent('00001074');
+      expect(document.querySelector('input#scalerClient')).toBeNull();
     });
   });
 

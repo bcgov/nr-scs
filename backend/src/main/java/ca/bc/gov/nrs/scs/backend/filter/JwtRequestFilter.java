@@ -83,7 +83,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                     LOGGER.warn(
                         "User '{}' holds client-scoped role(s) {} with no forest client number, so "
                             + "they were granted no permissions and every endpoint will deny. The FAM "
-                            + "group must be <role>_<clientNumber>.",
+                            + "group must be <role>_FOREST_CLIENT-<clientNumber>.",
                         userId, deniedRoles);
                 }
 

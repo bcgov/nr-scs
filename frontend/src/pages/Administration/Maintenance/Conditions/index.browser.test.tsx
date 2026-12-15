@@ -93,6 +93,19 @@ describe('ConditionsAdminPage', () => {
     expect(screen.getByText('General Condition')).toBeInTheDocument();
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '3' });
+    fireEvent.click(screen.getByRole('button', { name: /Add Condition/ }));
+    await screen.findByText('Maintain Conditions - Create');
+
+    expect(screen.queryByText('Title is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('condition-title')!);
+
+    expect(await screen.findByText('Title is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form', async () => {
     renderPage();
     await screen.findByRole('button', { name: '3' });

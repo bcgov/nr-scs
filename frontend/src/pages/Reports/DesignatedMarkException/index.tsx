@@ -5,14 +5,10 @@ import MultiValueInput from '@/components/core/MultiValueInput';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import { dedupeCaseInsensitive } from '@/utils/dedupeCaseInsensitive';
-import {
-  hasReportDateErrors,
-  noReportDateErrors,
-  validateReportDateRange,
-  type ReportDateRangeErrors,
-} from '@/utils/reportDateRange';
+import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 import type { DesignatedMarksExceptionReportRequest } from '@/services/reports.service';
 
@@ -29,17 +25,15 @@ const DesignatedMarkExceptionPage: FC = () => {
   const [siteRegDist, setSiteRegDist] = useState('');
   const [sites, setSites] = useState<string[]>([]);
 
-  const [dateErrors, setDateErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
   const [invalidMarks, setInvalidMarks] = useState<string[]>([]);
   const [invalidSites, setInvalidSites] = useState<string[]>([]);
   const { isLoading, error, setError, success, outputParams, outputOptions, resetOutput, clearMessages, submit } =
     useReportSubmission({ downloadBaseName: 'Designated-Marks-Exception' });
 
-  // Cross-field date rules re-run as the window is edited, so an inverted range is called out as
-  // soon as the second date is entered rather than only when Send is pressed.
-  useEffect(() => {
-    setDateErrors(validateReportDateRange(fromDate, toDate, 'change'));
-  }, [fromDate, toDate]);
+  // The window's errors, from its dates on every render, shown as nr-cbr shows them (useFieldErrors): a
+  // date's once it has been left (then live as it is corrected), all of them on Send.
+  const validation = useMemo(() => reportDateFieldErrors(fromDate, toDate), [fromDate, toDate]);
+  const { shown: dateErrors, leave, submit: showAllErrors, reset: resetFieldErrors } = useFieldErrors(validation);
 
   // Clear the "does not exist" flags as soon as the marks change, so a corrected/removed
   // mark drops its red state without waiting for the next Send.
@@ -59,7 +53,7 @@ const DesignatedMarkExceptionPage: FC = () => {
     setSiteRegDist('');
     setSites([]);
     resetOutput();
-    setDateErrors(noReportDateErrors);
+    resetFieldErrors();
     setInvalidMarks([]);
     setInvalidSites([]);
   };
@@ -115,9 +109,7 @@ const DesignatedMarkExceptionPage: FC = () => {
 
     // Validate BEFORE entering the loading state, so a rejected window never shows
     // "Report Generating...".
-    const errors = validateReportDateRange(fromDate, toDate, 'submit');
-    setDateErrors(errors);
-    if (hasReportDateErrors(errors)) {
+    if (!showAllErrors()) {
       return;
     }
 
@@ -165,7 +157,7 @@ const DesignatedMarkExceptionPage: FC = () => {
       (token) => API.reports.submitDesignatedMarksExceptionReport(payload, token),
       { checks: checkMarksAndSites },
     );
-  }, [clearMessages, fromDate, normalizedMarks, normalizedSites, payload, setError, submit, toDate]);
+  }, [clearMessages, normalizedMarks, normalizedSites, payload, setError, showAllErrors, submit]);
 
   // One "does not exist" line per offending mark, matching the legacy field-level message.
   const marksInvalidText = invalidMarks.length
@@ -188,36 +180,41 @@ const DesignatedMarkExceptionPage: FC = () => {
         ...outputOptions,
         onReset,
         onSend: handleSend,
+        onSendRefused: showAllErrors,
         layout: 'form',
         showHeading: true,
       }}
     >
       <div className="criteria-grid">
-        <DateInput
-          id="from-date"
-          value={fromDate}
-          onChange={(v: string) => setFromDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="From Date"
-          labelText="From Date"
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.fromError)}
-          invalidText={dateErrors.fromError ?? undefined}
-        />
+        <div onBlur={() => leave('fromDate')}>
+          <DateInput
+            id="from-date"
+            value={fromDate}
+            onChange={(v: string) => setFromDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="From Date"
+            labelText="From Date"
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.fromDate)}
+            invalidText={dateErrors.fromDate}
+          />
+        </div>
 
-        <DateInput
-          id="to-date"
-          value={toDate}
-          onChange={(v: string) => setToDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="To Date"
-          labelText="To Date"
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.toError)}
-          invalidText={dateErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('toDate')}>
+          <DateInput
+            id="to-date"
+            value={toDate}
+            onChange={(v: string) => setToDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="To Date"
+            labelText="To Date"
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.toDate)}
+            invalidText={dateErrors.toDate}
+          />
+        </div>
 
         <RegDistSelect id="mark-reg-dist" value={markRegDist} onChange={setMarkRegDist} hideLabel={false} labelText="Mark Reg / Dist" disabled={isLoading} grouped />
 

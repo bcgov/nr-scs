@@ -196,11 +196,12 @@ When('I open the Scale Sites query page', async ({ roleSession, scaleSiteSearchP
 });
 
 Then('the owner client filter should be locked to my own client', async ({ scaleSiteSearchPage }) => {
-  await expect(scaleSiteSearchPage.clientInput).toHaveValue(ownClientNumber);
+  // Read-only text ("<client #> · <name>", LockedClientField), not an input: nothing to widen it with.
+  await expect(scaleSiteSearchPage.clientInput).toContainText(ownClientNumber);
   await expect(
-    scaleSiteSearchPage.clientInput,
+    scaleSiteSearchPage.page.locator('.scale-site-search__client-loc input'),
     'a client-restricted owner must not be able to widen the search beyond their own client',
-  ).not.toBeEditable();
+  ).toHaveCount(0);
 });
 
 Then('the owner client filter should be free to edit', async ({ scaleSiteSearchPage }) => {
@@ -256,11 +257,11 @@ When('I open the readable scaler record', async ({ roleSession }) => {
 });
 
 Then('the scaler client filter should be locked to my client', async ({ scalerSearchPage }) => {
-  await expect(scalerSearchPage.clientInput).toHaveValue(ownClientNumber);
+  await expect(scalerSearchPage.clientInput).toContainText(ownClientNumber);
   await expect(
-    scalerSearchPage.clientInput,
+    scalerSearchPage.page.locator('.scaler-search__client-loc input'),
     'a client-restricted owner must not be able to widen the scaler search either — legacy rendered this',
-  ).not.toBeEditable();
+  ).toHaveCount(0);
 });
 
 /**

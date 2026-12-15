@@ -250,6 +250,32 @@ describe('ScaleSiteCreatePage', () => {
     expect(screen.getAllByText('Primary site type is required.').length).toBeGreaterThan(0);
   });
 
+  it('shows a field\'s error once it is left, before any Save, and keeps unvisited fields quiet', () => {
+    renderPage();
+    const name = document.getElementById('scale-site-name') as HTMLInputElement;
+
+    fireEvent.focusOut(name);
+
+    expect(screen.getByText('Scale Site Name is required.')).toBeTruthy();
+    expect(screen.queryByText('Description of Site Location is required.')).toBeNull();
+
+    // From then on it follows the value live.
+    fireEvent.change(name, { target: { value: 'MAIN YARD' } });
+    expect(screen.queryByText('Scale Site Name is required.')).toBeNull();
+  });
+
+  it('shows the distinct-site-types rule once a site type select is left', async () => {
+    renderPage();
+    await fillRequiredFields();
+
+    const secondary = document.getElementById('site-type-secondary') as HTMLSelectElement;
+    fireEvent.change(secondary, { target: { value: 'W' } });
+    expect(screen.queryByText('Site type codes must be distinct.')).toBeNull();
+    fireEvent.focusOut(secondary);
+
+    expect(screen.getByText('Site type codes must be distinct.')).toBeTruthy();
+  });
+
   it('flags duplicate scaling method codes client-side', async () => {
     renderPage();
     await fillRequiredFields();

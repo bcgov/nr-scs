@@ -67,6 +67,20 @@ const fillStepTwo = async () => {
 };
 
 describe('Add Check Scale dialog', () => {
+  it("shows a field's error once it is left, on either step, before Next / Add", async () => {
+    renderWithProviders(<AddCheckScaleButton />);
+    await openDialog();
+
+    fireEvent.focusOut(byId('ddn-check'));
+    expect(within(dialog()).getAllByText('Required.')).toHaveLength(1);
+
+    await toStepTwo();
+    expect(within(dialog()).queryByText(/is required/i)).not.toBeInTheDocument();
+    fireEvent.focusOut(byId('original-within-standard'));
+    expect(within(dialog()).getByText('Original within Standard is required.')).toBeInTheDocument();
+    expect(within(dialog()).queryByText('Followed Good Practices is required.')).not.toBeInTheDocument();
+  });
+
   it('opens on the page, without navigating, at step one', async () => {
     renderWithProviders(<AddCheckScaleButton />);
 

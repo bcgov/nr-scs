@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { validateScaleSiteAuthorizationBasics } from '@/pages/authorizations/authorizationValidation';
 import API from '@/services/APIs';
 import type { ScaleAuthCondition } from '@/services/scalerAuthorizations.service';
@@ -31,48 +32,40 @@ export const useScaleSiteAuthorizationCreate = ({ initialScaleSiteIdNmbr = '', o
   const [expiryDate, setExpiryDate] = useState('');
   const [expectedAnnualScaleVolume, setExpectedAnnualScaleVolume] = useState('');
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner) is kept apart from the form's own rules, which are worked out from the
+  // values on every render and shown as nr-cbr shows them (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>([]);
 
-  const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
-      if (!prev || !Object.hasOwn(prev, key)) {
-        return prev;
-      }
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
-  const validateBasics = () =>
-    validateScaleSiteAuthorizationBasics({
-      scaleSiteNumber,
-      effectiveDate,
-      expiryDate,
-      expectedAnnualScaleVolume,
-    });
+  // The form's own rules, applied to the values as they are now.
+  const validation = useMemo(
+    () =>
+      validateScaleSiteAuthorizationBasics({
+        scaleSiteNumber,
+        effectiveDate,
+        expiryDate,
+        expectedAnnualScaleVolume,
+      }),
+    [scaleSiteNumber, effectiveDate, expiryDate, expectedAnnualScaleVolume],
+  );
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.nextErrors, serverErrors);
+  const fieldErrors = shown as Record<string, string>;
 
   const onSaveRecord = async () => {
-    setSubmitAttempted(true);
-    const result = validateBasics();
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
+    setFormError(null);
+    setServerErrors({});
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
 
     const expectedVolume = Number(expectedAnnualScaleVolume);
     if (!Number.isFinite(expectedVolume)) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        expectedAnnualScaleVolume: 'Expected Annual Scale Volume must be a number.',
-      }));
+      setServerErrors({ expectedAnnualScaleVolume: 'Expected Annual Scale Volume must be a number.' });
       return;
     }
 
@@ -115,7 +108,7 @@ export const useScaleSiteAuthorizationCreate = ({ initialScaleSiteIdNmbr = '', o
     }
   };
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
   return {
     scaleSiteNumber,
@@ -128,7 +121,10 @@ export const useScaleSiteAuthorizationCreate = ({ initialScaleSiteIdNmbr = '', o
     setExpectedAnnualScaleVolume,
     formError,
     fieldErrors,
-    clearFieldError,
+    /** For a field's change: drops the server's message about its old value. */
+    clearFieldError: change,
+    /** For a field's blur: its error shows from now on. */
+    leaveField: leave,
     showError,
     isSubmitting,
     conditions,

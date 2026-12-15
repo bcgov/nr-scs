@@ -107,8 +107,10 @@ Then('I should land on the scale site inspection view for the seeded inspection'
   await expect(page.getByRole('heading', { name: 'Site Inspection', exact: true })).toBeVisible({ timeout: 30000 });
 });
 
+// The message may be the page's banner (a failed lookup) or an inline field error (an Inspection # that
+// is not a positive whole number shows on that field, as the field-level validation does).
 Then('the scale site search shows the error {string}', async ({ scaleSiteSearchPage }, message) => {
-  await expect(scaleSiteSearchPage.notification).toContainText(message, { timeout: 30000 });
+  await expect(scaleSiteSearchPage.page.getByText(message).first()).toBeVisible({ timeout: 30000 });
 });
 
 Then('no inspection lookup request should be sent', async ({ inspectionSearchCalls }) => {

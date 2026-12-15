@@ -41,7 +41,7 @@ Feature: Add Scaler Appointment — Validation
   Scenario: Add is blocked when the appointment period exceeds the maximum for its type
     Given I open the Appointments tab for the sample scaler
     When I try to add an appointment exceeding the maximum period
-    Then I should see the appointment error "Appointment expiry date cannot be more than 1 year(s) after the appointment effective date for appointment type A."
+    Then I should see the appointment error "An Acting appointment can only be in effect for up to 1 year."
     And no appointment request is sent
     And the add-appointment form is still open
 

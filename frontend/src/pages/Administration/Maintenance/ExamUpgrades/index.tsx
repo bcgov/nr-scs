@@ -280,6 +280,7 @@ const ExamUpgradesAdminPage: FC = () => {
         renderViewFields={() => (
           <ExamUpgradesViewFields selected={crud.selected} classCodeTypes={classCodeTypes} />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <ExamUpgradesFormFields
             selected={crud.selected}

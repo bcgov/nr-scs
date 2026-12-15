@@ -372,6 +372,28 @@ describe('Risk assessment — saving', () => {
     expect(apiMock.scalerRiskAssessments.createScalerRiskAssessment).not.toHaveBeenCalled();
   });
 
+  it('marks a question left unanswered, before any Save, and clears it once answered', async () => {
+    const { container } = renderCreate();
+
+    await questionReady(container);
+    expect(screen.queryByText('An answer is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(container.querySelector('#question-10')!);
+
+    expect(await screen.findByText('An answer is required.')).toBeInTheDocument();
+    expect(
+      screen.getByText('All questions must be answered in order to save the assessment.'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(container.querySelector('#question-10')!, { target: { value: '101' } });
+
+    await waitFor(() => expect(screen.queryByText('An answer is required.')).not.toBeInTheDocument());
+    expect(
+      screen.queryByText('All questions must be answered in order to save the assessment.'),
+    ).not.toBeInTheDocument();
+    expect(apiMock.scalerRiskAssessments.createScalerRiskAssessment).not.toHaveBeenCalled();
+  });
+
   it('creates once every question is answered, then goes to the new record', async () => {
     apiMock.scalerRiskAssessments.createScalerRiskAssessment.mockResolvedValue(
       scalerDetail({ riskQuestionnaireId: 99 }),

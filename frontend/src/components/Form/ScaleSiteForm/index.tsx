@@ -1,6 +1,6 @@
 import { Column, Form, Grid, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { Category, Location, Reset as ResetIcon, Save as SaveIcon } from '@carbon/icons-react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import Button from '@/components/core/Button';
 import ClientLocCombo from '@/components/core/ClientLocCombo';
 import DmsInput from '@/components/core/DmsInput';
@@ -8,6 +8,7 @@ import DistrictSelect from '@/components/core/DistrictSelect';
 import FormSelect from '@/components/core/FormSelect';
 import RecordCard from '@/components/core/RecordCard';
 import SectionError from '@/components/core/SectionError';
+import { holdFocus } from '@/hooks/useFieldErrors';
 import { requiredLabel } from '@/utils/requiredLabel';
 import { coordinateFieldMessages, coordinateInvalidParts, toSiteTypeSelectOptions } from './logic';
 import type {
@@ -30,8 +31,10 @@ export interface ScaleSiteFormProps {
   mode: ScaleSiteFormMode;
   values: ScaleSiteFormValues;
   onChange: <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => void;
+  /** The errors to show now (the page decides when: `useFieldErrors`); the form shows all it is given. */
   errors: ScaleSiteFormErrors;
-  submitAttempted: boolean;
+  /** Reports a field the user has left (its error shows from then on), by error key. */
+  onFieldBlur?: (field: string) => void;
   isSubmitting: boolean;
   formError: string | null;
   loadError: string | null;
@@ -74,7 +77,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
   values,
   onChange,
   errors,
-  submitAttempted,
+  onFieldBlur,
   isSubmitting,
   formError,
   loadError,
@@ -87,11 +90,19 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
   inline = false,
   onCancel,
 }) => {
-  const showError = (key: string) => submitAttempted && Boolean(errors[key]);
+  const showError = (key: string) => Boolean(errors[key]);
+  // Leaving a field reports it (React's onBlur bubbles, so the wrapper hears any input inside).
+  const leaving = (fields: readonly string[], children: ReactNode) =>
+    onFieldBlur ? (
+      <div onBlur={() => fields.forEach((field) => onFieldBlur(field))}>{children}</div>
+    ) : (
+      children
+    );
   const saveLabel = isSubmitting ? 'Saving…' : 'Save Record';
 
   // Each field once; the two layouts below only arrange them.
-  const scaleSiteName = (
+  const scaleSiteName = leaving(
+    ['scaleSiteName'],
     <TextInput
       id="scale-site-name"
       value={values.scaleSiteName}
@@ -100,12 +111,13 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       maxLength={40}
       invalid={showError('scaleSiteName')}
       invalidText={errors.scaleSiteName}
-    />
+    />,
   );
 
   // One type-ahead for the owner's client number and location (nr-cbr's client picker). A number typed
   // without a location takes 00, as the old Loc box defaulted to; cleared, both are blank and required.
-  const owner = (
+  const owner = leaving(
+    ['ownerClient', 'ownerLoc'],
     <ClientLocCombo
       id="client"
       titleText={requiredLabel('Owner (Client / Loc)', 'scale-site-create__required')}
@@ -120,10 +132,11 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       invalidText={[showError('ownerClient') && errors.ownerClient, showError('ownerLoc') && errors.ownerLoc]
         .filter(Boolean)
         .join(' ')}
-    />
+    />,
   );
 
-  const regDist = (
+  const regDist = leaving(
+    ['regDist'],
     <DistrictSelect
       id="reg-dist"
       value={values.regDist}
@@ -133,10 +146,11 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       retiredText={regDistRetiredText}
       invalid={showError('regDist')}
       invalidText={errors.regDist}
-    />
+    />,
   );
 
-  const timberBrand = (
+  const timberBrand = leaving(
+    ['timberBrand'],
     <TextInput
       id="timber-brand"
       value={values.timberBrand}
@@ -145,10 +159,11 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       labelText="Timber Brand"
       invalid={showError('timberBrand')}
       invalidText={errors.timberBrand}
-    />
+    />,
   );
 
-  const latitude = (
+  const latitude = leaving(
+    ['latitude'],
     <DmsInput
       id="latitude"
       value={values.latitude}
@@ -159,10 +174,11 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       invalid={showError('latitude')}
       {...coordinateErrorProps(showError('latitude'), values.latitude, 'latitude')}
       invalidText={errors.latitude}
-    />
+    />,
   );
 
-  const longitude = (
+  const longitude = leaving(
+    ['longitude'],
     <DmsInput
       id="longitude"
       value={values.longitude}
@@ -173,10 +189,11 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       invalid={showError('longitude')}
       {...coordinateErrorProps(showError('longitude'), values.longitude, 'longitude')}
       invalidText={errors.longitude}
-    />
+    />,
   );
 
-  const siteLocation = (
+  const siteLocation = leaving(
+    ['siteLocation'],
     <TextArea
       id="site-location-description"
       value={values.siteLocationDescription}
@@ -186,13 +203,14 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       invalid={showError('siteLocation')}
       invalidText={errors.siteLocation}
       rows={5}
-    />
+    />,
   );
 
-  // The site types' group rule (codes distinct) has no single field: it shows over the three selects.
-  const siteTypesNotification = submitAttempted ? (
+  // The site types' group rule (codes distinct) has no single field: it shows over the three selects,
+  // once any of them has been left (each reports 'siteTypes' too) or after Save.
+  const siteTypesNotification = (
     <SectionError message={errors.siteTypes} testId="scale-site-form-site-types-error" />
-  ) : null;
+  );
 
   // Site types: a stored code no longer in SCALE_METHOD_TYPE_CODE shows as "(no longer available)"
   // once the list has loaded (the summary carries only the code, so the code is its label).
@@ -202,8 +220,10 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
     id: string,
     field: 'primarySiteType' | 'secondarySiteType' | 'tertiarySiteType',
     label: React.ReactNode,
-  ) => (
-    <FormSelect
+  ) =>
+    leaving(
+      [field, 'siteTypes'],
+      <FormSelect
       id={id}
       value={values[field]}
       options={siteTypeSelectOptions}
@@ -213,8 +233,8 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
       invalid={showError(field)}
       invalidText={errors[field]}
       disabled={isLoadingSiteTypes}
-    />
-  );
+    />,
+    );
 
   const primarySiteType = siteTypeSelect(
     'site-type-primary',
@@ -274,10 +294,24 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
         </div>
 
         <div className="record-edit__actions">
-          <Button kind="tertiary" size="sm" noIcon onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            kind="tertiary"
+            size="sm"
+            noIcon
+            onMouseDown={holdFocus}
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             Cancel
           </Button>
-          <Button kind="primary" size="sm" noIcon onClick={onSave} disabled={isSubmitting}>
+          <Button
+            kind="primary"
+            size="sm"
+            noIcon
+            onMouseDown={holdFocus}
+            onClick={onSave}
+            disabled={isSubmitting}
+          >
             {isSubmitting ? 'Saving…' : 'Save changes'}
           </Button>
         </div>
@@ -384,6 +418,7 @@ const ScaleSiteForm: FC<ScaleSiteFormProps> = ({
         </Button>
         <Button
           kind="primary"
+          onMouseDown={holdFocus}
           onClick={onSave}
           className="action-btn"
           renderIcon={SaveIcon}

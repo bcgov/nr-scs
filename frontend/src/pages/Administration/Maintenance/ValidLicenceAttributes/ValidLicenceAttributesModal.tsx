@@ -128,7 +128,7 @@ export const ValidLicenceAttributesFormFields = ({
 
   return (
     <Grid className="scs__grid--tight">
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="scaleGradingSystemCode" lg={8} md={8} sm={4}>
         {isCreate ? (
           <FormSelect
             id="vla-grading-system"
@@ -150,7 +150,7 @@ export const ValidLicenceAttributesFormFields = ({
         )}
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="scalerAppointmentType" lg={8} md={8} sm={4}>
         {isCreate ? (
           <FormSelect
             id="vla-appointment-type"
@@ -183,7 +183,7 @@ export const ValidLicenceAttributesFormFields = ({
         </>
       ) : null}
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="effectiveDate" lg={8} md={8} sm={4}>
         <DateInput
           id="vla-effective-date"
           value={formState.effectiveDate}
@@ -198,7 +198,7 @@ export const ValidLicenceAttributesFormFields = ({
         />
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="expiryDate" lg={8} md={8} sm={4}>
         <DateInput
           id="vla-expiry-date"
           value={formState.expiryDate}

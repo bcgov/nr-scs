@@ -5,6 +5,7 @@ import { type FC, useMemo, useState } from 'react';
 import Button from '@/components/core/Button';
 import { DialogActions } from '@/components/core/Dialog';
 import { useAuth } from '@/context/auth/useAuth';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import { extractApiError } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
@@ -64,7 +65,10 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   );
 
   const [formValues, setFormValues] = useState<PerformanceRemarkFormValues>(seededValues);
-  const [formErrors, setFormErrors] = useState<PerformanceRemarkFormErrors>({});
+  // What the last save was refused for, per field; the form's own rules are worked out from the values
+  // on every render and shown as nr-cbr shows them (useFieldErrors). The form mounts afresh each time
+  // it opens, so nothing carries over from a previous one.
+  const [serverErrors, setServerErrors] = useState<PerformanceRemarkFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const actionLovQuery = useQuery({
@@ -92,6 +96,22 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
   const outcomeOptions = useMemo(
     () => buildIssueTypeOptions(outcomeLovQuery.data ?? []),
     [outcomeLovQuery.data],
+  );
+
+  // The form's own rules, applied to the values as they are now.
+  const currentActionOptions = actionLovQuery.isSuccess ? actionOptions : undefined;
+  const currentOutcomeOptions = outcomeLovQuery.isSuccess ? outcomeOptions : undefined;
+  const validationErrors = useMemo(
+    () =>
+      validatePerformanceRemarkForm(formValues, {
+        actionOptions: currentActionOptions,
+        outcomeOptions: currentOutcomeOptions,
+      }),
+    [formValues, currentActionOptions, currentOutcomeOptions],
+  );
+  const { shown: formErrors, leave, change, submit } = useFieldErrors<keyof PerformanceRemarkFormValues>(
+    validationErrors,
+    serverErrors,
   );
 
   const activeLovQuery = formValues.issueType === 'ACTION' ? actionLovQuery : outcomeLovQuery;
@@ -131,8 +151,8 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
         (error as { response?: { data?: { fieldErrors?: ServerFieldError[] } } })
           ?.response?.data?.fieldErrors ?? null;
       const { errors, banner } = mapServerFieldErrors(serverFieldErrors);
+      setServerErrors(errors);
       if (Object.keys(errors).length > 0) {
-        setFormErrors((previous) => ({ ...previous, ...errors }));
         setFormError(banner);
         return;
       }
@@ -160,7 +180,7 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
     setFormValues((previous) => {
       const next = { ...previous, [field]: value };
       // Switching Issue Type hides one of the code inputs — drop the hidden code so a stale value
-      // is never submitted, and clear its error.
+      // is never submitted, and drop the server's refusal of it.
       if (field === 'issueType') {
         next.scalerPerformanceActnCode = '';
         next.scalerPerformanceOutcmCode = '';
@@ -168,27 +188,19 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
       return next;
     });
 
-    setFormErrors((previous) => {
-      const next = { ...previous, [field]: undefined };
-      if (field === 'issueType') {
-        next.scalerPerformanceActnCode = undefined;
-        next.scalerPerformanceOutcmCode = undefined;
-      }
-      return next;
-    });
+    change(field);
+    if (field === 'issueType') {
+      change('scalerPerformanceActnCode');
+      change('scalerPerformanceOutcmCode');
+    }
     setFormError(null);
   };
 
   const handleSave = () => {
-    const nextErrors = validatePerformanceRemarkForm(formValues, {
-      actionOptions: actionLovQuery.isSuccess ? actionOptions : undefined,
-      outcomeOptions: outcomeLovQuery.isSuccess ? outcomeOptions : undefined,
-    });
-    setFormErrors(nextErrors);
     setFormError(null);
 
     // Client-side validation failures are shown inline beneath each field — no banner.
-    if (Object.keys(nextErrors).length > 0) {
+    if (!submit()) {
       scrollToError();
       return;
     }
@@ -241,17 +253,26 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
         issueNumber={remarkId != null ? String(remarkId) : ''}
         values={formValues}
         onChange={handleFieldChange}
+        onFieldBlur={leave}
       />
 
       {inDialog ? (
         <DialogActions>
-          <CarbonButton kind="tertiary" size="md" type="button" onClick={onCancel} disabled={isSubmitting}>
+          <CarbonButton
+            kind="tertiary"
+            size="md"
+            type="button"
+            onMouseDown={holdFocus}
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             Cancel
           </CarbonButton>
           <CarbonButton
             kind="primary"
             size="md"
             type="button"
+            onMouseDown={holdFocus}
             onClick={handleSave}
             disabled={isSubmitting || isLovLoading || Boolean(lovError)}
           >
@@ -260,7 +281,15 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
         </DialogActions>
       ) : (
         <div className="record-edit__actions">
-          <Button kind="tertiary" size="sm" type="button" noIcon onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            kind="tertiary"
+            size="sm"
+            type="button"
+            noIcon
+            onMouseDown={holdFocus}
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             Cancel
           </Button>
           <Button
@@ -268,6 +297,7 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
             size="sm"
             type="button"
             noIcon
+            onMouseDown={holdFocus}
             onClick={handleSave}
             disabled={isSubmitting || isLovLoading || Boolean(lovError)}
           >

@@ -30,6 +30,8 @@ interface Props {
   /** False while the appointment list is loading (no "(no longer available)" flash). */
   appointmentOptionsReady?: boolean;
   onChange: <K extends keyof ScalerAppointmentFormValues>(field: K, value: ScalerAppointmentFormValues[K]) => void;
+  /** A field was left: its error, if any, shows from now on (useFieldErrors' `leave`). */
+  onFieldBlur?: (field: keyof ScalerAppointmentFormValues) => void;
 }
 
 const ScalerAppointmentForm: FC<Props> = ({
@@ -41,79 +43,100 @@ const ScalerAppointmentForm: FC<Props> = ({
   appointmentRetiredText,
   appointmentOptionsReady = true,
   onChange,
+  onFieldBlur,
 }) => {
+  // React's onBlur bubbles, so a wrapper reports leaving any input inside it (selects, date pickers).
+  const blurOf = (field: keyof ScalerAppointmentFormValues) => () => onFieldBlur?.(field);
   return (
     <div className="scs-dialog__fields">
-      <DistrictSelect
-        id="appointment-org-unit-no"
-        value={values.orgUnitNo}
-        onChange={(value) => onChange('orgUnitNo', value)}
-        hideLabel={false}
-        labelText={requiredLabelIf(isAppointmentDistrictRequired(values), 'Reg / Dist', 'view-scaler__required')}
-        invalid={Boolean(errors.orgUnitNo)}
-        invalidText={errors.orgUnitNo}
-        disabled={isSubmitting || values.provinceWideInd === 'Y'}
-      />
+      <div onBlur={blurOf('orgUnitNo')}>
+        <DistrictSelect
+          id="appointment-org-unit-no"
+          value={values.orgUnitNo}
+          onChange={(value) => onChange('orgUnitNo', value)}
+          hideLabel={false}
+          labelText={requiredLabelIf(
+            isAppointmentDistrictRequired(values),
+            'Reg / Dist',
+            'view-scaler__required',
+          )}
+          invalid={Boolean(errors.orgUnitNo)}
+          invalidText={errors.orgUnitNo}
+          disabled={isSubmitting || values.provinceWideInd === 'Y'}
+        />
+      </div>
 
-      <FormSelect
-        id="appointment-code"
-        value={values.appointmentCode}
-        onChange={(value) => onChange('appointmentCode', value)}
-        options={appointmentOptions}
-        retiredText={appointmentRetiredText}
-        optionsReady={appointmentOptionsReady}
-        labelText={requiredLabel('Appointment', 'view-scaler__required')}
-        invalid={Boolean(errors.appointmentCode)}
-        invalidText={errors.appointmentCode}
-        disabled={isSubmitting}
-      />
+      <div onBlur={blurOf('appointmentCode')}>
+        <FormSelect
+          id="appointment-code"
+          value={values.appointmentCode}
+          onChange={(value) => onChange('appointmentCode', value)}
+          options={appointmentOptions}
+          retiredText={appointmentRetiredText}
+          optionsReady={appointmentOptionsReady}
+          labelText={requiredLabel('Appointment', 'view-scaler__required')}
+          invalid={Boolean(errors.appointmentCode)}
+          invalidText={errors.appointmentCode}
+          disabled={isSubmitting}
+        />
+      </div>
 
-      <FormSelect
-        id="appointment-province-wide"
-        value={values.provinceWideInd}
-        onChange={(value) => onChange('provinceWideInd', value as ScalerAppointmentFormValues['provinceWideInd'])}
-        options={YES_NO_OPTIONS}
-        labelText={requiredLabel('Province Wide?', 'view-scaler__required')}
-        invalid={Boolean(errors.provinceWideInd)}
-        invalidText={errors.provinceWideInd}
-        disabled={isSubmitting}
-      />
+      <div onBlur={blurOf('provinceWideInd')}>
+        <FormSelect
+          id="appointment-province-wide"
+          value={values.provinceWideInd}
+          onChange={(value) =>
+            onChange('provinceWideInd', value as ScalerAppointmentFormValues['provinceWideInd'])
+          }
+          options={YES_NO_OPTIONS}
+          labelText={requiredLabel('Province Wide?', 'view-scaler__required')}
+          invalid={Boolean(errors.provinceWideInd)}
+          invalidText={errors.provinceWideInd}
+          disabled={isSubmitting}
+        />
+      </div>
 
-      <DateInput
-        id="appointment-issued-date"
-        value={values.issuedDate}
-        onChange={(value) => onChange('issuedDate', value)}
-        labelText={requiredLabel('Effective Date', 'view-scaler__required')}
-        hideLabel={false}
-        invalid={Boolean(errors.issuedDate)}
-        invalidText={errors.issuedDate}
-        disabled={isSubmitting}
-      />
+      <div onBlur={blurOf('issuedDate')}>
+        <DateInput
+          id="appointment-issued-date"
+          value={values.issuedDate}
+          onChange={(value) => onChange('issuedDate', value)}
+          labelText={requiredLabel('Effective Date', 'view-scaler__required')}
+          hideLabel={false}
+          invalid={Boolean(errors.issuedDate)}
+          invalidText={errors.issuedDate}
+          disabled={isSubmitting}
+        />
+      </div>
 
-      <DateInput
-        id="appointment-expiry-date"
-        value={values.expiryDate}
-        onChange={(value) => onChange('expiryDate', value)}
-        labelText="Expiry Date"
-        hideLabel={false}
-        invalid={Boolean(errors.expiryDate)}
-        invalidText={errors.expiryDate}
-        disabled={isSubmitting}
-      />
+      <div onBlur={blurOf('expiryDate')}>
+        <DateInput
+          id="appointment-expiry-date"
+          value={values.expiryDate}
+          onChange={(value) => onChange('expiryDate', value)}
+          labelText="Expiry Date"
+          hideLabel={false}
+          invalid={Boolean(errors.expiryDate)}
+          invalidText={errors.expiryDate}
+          disabled={isSubmitting}
+        />
+      </div>
 
       {mode === 'edit' ? (
         <>
-          <DateInput
-            id="appointment-cancellation-date"
-            value={values.cancellationDate}
-            onChange={(value) => onChange('cancellationDate', value)}
-            labelText="Cancellation Date"
-            hideLabel={false}
-            invalid={Boolean(errors.cancellationDate)}
-            invalidText={errors.cancellationDate}
-            disabled={isSubmitting}
-          />
-          <div className="scs-dialog__wide">
+          <div onBlur={blurOf('cancellationDate')}>
+            <DateInput
+              id="appointment-cancellation-date"
+              value={values.cancellationDate}
+              onChange={(value) => onChange('cancellationDate', value)}
+              labelText="Cancellation Date"
+              hideLabel={false}
+              invalid={Boolean(errors.cancellationDate)}
+              invalidText={errors.cancellationDate}
+              disabled={isSubmitting}
+            />
+          </div>
+          <div className="scs-dialog__wide" onBlur={blurOf('cancellationReasonTxt')}>
             <TextArea
               id="appointment-cancellation-reason"
               labelText="Cancellation Reason"

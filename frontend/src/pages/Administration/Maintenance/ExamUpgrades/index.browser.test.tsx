@@ -81,6 +81,19 @@ describe('ExamUpgradesAdminPage', () => {
     expect(screen.getByRole('button', { name: '7' })).toBeInTheDocument();
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByText('Upgrade Seven');
+    fireEvent.click(screen.getByRole('button', { name: /Add Exam \/ Upgrade/ }));
+    await screen.findByText('Maintain Exams / Upgrades - Create');
+
+    expect(screen.queryByText('Description is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('exam-upgrade-description')!);
+
+    expect(await screen.findByText('Description is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form', async () => {
     renderPage();
     await screen.findByText('Upgrade Seven');

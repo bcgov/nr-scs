@@ -23,9 +23,13 @@ type FieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement>;
 export interface SpgRowFieldsProps {
   values: SummaryCheckScaleSpgRowValues;
   onChange: (field: keyof SummaryCheckScaleSpgRowValues, value: string) => void;
+  /**
+   * The field errors to show — the parent chooses them (nr-cbr's useFieldErrors: a field's own error
+   * once it has been left, every one after Save / Add, a server error until its field changes).
+   */
   errors: Record<string, string>;
-  /** Whether to surface field errors (typically submit/add attempted). */
-  showErrors: boolean;
+  /** Called when the user leaves a field, so the parent can show its error from then on. */
+  onFieldBlur?: (field: keyof SummaryCheckScaleSpgRowValues) => void;
   returnType: ReturnTypeLabel;
   speciesLov: StaticLov[];
   productLov: StaticLov[];
@@ -45,7 +49,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
   values,
   onChange,
   errors,
-  showErrors,
+  onFieldBlur,
   returnType,
   speciesLov,
   productLov,
@@ -56,7 +60,9 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
   const productRequired = isProductRequired(returnType);
   const productIsEnabled = computeProductEnabled(returnType, values.speciesCode);
   const gradeIsEnabled = computeGradeEnabled(returnType, values.speciesCode, values.productCode);
-  const showError = (key: string) => showErrors && Boolean(errors[key]);
+  const showError = (key: string) => Boolean(errors[key]);
+  // Each input's wrapper reports the field left: React's onBlur bubbles from any control inside.
+  const leave = (field: keyof SummaryCheckScaleSpgRowValues) => () => onFieldBlur?.(field);
 
   // Narrow Product/Grade options to the combinations valid for the selected species (legacy filterDropList).
   const xrefIndex = useMemo(() => buildSpeciesXrefIndex(xref), [xref]);
@@ -71,7 +77,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
 
   return (
     <div className="criteria-grid">
-      <div>
+      <div onBlur={leave('speciesCode')}>
         <FormSelect
           id="species"
           value={values.speciesCode}
@@ -84,7 +90,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('productCode')}>
         <FormSelect
           id="product"
           value={values.productCode}
@@ -98,7 +104,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('gradeCode')}>
         <FormSelect
           id="grade"
           value={values.gradeCode}
@@ -112,7 +118,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
         />
       </div>
 
-      <div className="summary-check-scale-form__row-start">
+      <div className="summary-check-scale-form__row-start" onBlur={leave('originalPieces')}>
         <TextInput
           id="original-pieces"
           value={values.originalPieces}
@@ -123,7 +129,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           invalidText={errors.originalPieces}
         />
       </div>
-      <div>
+      <div onBlur={leave('checkPieces')}>
         <TextInput
           id="check-pieces"
           value={values.checkPieces}
@@ -135,7 +141,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('originalNetVolume')}>
         <TextInput
           id="original-net-volume"
           value={values.originalNetVolume}
@@ -146,7 +152,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           invalidText={errors.originalNetVolume}
         />
       </div>
-      <div>
+      <div onBlur={leave('checkNetVolume')}>
         <TextInput
           id="check-net-volume"
           value={values.checkNetVolume}
@@ -158,7 +164,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('originalNetValue')}>
         <TextInput
           id="original-net-value"
           value={values.originalNetValue}
@@ -169,7 +175,7 @@ const SpgRowFields: FC<SpgRowFieldsProps> = ({
           invalidText={errors.originalNetValue}
         />
       </div>
-      <div>
+      <div onBlur={leave('checkNetValue')}>
         <TextInput
           id="check-net-value"
           value={values.checkNetValue}

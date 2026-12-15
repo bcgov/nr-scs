@@ -433,6 +433,18 @@ const READ_ONLY_INTERNAL_PERMISSIONS: readonly PERMISSION_TYPE[] = [
  * licence date is editable with Save Record, while Add Performance Remark stays hidden and the row
  * Actions column is dropped.
  */
+/**
+ * Branch System Support (`SUP`) — `READ_ONLY_INTERNAL_PERMISSIONS` **plus `CHECK_SCALE_QUERY`**: legacy
+ * granted this role `checkScaleView`, which the clerical and regional manager columns never held, so it
+ * could open check scale records (from the lists and through the Scalers query's "Check Scale #" box).
+ * The business chose legacy's behaviour over matrix §3 here (2026-12-14). Mirrors
+ * `RolePermissions.branchSystemSupport()`.
+ */
+const BRANCH_SYS_SUPPORT_PERMISSIONS: readonly PERMISSION_TYPE[] = [
+  ...READ_ONLY_INTERNAL_PERMISSIONS,
+  PERMISSIONS.CHECK_SCALE_QUERY,
+];
+
 const DISTRICT_MANAGER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
   ...READ_ONLY_INTERNAL_PERMISSIONS,
   PERMISSIONS.SCALER_LICENCE_CANCEL,
@@ -660,7 +672,7 @@ export const PERMISSIONS_BY_ROLE: Record<ROLE_TYPE, readonly PERMISSION_TYPE[]> 
    */
   SCS_REGIONAL_MANAGER: READ_ONLY_INTERNAL_PERMISSIONS,
   SCS_CLERICAL: READ_ONLY_INTERNAL_PERMISSIONS,
-  SCS_BRANCH_SYS_SUPPORT: READ_ONLY_INTERNAL_PERMISSIONS,
+  SCS_BRANCH_SYS_SUPPORT: BRANCH_SYS_SUPPORT_PERMISSIONS,
 };
 
 /**

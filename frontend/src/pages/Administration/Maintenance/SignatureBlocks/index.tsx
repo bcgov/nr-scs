@@ -302,6 +302,7 @@ const SignatureBlocksAdminPage: FC = () => {
             buildFullName={buildFullName}
           />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <SignatureBlocksFormFields
             selected={crud.selected}

@@ -34,29 +34,18 @@ vi.mock('@/components/core/PageTitle', () => ({
 }));
 
 // Renders the client value it is given so the tests can assert what the page seeded the filter with.
-// The client type-ahead (internal users); a restricted user keeps the locked client / loc row.
+// The client type-ahead (internal users); a restricted user sees their client as read-only text.
 vi.mock('@/components/core/ClientCombo', () => ({
   default: ({ id, selectedLabel }: { id: string; selectedLabel: string }) => (
     <div data-testid="client-combo" data-id={id}>{selectedLabel}</div>
   ),
 }));
 
-vi.mock('@/components/core/ClientLocSearch', () => ({
-  default: ({
-    client,
-    clientReadOnly,
-    showSearchButton,
-  }: {
-    client: string;
-    clientReadOnly?: boolean;
-    showSearchButton?: boolean;
-  }) => (
-    <div
-      data-testid="client-loc-search"
-      data-readonly={String(Boolean(clientReadOnly))}
-      data-search-button={String(Boolean(showSearchButton))}
-    >
-      {client}
+// A restricted user's client, shown as read-only text: renders the client number it is given.
+vi.mock('@/components/core/LockedClientField', () => ({
+  default: ({ clientNumber, label }: { clientNumber: string; label: string }) => (
+    <div data-testid="locked-client" data-label={label}>
+      {clientNumber}
     </div>
   ),
 }));
@@ -120,9 +109,8 @@ describe('ClientSearchPage — client filter scope', () => {
 
     renderPage('00002000', ['00001074', '00002000', '00003111']);
 
-    const clientField = screen.getByTestId('client-loc-search');
-    expect(clientField).toHaveTextContent('00002000');
-    expect(clientField).toHaveAttribute('data-readonly', 'true');
+    expect(screen.getByTestId('locked-client')).toHaveTextContent('00002000');
+    expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
   });
 
   it('seeds a single-client user with their only client', () => {
@@ -130,7 +118,7 @@ describe('ClientSearchPage — client filter scope', () => {
 
     renderPage('00001074', ['00001074']);
 
-    expect(screen.getByTestId('client-loc-search')).toHaveTextContent('00001074');
+    expect(screen.getByTestId('locked-client')).toHaveTextContent('00001074');
   });
 
   it('gives an internal user the client type-ahead, nothing picked', () => {
@@ -138,7 +126,7 @@ describe('ClientSearchPage — client filter scope', () => {
 
     expect(screen.getByTestId('client-combo')).toHaveTextContent('');
     expect(screen.getByTestId('client-combo')).toHaveAttribute('data-id', 'clientNumber');
-    expect(screen.queryByTestId('client-loc-search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('locked-client')).not.toBeInTheDocument();
   });
 });
 

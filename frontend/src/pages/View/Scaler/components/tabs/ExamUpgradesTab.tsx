@@ -26,6 +26,7 @@ import RecordCard from '@/components/core/RecordCard';
 import SortableTableHeader from '@/components/core/SortableTableHeader';
 import type { SortDirectionType } from '@/components/Form/TableResource/types';
 import { useAuth } from '@/context/auth/useAuth';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useSortableTable } from '@/hooks/useSortableTable';
 import { asText } from '@/pages/View/Scaler/utils';
 import API from '@/services/APIs';
@@ -49,6 +50,8 @@ interface ExamFormValues {
 }
 
 const CLASS_CODE_FILTER_ALL = '';
+
+type ExamFormErrors = Partial<Record<keyof ExamFormValues, string>>;
 
 const createEmptyFormValues = (): ExamFormValues => ({
   scalerTrainingTypeId: '',
@@ -215,7 +218,10 @@ type ExamEditorDialogProps = {
   trainingTypeOptions: { value: string; text: string }[];
   trainingTypesReady: boolean;
   typeError: string | null;
-  onTypeErrorClear: () => void;
+  /** The type was changed: a server refusal of the old one no longer applies. */
+  onTypeChange: () => void;
+  /** The type was left: its error, if any, shows from now on. */
+  onTypeBlur: () => void;
   isLovLoading: boolean;
   isMutating: boolean;
   saveLabel: string;
@@ -233,7 +239,8 @@ const ExamEditorDialog: FC<ExamEditorDialogProps> = ({
   trainingTypeOptions,
   trainingTypesReady,
   typeError,
-  onTypeErrorClear,
+  onTypeChange,
+  onTypeBlur,
   isLovLoading,
   isMutating,
   saveLabel,
@@ -266,23 +273,26 @@ const ExamEditorDialog: FC<ExamEditorDialogProps> = ({
           value={typeDescriptions.get(formValues.scalerTrainingTypeId) ?? formValues.scalerTrainingTypeId}
         />
       ) : (
-        <FormSelect
-          id="exam-training-type"
-          labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
-          value={formValues.scalerTrainingTypeId}
-          options={trainingTypeOptions}
-          optionsReady={trainingTypesReady}
-          onChange={(value) => {
-            onTypeErrorClear();
-            setFormValues((previous) => ({
-              ...previous,
-              scalerTrainingTypeId: value,
-            }));
-          }}
-          invalid={Boolean(typeError)}
-          invalidText={typeError ?? undefined}
-          disabled={isLovLoading}
-        />
+        // React's onBlur bubbles: the wrapper reports leaving the select.
+        <div onBlur={onTypeBlur}>
+          <FormSelect
+            id="exam-training-type"
+            labelText={requiredLabel('Exam / Upgrade', 'scs__required')}
+            value={formValues.scalerTrainingTypeId}
+            options={trainingTypeOptions}
+            optionsReady={trainingTypesReady}
+            onChange={(value) => {
+              onTypeChange();
+              setFormValues((previous) => ({
+                ...previous,
+                scalerTrainingTypeId: value,
+              }));
+            }}
+            invalid={Boolean(typeError)}
+            invalidText={typeError ?? undefined}
+            disabled={isLovLoading}
+          />
+        </div>
       )}
       <DateInput
         id="exam-completion-date"
@@ -299,13 +309,21 @@ const ExamEditorDialog: FC<ExamEditorDialogProps> = ({
     </div>
 
     <DialogActions>
-      <CarbonButton kind="tertiary" size="md" type="button" onClick={onClose} disabled={isMutating}>
+      <CarbonButton
+        kind="tertiary"
+        size="md"
+        type="button"
+        onMouseDown={holdFocus}
+        onClick={onClose}
+        disabled={isMutating}
+      >
         Cancel
       </CarbonButton>
       <CarbonButton
         kind="primary"
         size="md"
         type="button"
+        onMouseDown={holdFocus}
         onClick={onSave}
         disabled={isMutating || isLovLoading}
       >
@@ -326,7 +344,9 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     createEmptyFormValues(),
   );
   const [editorError, setEditorError] = useState<string | null>(null);
-  const [typeError, setTypeError] = useState<string | null>(null);
+  // What the last save was refused for; the type's own rule is worked out from the values on every
+  // render and shown as nr-cbr shows it (useFieldErrors).
+  const [serverErrors, setServerErrors] = useState<ExamFormErrors>({});
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [deleteCandidate, setDeleteCandidate] =
     useState<ScalerExamDetail | null>(null);
@@ -424,6 +444,25 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   const isLovLoading =
     trainingTypeLovQuery.isLoading || classCodeLovQuery.isLoading;
 
+  // The type is the row's key and cannot change on edit, so only a new exam must pick a current one.
+  const typeOptionsToCheck =
+    editorMode === 'create' && trainingTypeLovQuery.isSuccess ? trainingTypeOptions : undefined;
+  const validationErrors = useMemo<ExamFormErrors>(
+    () => ({
+      scalerTrainingTypeId:
+        selectFieldError(formValues.scalerTrainingTypeId, typeOptionsToCheck, {
+          label: 'Exam / Upgrade',
+          noun: 'exam / upgrade',
+        }) ?? undefined,
+    }),
+    [formValues.scalerTrainingTypeId, typeOptionsToCheck],
+  );
+  const { shown, leave, change, submit, reset: resetFieldErrors } = useFieldErrors<keyof ExamFormValues>(
+    validationErrors,
+    serverErrors,
+  );
+  const typeError = shown.scalerTrainingTypeId ?? null;
+
   const loading = examsQuery.isLoading && !examsQuery.data;
   const loadError =
     examsQuery.error?.message ||
@@ -451,7 +490,7 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
         (fe) => fe.field === 'scalerTrainingTypeId',
       )?.message;
       // A type error from the API goes under its field, without a banner.
-      setTypeError(fieldError ?? null);
+      setServerErrors(fieldError ? { scalerTrainingTypeId: fieldError } : {});
       setEditorError(
         fieldError ? null : extractApiError(error, 'Could not create exam / upgrade.'),
       );
@@ -537,7 +576,8 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
     setEditingExam(null);
     setFormValues(createEmptyFormValues());
     setEditorError(null);
-    setTypeError(null);
+    setServerErrors({});
+    resetFieldErrors();
     setEditorOpen(true);
   };
 
@@ -549,7 +589,8 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
       completionDate: exam.completionDate ?? '',
     });
     setEditorError(null);
-    setTypeError(null);
+    setServerErrors({});
+    resetFieldErrors();
     setEditorOpen(true);
   };
 
@@ -561,14 +602,7 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   };
 
   const handleSave = () => {
-    // The type is the row's key and cannot change on edit, so only a new exam must pick a current one.
-    const nextTypeError = selectFieldError(
-      formValues.scalerTrainingTypeId,
-      editorMode === 'create' && trainingTypeLovQuery.isSuccess ? trainingTypeOptions : undefined,
-      { label: 'Exam / Upgrade', noun: 'exam / upgrade' },
-    );
-    setTypeError(nextTypeError);
-    if (nextTypeError) {
+    if (!submit()) {
       // Client-side validation: the error shows under its field, no banner.
       setEditorError(null);
       scrollToError();
@@ -664,7 +698,8 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
           trainingTypeOptions={trainingTypeOptions}
           trainingTypesReady={trainingTypeLovQuery.isSuccess}
           typeError={typeError}
-          onTypeErrorClear={() => setTypeError(null)}
+          onTypeChange={() => change('scalerTrainingTypeId')}
+          onTypeBlur={() => leave('scalerTrainingTypeId')}
           isLovLoading={isLovLoading}
           isMutating={isMutating}
           saveLabel={saveLabel}

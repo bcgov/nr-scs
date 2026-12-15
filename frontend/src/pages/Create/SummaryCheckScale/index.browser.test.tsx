@@ -215,4 +215,33 @@ describe('SummaryCheckScaleCreatePage', () => {
     expect(mockCreate).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it("shows a field's error once the field is left, before Save", async () => {
+    renderPage();
+    await waitFor(() => expect(document.getElementById('timber-mark')).toBeTruthy());
+    expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(document.getElementById('timber-mark') as HTMLElement);
+
+    expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
+    // Fields not yet visited stay quiet until Save.
+    expect(screen.queryByText('Scale Site # is required.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Original Pieces is required.')).not.toBeInTheDocument();
+
+    // From then on it follows corrections live.
+    setValue('timber-mark', 'TM1');
+    await waitFor(() => expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument());
+  });
+
+  it('shows the Load Arrival # / Weigh Slip # rule once either field is left', async () => {
+    renderPage();
+    await waitFor(() => expect(document.getElementById('load-arrival-number')).toBeTruthy());
+    expect(screen.queryByTestId('summary-check-scale-load-weigh-error')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(document.getElementById('load-arrival-number') as HTMLElement);
+
+    expect(await screen.findByTestId('summary-check-scale-load-weigh-error')).toHaveTextContent(
+      'Either Load Arrival # or Weigh Slip # is required.',
+    );
+  });
 });

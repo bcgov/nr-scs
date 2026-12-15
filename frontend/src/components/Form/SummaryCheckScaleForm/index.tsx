@@ -32,9 +32,13 @@ export type SummaryCheckScaleHeaderField = keyof SummaryCheckScaleHeaderValues;
 export interface SummaryCheckScaleFormProps {
   values: SummaryCheckScaleHeaderValues;
   onChange: (field: SummaryCheckScaleHeaderField, value: string) => void;
+  /**
+   * The field errors to show — the page chooses them (nr-cbr's useFieldErrors: a field's own error once
+   * it has been left, every one after Save, a server error until its field changes).
+   */
   errors: Record<string, string>;
-  /** Whether to surface field errors (typically after a save attempt). */
-  showErrors: boolean;
+  /** Called when the user leaves a field, so the page can show its error from then on. */
+  onFieldBlur?: (field: SummaryCheckScaleHeaderField) => void;
   checkScaleTypeOptions: StaticLov[];
   /**
    * When true the Return Type shows as a read-only value and the stored value is preserved (Update
@@ -49,6 +53,7 @@ export interface SummaryCheckScaleFormProps {
   /**
    * The Load Arrival # / Weigh Slip # rule's message (`validateHeader`'s `formError`): shown under the
    * pair, as it belongs to neither field alone. Hidden while both are filled — each field says so then.
+   * The page passes it only once it should show (after Save, or once either field has been left).
    */
   loadWeighError?: string | null;
 }
@@ -62,13 +67,15 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
   values,
   onChange,
   errors,
-  showErrors,
+  onFieldBlur,
   checkScaleTypeOptions,
   returnTypeLocked = false,
   onReturnTypeChange,
   loadWeighError,
 }) => {
-  const showError = (key: string) => showErrors && Boolean(errors[key]);
+  const showError = (key: string) => Boolean(errors[key]);
+  // Each input's wrapper reports the field left: React's onBlur bubbles from any control inside.
+  const leave = (field: SummaryCheckScaleHeaderField) => () => onFieldBlur?.(field);
   const partialVisible = computePartialLoadVisible(values.returnType);
   const bothLoadAndWeigh =
     values.loadArrivalNumber.trim() !== '' && values.weighSlipNumber.trim() !== '';
@@ -87,7 +94,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
 
   return (
     <div className="criteria-grid">
-      <div className="criteria-grid__wide">
+      <div className="criteria-grid__wide" onBlur={leave('returnType')}>
         {/* Locked once the record has SPG rows: a value that can't change reads as a ReadOnlyField. */}
         {returnTypeLocked ? (
           <ReadOnlyField label="Return Type" valueId="return-type" value={values.returnType} />
@@ -116,7 +123,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
       </div>
 
       {/* Starts the next row: Return Type stands alone on the first. */}
-      <div className="summary-check-scale-form__row-start">
+      <div className="summary-check-scale-form__row-start" onBlur={leave('checkScaleType')}>
         <FormSelect
           id="check-scale-type"
           value={values.checkScaleType}
@@ -129,7 +136,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('checkScalerLicence')}>
         <TextInput
           id="check-scaler-licence"
           maxLength={4}
@@ -141,7 +148,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('originalScalerLicence')}>
         <TextInput
           id="original-scaler-licence"
           maxLength={4}
@@ -154,7 +161,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
       </div>
 
       {/* One of the two is required (not both): each says so in its helper text. */}
-      <div>
+      <div onBlur={leave('loadArrivalNumber')}>
         <TextInput
           id="load-arrival-number"
           maxLength={10}
@@ -169,7 +176,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('weighSlipNumber')}>
         <TextInput
           id="weigh-slip-number"
           maxLength={10}
@@ -184,13 +191,13 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      {showErrors && loadWeighError && !bothLoadAndWeigh ? (
+      {loadWeighError && !bothLoadAndWeigh ? (
         <div className="criteria-grid__wide">
           <SectionError message={loadWeighError} testId="summary-check-scale-load-weigh-error" />
         </div>
       ) : null}
 
-      <div>
+      <div onBlur={leave('timberMark')}>
         <TextInput
           id="timber-mark"
           maxLength={6}
@@ -202,7 +209,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('scaleSiteNumber')}>
         <TextInput
           id="scale-site-number"
           maxLength={4}
@@ -214,7 +221,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('followedGoodPractices')}>
         <FormSelect
           id="followed-good-practices"
           value={values.followedGoodPractices}
@@ -226,7 +233,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('originalWithinStandard')}>
         <FormSelect
           id="original-within-standard"
           value={values.originalWithinStandard}
@@ -238,7 +245,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('checkReplacesOriginal')}>
         <FormSelect
           id="check-replaces-original"
           value={values.checkReplacesOriginal}
@@ -251,7 +258,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
       </div>
 
       {partialVisible ? (
-        <div>
+        <div onBlur={leave('partialLoad')}>
           <FormSelect
             id="partial-load"
             value={values.partialLoad}
@@ -265,7 +272,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
       ) : null}
 
       {/* The original and check scale's date and return #, one row, as the species fields pair them. */}
-      <div className="summary-check-scale-form__row-start">
+      <div className="summary-check-scale-form__row-start" onBlur={leave('originalDateOfScale')}>
         <DateInput
           id="original-date-of-scale"
           value={values.originalDateOfScale}
@@ -278,7 +285,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('originalScaleReturn')}>
         <TextInput
           id="original-scale-return"
           maxLength={4}
@@ -291,7 +298,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('checkDateOfScale')}>
         <DateInput
           id="check-date-of-scale"
           value={values.checkDateOfScale}
@@ -304,7 +311,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div>
+      <div onBlur={leave('checkScaleReturn')}>
         <TextInput
           id="check-scale-return"
           maxLength={4}
@@ -317,7 +324,7 @@ const SummaryCheckScaleForm: FC<SummaryCheckScaleFormProps> = ({
         />
       </div>
 
-      <div className="summary-check-scale-form__full">
+      <div className="summary-check-scale-form__full" onBlur={leave('checkScalerComment')}>
         <TextArea
           id="check-scaler-comment"
           value={values.checkScalerComment}

@@ -80,6 +80,34 @@ describe('Scaler Appointments tab — add flow', () => {
     expect(screen.queryByText(/Please fix/)).not.toBeInTheDocument();
   });
 
+  it("shows a field's error once it is left, before any Save, and keeps the others quiet", async () => {
+    const { container } = renderWithProviders(
+      <AppointmentsTab isActive scalerLicenceNo={LICENCE} />,
+    );
+
+    await open(container);
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(container.querySelector('#appointment-issued-date') as HTMLElement);
+
+    expect(await screen.findByText('Effective Date is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Province Wide is required.')).not.toBeInTheDocument();
+  });
+
+  it('starts a reopened form fresh, with no errors from the last one', async () => {
+    const { container } = renderWithProviders(
+      <AppointmentsTab isActive scalerLicenceNo={LICENCE} />,
+    );
+
+    await open(container);
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
+    expect(await screen.findByText('Effective Date is required.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    await open(container);
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+  });
+
   // The appointment-code select is populated from a filtered grading-code LOV that does not
   // resolve under the mocked services, so the create round-trip is covered directly against
   // appointmentFormUtils instead (see appointmentFormUtils.unit.test.ts).
@@ -124,6 +152,20 @@ describe('Scaler Exam / Upgrades tab — add flow', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
 
     await waitFor(() => expect(apiMock.scalerExams.createScalerExam).not.toHaveBeenCalled());
+  });
+
+  it("shows the type's error once the select is left, before any Save", async () => {
+    const { container } = renderWithProviders(
+      <ExamUpgradesTab isActive scalerLicenceNo={LICENCE} />,
+    );
+
+    await open(container);
+    expect(screen.queryByText('Exam / Upgrade is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(container.querySelector('#exam-training-type') as HTMLElement);
+
+    expect(await screen.findByText('Exam / Upgrade is required.')).toBeInTheDocument();
+    expect(apiMock.scalerExams.createScalerExam).not.toHaveBeenCalled();
   });
 
   it('creates an exam once the required fields are set', async () => {

@@ -17,8 +17,11 @@ import PageTitle from "@/components/core/PageTitle";
 import RecordCard from "@/components/core/RecordCard";
 import ScaleSiteInspectionDetails from "@/components/Form/ScaleSiteInspectionDetails";
 import {
+  flattenInspectionErrors,
+  inspectionServerFieldErrors,
   mapInspectionServerFieldErrors,
-  mergeQuestionAnswerErrors,
+  nestInspectionErrors,
+  questionErrorKey,
 } from "@/components/Form/ScaleSiteInspectionDetails/fieldErrors";
 import {
   FOLLOW_UP_ACTION_MAX_LENGTH,
@@ -32,6 +35,7 @@ import {
   normalizeAnswerOptions,
 } from "@/components/Form/ScaleSiteInspectionQuestions/answers";
 import { useAuth } from "@/context/auth/useAuth";
+import { holdFocus, useFieldErrors } from "@/hooks/useFieldErrors";
 import API from "@/services/APIs";
 import type { ScaleMethodTypeLov, StaticLov } from "@/services/lov.service";
 import type {
@@ -395,21 +399,6 @@ const validateFormValues = (
   return errors;
 };
 
-const hasValidationErrors = (
-  errors: ScaleSiteInspectionFormErrors,
-): boolean => {
-  return Boolean(
-    errors.previousInspectionId ||
-    errors.siteOperatorPresentInd ||
-    errors.inspector ||
-    errors.inspectionDate ||
-    errors.comments ||
-    errors.questionResponses?.some(
-      (question) => Object.keys(question).length > 0,
-    ),
-  );
-};
-
 /** The form's own fields, in scroll order, with their input ids. */
 const ROOT_FIELD_IDS: ReadonlyArray<
   [Exclude<keyof ScaleSiteInspectionFormErrors, "questionResponses">, string]
@@ -520,6 +509,7 @@ const CreateTitleActions = ({
     <Button
       kind="secondary"
       type="button"
+      onMouseDown={holdFocus}
       onClick={onCancel}
       disabled={isInitializingStageTwo || isSubmitting}
       noIcon
@@ -531,6 +521,7 @@ const CreateTitleActions = ({
         kind="primary"
         type="button"
         renderIcon={SaveIcon}
+        onMouseDown={holdFocus}
         onClick={onSave}
         disabled={isSubmitting}
       >
@@ -540,6 +531,7 @@ const CreateTitleActions = ({
       <Button
         kind="primary"
         type="button"
+        onMouseDown={holdFocus}
         onClick={onNext}
         disabled={isInitializingStageTwo}
       >
@@ -561,6 +553,8 @@ type StageOneFormProps = {
   isAutomatedInspection: boolean;
   onInspectionTypeChange: (value: string) => void;
   onSiteTypesChange: (code: string, checked: boolean) => void;
+  /** Reports a field the user has left (its error shows from then on: `useFieldErrors`). */
+  onFieldBlur: (field: keyof StageOneErrors) => void;
 };
 
 /** Step one: the inspection type and site types the create form is built for. */
@@ -575,6 +569,7 @@ const StageOneForm = ({
   isAutomatedInspection,
   onInspectionTypeChange,
   onSiteTypesChange,
+  onFieldBlur,
 }: StageOneFormProps) => (
   <Form
     className="scale-site-inspection-edit__content scs__form record-page__pane"
@@ -599,7 +594,7 @@ const StageOneForm = ({
       testId="inspection-parameters"
     >
       <div className="criteria-grid">
-        <div>
+        <div onBlur={() => onFieldBlur("inspectionTypeCode")}>
           <FormSelect
             id="inspection-type-code"
             labelText={requiredLabel(
@@ -619,7 +614,10 @@ const StageOneForm = ({
           />
         </div>
 
-        <div className="criteria-grid__wide scale-site-inspection-create__stage-one-site-type">
+        <div
+          className="criteria-grid__wide scale-site-inspection-create__stage-one-site-type"
+          onBlur={() => onFieldBlur("siteTypeCodes")}
+        >
           <SiteTypeFieldset
             siteTypeOptions={siteTypeOptions}
             selectedCodes={stageOneValues.siteTypeCodes}
@@ -709,6 +707,8 @@ type StageTwoFormProps = {
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
   onRootFieldChange: ComponentProps<typeof ScaleSiteInspectionDetails>["onFieldChange"];
   onQuestionFieldChange: (index: number, field: QuestionFieldKey, value: string) => void;
+  onRootFieldBlur: ComponentProps<typeof ScaleSiteInspectionDetails>["onFieldBlur"];
+  onQuestionFieldBlur: (index: number, field: QuestionFieldKey) => void;
 };
 
 /** Step two: the inspection's details and question responses. */
@@ -723,6 +723,8 @@ const StageTwoForm = ({
   onSubmit,
   onRootFieldChange,
   onQuestionFieldChange,
+  onRootFieldBlur,
+  onQuestionFieldBlur,
 }: StageTwoFormProps) => (
   <Form
     className="scale-site-inspection-edit__content scs__form record-page__pane"
@@ -768,6 +770,7 @@ const StageTwoForm = ({
       disabled={isSubmitting}
       requiredIndicatorClassName="scale-site-inspection-edit__required"
       onFieldChange={onRootFieldChange}
+      onFieldBlur={onRootFieldBlur}
     />
 
     <ScaleSiteInspectionQuestions
@@ -778,6 +781,7 @@ const StageTwoForm = ({
       requiredIndicatorClassName="scale-site-inspection-edit__required"
       emptyStateDescription="This inspection context does not require any question responses before save."
       onFieldChange={onQuestionFieldChange}
+      onFieldBlur={onQuestionFieldBlur}
     />
   </Form>
 );
@@ -800,14 +804,14 @@ const ScaleSiteInspectionCreatePage = () => {
     inspectionTypeCode: "",
     siteTypeCodes: [],
   });
-  const [stageOneErrors, setStageOneErrors] = useState<StageOneErrors>({});
   const [submittedStageOneValues, setSubmittedStageOneValues] =
     useState<StageOneValues | null>(null);
   const [formValues, setFormValues] =
     useState<ScaleSiteInspectionFormValues | null>(null);
-  const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>(
-    {},
-  );
+  // What a failed save refused, per field (questions' fields under flat keys: questionErrorKey), kept
+  // apart from the form's own rules, which are worked out from the values on every render and shown
+  // as nr-cbr shows them (useFieldErrors): each step has its own, and its Next / Save is its submit.
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
 
   const clearCreateInitCache = () => {
@@ -880,6 +884,42 @@ const ScaleSiteInspectionCreatePage = () => {
   const isAutomatedInspection =
     stageOneValues.inspectionTypeCode === AUTOMATED_INSPECTION_TYPE_CODE;
 
+  // Step one's rules, applied to its values as they are now.
+  const stageOneValidation = useMemo(
+    () =>
+      validateStageOneValues(
+        stageOneValues,
+        inspectionTypesQuery.isSuccess ? inspectionTypeOptions : undefined,
+      ),
+    [stageOneValues, inspectionTypesQuery.isSuccess, inspectionTypeOptions],
+  );
+  const {
+    shown: stageOneErrors,
+    leave: leaveStageOneField,
+    submit: submitStageOne,
+  } = useFieldErrors<keyof StageOneErrors>(stageOneValidation);
+
+  // Step two's rules, applied to its values as they are now.
+  const validation = useMemo<ScaleSiteInspectionFormErrors>(
+    () => (formValues ? validateFormValues(formValues) : {}),
+    [formValues],
+  );
+  const flatErrors = useMemo(
+    () => flattenInspectionErrors(validation),
+    [validation],
+  );
+  const {
+    shown,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<string>(flatErrors, serverErrors);
+  const formErrors = nestInspectionErrors<ScaleSiteInspectionFormErrors>(
+    shown,
+    formValues?.questionResponses.length ?? 0,
+  );
+
   useEffect(() => {
     if (!createInitQuery.data) {
       return;
@@ -887,9 +927,10 @@ const ScaleSiteInspectionCreatePage = () => {
 
     const nextFormValues = toFormValues(createInitQuery.data);
     setFormValues(cloneFormValues(nextFormValues));
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setBannerMessage(null);
-  }, [createInitQuery.data]);
+  }, [createInitQuery.data, resetFieldErrors]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -932,9 +973,9 @@ const ScaleSiteInspectionCreatePage = () => {
       // Inspection Date) come back as structured fieldErrors — surface them inline on the field
       // rather than as a generic banner the user gets scrolled away from.
       const mapped = mapInspectionServerFieldErrors(error);
+      setServerErrors(inspectionServerFieldErrors(mapped));
 
       if (mapped.firstFieldId) {
-        setFormErrors((previous) => ({ ...previous, ...mapped.errors }));
         // Placed under its field, so no banner: the banner is for what cannot be placed.
         setBannerMessage(null);
         scrollToError(mapped.firstFieldId);
@@ -944,14 +985,6 @@ const ScaleSiteInspectionCreatePage = () => {
       // An answer the question no longer offers: inline under that question's Answer.
       const firstAnswerIndex = Object.keys(mapped.questionAnswerErrors).map(Number)[0];
       if (firstAnswerIndex !== undefined && formValues) {
-        setFormErrors((previous) => ({
-          ...previous,
-          questionResponses: mergeQuestionAnswerErrors(
-            previous.questionResponses,
-            mapped.questionAnswerErrors,
-            formValues.questionResponses.length,
-          ),
-        }));
         // Placed under its field, so no banner: the banner is for what cannot be placed.
         setBannerMessage(null);
         const question = formValues.questionResponses[firstAnswerIndex];
@@ -967,32 +1000,11 @@ const ScaleSiteInspectionCreatePage = () => {
     },
   });
 
-  const clearQuestionError = (
-    index: number,
-    field: keyof ScaleSiteInspectionQuestionErrors,
-  ) => {
-    setFormErrors((previous) => {
-      if (!previous.questionResponses?.[index]?.[field]) {
-        return previous;
-      }
-
-      const nextQuestionErrors = [...previous.questionResponses];
-      nextQuestionErrors[index] = {
-        ...nextQuestionErrors[index],
-        [field]: undefined,
-      };
-
-      return {
-        ...previous,
-        questionResponses: nextQuestionErrors,
-      };
-    });
-  };
-
   const resetStageTwoState = () => {
     setSubmittedStageOneValues(null);
     setFormValues(null);
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setBannerMessage(null);
   };
 
@@ -1003,14 +1015,6 @@ const ScaleSiteInspectionCreatePage = () => {
       siteTypeCodes:
         value === AUTOMATED_INSPECTION_TYPE_CODE
           ? [WEIGHT_SCALE_METHOD_CODE]
-          : previous.siteTypeCodes,
-    }));
-    setStageOneErrors((previous) => ({
-      ...previous,
-      inspectionTypeCode: undefined,
-      siteTypeCodes:
-        value === AUTOMATED_INSPECTION_TYPE_CODE
-          ? undefined
           : previous.siteTypeCodes,
     }));
     resetStageTwoState();
@@ -1032,10 +1036,6 @@ const ScaleSiteInspectionCreatePage = () => {
               return previous.siteTypeCodes.includes(optionCode);
             }),
     }));
-    setStageOneErrors((previous) => ({
-      ...previous,
-      siteTypeCodes: undefined,
-    }));
     resetStageTwoState();
     clearCreateInitCache();
   };
@@ -1055,10 +1055,7 @@ const ScaleSiteInspectionCreatePage = () => {
       };
     });
     setBannerMessage(null);
-    setFormErrors((previous) => ({
-      ...previous,
-      [field]: undefined,
-    }));
+    change(field);
   };
 
   const handleQuestionFieldChange = (
@@ -1099,45 +1096,11 @@ const ScaleSiteInspectionCreatePage = () => {
     });
 
     setBannerMessage(null);
-
-    if (field === "inspectionAnswerCode") {
-      clearQuestionError(index, "inspectionAnswerCode");
-    }
-
-    if (field === "followUpRequiredInd") {
-      clearQuestionError(index, "followUpRequiredInd");
-      if (value === "N") {
-        clearQuestionError(index, "followUpActionText");
-        clearQuestionError(index, "followUpDueDate");
-        clearQuestionError(index, "followUpCompletedInd");
-      }
-    }
-
-    if (field === "commentsText") {
-      clearQuestionError(index, "commentsText");
-    }
-
-    if (field === "followUpActionText") {
-      clearQuestionError(index, "followUpActionText");
-    }
-
-    if (field === "followUpDueDate") {
-      clearQuestionError(index, "followUpDueDate");
-    }
-
-    if (field === "followUpCompletedInd") {
-      clearQuestionError(index, "followUpCompletedInd");
-    }
+    change(questionErrorKey(index, field));
   };
 
   const handleStageOneNext = () => {
-    const nextErrors = validateStageOneValues(
-      stageOneValues,
-      inspectionTypesQuery.isSuccess ? inspectionTypeOptions : undefined,
-    );
-    setStageOneErrors(nextErrors);
-
-    if (nextErrors.inspectionTypeCode || nextErrors.siteTypeCodes) {
+    if (!submitStageOne()) {
       return;
     }
 
@@ -1159,13 +1122,10 @@ const ScaleSiteInspectionCreatePage = () => {
       return;
     }
 
-    const nextErrors = validateFormValues(formValues);
-    setFormErrors(nextErrors);
-
-    if (hasValidationErrors(nextErrors)) {
+    if (!submit()) {
       // Under the fields only: the banner is for a failed save.
       setBannerMessage(null);
-      scrollToError(firstInvalidFieldId(nextErrors, formValues));
+      scrollToError(firstInvalidFieldId(validation, formValues));
       return;
     }
 
@@ -1269,6 +1229,10 @@ const ScaleSiteInspectionCreatePage = () => {
             onSubmit={handleSubmit}
             onRootFieldChange={handleRootFieldChange}
             onQuestionFieldChange={handleQuestionFieldChange}
+            onRootFieldBlur={leave}
+            onQuestionFieldBlur={(index, field) =>
+              leave(questionErrorKey(index, field))
+            }
           />
         ) : (
           <StageOneForm
@@ -1284,6 +1248,7 @@ const ScaleSiteInspectionCreatePage = () => {
             isAutomatedInspection={isAutomatedInspection}
             onInspectionTypeChange={handleInspectionTypeChange}
             onSiteTypesChange={handleSiteTypesChange}
+            onFieldBlur={leaveStageOneField}
           />
         )}
       </Column>

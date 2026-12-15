@@ -22,7 +22,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
  * imply; {@code @RequiresPermission} on each controller handler then asserts the permission.
  *
  * <p><b>External roles need a client number.</b> {@link Roles#CLIENT_SCOPED_ROLES} are delivered by FAM
- * as {@code <role>_<clientNumber>}. Held without one, they grant nothing whatsoever and the caller is
+ * as {@code <role>_FOREST_CLIENT-<clientNumber>}. Held without one,
+ * they grant nothing whatsoever and the caller is
  * refused the API outright — see {@link #expandAuthorities}.
  *
  * <p><b>Roll-out state: complete.</b> All eleven roles now have their column filled in. They were
@@ -704,6 +705,9 @@ public final class RolePermissions {
    *       whole exam surface, and it is granted.</li>
    * </ul>
    *
+   * <p><b>Plus {@link Permissions#CHECK_SCALE_QUERY}</b>, the one permission that sets it apart from the
+   * other two: legacy granted it {@code checkScaleView}, and the business chose to keep that (2026-12-14).
+   *
    * <p>Legacy parity on the menu: {@code MenuUtils} mapped {@code SCS_BRANCH_SYS_SUPPORT} to
    * {@code getAQRMenus()} — Administration, Queries, Reports — the identical mapping it gave the clerical
    * role. And {@code scsMenu.jsp} wraps the entire Maintenance submenu in that one WebADE action while
@@ -712,7 +716,13 @@ public final class RolePermissions {
    * so the nested group is dropped for having no visible child.
    */
   private static Set<String> branchSystemSupport() {
-    return readOnlyInternalColumn();
+    Set<String> column = new LinkedHashSet<>(readOnlyInternalColumn());
+    // Legacy parity (business decision, 2026-12-14): legacy granted this role `checkScaleView`
+    // (action_lnk.sql), which the clerical and regional manager columns never held — so it opened check
+    // scale records, from the lists and through the Scalers query's "Check Scale #" box. §3 gives the
+    // column no check-scale read; the business chose legacy's behaviour over the matrix here.
+    column.add(Permissions.CHECK_SCALE_QUERY);
+    return Set.copyOf(column);
   }
 
   /**
@@ -1234,7 +1244,7 @@ public final class RolePermissions {
    * <p>A {@linkplain Roles#isClientScoped client-scoped} role held without a client number contributes
    * <b>nothing at all</b> — not its permissions and not its own role authority. It only means "may act
    * on this client's rows", so without a client there is nothing to act on, and FAM delivering the bare
-   * group ({@code SCS_OWNER} rather than {@code SCS_OWNER_00001074}) is a misconfiguration, not a
+   * group ({@code SCS_OWNER} rather than {@code SCS_OWNER_FOREST_CLIENT-00001074}) is a misconfiguration, not a
    * lesser grade of access.
    *
    * <p><b>Withholding the role authority is what makes that a block rather than a wall of 403s.</b>

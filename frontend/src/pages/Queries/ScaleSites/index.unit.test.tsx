@@ -249,6 +249,21 @@ describe('Queries — Scale Sites — search by inspection #', () => {
     expect(apiMock.scaleSiteInspections.searchScaleSiteInspection).not.toHaveBeenCalled();
   });
 
+  it('shows an invalid inspection id under its field once the field is left, before any Search', async () => {
+    const { container } = renderPage();
+
+    await toInspectionMode(container);
+    const field = controlById(container, 'inspectionId');
+    fireEvent.change(field, { target: { value: '-3' } });
+    expect(screen.queryByText('Inspection id must be a positive whole number.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(field);
+
+    expect(await screen.findByText('Inspection id must be a positive whole number.')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(apiMock.scaleSiteInspections.searchScaleSiteInspection).not.toHaveBeenCalled();
+  });
+
   it('looks the inspection up by number', async () => {
     apiMock.scaleSiteInspections.searchScaleSiteInspection.mockResolvedValue([]);
     const { container } = renderPage();

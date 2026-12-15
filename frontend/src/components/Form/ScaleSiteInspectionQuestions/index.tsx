@@ -23,7 +23,7 @@ const YES_NO_OPTIONS = [
   { value: "N", text: "No" },
 ];
 
-type QuestionFieldKey =
+export type QuestionFieldKey =
   | "inspectionAnswerCode"
   | "commentsText"
   | "followUpRequiredInd"
@@ -70,6 +70,8 @@ type EditProps = BaseProps & {
     field: QuestionFieldKey,
     value: string,
   ) => void;
+  /** Reports a question's field the user has left (its error shows from then on: `useFieldErrors`). */
+  onFieldBlur?: (index: number, field: QuestionFieldKey) => void;
   /** Under the questions, inside the card: the record's edit in place puts Cancel / Save changes here. */
   footer?: ReactNode;
 };
@@ -196,8 +198,13 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
     requiredIndicatorClassName,
     emptyStateDescription,
     onFieldChange,
+    onFieldBlur,
     footer,
   } = props;
+
+  // Leaving a field reports it (React's onBlur bubbles, so its cell hears any input inside).
+  const leaving = (index: number, field: QuestionFieldKey) =>
+    onFieldBlur ? () => onFieldBlur(index, field) : undefined;
 
   return (
     <RecordCard title="Questions" icon={ListChecked} testId="inspection-questions">
@@ -248,7 +255,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                         {question.questionText || "Question"}
                       </td>
                       <td>
-                        <div className="scale-site-inspection-questions__question-input-wrap">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap"
+                          onBlur={leaving(index, "inspectionAnswerCode")}
+                        >
                           <FormSelect
                             id={`question-answer-${question.inspectionQuestionId}`}
                             labelText={requiredLabel(
@@ -271,7 +281,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                         </div>
                       </td>
                       <td colSpan={3}>
-                        <div className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--full">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--full"
+                          onBlur={leaving(index, "commentsText")}
+                        >
                           <TextArea
                             id={`question-comments-${question.inspectionQuestionId}`}
                             labelText="Comments"
@@ -307,7 +320,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                     </tr>
                     <tr>
                       <td>
-                        <div className="scale-site-inspection-questions__question-input-wrap">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap"
+                          onBlur={leaving(index, "followUpRequiredInd")}
+                        >
                           {/* A "Select…" blank, so an unset flag reads as unset rather than as "Yes". */}
                           <FormSelect
                             id={`question-follow-up-required-${question.inspectionQuestionId}`}
@@ -330,7 +346,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                         </div>
                       </td>
                       <td>
-                        <div className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--full">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--full"
+                          onBlur={leaving(index, "followUpActionText")}
+                        >
                           <TextArea
                             id={`question-follow-up-action-${question.inspectionQuestionId}`}
                             labelText={requiredLabelIf(
@@ -359,7 +378,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                         </div>
                       </td>
                       <td>
-                        <div className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--date">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap scale-site-inspection-questions__question-input-wrap--date"
+                          onBlur={leaving(index, "followUpDueDate")}
+                        >
                           <DateInput
                             id={`question-follow-up-due-date-${question.inspectionQuestionId}`}
                             value={question.followUpDueDate}
@@ -379,7 +401,10 @@ const ScaleSiteInspectionQuestions = (props: Props) => {
                         </div>
                       </td>
                       <td>
-                        <div className="scale-site-inspection-questions__question-input-wrap">
+                        <div
+                          className="scale-site-inspection-questions__question-input-wrap"
+                          onBlur={leaving(index, "followUpCompletedInd")}
+                        >
                           <FormSelect
                             id={`question-follow-up-completed-${question.inspectionQuestionId}`}
                             labelText={requiredLabelIf(

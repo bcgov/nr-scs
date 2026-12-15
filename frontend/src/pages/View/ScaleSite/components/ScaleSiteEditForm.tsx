@@ -4,21 +4,18 @@ import { type FC, useCallback, useEffect, useState } from 'react';
 import ScaleSiteForm, {
   type ScaleSiteFormErrors,
   type ScaleSiteFormValues,
-  type ScaleSiteSiteTypeOption,
 } from '@/components/Form/ScaleSiteForm';
 import {
   buildUpdateRequest,
   resolveScaleSiteServerErrors,
-  toSiteTypeSelectOptions,
   createEmptyScaleSiteFormValues,
+  scaleSiteErrorKey,
   toScaleSiteFormValues,
-  validateScaleSiteForm,
 } from '@/components/Form/ScaleSiteForm/logic';
+import { useScaleSiteValidation } from '@/components/Form/ScaleSiteForm/useScaleSiteValidation';
 import { useAuth } from '@/context/auth/useAuth';
-import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
-import { useLovOptions } from '@/hooks/useLovOptions';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
-import type { ScaleMethodTypeLov } from '@/services/lov.service';
 import type { ScaleSiteSummary } from '@/services/scaleSites.service';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -41,55 +38,40 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
   const scaleSiteIdNmbr = summary.scaleSiteIdNmbr?.trim() ?? '';
 
   const [values, setValues] = useState<ScaleSiteFormValues>(() => toScaleSiteFormValues(summary));
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner, and what the server refused per field) is kept apart from the form's own
+  // rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<ScaleSiteFormErrors>({});
+  const [serverErrors, setServerErrors] = useState<ScaleSiteFormErrors>({});
 
-  // Re-seed values from the cached summary whenever the modal opens. Reuse the
+  // The site type list and the form's own rules, applied to the values as they are now.
+  const { siteTypeOptions, isLoadingSiteTypes, siteTypesError, validation } = useScaleSiteValidation(values);
+  const {
+    shown,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<string>(validation.errors, serverErrors);
+
+  // Re-seed values from the cached summary whenever the form opens. Reuse the
   // cached summary rather than refetching — invalidation after save keeps the
   // surrounding view in sync.
   useEffect(() => {
     if (open) {
       setValues(toScaleSiteFormValues(summary));
-      setSubmitAttempted(false);
       setFormError(null);
-      setFieldErrors({});
+      setServerErrors({});
+      resetFieldErrors();
     }
-  }, [open, summary]);
-
-  const loadScaleMethodTypes = useCallback(async () => {
-    const token = await userToken();
-    return API.lov.getScaleMethodTypeLov(undefined, token);
-  }, [userToken]);
-
-  const {
-    data: scaleMethodTypes,
-    isLoading: isLoadingScaleMethodTypes,
-    error: scaleMethodTypesError,
-  } = useLovOptions<ScaleMethodTypeLov>(loadScaleMethodTypes, {
-    cacheKey: 'scale-method-type-lov',
-    errorMessage: 'Could not load site type options.',
-  });
-
-  const siteTypeOptions: ScaleSiteSiteTypeOption[] = (scaleMethodTypes ?? [])
-    .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
-    .map((m) => ({ code: m.code, description: m.description }));
-
-  // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
-  const districts = useCurrentDistricts();
-  const validationOptions = {
-    currentDistricts: districts.ready ? districts.options : undefined,
-    currentSiteTypes:
-      !isLoadingScaleMethodTypes && !scaleMethodTypesError
-        ? toSiteTypeSelectOptions(siteTypeOptions)
-        : undefined,
-  };
+  }, [open, summary, resetFieldErrors]);
 
   const handleFieldChange = useCallback(
     <K extends keyof ScaleSiteFormValues>(field: K, value: ScaleSiteFormValues[K]) => {
       setValues((prev) => ({ ...prev, [field]: value }));
+      change(scaleSiteErrorKey(field));
     },
-    [],
+    [change],
   );
 
   const updateMutation = useMutation({
@@ -103,24 +85,21 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
     },
     onError: (error: unknown) => {
       const mapped = resolveScaleSiteServerErrors(error, 'Could not update scale site.');
-      setFieldErrors(mapped.fieldErrors);
+      setServerErrors(mapped.fieldErrors);
       setFormError(mapped.formError);
     },
   });
 
   const handleReset = () => {
     setValues(open ? toScaleSiteFormValues(summary) : createEmptyScaleSiteFormValues());
-    setSubmitAttempted(false);
     setFormError(null);
-    setFieldErrors({});
+    setServerErrors({});
+    resetFieldErrors();
   };
 
   const handleSave = () => {
-    setSubmitAttempted(true);
-    const { ok, errors } = validateScaleSiteForm(values, validationOptions);
-    setFieldErrors(errors);
     setFormError(null);
-    if (!ok) {
+    if (!submit()) {
       scrollToError();
       return;
     }
@@ -133,16 +112,16 @@ const ScaleSiteEditForm: FC<Props> = ({ onDone, summary }) => {
       inline
       values={values}
       onChange={handleFieldChange}
-      errors={fieldErrors}
-      submitAttempted={submitAttempted}
+      errors={shown as ScaleSiteFormErrors}
+      onFieldBlur={leave}
       isSubmitting={updateMutation.isPending}
       formError={formError}
-      loadError={scaleMethodTypesError}
+      loadError={siteTypesError}
       onSave={handleSave}
       onReset={handleReset}
       onCancel={onDone}
       siteTypeOptions={siteTypeOptions}
-      isLoadingSiteTypes={isLoadingScaleMethodTypes}
+      isLoadingSiteTypes={isLoadingSiteTypes}
       regDistRetiredText={summary.regDistDisplay}
     />
   );

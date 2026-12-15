@@ -68,7 +68,8 @@ export interface ScalerCreateRequest {
   } | null;
   exam?: {
     scalerTrainingTypeId: string;
-    completionDate: string;
+    /** Optional, as in legacy: omitted when blank. */
+    completionDate?: string;
   } | null;
 }
 

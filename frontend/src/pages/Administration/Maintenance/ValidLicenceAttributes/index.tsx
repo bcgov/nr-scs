@@ -369,6 +369,7 @@ const ValidLicenceAttributesAdminPage: FC = () => {
             gradingSystemOptions={gradingSystemOptions}
           />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <ValidLicenceAttributesFormFields
             selected={crud.selected}

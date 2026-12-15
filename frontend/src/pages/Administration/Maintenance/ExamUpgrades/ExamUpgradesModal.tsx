@@ -94,7 +94,7 @@ export const ExamUpgradesFormFields = ({
         </Column>
       ) : null}
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="scalerTrainingClassCode" lg={8} md={8} sm={4}>
         {/*
           The Type is part of the record's key, so it is chosen on create only. A retired Type is shown
           as "(no longer available)" while creating; once the record exists it is shown as stored.
@@ -120,7 +120,7 @@ export const ExamUpgradesFormFields = ({
         )}
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="effectiveDate" lg={8} md={8} sm={4}>
         <DateInput
           id="exam-upgrade-effective-date"
           value={formState.effectiveDate}
@@ -135,7 +135,7 @@ export const ExamUpgradesFormFields = ({
         />
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="expiryDate" lg={8} md={8} sm={4}>
         <DateInput
           id="exam-upgrade-expiry-date"
           value={formState.expiryDate}
@@ -150,7 +150,7 @@ export const ExamUpgradesFormFields = ({
         />
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="licenceAccreditInd" lg={8} md={8} sm={4}>
         <FormSelect
           id="exam-upgrade-licence-accredit"
           labelText={requiredLabel('Licence Accredit?', 'scs__required')}
@@ -163,7 +163,7 @@ export const ExamUpgradesFormFields = ({
         />
       </Column>
 
-      <Column lg={16} md={8} sm={4}>
+      <Column data-field="description" lg={16} md={8} sm={4}>
         <TextArea
           id="exam-upgrade-description"
           labelText={requiredLabel('Description', 'scs__required')}

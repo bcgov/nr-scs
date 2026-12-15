@@ -6,6 +6,7 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TableHeader,
   TableRow,
 } from '@carbon/react';
 import { type ReactNode } from 'react';
@@ -39,6 +40,11 @@ type Props<Row, Column extends string> = {
   onPageChange: (next: { page: number; pageSize: number }) => void;
   sort: SortOrder<Column>;
   onSortChange: (next: SortOrder<Column>) => void;
+  /**
+   * A row's actions (nr-cbr's Site Search Delete), in a last, unsorted "Actions" column. Leave it out
+   * for a role that may take none of them: the column is then not drawn at all, as nr-cbr's isn't.
+   */
+  renderRowActions?: (row: Row) => ReactNode;
 };
 
 /**
@@ -62,14 +68,17 @@ const SearchResultsTable = <Row, Column extends string>({
   onPageChange,
   sort,
   onSortChange,
+  renderRowActions,
 }: Props<Row, Column>) => {
+  const columnCount = columns.length + (renderRowActions ? 1 : 0);
+
   if (loading) {
     return (
       <DataTableSkeleton
         role="progressbar"
         aria-label="Searching"
         data-testid={`${testId}-loading`}
-        columnCount={columns.length}
+        columnCount={columnCount}
         rowCount={5}
         showHeader={false}
         showToolbar={false}
@@ -99,12 +108,13 @@ const SearchResultsTable = <Row, Column extends string>({
                   {label}
                 </SortableHeader>
               ))}
+              {renderRowActions && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length}>{emptyText}</TableCell>
+                <TableCell colSpan={columnCount}>{emptyText}</TableCell>
               </TableRow>
             ) : (
               rows.map((row) => (
@@ -114,6 +124,11 @@ const SearchResultsTable = <Row, Column extends string>({
                       {value(row)}
                     </TableCell>
                   ))}
+                  {renderRowActions && (
+                    <TableCell className={`${testId}__cell-actions search-results__actions`}>
+                      {renderRowActions(row)}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}

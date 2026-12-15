@@ -20,10 +20,12 @@ import org.springframework.data.jpa.domain.Specification;
  * (2026-12-02):
  * <ul>
  *   <li>a blank criterion does not filter;</li>
- *   <li>licence #, client #, last name and first name: {@code LIKE} on the value as given — the service
- *       upper-cases the names and licence and zero-pads the client number — so {@code %} / {@code _}
- *       wildcards work and a plain value is an exact match ("WENT" finds nothing, "WENT%" finds
- *       WENTZEL);</li>
+ *   <li>licence # and client #: {@code LIKE} on the value as given — the service upper-cases the
+ *       licence and zero-pads the client number — so {@code %} / {@code _} wildcards work and a plain
+ *       value is an exact match;</li>
+ *   <li>last name and first name: "contains", ignoring case ("went" finds WENTZEL and WENTZLOFF), the
+ *       same as the Clients query. A deliberate change from the package, which matched them exactly
+ *       unless the user typed {@code %};</li>
  *   <li>Reg / Dist: the scaler's org unit, exactly (a region number matches none);</li>
  *   <li>licence type, appointment type, exam/upgrade: the scaler has one of that code.</li>
  * </ul>
@@ -49,8 +51,8 @@ public final class ScalerSearchSpecifications {
 
       like(where, cb, root.get(ScalerSearchEntity.SCALER_LICENCE_NO_ATTRIBUTE), criteria.scalerLicenceNo());
       like(where, cb, root.get("clientNumber"), criteria.clientNumber());
-      like(where, cb, root.get("clientName"), criteria.clientName());
-      like(where, cb, root.get("legalFirstName"), criteria.legalFirstName());
+      containsIgnoreCase(where, cb, root.get("clientName"), criteria.clientName());
+      containsIgnoreCase(where, cb, root.get("legalFirstName"), criteria.legalFirstName());
       if (criteria.orgUnitNo() != null) {
         where.add(cb.equal(root.get("orgUnitNo"), criteria.orgUnitNo()));
       }
@@ -95,6 +97,14 @@ public final class ScalerSearchSpecifications {
       List<Predicate> where, CriteriaBuilder cb, Expression<String> column, String value) {
     if (value != null && !value.isBlank()) {
       where.add(cb.like(column, value));
+    }
+  }
+
+  /** As the Clients query's name criteria (ClientSearchSpecifications): "contains", ignoring case. */
+  private static void containsIgnoreCase(
+      List<Predicate> where, CriteriaBuilder cb, Expression<String> column, String value) {
+    if (value != null && !value.isBlank()) {
+      where.add(cb.like(cb.upper(column), "%" + value.toUpperCase(Locale.ROOT) + "%"));
     }
   }
 

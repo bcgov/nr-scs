@@ -16,6 +16,7 @@ import type { PageableResponse, TableHeaderType } from '@/components/Form/TableR
 import PermissionGate from '@/components/PermissionGate';
 import { PERMISSIONS } from '@/context/auth/permissions';
 import { useAuth } from '@/context/auth/useAuth';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { StaticLov } from '@/services/lov.service';
 import type { ScaleAuthTemplate } from '@/services/scaleAuthTemplates.service';
@@ -295,23 +296,32 @@ const TemplatesModal: React.FC<Props> = ({
   const districtOptions = useMemo(() => toOptions(regionDistricts), [regionDistricts]);
   const typesReady = listsReady && typeOptions.length > 0;
   const districtsReady = listsReady && districtOptions.length > 0;
-  const [fieldErrors, setFieldErrors] = useState<TemplateFieldErrors>({});
-  // A server refusal lands under its field; a later edit of that field clears it (below).
+  // The form's errors, from its values on every render, shown as nr-cbr shows them (useFieldErrors): a
+  // field's once it has been left, all of them on Save, and a server refusal until its field is changed.
+  const isFormMode = modalMode === 'create' || modalMode === 'edit';
+  const formMode = modalMode === 'edit' ? 'edit' : 'create';
+  const currentTypeOptions = typesReady ? typeOptions : undefined;
+  const currentDistrictOptions = districtsReady ? districtOptions : undefined;
+  const validation = useMemo<TemplateFieldErrors>(
+    () =>
+      isFormMode
+        ? validateTemplateForm(formValues, formMode, currentTypeOptions, currentDistrictOptions)
+        : {},
+    [isFormMode, formValues, formMode, currentTypeOptions, currentDistrictOptions],
+  );
+  const {
+    shown: fieldErrors,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<keyof FormValues>(validation, serverFieldErrors);
+  // Each opening of the dialog starts fresh: nothing visited, nothing submitted.
   useEffect(() => {
-    setFieldErrors(serverFieldErrors ?? {});
-  }, [serverFieldErrors]);
-  useEffect(() => {
-    setFieldErrors({});
-  }, [modalMode]);
+    resetFieldErrors();
+  }, [modalMode, resetFieldErrors]);
   const changeField = (field: keyof FormValues, value: string) => {
-    setFieldErrors((prev) => {
-      if (!prev[field]) {
-        return prev;
-      }
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
+    change(field);
     handleFieldChange(field, value);
   };
   // helper to slice an array into the paged PageableResponse TableResource expects
@@ -431,6 +441,8 @@ const TemplatesModal: React.FC<Props> = ({
   }, [selectedConditionIds, formValues.scaleConditionClassCode]);
 
   const resetForm = () => {
+    // Reset starts the form over: nothing left, nothing saved.
+    resetFieldErrors();
     if (modalMode === 'edit' && detail) {
       handleFieldChange('scaleAuthTemplateName', detail.scaleAuthTemplateName ?? '');
       handleFieldChange('scaleConditionClassCode', detail.scaleConditionClassCode ?? '');
@@ -550,7 +562,7 @@ const TemplatesModal: React.FC<Props> = ({
               </Column>
             ) : null}
 
-            <Column lg={8} md={8} sm={4}>
+            <Column lg={8} md={8} sm={4} onBlur={() => leave('scaleAuthTemplateName')}>
               <TextInput
                 id="tmpl-name"
                 labelText={requiredLabel('Template Name', 'scs__required')}
@@ -561,7 +573,13 @@ const TemplatesModal: React.FC<Props> = ({
                 invalidText={fieldErrors.scaleAuthTemplateName}
               />
             </Column>
-            <Column lg={8} md={8} sm={4} className="templates__align-col">
+            <Column
+              lg={8}
+              md={8}
+              sm={4}
+              className="templates__align-col"
+              onBlur={() => leave('scaleConditionClassCode')}
+            >
               {/* The Type is fixed once the template exists. */}
               {modalMode === 'edit' ? (
                 <ReadOnlyField
@@ -583,7 +601,7 @@ const TemplatesModal: React.FC<Props> = ({
                 />
               )}
             </Column>
-            <Column lg={8} md={8} sm={4} className="templates__align-col">
+            <Column lg={8} md={8} sm={4} className="templates__align-col" onBlur={() => leave('orgUnitNo')}>
               {/*
                 The current districts. A template held against an obsolete district (DEV has several, e.g.
                 1830 Arrow Boundary) shows it as "(no longer available)" and must move to a current one.
@@ -621,22 +639,23 @@ const TemplatesModal: React.FC<Props> = ({
             <Button kind="ghost" size="md" type="button" onClick={resetForm} disabled={isSaving}>
               Reset
             </Button>
-            <Button kind="tertiary" size="md" type="button" onClick={() => setModalMode(null)} disabled={isSaving}>
+            <Button
+              kind="tertiary"
+              size="md"
+              type="button"
+              onMouseDown={holdFocus}
+              onClick={() => setModalMode(null)}
+              disabled={isSaving}
+            >
               Cancel
             </Button>
             <Button
               kind="primary"
               size="md"
               type="button"
+              onMouseDown={holdFocus}
               onClick={() => {
-                const errors = validateTemplateForm(
-                  formValues,
-                  modalMode === 'edit' ? 'edit' : 'create',
-                  typesReady ? typeOptions : undefined,
-                  districtsReady ? districtOptions : undefined,
-                );
-                setFieldErrors(errors);
-                if (Object.keys(errors).length > 0) {
+                if (!submit()) {
                   // Client-side validation: errors show under their fields, no banner.
                   scrollToError();
                   return;

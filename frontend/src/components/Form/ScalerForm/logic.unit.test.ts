@@ -116,7 +116,14 @@ describe('validateScalerForm — create', () => {
 
     expect(result.nextErrors).toMatchObject({ examUpgrade: 'Exam / Upgrade is required.' });
     expect(result.nextErrors).not.toHaveProperty('completedBy');
-    expect(validateScalerForm(values({ examUpgrade: 'T1' }), 'create').nextErrors).toMatchObject({ completedBy: 'Completed By is required.' });
+    // Completed By is optional, as in legacy: an exam type alone completes the section.
+    expect(validateScalerForm(values({ examUpgrade: 'T1' }), 'create')).toEqual({ ok: true, nextErrors: {}, formError: null });
+  });
+
+  it('leaves a blank Completed By out of the request', () => {
+    const request = buildCreateRequest(values({ examUpgrade: 'T1' }), options);
+
+    expect(request.exam).toEqual({ scalerTrainingTypeId: 'T1', completionDate: undefined });
   });
 
   it('passes a complete appointment or exam form', () => {
@@ -132,6 +139,41 @@ describe('validateScalerForm — create', () => {
 
     expect(result.ok).toBe(false);
     expect(result.nextErrors.effectiveDate).toBe('Effective Date is not a valid date.');
+  });
+
+  describe("the appointment type's longest term, on the Expiry Date", () => {
+    const acting: ScalerAppointmentOption[] = [
+      { value: 'A1', text: 'Acting - Interior', scalerAppointmentType: 'A', scaleGradingSystemCode: 'I' },
+    ];
+
+    it('refuses an Acting appointment longer than 1 year, on create and on edit', () => {
+      const tooLong = appointment({ appointmentEffectiveDate: '2026-02-01', appointmentExpiryDate: '2027-02-02' });
+
+      for (const mode of ['create', 'edit'] as const) {
+        const result = validateScalerForm(tooLong, mode, { appointmentOptions: acting });
+        expect(result.ok).toBe(false);
+        expect(result.nextErrors.appointmentExpiryDate).toBe(
+          'An Acting appointment can only be in effect for up to 1 year.',
+        );
+      }
+    });
+
+    it('allows exactly the longest term, and an appointment with no expiry date', () => {
+      expect(
+        validateScalerForm(
+          appointment({ appointmentEffectiveDate: '2026-02-01', appointmentExpiryDate: '2027-02-01' }),
+          'create',
+          { appointmentOptions: acting },
+        ).ok,
+      ).toBe(true);
+      expect(validateScalerForm(appointment(), 'create', { appointmentOptions: acting }).ok).toBe(true);
+    });
+
+    it('leaves it to the server when the appointment choices are not given', () => {
+      const tooLong = appointment({ appointmentEffectiveDate: '2026-02-01', appointmentExpiryDate: '2030-01-01' });
+
+      expect(validateScalerForm(tooLong, 'create').nextErrors).not.toHaveProperty('appointmentExpiryDate');
+    });
   });
 
   it('flags the Appointment Effective Date field, not the Effective Date, when the appointment date is bad', () => {
@@ -273,7 +315,8 @@ describe('validateScalerForm — Reg / Dist must be a current district', () => {
 
 describe('computeRequiredKeys / isApptExamSectionRequired — asterisks follow the rule', () => {
   const apptKeys = ['appointment', 'provinceWide', 'appointmentEffectiveDate'];
-  const examKeys = ['examUpgrade', 'completedBy'];
+  // Completed By is optional (legacy), so it is never starred.
+  const examKeys = ['examUpgrade'];
 
   it('edit with a prior appointment or exam: the section is optional, no section asterisks', () => {
     const keys = computeRequiredKeys(values(), 'edit', { enforceApptExamXor: false });

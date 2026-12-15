@@ -1,17 +1,21 @@
 import { DocumentTasks } from '@carbon/icons-react';
 import { Form, InlineNotification, SkeletonText } from '@carbon/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FC, type FormEvent, useEffect, useState } from 'react';
+import { type FC, type FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
 import RecordCard from '@/components/core/RecordCard';
-import ScaleSiteInspectionDetails from '@/components/Form/ScaleSiteInspectionDetails';
+import ScaleSiteInspectionDetails, { type EditableFieldName } from '@/components/Form/ScaleSiteInspectionDetails';
 import {
+  flattenInspectionErrors,
+  inspectionServerFieldErrors,
   mapInspectionServerFieldErrors,
-  mergeQuestionAnswerErrors,
+  nestInspectionErrors,
+  questionErrorKey,
 } from '@/components/Form/ScaleSiteInspectionDetails/fieldErrors';
 import ScaleSiteInspectionQuestions from '@/components/Form/ScaleSiteInspectionQuestions';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { ScaleSiteInspectionEditView } from '@/services/scaleSiteInspections.service';
 import { extractApiError } from '@/utils/extractApiError';
@@ -20,12 +24,10 @@ import { scrollToError } from '@/utils/scrollToError';
 import {
   buildUpdateRequest,
   firstInvalidFieldId,
-  hasValidationErrors,
   type QuestionFieldKey,
   type ScaleSiteInspectionFormErrors,
   type ScaleSiteInspectionFormQuestionResponse,
   type ScaleSiteInspectionFormValues,
-  type ScaleSiteInspectionQuestionErrors,
   toFormValues,
   validateFormValues,
 } from './editLogic';
@@ -53,8 +55,28 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
   const { userToken } = useAuth();
 
   const [formValues, setFormValues] = useState<ScaleSiteInspectionFormValues | null>(null);
-  const [formErrors, setFormErrors] = useState<ScaleSiteInspectionFormErrors>({});
+  // What a failed save refused, per field, kept apart from the form's own rules, which are worked out
+  // from the values on every render and shown as nr-cbr shows them (useFieldErrors). Questions' fields
+  // are tracked under flat keys (questionErrorKey).
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+
+  const validation = useMemo<ScaleSiteInspectionFormErrors>(
+    () => (formValues ? validateFormValues(formValues) : {}),
+    [formValues],
+  );
+  const flatErrors = useMemo(() => flattenInspectionErrors(validation), [validation]);
+  const {
+    shown,
+    leave,
+    change,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<string>(flatErrors, serverErrors);
+  const formErrors = nestInspectionErrors<ScaleSiteInspectionFormErrors>(
+    shown,
+    formValues?.questionResponses.length ?? 0,
+  );
 
   const inspectionQuery = useQuery<ScaleSiteInspectionEditView, Error>({
     queryKey: ['scale-site-inspection-edit', inspectionId],
@@ -72,9 +94,10 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
     }
 
     setFormValues(toFormValues(inspectionQuery.data));
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setBannerMessage(null);
-  }, [inspectionQuery.data]);
+  }, [inspectionQuery.data, resetFieldErrors]);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -106,9 +129,9 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
       // rather than as a banner the user gets scrolled away from. (previousInspectionId is create-only,
       // so it never appears here, but the shared mapper is harmless.)
       const mapped = mapInspectionServerFieldErrors(error);
+      setServerErrors(inspectionServerFieldErrors(mapped));
 
       if (mapped.firstFieldId) {
-        setFormErrors((previous) => ({ ...previous, ...mapped.errors }));
         // Placed under its field, so no banner: the banner is for what cannot be placed.
         setBannerMessage(null);
         scrollToError(mapped.firstFieldId);
@@ -118,14 +141,6 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
       // A retired answer kept from an earlier save: inline under that question's Answer.
       const firstAnswerIndex = Object.keys(mapped.questionAnswerErrors).map(Number)[0];
       if (firstAnswerIndex !== undefined && formValues) {
-        setFormErrors((previous) => ({
-          ...previous,
-          questionResponses: mergeQuestionAnswerErrors(
-            previous.questionResponses,
-            mapped.questionAnswerErrors,
-            formValues.questionResponses.length,
-          ),
-        }));
         // Placed under its field, so no banner: the banner is for what cannot be placed.
         setBannerMessage(null);
         const question = formValues.questionResponses[firstAnswerIndex];
@@ -143,29 +158,11 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
 
   const isSubmitting = updateMutation.isPending;
 
-  const clearQuestionError = (index: number, field: keyof ScaleSiteInspectionQuestionErrors) => {
-    setFormErrors((previous) => {
-      if (!previous.questionResponses?.[index]?.[field]) {
-        return previous;
-      }
-
-      const nextQuestionErrors = [...previous.questionResponses];
-      nextQuestionErrors[index] = {
-        ...nextQuestionErrors[index],
-        [field]: undefined,
-      };
-
-      return {
-        ...previous,
-        questionResponses: nextQuestionErrors,
-      };
-    });
-  };
-
-  const handleRootFieldChange = (
-    field: 'inspectionDate' | 'inspector' | 'siteOperatorPresentInd' | 'comments',
-    value: string,
-  ) => {
+  // The edit form's details inputs are these four; the others read as values on an edit.
+  const handleRootFieldChange = (field: EditableFieldName, value: string) => {
+    if (field === 'previousInspectionId' || field === 'recipient') {
+      return;
+    }
     setFormValues((previous) => {
       if (!previous) {
         return previous;
@@ -178,10 +175,7 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
     });
 
     setBannerMessage(null);
-    setFormErrors((previous) => ({
-      ...previous,
-      [field]: undefined,
-    }));
+    change(field);
   };
 
   const handleQuestionFieldChange = (index: number, field: QuestionFieldKey, value: string) => {
@@ -216,35 +210,7 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
     });
 
     setBannerMessage(null);
-
-    if (field === 'inspectionAnswerCode') {
-      clearQuestionError(index, 'inspectionAnswerCode');
-    }
-
-    if (field === 'followUpRequiredInd') {
-      clearQuestionError(index, 'followUpRequiredInd');
-      if (value === 'N') {
-        clearQuestionError(index, 'followUpActionText');
-        clearQuestionError(index, 'followUpDueDate');
-        clearQuestionError(index, 'followUpCompletedInd');
-      }
-    }
-
-    if (field === 'commentsText') {
-      clearQuestionError(index, 'commentsText');
-    }
-
-    if (field === 'followUpActionText') {
-      clearQuestionError(index, 'followUpActionText');
-    }
-
-    if (field === 'followUpDueDate') {
-      clearQuestionError(index, 'followUpDueDate');
-    }
-
-    if (field === 'followUpCompletedInd') {
-      clearQuestionError(index, 'followUpCompletedInd');
-    }
+    change(questionErrorKey(index, field));
   };
 
   const submitForm = () => {
@@ -252,13 +218,10 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
       return;
     }
 
-    const nextErrors = validateFormValues(formValues);
-    setFormErrors(nextErrors);
-
-    if (hasValidationErrors(nextErrors)) {
+    if (!submit()) {
       // Under the fields only: the banner is for a failed save.
       setBannerMessage(null);
-      scrollToError(firstInvalidFieldId(nextErrors, formValues));
+      scrollToError(firstInvalidFieldId(validation, formValues));
       return;
     }
 
@@ -345,6 +308,7 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
         disabled={isSubmitting}
         requiredIndicatorClassName={REQUIRED_CLASS}
         onFieldChange={handleRootFieldChange}
+        onFieldBlur={leave}
       />
 
       <ScaleSiteInspectionQuestions
@@ -355,6 +319,7 @@ const ScaleSiteInspectionEditForm: FC<Props> = ({ inspectionId, pageEdit, onDone
         requiredIndicatorClassName={REQUIRED_CLASS}
         emptyStateDescription="This inspection does not have any editable question responses."
         onFieldChange={handleQuestionFieldChange}
+        onFieldBlur={(index, field) => leave(questionErrorKey(index, field))}
       />
     </Form>
   );

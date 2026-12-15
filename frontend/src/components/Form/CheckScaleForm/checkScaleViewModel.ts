@@ -1,10 +1,11 @@
 import type { SpeciesSummaryRow, SpeciesSummaryTotals } from '@/components/core/SpeciesProductGradeSummary';
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
+import { validateNetValue } from '@/utils/netValue';
 import { formatNetVolume } from '@/utils/netVolume';
 import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
-import type { CheckScaleFormValues } from './index';
+import type { CheckScaleFormErrors, CheckScaleFormValues } from './index';
 
 /** The CHECK_SCALE_TYPE_CODE rows (codes in effect) as the Check Scale Type select's options. */
 export const toCheckScaleTypeOptions = (lov: readonly StaticLov[]): SelectOption[] =>
@@ -149,4 +150,30 @@ export const buildSpeciesTotals = (
     chkNetVolume: formatNetVolume(sum((row) => row.chkNetVolume)),
     chkNetValue: sum((row) => row.chkNetValue).toFixed(2),
   };
+};
+
+/**
+ * The outcome fields' rules (legacy P076): the create's step 2, and the check scale's edit.
+ */
+export const validateCheckScaleOutcome = (values: CheckScaleFormValues, checkScaleTypeOptions: StaticLov[]): CheckScaleFormErrors => {
+  const next: CheckScaleFormErrors = {};
+  const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
+  if (typeError) {
+    next.checkScaleType = typeError;
+  }
+  if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
+    next.followedGoodPractices = 'Followed Good Practices is required.';
+  }
+  if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
+    next.originalWithinStandard = 'Original within Standard is required.';
+  }
+  const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
+  if (originalNetValueError) {
+    next.originalNetValue = originalNetValueError;
+  }
+  const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
+  if (checkNetValueError) {
+    next.checkNetValue = checkNetValueError;
+  }
+  return next;
 };

@@ -1,16 +1,12 @@
-import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
 import { type ReportSubmitResult, useReportSubmission } from '@/components/core/ReportPage/useReportSubmission';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { requiredLabelIf } from '@/utils/requiredLabel';
-import {
-  hasReportDateErrors,
-  noReportDateErrors,
-  validateReportDateRange,
-  type ReportDateRangeErrors,
-} from '@/utils/reportDateRange';
+import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 /**
  * The parameter set shared by every Reg/Dist + date-window report. All three callers post exactly
@@ -35,7 +31,7 @@ type Props = {
   /** Base name for the downloaded file, e.g. `District-Check-Scale-Performance`. */
   downloadBaseName: string;
   /**
-   * Date-window rules. When supplied, From/To are marked required and validated on every edit;
+   * Date-window rules. When supplied, From/To are marked required and checked against them;
    * when omitted the window is optional and only the ordering rule applies.
    */
   dateRules?: ReportDateRules;
@@ -61,31 +57,30 @@ const RegDistDateRangeReport: FC<Props> = ({
   const [regDist, setRegDist] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const [dateErrors, setDateErrors] = useState<ReportDateRangeErrors>(noReportDateErrors);
   // `submit` is this component's prop (the endpoint to post to); the hook's runner is `submitReport`.
   const { isLoading, error, success, outputParams, outputOptions, resetOutput, clearMessages, submit: submitReport } =
     useReportSubmission({ downloadBaseName });
 
-  // Cross-field date rules re-run as the window is edited, so an inverted range is called out as
-  // soon as the second date is entered rather than only when Send is pressed. The effect keys on
-  // the rule *values*, not the object: a caller writing `dateRules={{ required: true, maxYears: 1 }}`
-  // inline hands over a new object every render, which would otherwise re-run the effect, set a
-  // fresh errors object, and re-render forever.
+  // The window's errors, from its values on every render, shown as nr-cbr shows them (useFieldErrors):
+  // a date's once it has been left (and from then on as it is corrected), all of them on Send. Keyed
+  // on the rule *values*, not the object: a caller writing `dateRules={{ required: true, maxYears: 1 }}`
+  // inline hands over a new object every render.
   const dateRulesRequired = dateRules?.required;
   const dateRulesMaxYears = dateRules?.maxYears;
-  useEffect(() => {
+  const validation = useMemo(() => {
     const rules =
       dateRulesRequired === undefined || dateRulesMaxYears === undefined
         ? undefined
         : { required: dateRulesRequired, maxYears: dateRulesMaxYears };
-    setDateErrors(validateReportDateRange(fromDate, toDate, 'change', rules));
+    return reportDateFieldErrors(fromDate, toDate, rules);
   }, [dateRulesRequired, dateRulesMaxYears, fromDate, toDate]);
+  const { shown: dateErrors, leave, submit: showAllErrors, reset: resetFieldErrors } = useFieldErrors(validation);
 
   const onReset = () => {
     setRegDist('');
     setFromDate('');
     setToDate('');
-    setDateErrors(noReportDateErrors);
+    resetFieldErrors();
     resetOutput();
   };
 
@@ -104,14 +99,12 @@ const RegDistDateRangeReport: FC<Props> = ({
 
     // Validate BEFORE entering the loading state, so a rejected window never shows
     // "Report Generating...".
-    const errors = validateReportDateRange(fromDate, toDate, 'submit', dateRules);
-    setDateErrors(errors);
-    if (hasReportDateErrors(errors)) {
+    if (!showAllErrors()) {
       return;
     }
 
     await submitReport((token) => submit(payload, token));
-  }, [clearMessages, dateRules, fromDate, payload, submit, submitReport, toDate]);
+  }, [clearMessages, payload, showAllErrors, submit, submitReport]);
 
   const datesRequired = Boolean(dateRules?.required);
 
@@ -128,6 +121,7 @@ const RegDistDateRangeReport: FC<Props> = ({
         ...outputOptions,
         onReset,
         onSend: handleSend,
+        onSendRefused: showAllErrors,
         layout: 'form',
         showHeading: true,
       }}
@@ -142,31 +136,35 @@ const RegDistDateRangeReport: FC<Props> = ({
           grouped
         />
 
-        <DateInput
-          id="from-date"
-          value={fromDate}
-          onChange={(v: string) => setFromDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="From Date"
-          labelText={requiredLabelIf(datesRequired, 'From Date')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.fromError)}
-          invalidText={dateErrors.fromError ?? undefined}
-        />
+        <div onBlur={() => leave('fromDate')}>
+          <DateInput
+            id="from-date"
+            value={fromDate}
+            onChange={(v: string) => setFromDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="From Date"
+            labelText={requiredLabelIf(datesRequired, 'From Date')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.fromDate)}
+            invalidText={dateErrors.fromDate}
+          />
+        </div>
 
-        <DateInput
-          id="to-date"
-          value={toDate}
-          onChange={(v: string) => setToDate(v)}
-          placeholder="YYYY-MM-DD"
-          ariaLabel="To Date"
-          labelText={requiredLabelIf(datesRequired, 'To Date')}
-          hideLabel={false}
-          disabled={isLoading}
-          invalid={Boolean(dateErrors.toError)}
-          invalidText={dateErrors.toError ?? undefined}
-        />
+        <div onBlur={() => leave('toDate')}>
+          <DateInput
+            id="to-date"
+            value={toDate}
+            onChange={(v: string) => setToDate(v)}
+            placeholder="YYYY-MM-DD"
+            ariaLabel="To Date"
+            labelText={requiredLabelIf(datesRequired, 'To Date')}
+            hideLabel={false}
+            disabled={isLoading}
+            invalid={Boolean(dateErrors.toDate)}
+            invalidText={dateErrors.toDate}
+          />
+        </div>
       </div>
     </ReportPage>
   );

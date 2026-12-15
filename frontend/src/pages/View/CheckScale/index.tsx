@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,10 +34,10 @@ import { usePageEdit } from '@/components/core/PageEditActions/usePageEdit';
 import CheckScaleForm from '@/components/Form/CheckScaleForm';
 import { asString, buildFormValues, buildSpeciesRows } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
-import type { StaticLov } from '@/services/lov.service';
 import CheckScaleEditForm from './CheckScaleEditForm';
 import './index.scss';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
+import { useCheckScaleLovs } from '@/components/Form/CheckScaleForm/useCheckScaleLovs';
 
 interface CheckScaleTotals {
     tops?: number | null;
@@ -135,6 +135,7 @@ const CheckScaleTitleActions: React.FC<CheckScaleTitleActionsProps> = ({
 }) => {
     if (showEditor) {
         return (
+            // PageEditActions keeps focus in the field being typed in (holdFocus on its buttons).
             <div className="page-title-actions">
                 <PageEditActions
                     onCancel={onCancelEdit}
@@ -204,42 +205,7 @@ const CheckScaleViewPage: React.FC<CheckScaleViewPageProps> = ({ initialEditing 
     // actions — sit in the title bar.
     const [editing, setEditing] = useState(initialEditing);
     const pageEdit = usePageEdit();
-    const [checkScaleTypeOptions, setCheckScaleTypeOptions] = useState<StaticLov[]>([]);
-    const [speciesLov, setSpeciesLov] = useState<StaticLov[]>([]);
-    const [productLov, setProductLov] = useState<StaticLov[]>([]);
-    const [gradeLov, setGradeLov] = useState<StaticLov[]>([]);
-
-    useEffect(() => {
-        let cancelled = false;
-        const loadLovs = async () => {
-            try {
-                const token = await userToken();
-                const [typeLov, species, product, grade] = await Promise.all([
-                    API.lov.getStaticLov({ tableKey: 'CHECK_SCALE_TYPE_CODE' }, token),
-                    API.lov.getStaticLov({ tableKey: 'SCALE_SPECIES_CODE' }, token),
-                    API.lov.getStaticLov({ tableKey: 'SCALE_PRODUCT_CODE' }, token),
-                    API.lov.getStaticLov({ tableKey: 'SCALE_GRADE_CODE' }, token),
-                ]);
-                if (!cancelled) {
-                    setCheckScaleTypeOptions(typeLov ?? []);
-                    setSpeciesLov(species ?? []);
-                    setProductLov(product ?? []);
-                    setGradeLov(grade ?? []);
-                }
-            } catch {
-                if (!cancelled) {
-                    setCheckScaleTypeOptions([]);
-                    setSpeciesLov([]);
-                    setProductLov([]);
-                    setGradeLov([]);
-                }
-            }
-        };
-        detached(loadLovs());
-        return () => {
-            cancelled = true;
-        };
-    }, [userToken]);
+    const { checkScaleTypeOptions, speciesLov, productLov, gradeLov } = useCheckScaleLovs();
 
     const { data, isLoading, isError } = useQuery<CheckScaleApiModel, Error>({
         queryKey: ['checkScale', checkScaleId],

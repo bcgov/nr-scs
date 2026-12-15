@@ -12,6 +12,7 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ScsAuthenticationToken;
 import ca.bc.gov.nrs.scs.backend.security.UserAccessScope;
+import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications;
 import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications.Criteria;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -45,6 +46,12 @@ class ScalerSearchJpaTest {
 
   @BeforeEach
   void seed() {
+    // Hibernate creates the scaler tables from the Create Scaler write entities (entity/scaler); this
+    // search reads its own narrower shape of them, so they are replaced.
+    for (String table : List.of(
+        "SCALER", "SCALER_ASSIGNED_LIC_TYPE", "SCALER_LICENCE_ATTRIBUTE", "SCALER_TRAINING")) {
+      sql("DROP TABLE IF EXISTS " + table);
+    }
     for (String ddl : List.of(
         "CREATE TABLE IF NOT EXISTS SCALER (SCALER_LICENCE_NO VARCHAR(4) PRIMARY KEY,"
             + " CLIENT_NUMBER VARCHAR(8), ORG_UNIT_NO NUMERIC(10))",
@@ -119,24 +126,40 @@ class ScalerSearchJpaTest {
   }
 
   @Test
-  void lastName_isAnUpperCasedLike_exactWithoutAWildcard() {
-    assertThat(licences(search(new Criteria(null, null, null, "went", null, null, null, null)))).isEmpty();
-    assertThat(licences(search(new Criteria(null, null, null, "went%", null, null, null, null))))
+  void lastName_matchesAnywhereInTheName_ignoringCase_asTheClientsQuery() {
+    assertThat(licences(search(new Criteria(null, null, null, "went", null, null, null, null))))
+        .containsExactly("0001", "554D");
+    assertThat(licences(search(new Criteria(null, null, null, "entz", null, null, null, null))))
         .containsExactly("0001", "554D");
     assertThat(licences(search(new Criteria(null, null, null, "wentzel", null, null, null, null))))
         .containsExactly("0001");
+    assertThat(licences(search(new Criteria(null, null, null, "smith", null, null, null, null)))).isEmpty();
   }
 
   @Test
-  void licenceAndFirstName_areLikes() {
+  void licence_isALike() {
     assertThat(licences(search(new Criteria("00%", null, null, null, null, null, null, null))))
         .containsExactly("0001", "001B");
     assertThat(licences(search(new Criteria("001%", null, null, null, null, null, null, null))))
         .containsExactly("001B");
     assertThat(licences(search(new Criteria("001b", null, null, null, null, null, null, null))))
         .containsExactly("001B");
-    assertThat(licences(search(new Criteria(null, null, null, null, "ve%", null, null, null))))
+  }
+
+  @Test
+  void firstName_matchesAnywhereInTheName_ignoringCase() {
+    assertThat(licences(search(new Criteria(null, null, null, null, "ve", null, null, null))))
         .containsExactly("001B");
+    assertThat(licences(search(new Criteria(null, null, null, null, "nita", null, null, null))))
+        .containsExactly("001B");
+    assertThat(licences(search(new Criteria(null, null, null, null, "la", null, null, null))))
+        .containsExactly("554D");
+  }
+
+  @Test
+  void blankNames_doNotFilter() {
+    assertThat(repository.findAll(ScalerSearchSpecifications.matching(
+        new Criteria(null, null, null, " ", " ", null, null, null)))).hasSize(4);
   }
 
   @Test

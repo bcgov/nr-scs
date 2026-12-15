@@ -22,6 +22,7 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerCreateWriteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
@@ -52,6 +53,7 @@ public class ScalerService {
   private final ClientScopeGuard clientScopeGuard;
   private final ScalerSearchRepository scalerSearchRepository;
   private final ReferenceDataValidator referenceData;
+  private final ScalerCreateWriteRepository scalerCreateWriteRepository;
 
   public ScalerService(
       ScalerRepository scalerRepository,
@@ -60,7 +62,8 @@ public class ScalerService {
       ScalerAppointmentService scalerAppointmentService,
       ClientScopeGuard clientScopeGuard,
       ScalerSearchRepository scalerSearchRepository,
-      ReferenceDataValidator referenceData) {
+      ReferenceDataValidator referenceData,
+      ScalerCreateWriteRepository scalerCreateWriteRepository) {
     this.scalerRepository = scalerRepository;
     this.clientRepository = clientRepository;
     this.scalerExamService = scalerExamService;
@@ -68,6 +71,7 @@ public class ScalerService {
     this.clientScopeGuard = clientScopeGuard;
     this.scalerSearchRepository = scalerSearchRepository;
     this.referenceData = referenceData;
+    this.scalerCreateWriteRepository = scalerCreateWriteRepository;
   }
 
   @Transactional
@@ -89,13 +93,31 @@ public class ScalerService {
           new FieldErrorDetail("clientNumber", "A scaler already exists for this client.")));
     }
 
-    String licNo = scalerRepository.insertScaler(cmd);
-
-    for (ScalerLicenceType licType : cmd.licenceTypes()) {
-      scalerRepository.insertAssignedLicType(licNo, licType.name());
+    // The first appointment or exam is checked before anything is written: the same checks the
+    // appointment / exam services run (legacy ran them after the scaler insert and rolled it back on a
+    // failure, which ends the same way).
+    ScalerExamService.NewExam newExam = cmd.appointment() == null && cmd.exam() != null
+        ? scalerExamService.resolveNewExam(cmd.exam())
+        : null;
+    if (cmd.appointment() != null) {
+      scalerAppointmentService.validateNewAppointment(cmd.appointment());
     }
 
-    persistAppointmentOrExam(licNo, cmd.appointment(), cmd.exam());
+    // The inserts, through JPA (ScalerCreateWriteRepository) — a port of the package calls, in their
+    // order: the scaler (its trigger numbers the licence), its licence types, then the appointment or
+    // exam (legacy ScalerDelegate.saveApptExam: the appointment wins if both were sent).
+    String licNo = scalerCreateWriteRepository.insertScaler(cmd);
+
+    for (ScalerLicenceType licType : cmd.licenceTypes()) {
+      scalerCreateWriteRepository.insertAssignedLicType(licNo, licType.name());
+    }
+
+    if (cmd.appointment() != null) {
+      scalerCreateWriteRepository.insertAppointment(licNo, cmd.appointment());
+    } else if (newExam != null) {
+      scalerCreateWriteRepository.insertTraining(
+          licNo, newExam.classCode(), newExam.typeId(), cmd.exam().completionDate());
+    }
 
     return scalerRepository.getScaler(licNo);
   }

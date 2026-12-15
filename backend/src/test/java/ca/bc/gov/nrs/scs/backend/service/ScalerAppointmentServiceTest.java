@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ca.bc.gov.nrs.scs.backend.domain.appointment.ScalerAppointmentCommand;
@@ -155,6 +157,27 @@ class ScalerAppointmentServiceTest {
   }
 
   @Test
+  void validateNewAppointment_runsTheCreateChecks_withoutAScalerToLookUp() {
+    ScalerAppointmentCommand command = new ScalerAppointmentCommand(
+        "O", "BC", 1234L, YesNo.Y, ISSUED, LocalDate.of(2030, 1, 15), null, null);
+
+    BadRequestException ex = assertThrows(
+        BadRequestException.class, () -> service.validateNewAppointment(command));
+
+    assertEquals("District must be omitted when the appointment is province-wide.", ex.getMessage());
+    verifyNoInteractions(scalerRepository, scalerAppointmentRepository);
+  }
+
+  @Test
+  void validateNewAppointment_acceptsAValidProvinceWideAppointment() {
+    ScalerAppointmentCommand command = new ScalerAppointmentCommand(
+        "O", "BC", null, YesNo.Y, ISSUED, ISSUED.plusYears(1), null, null);
+
+    assertDoesNotThrow(() -> service.validateNewAppointment(command));
+    verifyNoInteractions(scalerAppointmentRepository);
+  }
+
+  @Test
   void createScalerAppointment_rejectsMissingProvinceWide() {
     ScalerAppointmentCommand command = new ScalerAppointmentCommand(
         "O", "BC", null, null, ISSUED, LocalDate.of(2030, 1, 15), null, null);
@@ -193,7 +216,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 1 year(s) after the appointment effective date for appointment type A.",
+        "An Acting appointment can only be in effect for up to 1 year.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }
@@ -209,7 +232,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 2 year(s) after the appointment effective date for appointment type L.",
+        "A Licenced appointment can only be in effect for up to 2 years.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }
@@ -225,7 +248,7 @@ class ScalerAppointmentServiceTest {
         () -> service.createScalerAppointment("1234", command));
 
     assertEquals(
-        "Appointment expiry date cannot be more than 5 year(s) after the appointment effective date for appointment type O.",
+        "An Official appointment can only be in effect for up to 5 years.",
         ex.getMessage());
     verify(scalerAppointmentRepository, never()).insert(any(), any());
   }

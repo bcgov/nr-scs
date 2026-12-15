@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import ScaleSiteInspectionDetails from './index';
@@ -67,6 +67,15 @@ describe('ScaleSiteInspectionDetails', () => {
     requiredIndicatorClassName: 'required-marker',
     onFieldChange: vi.fn(),
   } as const;
+
+  it('reports a field the user leaves', () => {
+    const onFieldBlur = vi.fn();
+    render(<ScaleSiteInspectionDetails {...baseProps} mode="create" onFieldBlur={onFieldBlur} />);
+
+    fireEvent.focusOut(document.getElementById('inspector')!);
+
+    expect(onFieldBlur).toHaveBeenCalledWith('inspector');
+  });
 
   it('renders a visible Inspection Date label in create mode', () => {
     render(

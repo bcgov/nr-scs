@@ -247,10 +247,10 @@ describe('validateAppointmentForm — maximum duration by appointment type', () 
   });
 
   it.each([
-    ['ACT', 1],
-    ['LIM', 2],
-    ['ORD', 5],
-  ])('%s rejects a term one day beyond its %s year maximum', (code, years) => {
+    ['ACT', 1, 'An Acting appointment can only be in effect for up to 1 year.'],
+    ['LIM', 2, 'A Licenced appointment can only be in effect for up to 2 years.'],
+    ['ORD', 5, 'An Official appointment can only be in effect for up to 5 years.'],
+  ])('%s rejects a term one day beyond its %s year maximum', (code, years, message) => {
     const expiry = `${2026 + (years as number)}-01-02`;
     const errors = validateAppointmentForm(
       valid({ appointmentCode: code as string, issuedDate: '2026-01-01', expiryDate: expiry }),
@@ -258,7 +258,7 @@ describe('validateAppointmentForm — maximum duration by appointment type', () 
       'create',
     );
 
-    expect(errors.expiryDate).toContain(`cannot be more than ${years} year(s)`);
+    expect(errors.expiryDate).toBe(message);
   });
 
   it('leaves an appointment type with no configured maximum uncapped', () => {

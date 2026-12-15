@@ -11,13 +11,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import Button from "@/components/core/Button";
 import ClientCombo from "@/components/core/ClientCombo";
-import ClientLocSearch from "@/components/core/ClientLocSearch";
 import PageTitle from "@/components/core/PageTitle";
+import LockedClientField from "@/components/core/LockedClientField";
 
 import ClientSearchResults from "./ClientSearchResults";
 
 import { useActiveClient } from "@/context/activeClient/useActiveClient";
 import { useAuth } from "@/context/auth/useAuth";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import usePersistentState from "@/hooks/usePersistentState";
 import API from "@/services/APIs";
 import {
@@ -136,8 +137,23 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     [],
     persist,
   );
-  // The Client type-ahead's inline error, set by Search and cleared as soon as the field changes.
-  const [clientError, setClientError] = useState<string | null>(null);
+  // The Client type-ahead's inline error: text that is not a client. Computed from the criteria on
+  // every render and shown as nr-cbr shows errors (useFieldErrors): once the field has been left, and
+  // on Search.
+  const validation = useMemo(
+    () => ({
+      clientNumber:
+        !isClientRestricted && formData.clientTextUnrecognised ? UNRECOGNISED_CLIENT_MESSAGE : undefined,
+    }),
+    [isClientRestricted, formData.clientTextUnrecognised],
+  );
+  const {
+    shown: criteriaErrors,
+    leave,
+    submit: showAllErrors,
+    reset: resetFieldErrors,
+  } = useFieldErrors<"clientNumber">(validation);
+  const clientError = criteriaErrors.clientNumber;
   // Bumped by Search, so pressing it again with the same criteria re-runs the query.
   const [searchRun, setSearchRun] = useState(0);
 
@@ -265,8 +281,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   };
 
   const doSearch = () => {
-    if (!isClientRestricted && formData.clientTextUnrecognised) {
-      setClientError(UNRECOGNISED_CLIENT_MESSAGE);
+    if (!showAllErrors()) {
       return;
     }
     // Back to page one: the previous page number belongs to the previous result set.
@@ -297,7 +312,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
       lastName: "",
       firstName: "",
     });
-    setClientError(null);
+    resetFieldErrors();
     setSubmitted(undefined);
     setPage(0);
     setPageSize(DEFAULT_PAGE_SIZE);
@@ -309,58 +324,43 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     // results' column headers.
     <div className="client-search__criteria">
       {isClientRestricted ? (
-        // A client-restricted user is held to their own client; only the location is theirs to choose.
-        <div className="client-search__client-loc">
-          <ClientLocSearch
-            labelText="Client (Client / Loc)"
-            client={formData.clientNumber}
-            loc={formData.clientLocnCode}
-            onClientChange={(value) =>
-              setFormData((prev) => ({ ...prev, clientNumber: value ?? "" }))
-            }
-            onLocChange={(value) =>
-              setFormData((prev) => ({ ...prev, clientLocnCode: value ?? "" }))
-            }
-            showSearchButton={false}
-            clientId="clientNumber"
-            locId="clientLocnCode"
-            clientReadOnly
-          />
-        </div>
+        // A client-restricted user is held to their own client (the API enforces it too): shown as
+        // read-only text, number and name, across all of the client's locations.
+        <LockedClientField label="Client" clientNumber={formData.clientNumber} valueId="clientNumber" />
       ) : (
         // The type-ahead used on Scaler Search (nr-cbr's client picker), across every location.
-        <ClientCombo
-          id="clientNumber"
-          titleText="Client"
-          placeholder="Search for a client"
-          selectedLabel={formData.clientLabel ?? ""}
-          onSelect={(client) => {
-            setClientError(null);
-            setFormData((prev) => ({
-              ...prev,
-              clientNumber: client?.clientNumber ?? "",
-              clientLocnCode: client?.clientLocnCode ?? "",
-              clientLabel: client ? clientLabel(client) : "",
-              clientTextUnrecognised: false,
-            }));
-          }}
-          // Typed rather than picked: a client number ("00012345") searches by number, and one with a
-          // location ("00012345-01", "00012345 / 01") by both. Any other text is not a client: Search
-          // refuses it with an inline error rather than searching without a client.
-          onTermChange={(term) => {
-            const typed = parseTypedClient(term);
-            setClientError(null);
-            setFormData((prev) => ({
-              ...prev,
-              clientNumber: typed?.clientNumber ?? "",
-              clientLocnCode: typed?.clientLocnCode ?? "",
-              clientLabel: "",
-              clientTextUnrecognised: term.trim() !== "" && typed === null,
-            }));
-          }}
-          invalid={Boolean(clientError)}
-          invalidText={clientError ?? undefined}
-        />
+        <div onBlur={() => leave("clientNumber")}>
+          <ClientCombo
+            id="clientNumber"
+            titleText="Client"
+            placeholder="Search for a client"
+            selectedLabel={formData.clientLabel ?? ""}
+            onSelect={(client) => {
+              setFormData((prev) => ({
+                ...prev,
+                clientNumber: client?.clientNumber ?? "",
+                clientLocnCode: client?.clientLocnCode ?? "",
+                clientLabel: client ? clientLabel(client) : "",
+                clientTextUnrecognised: false,
+              }));
+            }}
+            // Typed rather than picked: a client number ("00012345") searches by number, and one with a
+            // location ("00012345-01", "00012345 / 01") by both. Any other text is not a client: Search
+            // refuses it with an inline error rather than searching without a client.
+            onTermChange={(term) => {
+              const typed = parseTypedClient(term);
+              setFormData((prev) => ({
+                ...prev,
+                clientNumber: typed?.clientNumber ?? "",
+                clientLocnCode: typed?.clientLocnCode ?? "",
+                clientLabel: "",
+                clientTextUnrecognised: term.trim() !== "" && typed === null,
+              }));
+            }}
+            invalid={Boolean(clientError)}
+            invalidText={clientError}
+          />
+        </div>
       )}
       <TextInput
         id="companyName"

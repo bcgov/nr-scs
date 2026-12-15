@@ -327,3 +327,52 @@ describe('ContactsEdit — saving', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 });
+
+describe('Contacts — inline validation', () => {
+  it('shows a create field’s error once it is left, before any Save', () => {
+    renderWithProviders(
+      <ContactsCreate scaleSiteIdNmbr={SITE} primaryContactInd="N" ownerClientNumber="00012345" onClose={onClose} />,
+    );
+    const role = document.getElementById('contact-role-description') as HTMLTextAreaElement;
+    expect(screen.queryByText('Contact Role is required.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(role);
+
+    expect(screen.getByText('Contact Role is required.')).toBeInTheDocument();
+    // A field not yet visited stays quiet.
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+    // From then on it follows the value live.
+    fireEvent.change(role, { target: { value: 'Site manager' } });
+    expect(screen.queryByText('Contact Role is required.')).not.toBeInTheDocument();
+  });
+
+  it('shows an edit field’s error once it is left, before any Save', () => {
+    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onDone={onDone} />);
+    const role = document.getElementById('contact-role-description') as HTMLTextAreaElement;
+
+    fireEvent.change(role, { target: { value: '' } });
+    expect(screen.queryByText('Contact Role is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(role);
+
+    expect(screen.getByText('Contact Role is required.')).toBeInTheDocument();
+  });
+
+  it('clears a refused field’s server message once that field is changed', async () => {
+    apiMock.scaleSiteContacts.updateScaleSiteContact.mockRejectedValue({
+      response: {
+        data: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed.',
+          fieldErrors: [{ field: 'contactRoleDescription', message: 'Role is too long.' }],
+        },
+      },
+    });
+    renderWithProviders(<ContactsEdit scaleSiteIdNmbr={SITE} contact={contact()} onDone={onDone} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(await screen.findByText('Role is too long.')).toBeInTheDocument();
+
+    fireEvent.change(document.getElementById('contact-role-description')!, { target: { value: 'Scaler' } });
+    expect(screen.queryByText('Role is too long.')).not.toBeInTheDocument();
+  });
+});

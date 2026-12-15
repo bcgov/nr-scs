@@ -47,6 +47,21 @@ public class ScalerExamService {
   public ScalerExamDetail createScalerExam(String scalerLicenceNo, ScalerExamCommand command) {
     assertScalerExists(scalerLicenceNo);
 
+    NewExam exam = resolveNewExam(command);
+
+    ScalerExamRecord created =
+        scalerExamRepository.insert(scalerLicenceNo, exam.classCode(), exam.typeId(), command.completionDate());
+    return ScalerExamApiMapper.toDetail(created);
+  }
+
+  /** A new exam's training type and the class code derived from it. */
+  public record NewExam(String typeId, String classCode) {}
+
+  /**
+   * The checks {@link #createScalerExam} runs on a new exam, and the class code they derive, for a
+   * caller inserting it itself (Create Scaler): the type is required and must be current.
+   */
+  public NewExam resolveNewExam(ScalerExamCommand command) {
     String typeId = trimToNull(command.scalerTrainingTypeId());
     if (typeId == null) {
       throw fieldError(EXAM_LABEL + " is required.");
@@ -56,10 +71,7 @@ public class ScalerExamService {
     // effect, so a retired type is refused as ReferenceDataValidator refuses a retired code.
     String classCode = currentClassCode(typeId).orElseThrow(() -> fieldError(
         EXAM_LABEL + " is no longer available. Choose a current exam / upgrade."));
-
-    ScalerExamRecord created =
-        scalerExamRepository.insert(scalerLicenceNo, classCode, typeId, command.completionDate());
-    return ScalerExamApiMapper.toDetail(created);
+    return new NewExam(typeId, classCode);
   }
 
   @Transactional

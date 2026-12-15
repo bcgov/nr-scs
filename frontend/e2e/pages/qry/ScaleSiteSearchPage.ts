@@ -69,7 +69,7 @@ export class ScaleSiteSearchPage {
     // The page-level "Search failed" InlineNotification (the inspection-# not-found path surfaces here).
     this.notification = page.locator('.scale-site-search__notification');
     // The "Site Owner (Client / Loc)" field, scoped to its own column: the client type-ahead
-    // (`#ownerClientNumber`, a Carbon combo box) or, for a client-restricted user, the read-only client box
+    // (`#ownerClientNumber`, a Carbon combo box) or, for a client-restricted user, read-only text (LockedClientField)
     // under the same id. Type a client number ("00105328", or "00105328-00" with its location) or pick a
     // suggestion.
     const clientLoc = page.locator('.scale-site-search__client-loc');

@@ -18,7 +18,15 @@ import ReportPage from './index';
  * arm that had no assertion anywhere.)
  */
 
-const Harness = ({ onSend }: { onSend: () => void }) => {
+const Harness = ({
+  onSend,
+  onSendRefused,
+  onReset,
+}: {
+  onSend: () => void;
+  onSendRefused?: () => void;
+  onReset?: () => void;
+}) => {
   const [email, setEmail] = useState('');
   const [preview, setPreview] = useState('Yes');
   return (
@@ -32,6 +40,8 @@ const Harness = ({ onSend }: { onSend: () => void }) => {
         previewReport: preview,
         onPreviewChange: setPreview,
         onSend,
+        onSendRefused,
+        onReset,
         showHeading: true,
       }}
     >
@@ -40,10 +50,10 @@ const Harness = ({ onSend }: { onSend: () => void }) => {
   );
 };
 
-const renderHarness = (onSend = vi.fn()) => {
+const renderHarness = (onSend = vi.fn(), extra: { onSendRefused?: () => void; onReset?: () => void } = {}) => {
   render(
     <MemoryRouter>
-      <Harness onSend={onSend} />
+      <Harness onSend={onSend} {...extra} />
     </MemoryRouter>,
   );
   return onSend;
@@ -99,5 +109,44 @@ describe('ReportPage output validation', () => {
     send();
 
     expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an invalid email once the field is left, before any Send', () => {
+    const onSend = renderHarness();
+    const email = document.getElementById('email-recipient') as HTMLInputElement;
+
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    expect(screen.queryByText('Email Recipient must be a valid email address.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(email);
+
+    expect(screen.getByText('Email Recipient must be a valid email address.')).toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("tells the page a refused Send happened, so it can show its criteria's errors too", () => {
+    const onSendRefused = vi.fn();
+    const onSend = renderHarness(vi.fn(), { onSendRefused });
+
+    fireEvent.change(document.getElementById('email-recipient') as HTMLInputElement, {
+      target: { value: 'not-an-email' },
+    });
+    send();
+
+    expect(onSendRefused).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('starts the output options over on Reset: a shown error is hidden again', () => {
+    renderHarness(vi.fn(), { onReset: vi.fn() });
+    const email = document.getElementById('email-recipient') as HTMLInputElement;
+
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    send();
+    expect(screen.getByText('Email Recipient must be a valid email address.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+    expect(screen.queryByText('Email Recipient must be a valid email address.')).not.toBeInTheDocument();
   });
 });

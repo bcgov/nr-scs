@@ -81,7 +81,7 @@ export const AuthorizationClausesFormFields = ({
         </Column>
       ) : null}
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="scaleMethodTypeCode" lg={8} md={8} sm={4}>
         <FormSelect
           id="clause-type"
           labelText={requiredLabel('Scale Method', 'scs__required')}
@@ -95,7 +95,7 @@ export const AuthorizationClausesFormFields = ({
         />
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="effectiveDate" lg={8} md={8} sm={4}>
         <DateInput
           id="clause-effective-date"
           value={formState.effectiveDate}
@@ -110,7 +110,7 @@ export const AuthorizationClausesFormFields = ({
         />
       </Column>
 
-      <Column lg={8} md={8} sm={4}>
+      <Column data-field="expiryDate" lg={8} md={8} sm={4}>
         <DateInput
           id="clause-expiry-date"
           value={formState.expiryDate}
@@ -125,7 +125,7 @@ export const AuthorizationClausesFormFields = ({
         />
       </Column>
 
-      <Column lg={16} md={8} sm={4}>
+      <Column data-field="scalerAuthorizationClause" lg={16} md={8} sm={4}>
         <TextArea
           id="clause-text"
           labelText={requiredLabel('Clause', 'scs__required')}

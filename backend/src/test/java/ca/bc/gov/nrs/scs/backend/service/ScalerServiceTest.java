@@ -40,6 +40,7 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerCreateWriteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
@@ -86,6 +87,9 @@ class ScalerServiceTest {
   /** A mock passes every reference check (Optional.empty()); ScalerServiceReferenceDataTest runs the real one. */
   @Mock
   private ReferenceDataValidator referenceDataValidator;
+
+  @Mock
+  private ScalerCreateWriteRepository scalerCreateWriteRepository;
 
   @InjectMocks
   private ScalerService service;
@@ -208,22 +212,38 @@ class ScalerServiceTest {
   class CreateScaler {
 
     @Test
-    @DisplayName("orchestrates insert steps and returns the reloaded aggregate")
+    @DisplayName("validates the appointment, inserts through JPA in the package order, and returns the reloaded aggregate")
     void createScaler_orchestratesInsertFlow() {
       ScalerCreateCommand cmd = minimalCreateCommand();
       mockClientExists("12345678");
 
-      when(scalerRepository.insertScaler(cmd)).thenReturn("9999");
+      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("9999");
       when(scalerRepository.getScaler("9999")).thenReturn(stubScaler("9999"));
 
       Scaler result = service.createScaler(cmd);
 
       assertNotNull(result);
       assertEquals("9999", result.scalerLicenceNo());
-      verify(scalerRepository).insertScaler(cmd);
-      verify(scalerRepository).insertAssignedLicType("9999", "SCS");
-      verify(scalerAppointmentService).createScalerAppointment("9999", cmd.appointment());
+      var order = inOrder(scalerAppointmentService, scalerCreateWriteRepository);
+      order.verify(scalerAppointmentService).validateNewAppointment(cmd.appointment());
+      order.verify(scalerCreateWriteRepository).insertScaler(cmd);
+      order.verify(scalerCreateWriteRepository).insertAssignedLicType("9999", "SCS");
+      order.verify(scalerCreateWriteRepository).insertAppointment("9999", cmd.appointment());
+      verify(scalerAppointmentService, never()).createScalerAppointment(any(), any());
       verify(scalerRepository).getScaler("9999");
+    }
+
+    @Test
+    @DisplayName("writes nothing when the first appointment fails its checks")
+    void createScaler_writesNothingWhenAppointmentInvalid() {
+      ScalerCreateCommand cmd = minimalCreateCommand();
+      mockClientExists("12345678");
+      doThrow(new BadRequestException("Province Wide is required."))
+          .when(scalerAppointmentService).validateNewAppointment(cmd.appointment());
+
+      assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
+
+      verifyNoInteractions(scalerCreateWriteRepository);
     }
 
     @Test
@@ -233,16 +253,20 @@ class ScalerServiceTest {
           1234L, null, List.of(ScalerLicenceType.SCS), null, exam());
       mockClientExists("12345678");
 
-      when(scalerRepository.insertScaler(cmd)).thenReturn("1234");
+      when(scalerExamService.resolveNewExam(cmd.exam()))
+          .thenReturn(new ScalerExamService.NewExam(cmd.exam().scalerTrainingTypeId(), "EXAM"));
+      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("1234");
       when(scalerRepository.getScaler("1234")).thenReturn(stubScaler("1234"));
 
       Scaler result = service.createScaler(cmd);
 
       assertNotNull(result);
-      verify(scalerRepository).insertScaler(cmd);
-      verify(scalerRepository).insertAssignedLicType("1234", "SCS");
-      verify(scalerExamService).createScalerExam("1234", cmd.exam());
-      verify(scalerAppointmentService, never()).createScalerAppointment(any(), any());
+      verify(scalerCreateWriteRepository).insertScaler(cmd);
+      verify(scalerCreateWriteRepository).insertAssignedLicType("1234", "SCS");
+      verify(scalerCreateWriteRepository).insertTraining(
+          "1234", "EXAM", cmd.exam().scalerTrainingTypeId(), cmd.exam().completionDate());
+      verify(scalerCreateWriteRepository, never()).insertAppointment(any(), any());
+      verify(scalerExamService, never()).createScalerExam(any(), any());
       verify(scalerRepository).getScaler("1234");
     }
 
@@ -255,7 +279,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("When Scaling is selected, exactly one of appointment or exam is required.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -267,7 +291,24 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("When Scaling is selected, exactly one of appointment or exam is required.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+    }
+
+    @Test
+    @DisplayName("a Waste-only licence inserts the scaler and its type, with no appointment or exam")
+    void createScaler_wasteOnly_insertsNoAppointmentOrExam() {
+      ScalerCreateCommand cmd = createCommand(
+          1234L, LocalDate.of(2027, 1, 15), List.of(ScalerLicenceType.WA), null, null);
+      mockClientExists("12345678");
+      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("123A");
+      when(scalerRepository.getScaler("123A")).thenReturn(stubScaler("123A"));
+
+      service.createScaler(cmd);
+
+      verify(scalerCreateWriteRepository).insertAssignedLicType("123A", "WA");
+      verify(scalerCreateWriteRepository, never()).insertAppointment(any(), any());
+      verify(scalerCreateWriteRepository, never()).insertTraining(any(), any(), any(), any());
+      verifyNoInteractions(scalerExamService);
     }
 
     @Test
@@ -280,7 +321,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Licence expiry date is required when Waste is selected.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -293,7 +334,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Appointment or exam details can only be provided when Scaling is selected.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -306,7 +347,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Scaler effective date must be on or before the licence expiry date.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -321,7 +362,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("No client found for client number 12345678 at location 00.", ex.getMessage());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -337,7 +378,7 @@ class ScalerServiceTest {
       assertEquals(1, ex.getFieldErrors().size());
       assertEquals("clientNumber", ex.getFieldErrors().get(0).field());
       assertEquals("A scaler already exists for this client.", ex.getFieldErrors().get(0).message());
-      verify(scalerRepository, never()).insertScaler(any());
+      verify(scalerCreateWriteRepository, never()).insertScaler(any());
     }
 
   }

@@ -7,7 +7,6 @@ import {
   InlineNotification,
 } from '@carbon/react';
 import {
-  Education,
   Reset as ResetIcon,
   Save as SaveIcon,
   UserProfile,
@@ -50,15 +49,20 @@ interface ScalerFormProps {
   mode: ScalerFormMode;
   values: ScalerFormValues;
   onChange: <K extends keyof ScalerFormValues>(field: K, value: ScalerFormValues[K]) => void;
+  /**
+   * The field errors to show — the page chooses them (nr-cbr's useFieldErrors: a field's own error once
+   * the user has left it or pressed Save, and the server's until the field is changed).
+   */
   fieldErrors: Record<string, string>;
+  /** Called when the user leaves a field, so the page can start showing that field's error. */
+  onFieldBlur?: (field: string) => void;
   /** A failed save (API): shown in the banner. Client-side validation never sets it. */
   formError: string | null;
   /**
    * The appointment-or-exam rule's message (client-side, no single field): shown in that section,
-   * under its subtitle, not in the banner.
+   * under its subtitle, not in the banner. Shown whenever it is given.
    */
   sectionError?: string | null;
-  submitAttempted: boolean;
   isSubmitting: boolean;
   appointmentOptions: ScalerAppointmentOption[];
   trainingOptions: ScalerTrainingOption[];
@@ -74,8 +78,8 @@ interface ScalerFormProps {
   /**
    * Edit mode's layout. 'modal' (default): the two-column form with Reset / Save Record. 'inline':
    * nr-cbr's edit in place — the record card's own four-column grid, its inputs grey, and Cancel /
-   * Save changes small at the right under the fields. Neither carries Delete: that is the Scaler
-   * record's title-bar action (pages/View/Scaler/useScalerDelete).
+   * Save changes small at the right under the fields. Neither carries Delete: a scaler is
+   * deleted from its Scaler Search result row (pages/Queries/Scalers/useScalerDelete).
    */
   layout?: 'modal' | 'inline';
   /** Inline edit: leave the form, discarding what was typed (nr-cbr's Cancel). */
@@ -162,6 +166,8 @@ type IdentityFieldsArgs = {
   inline: boolean;
   edit: boolean;
   cell: (children: ReactNode, wide?: boolean) => ReactNode;
+  /** The create mode client cell, which reports when the user leaves it. */
+  clientCell: (children: ReactNode) => ReactNode;
   scalerLicenceNo?: string;
   client: string;
   /** Create mode's client type-ahead. */
@@ -169,7 +175,15 @@ type IdentityFieldsArgs = {
 };
 
 /** The scaler's identity: read-only once it exists (inline or modal), the client type-ahead on create. */
-const renderIdentityFields = ({ inline, edit, cell, scalerLicenceNo, client, clientCombo }: IdentityFieldsArgs) => {
+const renderIdentityFields = ({
+  inline,
+  edit,
+  cell,
+  clientCell,
+  scalerLicenceNo,
+  client,
+  clientCombo,
+}: IdentityFieldsArgs) => {
   if (inline) {
     return (
       <>
@@ -206,7 +220,7 @@ const renderIdentityFields = ({ inline, edit, cell, scalerLicenceNo, client, cli
       </>
     );
   }
-  return cell(clientCombo, true);
+  return clientCell(clientCombo);
 };
 
 const LicenceTypeFields: FC<{
@@ -269,9 +283,9 @@ const ScalerForm: FC<ScalerFormProps> = ({
   values,
   onChange,
   fieldErrors,
+  onFieldBlur,
   formError,
   sectionError,
-  submitAttempted,
   isSubmitting,
   appointmentOptions,
   trainingOptions,
@@ -302,7 +316,9 @@ const ScalerForm: FC<ScalerFormProps> = ({
     [edit, fieldErrors, values],
   );
 
-  const showError = (key: string) => submitAttempted && Boolean(visibleFieldErrors[key]);
+  // The page decides which errors to show (nr-cbr's useFieldErrors: once the field has been left, or
+  // after Save); the form shows whatever it is given.
+  const showError = (key: string) => Boolean(visibleFieldErrors[key]);
 
   // Create (its own page) lays the sections out as nr-cbr's Add Site: cards on the page's grey pane,
   // the inputs in four columns. Edit in place (the Scaler record's Summary card) uses the same four
@@ -312,6 +328,10 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const grid = cards || inline;
 
   const cell = (children: ReactNode, wide = false) => renderCell(grid, children, wide);
+  // A field's cell, reporting when the user leaves it (nr-cbr's useFieldErrors): its error shows from
+  // then on. React's onBlur bubbles, so the wrapper hears the blur of whatever input the field uses.
+  const fieldCell = (field: string, children: ReactNode, wide = false) =>
+    cell(onFieldBlur ? <div onBlur={() => onFieldBlur(field)}>{children}</div> : children, wide);
   const fieldGrid = (children: ReactNode) => renderFieldGrid(grid, children);
 
   // On the create page the pane's gap spaces the notices; in the modal they carry their own margin.
@@ -347,6 +367,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
   const coreFields = fieldGrid(
     <>
       {renderIdentityFields({
+        clientCell: (children: ReactNode) => fieldCell('client', children),
         inline,
         edit,
         cell,
@@ -355,7 +376,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         clientCombo,
       })}
 
-      {cell(
+      {fieldCell('district', 
         <DistrictSelect
           value={values.regDist}
           onChange={(v: string) => onChange('regDist', v)}
@@ -368,7 +389,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
       )}
 
       {edit ? (
-        cell(
+        fieldCell('licenceTypes', 
           <LicenceTypeFields
             title={label('licenceTypes', 'Licence Type')}
             licenceScaling={values.licenceScaling}
@@ -379,7 +400,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         )
       ) : null}
 
-      {cell(
+      {fieldCell('effectiveDate', 
         <DateInput
           id="effective-date"
           value={values.effectiveDate}
@@ -394,7 +415,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
       )}
 
       {edit ? (
-        cell(
+        fieldCell('expiryDate', 
           <DateInput
             id="expiry-date"
             value={values.expiryDate}
@@ -409,7 +430,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         )
       ) : null}
 
-      {cell(
+      {fieldCell('oathTaken', 
         <FormSelect
           id="scaler-oath-taken"
           value={values.oathTaken}
@@ -425,7 +446,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
 
   const appointmentFields = fieldGrid(
     <>
-      {cell(
+      {fieldCell('appointment', 
         <FormSelect
           id="appointment"
           value={values.appointment}
@@ -437,7 +458,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         />
       )}
 
-      {cell(
+      {fieldCell('provinceWide', 
         <FormSelect
           id="province-wide"
           value={values.provinceWide}
@@ -449,7 +470,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         />
       )}
 
-      {cell(
+      {fieldCell('appointmentEffectiveDate', 
         <DateInput
           id="appointment-effective-date"
           value={values.appointmentEffectiveDate}
@@ -463,7 +484,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         />
       )}
 
-      {cell(
+      {fieldCell('appointmentExpiryDate', 
         <DateInput
           id="appointment-expiry-date"
           value={values.appointmentExpiryDate}
@@ -481,7 +502,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
 
   const examFields = fieldGrid(
     <>
-      {cell(
+      {fieldCell('examUpgrade', 
         <FormSelect
           id="exam-upgrade"
           value={values.examUpgrade}
@@ -493,7 +514,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
         />
       )}
 
-      {cell(
+      {fieldCell('completedBy', 
         <DateInput
           id="completed-by"
           value={values.completedBy}
@@ -509,7 +530,7 @@ const ScalerForm: FC<ScalerFormProps> = ({
     </>,
   );
 
-  const apptExamError = submitAttempted ? (
+  const apptExamError = sectionError ? (
     <SectionError message={sectionError} testId="scaler-form-section-error" />
   ) : null;
 
@@ -549,16 +570,19 @@ const ScalerForm: FC<ScalerFormProps> = ({
       <Form onSubmit={(e) => e.preventDefault()} className="scs__form">
         <div className="record-page__pane">
           {notifications}
+          {/* One card for the whole form: the scaler's details, then the appointment or exam / upgrade as a
+              section of the same card (as the inline edit lays it out). */}
           <RecordCard title="Scaler Information" icon={UserProfile} testId="scaler-form-information">
             {coreFields}
-          </RecordCard>
 
-          <RecordCard title="Appointment or Exam / Upgrade" icon={Education} testId="scaler-form-qualification">
-            <p className="record-card__note scaler-form__choice-note">Please select one of the following</p>
-            {apptExamError}
-            {appointmentFields}
-            <h3 className="record-card__subtitle">or</h3>
-            {examFields}
+            <section className="scaler-form__qualification" data-testid="scaler-form-qualification">
+              <h3 className="record-card__subtitle">Appointment or Exam / Upgrade</h3>
+              <p className="record-card__note scaler-form__choice-note">Please select one of the following</p>
+              {apptExamError}
+              {appointmentFields}
+              <h3 className="record-card__subtitle">or</h3>
+              {examFields}
+            </section>
           </RecordCard>
         </div>
       </Form>

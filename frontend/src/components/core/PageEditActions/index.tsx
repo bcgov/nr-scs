@@ -2,6 +2,8 @@ import { Save } from '@carbon/icons-react';
 import { Button as CarbonButton } from '@carbon/react';
 import type { FC } from 'react';
 
+import { holdFocus } from '@/hooks/useFieldErrors';
+
 type Props = {
   /** Leaves the edit, dropping what was typed. */
   onCancel: () => void;
@@ -20,7 +22,9 @@ type Props = {
  */
 const PageEditActions: FC<Props> = ({ onCancel, onSave, saving, canSave = true }) => (
   <>
-    <CarbonButton kind="secondary" size="md" type="button" onClick={onCancel} disabled={saving}>
+    {/* holdFocus: pressing these must not first take focus from the field being typed in, or its error
+        would appear, shift the layout and make the click miss (useFieldErrors). */}
+    <CarbonButton kind="secondary" size="md" type="button" onMouseDown={holdFocus} onClick={onCancel} disabled={saving}>
       Cancel
     </CarbonButton>
     <CarbonButton
@@ -28,6 +32,7 @@ const PageEditActions: FC<Props> = ({ onCancel, onSave, saving, canSave = true }
       size="md"
       type="button"
       renderIcon={Save}
+      onMouseDown={holdFocus}
       onClick={onSave}
       disabled={saving || !canSave}
     >

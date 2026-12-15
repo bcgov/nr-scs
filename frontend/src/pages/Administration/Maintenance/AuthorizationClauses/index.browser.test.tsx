@@ -126,6 +126,19 @@ describe('AuthorizationClausesAdminPage', () => {
     expect(document.getElementById('view-clause-expiry')).toHaveTextContent('—');
   });
 
+  it('shows a field\'s error once the field is left, before any Save', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: '10' });
+    fireEvent.click(screen.getByRole('button', { name: /Add Authorization Clause/ }));
+    await screen.findByText('Maintain Authorization Clauses - Create');
+
+    expect(screen.queryByText('Clause is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('clause-text')!);
+
+    expect(await screen.findByText('Clause is required.')).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   it('validates the create form', async () => {
     renderPage();
     await screen.findByRole('button', { name: '10' });

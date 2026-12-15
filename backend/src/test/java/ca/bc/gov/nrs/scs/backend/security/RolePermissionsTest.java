@@ -882,7 +882,10 @@ class RolePermissionsTest {
           Permissions.SCALE_SITE_RISK_ASSESSMENT_READ,
           // §A Work Bench: plain R here (province-wide), R (ltd) for the clerical column
           Permissions.WORKBENCH_QUERY,
-          Permissions.REPORT_READ), granted);
+          Permissions.REPORT_READ,
+          // Legacy parity (2026-12-14): legacy granted this role checkScaleView, so it opens check
+          // scale records, unlike the clerical and regional manager columns
+          Permissions.CHECK_SCALE_QUERY), granted);
     }
 
     @Test
@@ -942,8 +945,7 @@ class RolePermissionsTest {
           Permissions.SCALE_SITE_CONTACT_CREATE,
           Permissions.SCALE_SITE_INSPECTION_CREATE,
           Permissions.SCALE_SITE_INSPECTION_UPDATE,
-          // §I is - throughout for this column, exactly as for the clerical one
-          Permissions.CHECK_SCALE_QUERY,
+          // Check scales: read only (CHECK_SCALE_QUERY, legacy parity) — never a write
           Permissions.CHECK_SCALE_CREATE,
           Permissions.SUMMARY_CHECK_SCALE_CREATE,
           Permissions.CHECK_SCALE_ADVISORY_LETTER_CREATE,
@@ -1172,17 +1174,19 @@ class RolePermissionsTest {
   class SharedReadOnlyColumn {
 
     @Test
-    @DisplayName("clerical, branch support and regional manager hold identical sets")
+    @DisplayName("clerical and regional manager hold identical sets; branch support holds them plus check-scale read")
     void theThreeColumnsAreEqual() {
       Set<String> clerical = RolePermissions.forRole(Roles.SCS_CLERICAL);
 
-      for (String role : List.of(Roles.SCS_BRANCH_SYS_SUPPORT, Roles.SCS_REGIONAL_MANAGER)) {
-        assertEquals(clerical, RolePermissions.forRole(role),
-            "§3 gives CLE, SUP and RM identical cells in 78 of 79 rows; the only variation is §A's "
-                + "Work Bench, R (ltd) against plain R, which is org-unit breadth rather than a "
-                + "different permission. If " + role + " must differ, say why in its own method in "
-                + "RolePermissions and give it its own Set.of.");
-      }
+      assertEquals(clerical, RolePermissions.forRole(Roles.SCS_REGIONAL_MANAGER),
+          "§3 gives CLE and RM identical cells; the only variation is §A's Work Bench, R (ltd) against "
+              + "plain R, which is org-unit breadth rather than a different permission.");
+
+      // Branch support: the same column plus CHECK_SCALE_QUERY, and nothing else — legacy granted it
+      // checkScaleView and the business kept that (2026-12-14); see RolePermissions.branchSystemSupport().
+      Set<String> expectedBranch = new java.util.HashSet<>(clerical);
+      expectedBranch.add(Permissions.CHECK_SCALE_QUERY);
+      assertEquals(expectedBranch, RolePermissions.forRole(Roles.SCS_BRANCH_SYS_SUPPORT));
     }
 
     /**

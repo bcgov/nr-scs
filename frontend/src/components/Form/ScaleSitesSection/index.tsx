@@ -1,6 +1,6 @@
 import { Add, Location } from '@carbon/icons-react';
 import { Column, Grid, InlineNotification } from '@carbon/react';
-import type { FC, ReactNode } from 'react';
+import type { FC, FocusEvent, ReactNode } from 'react';
 
 import TableRemoveButton from '@/components/Form/TableRemoveButton';
 import Button from '@/components/core/Button';
@@ -46,6 +46,12 @@ type ScaleSitesSectionProps = {
    * and an empty list reads as a sentence. Card layout only.
    */
   readOnly?: boolean;
+  /**
+   * Called when focus leaves the Site # row (the type-ahead and its Add button) for somewhere else
+   * on the page: the host's useFieldErrors `leave`, so the list's error shows from then on. Moving
+   * from the type-ahead to Add does not count as leaving.
+   */
+  onFieldBlur?: () => void;
 };
 
 /** The Remove column: a remove button per row, right-aligned. */
@@ -86,6 +92,7 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
   sectionErrorTitle = 'Scale Sites',
   asCard = false,
   readOnly = false,
+  onFieldBlur,
 }) => {
   if (districtWideInd !== 'N') {
     return null;
@@ -113,8 +120,15 @@ const ScaleSitesSection: FC<ScaleSitesSectionProps> = ({
 
   // The Site # type-ahead: a pick goes straight into the list (as the search dialog's pick did) and
   // the field empties for the next; a site # typed in full is added with Add.
+  const onRowBlur = onFieldBlur
+    ? (event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          onFieldBlur();
+        }
+      }
+    : undefined;
   const inputRow = (
-    <div className="scale-sites-section__input-row">
+    <div className="scale-sites-section__input-row" onBlur={onRowBlur}>
       <ScaleSiteCombo
         id="scale-site-number"
         titleText={labelText}

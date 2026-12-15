@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SpeciesProductGradeXref, StaticLov } from '@/services/lov.service';
@@ -26,7 +26,6 @@ const renderFields = (
       values={{ ...EMPTY_SPG_ROW, ...values }}
       onChange={vi.fn()}
       errors={{}}
-      showErrors={false}
       returnType={returnType}
       speciesLov={SPECIES_LOV}
       productLov={PRODUCT_LOV}
@@ -70,5 +69,28 @@ describe('SpgRowFields species filtering', () => {
     expect(screen.getByRole('combobox', { name: /Product/ })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /Grade/ })).toBeEnabled();
     expect(optionValues(/Grade/)).toEqual(['', '1', '2']);
+  });
+});
+
+describe('SpgRowFields errors', () => {
+  it('reports the field left, and shows the errors it is given', () => {
+    const onFieldBlur = vi.fn();
+    render(
+      <SpgRowFields
+        values={EMPTY_SPG_ROW}
+        onChange={vi.fn()}
+        errors={{ originalPieces: 'Original Pieces is required.' }}
+        onFieldBlur={onFieldBlur}
+        returnType="Log Tally"
+        speciesLov={SPECIES_LOV}
+        productLov={PRODUCT_LOV}
+        gradeLov={GRADE_LOV}
+        xref={XREF}
+      />,
+    );
+
+    expect(screen.getByText('Original Pieces is required.')).toBeInTheDocument();
+    fireEvent.focusOut(document.getElementById('check-pieces') as HTMLElement);
+    expect(onFieldBlur).toHaveBeenCalledWith('checkPieces');
   });
 });

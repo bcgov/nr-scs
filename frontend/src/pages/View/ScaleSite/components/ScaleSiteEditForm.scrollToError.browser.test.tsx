@@ -93,3 +93,16 @@ describe('ScaleSiteEditForm — scroll-to-error stays inside the form', () => {
     expect(scrolled).not.toBe(decoy);
   });
 });
+
+describe('ScaleSiteEditForm — inline validation', () => {
+  it('shows a field’s error once it is left, before any Save', () => {
+    const { queryByText, getByText } = renderModal();
+    expect(queryByText('Scale Site Name is required.')).toBeNull();
+
+    fireEvent.focusOut(document.getElementById('scale-site-name')!);
+
+    expect(getByText('Scale Site Name is required.')).toBeTruthy();
+    // A field not yet visited stays quiet.
+    expect(queryByText('Description of Site Location is required.')).toBeNull();
+  });
+});

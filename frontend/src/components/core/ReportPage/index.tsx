@@ -1,11 +1,12 @@
 import { Column, Form, Grid, InlineNotification } from '@carbon/react';
-import type { ComponentProps, FC, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import type { ComponentProps, FC, FocusEvent, ReactNode } from 'react';
+import { useMemo } from 'react';
 
 import Button from '@/components/core/Button';
 import PageTitle from '@/components/core/PageTitle';
 import ReportOutputOptions from '@/components/core/ReportOutputOptions';
 import SortOptions from '@/components/core/SortOptions';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { isValidEmail } from '@/utils/email';
 
 import './index.scss';
@@ -18,6 +19,12 @@ type ReportPageOutputOptions = ReportOutputOptionsProps & {
   onReset?: () => void;
   onBack?: () => void;
   onValidationError?: (message: string) => void;
+  /**
+   * Send / View Report was pressed but the output options refused it, so `onSend` is not called. A page
+   * with criteria of its own shows all of their errors here too (its `useFieldErrors` `submit`), so the
+   * one press shows every error on the screen.
+   */
+  onSendRefused?: () => void;
   sendDisabled?: boolean;
   layout?: 'boxed' | 'form';
 };
@@ -51,6 +58,9 @@ const REPORTS_BREADCRUMB = [{ name: 'Reports', path: '/reports/scaler-register' 
  * Why the output options cannot be sent: no preview without an email recipient, or a malformed one.
  * Null when they can.
  */
+/** The Email Recipient input's id (ReportOutputOptions), whose blur shows its error. */
+const EMAIL_RECIPIENT_ID = 'email-recipient';
+
 const outputValidationError = (
   previewReport: ReportPageOutputOptions['previewReport'],
   emailRecipient: ReportPageOutputOptions['emailRecipient'],
@@ -104,12 +114,12 @@ const CriteriaActions: FC<ActionsProps> = ({ outputOptions, onSend, outputDisabl
       </Button>
     ) : null}
     {outputOptions.onReset ? (
-      <Button kind="ghost" onClick={outputOptions.onReset} disabled={outputDisabled}>
+      <Button kind="ghost" onMouseDown={holdFocus} onClick={outputOptions.onReset} disabled={outputDisabled}>
         Clear
       </Button>
     ) : null}
     {outputOptions.onSend ? (
-      <Button kind="tertiary" onClick={onSend} disabled={sendDisabled}>
+      <Button kind="tertiary" onMouseDown={holdFocus} onClick={onSend} disabled={sendDisabled}>
         Send / View Report
       </Button>
     ) : null}
@@ -125,12 +135,12 @@ const LegacyActions: FC<ActionsProps> = ({ outputOptions, onSend, outputDisabled
       </Button>
     ) : null}
     {outputOptions.onSend ? (
-      <Button kind="primary" onClick={onSend} disabled={sendDisabled}>
+      <Button kind="primary" onMouseDown={holdFocus} onClick={onSend} disabled={sendDisabled}>
         Send / View Report
       </Button>
     ) : null}
     {outputOptions.onReset ? (
-      <Button kind="secondary" onClick={outputOptions.onReset} disabled={outputDisabled}>
+      <Button kind="secondary" onMouseDown={holdFocus} onClick={outputOptions.onReset} disabled={outputDisabled}>
         Reset
       </Button>
     ) : null}
@@ -153,34 +163,49 @@ const ReportPage: FC<Props> = ({
 }) => {
   const outputDisabled = outputOptions.disabled ?? isLoading;
   const sendDisabled = outputOptions.sendDisabled ?? outputDisabled;
-  const [validationError, setValidationError] = useState<string | null>(null);
+  // The output options' error, from their values on every render, shown as nr-cbr shows errors
+  // (useFieldErrors): once Email Recipient has been left, and on Send / View Report.
+  const outputErrors = useMemo(
+    () => ({
+      emailRecipient: outputValidationError(outputOptions.previewReport, outputOptions.emailRecipient) ?? undefined,
+    }),
+    [outputOptions.emailRecipient, outputOptions.previewReport],
+  );
+  const {
+    shown: shownOutputErrors,
+    leave: leaveOutputField,
+    submit: submitOutput,
+    reset: resetOutputErrors,
+  } = useFieldErrors<'emailRecipient'>(outputErrors);
+  const validationError = shownOutputErrors.emailRecipient ?? null;
+  const onFormBlur = (event: FocusEvent<HTMLFormElement>) => {
+    if (event.target instanceof Element && event.target.id === EMAIL_RECIPIENT_ID) {
+      leaveOutputField('emailRecipient');
+    }
+  };
   const resolvedSortOrder = sortOrder
     ? { ...sortOrder, disabled: sortOrder.disabled ?? isLoading }
     : null;
 
-  useEffect(() => {
-    if (!validationError) {
-      return;
-    }
-
-    if (outputValidationError(outputOptions.previewReport, outputOptions.emailRecipient)) {
-      return;
-    }
-
-    setValidationError(null);
-  }, [outputOptions.emailRecipient, outputOptions.previewReport, validationError]);
-
   const handleSend = () => {
-    const message = outputValidationError(outputOptions.previewReport, outputOptions.emailRecipient);
-    if (message) {
-      setValidationError(message);
-      outputOptions.onValidationError?.(message);
+    if (!submitOutput()) {
+      outputOptions.onValidationError?.(outputErrors.emailRecipient ?? '');
+      outputOptions.onSendRefused?.();
       return;
     }
-
-    setValidationError(null);
     outputOptions.onSend?.();
   };
+
+  // Clear / Reset starts the output options over too: nothing left, nothing sent.
+  const resolvedOutputOptions = outputOptions.onReset
+    ? {
+        ...outputOptions,
+        onReset: () => {
+          resetOutputErrors();
+          outputOptions.onReset?.();
+        },
+      }
+    : outputOptions;
 
   const notifications = <ReportNotifications isLoading={isLoading} success={success} error={error} />;
 
@@ -199,6 +224,7 @@ const ReportPage: FC<Props> = ({
         <Column sm={4} md={8} lg={16}>
           <Form
             onSubmit={(e) => e.preventDefault()}
+            onBlur={onFormBlur}
             className={`report-form report-page__form ${formClassName}${isLoading ? ' is-loading' : ''}`}
           >
             {/* One grid, four fields to a row, as nr-cbr's report criteria: the report's own criteria
@@ -225,7 +251,7 @@ const ReportPage: FC<Props> = ({
             {/* The buttons on a row of their own, right-aligned, as nr-cbr's report buttons: a ghost
                 Clear, then the report's action as a tertiary button with its icon. */}
             <CriteriaActions
-              outputOptions={outputOptions}
+              outputOptions={resolvedOutputOptions}
               onSend={handleSend}
               outputDisabled={outputDisabled}
               sendDisabled={sendDisabled}
@@ -243,7 +269,11 @@ const ReportPage: FC<Props> = ({
 
         {notifications}
 
-        <Form onSubmit={(e) => e.preventDefault()} className={`report-form ${formClassName} scs__form${isLoading ? ' is-loading' : ''}`}>
+        <Form
+          onSubmit={(e) => e.preventDefault()}
+          onBlur={onFormBlur}
+          className={`report-form ${formClassName} scs__form${isLoading ? ' is-loading' : ''}`}
+        >
           {showParametersHeading ? (
             <h4 className="scs__form__section-title">{parametersHeading}</h4>
           ) : null}
@@ -269,7 +299,7 @@ const ReportPage: FC<Props> = ({
           <div className="scs__form__divider scs__form__divider--actions" />
 
           <LegacyActions
-            outputOptions={outputOptions}
+            outputOptions={resolvedOutputOptions}
             onSend={handleSend}
             outputDisabled={outputDisabled}
             sendDisabled={sendDisabled}

@@ -87,6 +87,11 @@ export interface CheckScaleFormProps {
   errors?: CheckScaleFormErrors;
   onChange?: (field: CheckScaleFormEditableField, value: string) => void;
   /**
+   * Called when the user leaves an input (its wrapper's bubbling `onBlur`), so the page can show that
+   * field's error from then on (nr-cbr's useFieldErrors). The form shows whatever `errors` it is given.
+   */
+  onFieldBlur?: (field: CheckScaleFormEditableField) => void;
+  /**
    * View-only affordance — when set and {@code mode === 'view'}, the three scaler-licence values
    * render as links inside their read-only fields. Returns the link URL for a given licence number.
    */
@@ -149,6 +154,7 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
   checkScaleTypeOptions,
   errors = {},
   onChange,
+  onFieldBlur,
   licenceLinkHref,
   checkScaleNumber,
   cardAction,
@@ -165,6 +171,8 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
   const showNetVolume = mode === 'view';
   const change = (field: CheckScaleFormEditableField) => (e: { target: { value: string } }) =>
     onChange?.(field, e.target.value);
+  /** An input's wrapper: React's onBlur bubbles, so leaving any control inside reports the field. */
+  const leave = (field: CheckScaleFormEditableField) => () => onFieldBlur?.(field);
 
   /**
    * A scaler licence: in the view, a link to the scaler (a router link, so the scaler opens with the
@@ -208,7 +216,7 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
     readOnly ? (
       <ReadOnlyField label={label} valueId={id} value={value} />
     ) : (
-      <div>
+      <div onBlur={leave(field)}>
         <TextInput
           id={id}
           labelText={requiredLabel(label, 'scs__required')}
@@ -233,7 +241,7 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
     readOnly ? (
       <ReadOnlyField label={label} valueId={id} value={values[field]} />
     ) : (
-      <div>
+      <div onBlur={leave(field)}>
         <FormSelect
           id={id}
           labelText={requiredLabel(label, 'scs__required')}
@@ -278,7 +286,7 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
               value={lookupDescription(checkScaleTypeOptions, values.checkScaleType)}
             />
           ) : (
-            <div>
+            <div onBlur={leave('checkScaleType')}>
               <FormSelect
                 id="check-scale-type"
                 labelText={requiredLabel('Check Scale Type:', 'scs__required')}
@@ -320,7 +328,7 @@ const CheckScaleForm: FC<CheckScaleFormProps> = ({
               <ReadOnlyField label="Check Scaler Comment" valueId="check-scaler-comment" value={values.comment} />
             </div>
           ) : (
-            <div className={inDialog ? 'scs-dialog__wide' : 'record-card__field--wide'}>
+            <div className={inDialog ? 'scs-dialog__wide' : 'record-card__field--wide'} onBlur={leave('comment')}>
               <TextArea
                 id="check-scaler-comment"
                 labelText="Check Scaler Comment"

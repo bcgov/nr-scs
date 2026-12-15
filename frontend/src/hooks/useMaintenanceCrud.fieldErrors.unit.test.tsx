@@ -87,4 +87,17 @@ describe('useMaintenanceCrud — server field errors', () => {
     expect(hook.result.current.formErrors).toEqual({});
     expect(hook.result.current.formMessage).toBe('Server unavailable');
   });
+
+  it('shows a server field error until that field is changed', async () => {
+    const hook = await setup(
+      vi.fn().mockRejectedValue(validationError([{ field: 'orgUnitNo', message: 'Reg / Dist is not current.' }])),
+    );
+    expect(hook.result.current.formErrors).toEqual({ orgUnitNo: 'Reg / Dist is not current.' });
+
+    act(() => hook.result.current.updateForm({ name: 'Other' }));
+    expect(hook.result.current.formErrors).toEqual({ orgUnitNo: 'Reg / Dist is not current.' });
+
+    act(() => hook.result.current.updateForm({ orgUnitNo: '1234' }));
+    expect(hook.result.current.formErrors).toEqual({});
+  });
 });

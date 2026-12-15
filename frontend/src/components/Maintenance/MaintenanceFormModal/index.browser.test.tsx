@@ -133,4 +133,22 @@ describe('MaintenanceFormModal', () => {
     fireEvent.click(container.querySelector('.cds--modal-close')!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('reports the field focus leaves through onFieldBlur, keyed by its data-field', () => {
+    const onFieldBlur = vi.fn();
+    renderModal({
+      modalMode: 'create',
+      onFieldBlur,
+      renderFormFields: () => (
+        <div data-field="name">
+          <input aria-label="Name" />
+        </div>
+      ),
+    });
+
+    fireEvent.focusOut(screen.getByLabelText('Name'));
+
+    expect(onFieldBlur).toHaveBeenCalledWith('name');
+  });
 });
+

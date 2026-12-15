@@ -1,13 +1,14 @@
 import { UserFollow } from '@carbon/icons-react';
 import { InlineNotification } from '@carbon/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FC } from 'react';
+import { useMemo, useState, type FC } from 'react';
 
 import Button from '@/components/core/Button';
 import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { ClientContactSearchResult } from '@/services/scaleSiteContacts.types';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { scrollToError } from '@/utils/scrollToError';
 
 import { contactLabel } from './contactSuggestions';
@@ -36,7 +37,11 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
     ...createEmptyContactFormValues(),
     primaryContactInd,
   }));
-  const [formErrors, setFormErrors] = useState<ContactFormErrors>({});
+  // A failed save's field errors are kept apart from the form's own rules, which are worked out from the
+  // values on every render and shown as nr-cbr shows them (useFieldErrors).
+  const [serverErrors, setServerErrors] = useState<ContactFormErrors>({});
+  const validation = useMemo(() => validateContactForm(formValues), [formValues]);
+  const { shown, leave, change, submit } = useFieldErrors<keyof ContactFormValues>(validation, serverErrors);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   // The picked business contact's label, shown in the Client Contact ID type-ahead.
   const [pickedContactLabel, setPickedContactLabel] = useState('');
@@ -53,8 +58,8 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
     onError: (error: unknown) => {
       // API field errors go under their inputs; only what has no input here goes in the banner.
       const { errors, banner } = mapContactSaveError(error, 'Could not create contact.');
+      setServerErrors(errors);
       if (Object.keys(errors).length > 0) {
-        setFormErrors((prev) => ({ ...prev, ...errors }));
         scrollToError();
       }
       setBannerMessage(banner);
@@ -65,7 +70,7 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
 
   const handleFieldChange = <K extends keyof ContactFormValues>(field: K, value: ContactFormValues[K]) => {
     setFormValues((prev) => ({ ...prev, [field]: value }));
-    setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+    change(field);
     setBannerMessage(null);
   };
 
@@ -75,9 +80,7 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
   };
 
   const handleSave = () => {
-    const nextErrors = validateContactForm(formValues);
-    setFormErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    if (!submit()) {
       setBannerMessage(null);
       scrollToError();
       return;
@@ -103,17 +106,34 @@ const ContactsCreate: FC<Props> = ({ scaleSiteIdNmbr, primaryContactInd, ownerCl
           <ScaleSiteContactForm
             values={formValues}
             onChange={handleFieldChange}
-            errors={formErrors}
+            errors={shown}
+            onFieldBlur={leave}
             isSubmitting={isSubmitting}
             ownerClientNumber={ownerClientNumber}
             contactLabel={pickedContactLabel}
             onContactPick={handleContactPick}
           />
           <div className="record-edit__actions">
-            <Button kind="tertiary" size="sm" type="button" noIcon onClick={onClose} disabled={isSubmitting}>
+            <Button
+              kind="tertiary"
+              size="sm"
+              type="button"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
               Cancel
             </Button>
-            <Button kind="primary" size="sm" type="button" noIcon onClick={handleSave} disabled={isSubmitting}>
+            <Button
+              kind="primary"
+              size="sm"
+              type="button"
+              noIcon
+              onMouseDown={holdFocus}
+              onClick={handleSave}
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Saving…' : 'Save changes'}
             </Button>
           </div>

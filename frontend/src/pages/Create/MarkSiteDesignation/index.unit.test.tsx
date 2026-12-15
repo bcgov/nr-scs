@@ -400,3 +400,19 @@ describe('Create Mark Site Designation — scale sites', () => {
     expect((await screen.findAllByText(/SS-77/)).length).toBeGreaterThan(0);
   });
 });
+
+describe('Create Mark Site Designation — inline validation', () => {
+  it("shows a field's error once it is left, before any Save, and follows the correction", async () => {
+    const { container } = renderPage();
+
+    expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument();
+    fireEvent.focusOut(controlById(container, 'timber-mark'));
+
+    expect(await screen.findByText('Timber Mark is required.')).toBeInTheDocument();
+    // A field not yet visited stays quiet until Save.
+    expect(screen.queryByText('Effective Date is required.')).not.toBeInTheDocument();
+
+    fireEvent.change(controlById(container, 'timber-mark'), { target: { value: 'TM1' } });
+    await waitFor(() => expect(screen.queryByText('Timber Mark is required.')).not.toBeInTheDocument());
+  });
+});

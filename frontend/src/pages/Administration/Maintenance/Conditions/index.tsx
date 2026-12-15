@@ -323,6 +323,7 @@ const ConditionsAdminPage: FC = () => {
         renderViewFields={() => (
           <ConditionsViewFields selected={crud.selected} conditionTypes={conditionTypes} />
         )}
+        onFieldBlur={crud.leaveField}
         renderFormFields={() => (
           <ConditionsFormFields
             selected={crud.selected}

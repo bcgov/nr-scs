@@ -51,6 +51,10 @@ const TemplatesAdminPage: React.FC = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [serverFieldErrors, setServerFieldErrors] = useState<TemplateFieldErrors | undefined>(undefined);
+  // A dialog opened (or switched to another mode) starts without the last save's refusals.
+  React.useEffect(() => {
+    setServerFieldErrors(undefined);
+  }, [modalMode]);
 
   const typeCodesQuery = useQuery<StaticLov[], Error>({
     queryKey: ['static-lov', 'SCALE_CONDITION_CLASS_CODE'],
@@ -261,6 +265,8 @@ const TemplatesAdminPage: React.FC = () => {
       conditions: conditions ?? undefined,
     } as unknown as ScaleAuthTemplateSaveRequest;
     saveStartRef.current = Date.now();
+    // The server's field messages are taken afresh from this save's response.
+    setServerFieldErrors(undefined);
     saveMutation.mutate(req);
   };
 

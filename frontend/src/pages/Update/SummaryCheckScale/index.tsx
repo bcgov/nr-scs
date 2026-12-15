@@ -51,6 +51,7 @@ import { scrollToError } from '@/utils/scrollToError';
 import { useAuth } from '@/context/auth/useAuth';
 import API from '@/services/APIs';
 import type { CheckScaleApiModel } from '@/services/checkScales.service';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import { useSummaryCheckScaleLovs } from '@/hooks/useSummaryCheckScaleLovs';
 import type {
   SummaryCheckScaleSpgRowKey,
@@ -67,6 +68,24 @@ type ConfirmState = { type: 'row'; id: string } | null;
  * link opens the record to read.
  */
 type UpdateRouteState = { backTo?: string; scalerName?: string; editing?: boolean };
+
+/** The Load Arrival # / Weigh Slip # pair, whose "exactly one" rule belongs to neither field alone. */
+const LOAD_WEIGH_FIELDS = ['loadArrivalNumber', 'weighSlipNumber'] as const;
+const NO_ERRORS: Record<string, string> = {};
+
+/**
+ * The Load Arrival # / Weigh Slip # rule's message, once it should show: after Save, or once either
+ * field has been left. Null otherwise, or when the pair is valid.
+ */
+const shownLoadWeighError = (
+  formError: string | null | undefined,
+  fields: { submitted: boolean; anyVisited: (keys: readonly string[]) => boolean },
+): string | null => {
+  if (!formError) {
+    return null;
+  }
+  return fields.submitted || fields.anyVisited(LOAD_WEIGH_FIELDS) ? formError : null;
+};
 
 const SummaryCheckScaleUpdatePage: FC = () => {
   const { checkScaleId } = useParams<{ checkScaleId: string }>();
@@ -91,14 +110,31 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     useSummaryCheckScaleLovs();
 
   const [header, setHeader] = useState<SummaryCheckScaleHeaderValues | null>(null);
-  const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [headerErrors, setHeaderErrors] = useState<Record<string, string>>({});
-  // The Load Arrival # / Weigh Slip # rule (client-side): shown under that pair, never as a banner.
-  const [loadWeighError, setLoadWeighError] = useState<string | null>(null);
-
   const [spgRow, setSpgRow] = useState<SummaryCheckScaleSpgRowValues>(EMPTY_SPG_ROW);
-  const [addAttempted, setAddAttempted] = useState(false);
-  const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  // What the server refused, per form (the header's Save, the row's Add), kept apart from each form's
+  // own rules, which are worked out from the values on every render and shown as nr-cbr shows them
+  // (useFieldErrors): once a field is left, every one on that form's Save / Add.
+  const [headerServerErrors, setHeaderServerErrors] = useState<Record<string, string>>({});
+  const [addServerErrors, setAddServerErrors] = useState<Record<string, string>>({});
+
+  const xrefIndex = useMemo(() => buildSpeciesXrefIndex(spgXref), [spgXref]);
+  const headerResult = useMemo(
+    () => (header ? validateHeader(header, { checkScaleTypeOptions }) : null),
+    [header, checkScaleTypeOptions],
+  );
+  const headerFields = useFieldErrors<string>(headerResult?.errors ?? NO_ERRORS, headerServerErrors);
+  // The Load Arrival # / Weigh Slip # rule: shown under that pair, never as a banner — after Save, or
+  // once either field has been left.
+  const loadWeighError = shownLoadWeighError(headerResult?.formError, headerFields);
+
+  const spgReturnType = header?.returnType ?? 'Special Forest Product';
+  const addResult = useMemo(
+    () => validateSpgRow(spgReturnType, spgRow, { speciesLov, productLov, gradeLov, xrefIndex }),
+    [spgReturnType, spgRow, speciesLov, productLov, gradeLov, xrefIndex],
+  );
+  const addFields = useFieldErrors<string>(addResult.errors, addServerErrors);
+  const { change: changeHeaderField, reset: resetHeaderFields } = headerFields;
+  const { change: changeAddField, reset: resetAddFields } = addFields;
 
   const [serverError, setServerError] = useState('');
   const [isMutating, setIsMutating] = useState(false);
@@ -181,17 +217,19 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     setHeader((prev) =>
       prev ? { ...prev, [field]: value as SummaryCheckScaleHeaderValues[typeof field] } : prev,
     );
+    changeHeaderField(field);
   };
 
   const onSpgChange = (field: keyof SummaryCheckScaleSpgRowValues, value: string) => {
-    const returnType = header?.returnType ?? 'Special Forest Product';
-    setSpgRow((prev) => nextSpgRowAfterChange(prev, field, value, returnType));
+    setSpgRow((prev) => nextSpgRowAfterChange(prev, field, value, spgReturnType));
+    changeAddField(field);
   };
 
   // Only reachable on a zero-row record (the radios are disabled otherwise). Reset the dependent SPG
   // row so Product/Grade re-gate on the new type, mirroring the create page.
   const onReturnTypeChange = (value: ReturnTypeLabel) => {
     setHeader((prev) => (prev ? { ...prev, returnType: value } : prev));
+    changeHeaderField('returnType');
     setSpgRow((prev) => ({ ...prev, speciesCode: '', productCode: '', gradeCode: '' }));
   };
 
@@ -199,12 +237,8 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     if (!header || !checkScaleId) {
       return;
     }
-    setSubmitAttempted(true);
-    const result = validateHeader(header, { checkScaleTypeOptions });
-    setHeaderErrors(result.errors);
-    setLoadWeighError(result.formError);
     setServerError('');
-    if (!result.ok) {
+    if (!headerFields.submit()) {
       setScrollTick((t) => t + 1);
       return;
     }
@@ -230,15 +264,14 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     };
 
     setServerError('');
+    setHeaderServerErrors({});
     setIsMutating(true);
     try {
       const token = await userToken();
       const fresh = await API.summaryCheckScale.updateSummaryCheckScale(checkScaleId, payload, token);
       applyLoaded(fresh);
       clearSummaryTabList();
-      setSubmitAttempted(false);
-      setHeaderErrors({});
-      setLoadWeighError(null);
+      resetHeaderFields();
       // Back to the record, showing what was stored.
       setEditing(false);
     } catch (err) {
@@ -248,8 +281,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
         // Inline the server-side referential errors (e.g. scaler/timber mark/scale site not found).
         const { errors, banner } = mapServerFieldErrors(serverFieldErrors);
         // Placed errors need no banner; only what could not be placed shows there.
-        setHeaderErrors((prev) => ({ ...prev, ...errors }));
-        setSubmitAttempted(true);
+        setHeaderServerErrors(errors);
         setServerError(banner ?? '');
         setScrollTick((t) => t + 1);
       } else {
@@ -268,15 +300,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     if (returnTypeChanged) {
       return;
     }
-    setAddAttempted(true);
-    const result = validateSpgRow(header.returnType, spgRow, {
-      speciesLov,
-      productLov,
-      gradeLov,
-      xrefIndex: buildSpeciesXrefIndex(spgXref),
-    });
-    setAddErrors(result.errors);
-    if (!result.ok) {
+    if (!addFields.submit()) {
       setScrollTick((t) => t + 1);
       return;
     }
@@ -284,23 +308,23 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     const row = buildSpgRowRequest(header.returnType, spgRow);
 
     setServerError('');
+    setAddServerErrors({});
     setIsMutating(true);
     try {
       const token = await userToken();
       const fresh = await API.summaryCheckScale.addSpgRow(checkScaleId, row, token);
       applyLoaded(fresh);
       clearSummaryTabList();
+      // A fresh row to add: nothing left yet, nothing added yet.
       setSpgRow(EMPTY_SPG_ROW);
-      setAddAttempted(false);
-      setAddErrors({});
+      resetAddFields();
     } catch (err) {
       // A species / product / grade no longer in effect (the server's ReferenceDataValidator) shows
       // under its select; anything else is the page's error.
       const { errors, banner } = mapServerFieldErrors(extractFieldErrors(err));
       const placed = Object.keys(errors).length > 0;
       if (placed) {
-        setAddErrors((prev) => ({ ...prev, ...errors }));
-        setAddAttempted(true);
+        setAddServerErrors(errors);
         setScrollTick((t) => t + 1);
       }
       setServerError(
@@ -342,11 +366,10 @@ const SummaryCheckScaleUpdatePage: FC = () => {
 
   /** Drops what was typed and any errors, and re-seeds the form from the stored record. */
   const resetForm = () => {
-    setSubmitAttempted(false);
-    setHeaderErrors({});
-    setLoadWeighError(null);
-    setAddAttempted(false);
-    setAddErrors({});
+    resetHeaderFields();
+    setHeaderServerErrors({});
+    resetAddFields();
+    setAddServerErrors({});
     setSpgRow(EMPTY_SPG_ROW);
     setServerError('');
     if (loaded) {
@@ -515,8 +538,8 @@ const SummaryCheckScaleUpdatePage: FC = () => {
         <SummaryCheckScaleForm
           values={header}
           onChange={onHeaderChange}
-          errors={headerErrors}
-          showErrors={submitAttempted}
+          errors={headerFields.shown as Record<string, string>}
+          onFieldBlur={headerFields.leave}
           checkScaleTypeOptions={checkScaleTypeOptions}
           returnTypeLocked={returnTypeLocked}
           onReturnTypeChange={onReturnTypeChange}
@@ -529,8 +552,8 @@ const SummaryCheckScaleUpdatePage: FC = () => {
         <SpgRowFields
           values={spgRow}
           onChange={onSpgChange}
-          errors={addErrors}
-          showErrors={addAttempted}
+          errors={addFields.shown as Record<string, string>}
+          onFieldBlur={addFields.leave}
           returnType={header.returnType}
           speciesLov={speciesLov}
           productLov={productLov}
@@ -539,6 +562,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
           action={
             <Button
               kind="tertiary"
+              onMouseDown={holdFocus}
               onClick={onAddSpgRow}
               className="action-btn"
               renderIcon={AddIcon}
@@ -568,7 +592,9 @@ const SummaryCheckScaleUpdatePage: FC = () => {
     // changes while editing), then each section a card on a grey pane.
     <Grid fullWidth className="default-grid update-summary-check-scale">
       <PageTitle title={title} breadCrumbs={breadCrumbs}>
-        <div className="page-title-actions">{titleActions}</div>
+        <div className="page-title-actions">
+          {titleActions}
+        </div>
       </PageTitle>
 
       <Column sm={4} md={8} lg={16}>

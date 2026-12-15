@@ -15,6 +15,7 @@ import { WELCOME_SUMMARY_QUERY_KEY } from '@/config/react-query/queryKeys';
 import PageTitle from '@/components/core/PageTitle';
 import RecordCard from '@/components/core/RecordCard';
 import { useAuth } from '@/context/auth/useAuth';
+import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
 import type { SystemSetting, SystemSettingUpdateRequest } from '@/services/systemSettings.service';
 
@@ -51,7 +52,6 @@ const SystemAdminPage: FC = () => {
   const [currentNews, setCurrentNews] = useState('');
   const [initialNews, setInitialNews] = useState('');
   const [success, setSuccess] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
 
   const settingQuery = useQuery<SystemSetting, Error>({
     queryKey: ['system-setting', SYSTEM_SETTING_KEY],
@@ -95,15 +95,18 @@ const SystemAdminPage: FC = () => {
     },
   });
 
+  // The field's error, from its value on every render, shown as nr-cbr shows it (useFieldErrors): once
+  // the field has been left, or on Save.
+  const validation = useMemo(() => ({ news: validateNews(currentNews) ?? undefined }), [currentNews]);
+  const { shown, leave, submit, reset: resetFieldErrors } = useFieldErrors<'news'>(validation);
+  const validationError = shown.news;
+
   const handleSave = () => {
-    const error = validateNews(currentNews);
-    if (error) {
-      setValidationError(error);
+    if (!submit()) {
       setSuccess(null);
       scrollToError();
       return;
     }
-    setValidationError(null);
     saveMutation.mutate();
   };
 
@@ -123,7 +126,7 @@ const SystemAdminPage: FC = () => {
   const handleReset = () => {
     setCurrentNews(initialNews);
     setSuccess(null);
-    setValidationError(null);
+    resetFieldErrors();
     saveMutation.reset();
   };
 
@@ -164,12 +167,12 @@ const SystemAdminPage: FC = () => {
                 onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
                   setCurrentNews(e.target.value);
                   setSuccess(null);
-                  setValidationError(null);
                 }}
+                onBlur={() => leave('news')}
                 rows={10}
                 disabled={isLoading}
                 invalid={Boolean(validationError)}
-                invalidText={validationError ?? undefined}
+                invalidText={validationError}
               />
 
               <div className="form-actions">
@@ -179,7 +182,7 @@ const SystemAdminPage: FC = () => {
                 <Button kind="secondary" onClick={handleReset} disabled={isLoading || currentNews === initialNews}>
                   Reset
                 </Button>
-                <Button kind="primary" onClick={handleSave} disabled={isSaveDisabled}>
+                <Button kind="primary" onMouseDown={holdFocus} onClick={handleSave} disabled={isSaveDisabled}>
                   Save Record
                 </Button>
               </div>

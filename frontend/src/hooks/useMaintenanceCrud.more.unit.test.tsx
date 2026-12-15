@@ -135,17 +135,35 @@ describe('useMaintenanceCrud — updateForm', () => {
     expect(result.current.formErrors.name).toBeUndefined();
   });
 
-  it('re-validates live when revalidateOnChange is set', async () => {
-    const { result } = await setup(baseConfig({ revalidateOnChange: true }));
+  it('keeps an unvisited field quiet, shows its error once left, then follows corrections live', async () => {
+    const { result } = await setup();
 
     act(() => result.current.openCreate());
     act(() => result.current.updateForm({ name: '  ' }));
+    expect(result.current.formErrors.name).toBeUndefined();
 
+    act(() => result.current.leaveField('name'));
     expect(result.current.formErrors.name).toBe('Name is required.');
 
     act(() => result.current.updateForm({ name: 'valid' }));
-
     expect(result.current.formErrors.name).toBeUndefined();
+
+    act(() => result.current.updateForm({ name: '' }));
+    expect(result.current.formErrors.name).toBe('Name is required.');
+  });
+
+  it('starts a reopened form fresh: nothing visited, nothing submitted', async () => {
+    const { result } = await setup();
+
+    act(() => result.current.openCreate());
+    await act(async () => {
+      await result.current.onSave();
+    });
+    expect(result.current.formErrors.name).toBe('Name is required.');
+
+    act(() => result.current.closeModal());
+    act(() => result.current.openCreate());
+    expect(result.current.formErrors).toEqual({});
   });
 });
 

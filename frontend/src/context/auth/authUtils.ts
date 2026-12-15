@@ -105,7 +105,7 @@ const FAM_BOOKKEEPING_PREFIX = 'FAM:';
  * put them — CSS's flat `client_roles` claim and stock Keycloak's `resource_access.<clientId>.roles`
  * (only this integration's entry; the realm also adds `account`) — de-duplicated and trimmed, with
  * FAM bookkeeping entries dropped. These are what {@link roleFromGroup} and
- * {@link extractForestClientNumbers} interpret, including client-scoped `<role>_<clientNumber>`.
+ * {@link extractForestClientNumbers} interpret, including client-scoped `<role>_FOREST_CLIENT-<clientNumber>`.
  * @param {JwtClaims | undefined} claims - The decoded access-token claims.
  * @returns {string[]} The client-role strings.
  */
@@ -134,11 +134,30 @@ export function extractClientRoles(claims: JwtClaims | undefined): string[] {
     .filter((role) => !role.toUpperCase().startsWith(FAM_BOOKKEEPING_PREFIX));
 }
 
+/** FAM's scope suffix for a forest client: `_FOREST_CLIENT-<clientNumber>` after the role. */
+const FOREST_CLIENT_SCOPE = 'FOREST_CLIENT-';
+
+/**
+ * The client number a group scopes `role` to, or undefined when the group is not that role with a forest
+ * client attached. Only FAM's format for a scoped grant is accepted, as the backend's
+ * JWTService.scopedClientNumber: `<role>_FOREST_CLIENT-<clientNumber>` (its
+ * `<CODE>_<SCOPE_TYPE>-<value>` convention), e.g. `SCS_OWNER_FOREST_CLIENT-00001074`. The bare
+ * `<role>_<clientNumber>` form is refused. The client number must be all digits.
+ */
+const scopedClientNumber = (group: string, role: string): string | undefined => {
+  const prefix = `${role}_${FOREST_CLIENT_SCOPE}`;
+  if (!group.toUpperCase().startsWith(prefix)) {
+    return undefined;
+  }
+  const clientNumber = group.substring(prefix.length).trim();
+  return /^\d+$/.test(clientNumber) ? clientNumber : undefined;
+};
+
 /**
  * Maps a client role to the canonical SCS role it grants: an exact (case-insensitive) match, or an
- * external role FAM delivers client-scoped as `<role>_<clientNumber>` mapped to its base role
- * (e.g. SCS_OWNER_00001074 → SCS_OWNER). Returns undefined otherwise. The client number itself is
- * data scope, read by extractForestClientNumbers.
+ * external role FAM delivers client-scoped mapped to its base role (e.g.
+ * SCS_OWNER_FOREST_CLIENT-00001074 → SCS_OWNER). Returns undefined otherwise.
+ * The client number itself is data scope, read by extractForestClientNumbers.
  * @param {string} group - A single client-role string.
  * @returns {ROLE_TYPE | undefined} The canonical role, or undefined if the group grants none.
  */
@@ -148,13 +167,7 @@ export function roleFromGroup(group: string): ROLE_TYPE | undefined {
   if (exact) {
     return exact;
   }
-  for (const role of EXTERNAL_CLIENT_ROLES) {
-    const prefix = `${role}_`;
-    if (upper.startsWith(prefix) && /^\d+$/.test(group.substring(prefix.length))) {
-      return role;
-    }
-  }
-  return undefined;
+  return EXTERNAL_CLIENT_ROLES.find((role) => scopedClientNumber(group, role) !== undefined);
 }
 
 /**
@@ -176,9 +189,8 @@ export function parsePrivileges(input: string[]): USER_PRIVILEGE_TYPE {
 
 /**
  * Extracts the forest client number(s) from the `SCS_INDUSTRY_SCALER_*` / `SCS_OWNER_*` groups FAM
- * delivers (shape `<role>_<clientNumber>`, e.g. `SCS_OWNER_00001074`). A group contributes its suffix
- * only when it follows a recognised external-role prefix and is all digits — so a longer role sharing
- * the prefix is not mistaken for a client. Mirrors the backend parse.
+ * delivers (`<role>_FOREST_CLIENT-<clientNumber>`; see {@link scopedClientNumber}). Mirrors the
+ * backend parse.
  * @param {string[]} groups - The client-role strings from the token.
  * @returns {string[]} The de-duplicated client numbers, or empty for internal users.
  */
@@ -188,14 +200,10 @@ export function extractForestClientNumbers(groups: string[]): string[] {
   }
   const clientNumbers = new Set<string>();
   for (const group of groups) {
-    const upper = group.toUpperCase();
     for (const role of EXTERNAL_CLIENT_ROLES) {
-      const prefix = `${role}_`;
-      if (upper.startsWith(prefix)) {
-        const clientNumber = group.substring(prefix.length).trim();
-        if (/^\d+$/.test(clientNumber)) {
-          clientNumbers.add(clientNumber);
-        }
+      const clientNumber = scopedClientNumber(group, role);
+      if (clientNumber !== undefined) {
+        clientNumbers.add(clientNumber);
         break;
       }
     }

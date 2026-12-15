@@ -17,8 +17,8 @@ import { loginAsMockScsUser, clientSideNavigate } from '../common/authNav';
  * mode. All form selectors are scoped to the modal — the View page behind it and the delete-confirm modal
  * also live in the DOM.
  *
- * Delete is NOT part of the edit: it is the record's title-bar action (nr-cbr's danger--tertiary
- * "Delete", last in `.page-title-actions`), confirmed in the "Delete Scaler Record" dialog.
+ * The record carries no Delete, in its edit or its title bar: a scaler is deleted from its Scaler Search
+ * result row (nr-cbr's Site Search) — see ScalerSearchPage.deleteFromResults.
  */
 export class ScalerViewPage {
   readonly page: Page;
@@ -26,9 +26,8 @@ export class ScalerViewPage {
   readonly editModal: Locator;
   readonly saveRecordButton: Locator;
   readonly resetButton: Locator;
-  /** The record's title-bar Delete (Carbon prefixes a danger button's name with "danger"). */
+  /** Any Delete in the record's title bar — there should be none (Delete is on the search result row). */
   readonly titleDeleteButton: Locator;
-  readonly deleteDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -41,7 +40,6 @@ export class ScalerViewPage {
     // nr-cbr has no Reset: Cancel drops what was typed. "Reset" (S08) is Cancel, then Edit again.
     this.resetButton = this.editModal.getByRole('button', { name: 'Cancel', exact: true });
     this.titleDeleteButton = page.locator('.page-title-actions').getByRole('button', { name: /Delete$/ });
-    this.deleteDialog = page.getByTestId('scaler-delete-dialog');
   }
 
   /** Log in (mock IDIR) then client-side navigate to the scaler view so the in-memory session survives. */
@@ -112,14 +110,6 @@ export class ScalerViewPage {
     // Cancel discards the unsaved edit; reopening the card's form seeds it from the persisted record.
     await this.resetButton.click();
     await this.openEditModal();
-  }
-
-  /** Title-bar Delete, then confirm the dialog's danger "Delete" (scoped to the dialog). */
-  async deleteFromTitle(): Promise<void> {
-    await this.titleDeleteButton.click();
-    await expect(this.deleteDialog).toBeVisible();
-    await expect(this.deleteDialog.getByText('Are you sure you want to delete this record?')).toBeVisible();
-    await this.deleteDialog.getByRole('button', { name: /Delete$/ }).click();
   }
 
   /** The edit modal closes on a successful save (ScalerEditModal.onSuccess → onClose). */

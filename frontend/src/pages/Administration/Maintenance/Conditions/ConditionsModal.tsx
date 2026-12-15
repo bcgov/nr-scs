@@ -117,7 +117,7 @@ export const ConditionsFormFields = ({
           </Column>
         ) : null}
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="scaleConditionClassCode" lg={8} md={8} sm={4}>
           {/*
             The Type is part of the condition's key, so it is chosen on create only: a retired Type is
             called out while creating, and shown as stored once the record exists (read-only).
@@ -148,7 +148,7 @@ export const ConditionsFormFields = ({
           )}
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="scaleAuthConditionTitle" lg={8} md={8} sm={4}>
           <TextInput
             id="condition-title"
             labelText={requiredLabel('Title', 'scs__required')}
@@ -160,7 +160,7 @@ export const ConditionsFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="ministryStandardInd" lg={8} md={8} sm={4}>
           <FormSelect
             id="condition-mandatory"
             labelText={requiredLabel('Mandatory?', 'scs__required')}
@@ -173,7 +173,7 @@ export const ConditionsFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="effectiveDate" lg={8} md={8} sm={4}>
           <DateInput
             id="condition-effective-date"
             value={formState.effectiveDate}
@@ -188,7 +188,7 @@ export const ConditionsFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="expiryDate" lg={8} md={8} sm={4}>
           <DateInput
             id="condition-expiry-date"
             value={formState.expiryDate}
@@ -203,7 +203,7 @@ export const ConditionsFormFields = ({
           />
         </Column>
 
-        <Column lg={8} md={8} sm={4}>
+        <Column data-field="sortOrderNo" lg={8} md={8} sm={4}>
           <TextInput
             id="condition-sort-order"
             labelText={requiredLabel('Sort Order', 'scs__required')}
@@ -217,6 +217,7 @@ export const ConditionsFormFields = ({
 
         {siteTypeApplies ? (
           <Column
+            data-field="siteMethodTypeCodes"
             lg={8}
             md={8}
             sm={4}
@@ -243,7 +244,7 @@ export const ConditionsFormFields = ({
           </Column>
         ) : null}
 
-        <Column lg={16} md={8} sm={4}>
+        <Column data-field="scaleAuthConditionDesc" lg={16} md={8} sm={4}>
           <TextArea
             id="condition-text"
             labelText={requiredLabel('Condition Text', 'scs__required')}

@@ -22,6 +22,7 @@ vi.mock('react-router-dom', async () => {
 
 import { apiMock, resetApiMock } from '@/config/tests/apiMock';
 import { controlById, renderWithProviders } from '@/config/tests/renderWithProviders';
+import { clearPersistentState } from '@/hooks/usePersistentState';
 
 import QueriesMarkSiteDesignations from './index';
 
@@ -57,6 +58,21 @@ describe('Queries — Mark Site Designations — more', () => {
     await waitFor(() => expect(search()).toHaveBeenCalledWith('TM12', expect.anything(), 'test-token'));
   });
 
+  it('shows a wildcard in the mark once the field is left, before any Search', async () => {
+    // An earlier test's search is remembered (usePersistentState) and would be restored over the field.
+    clearPersistentState('markSiteDesignationQuery.timberMark');
+    const { container } = renderPage();
+    const field = controlById(container, 'timberMark');
+
+    fireEvent.change(field, { target: { name: 'timberMark', value: 'TM%' } });
+    expect(screen.queryByText('Timber Mark can’t contain the % character.')).not.toBeInTheDocument();
+
+    fireEvent.focusOut(field);
+
+    expect(await screen.findByText('Timber Mark can’t contain the % character.')).toBeInTheDocument();
+    expect(apiMock.markSiteDesignation.searchMarkSiteDesignationsPage).not.toHaveBeenCalled();
+  });
+
   it('remembers the searched mark for the next visit', async () => {
     const first = renderPage('/?timberMark=TM1234');
     await waitFor(() => expect(search()).toHaveBeenCalledWith('TM1234', expect.anything(), 'test-token'));
@@ -74,6 +90,12 @@ describe('Queries — Mark Site Designations — more', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Create MSD/i }));
 
-    expect(navigate).toHaveBeenCalledWith('/mark-site-designations/create');
+    // With the breadcrumb trail, so the create page shows the way it was reached.
+    expect(navigate).toHaveBeenCalledWith(
+      '/mark-site-designations/create',
+      expect.objectContaining({ state: expect.objectContaining({ trail: expect.any(Array) }) }),
+    );
+    const [, options] = navigate.mock.calls.at(-1) as [string, { state: { trail: { path?: string }[] } }];
+    expect(options.state.trail.length).toBeGreaterThan(0);
   });
 });

@@ -25,15 +25,16 @@ public final class Roles {
     public static final String SCS_CE_TECHNICIAN = "SCS_CE_TECHNICIAN";
     public static final String SCS_BRANCH_SYS_SUPPORT = "SCS_BRANCH_SYS_SUPPORT";
     public static final String SCS_CLERICAL = "SCS_CLERICAL";
-    // External industry-scaler role; delivered client-scoped as SCS_INDUSTRY_SCALER_<clientNumber>
+    // External industry-scaler role; delivered client-scoped as SCS_INDUSTRY_SCALER_FOREST_CLIENT-<clientNumber>
     public static final String SCS_INDUSTRY_SCALER = "SCS_INDUSTRY_SCALER";
-    // External scale-site owner role; delivered client-scoped as SCS_OWNER_<clientNumber>
+    // External scale-site owner role; delivered client-scoped as SCS_OWNER_FOREST_CLIENT-<clientNumber>
     public static final String SCS_OWNER = "SCS_OWNER";
     public static final String SCS_DIST_MANAGER = "SCS_DIST_MANAGER";
     public static final String SCS_REGIONAL_MANAGER = "SCS_REGIONAL_MANAGER";
 
     /**
-     * The external roles FAM delivers forest-client-scoped as {@code <role>_<clientNumber>}. Each is
+     * The external roles FAM delivers forest-client-scoped, as {@code <role>_FOREST_CLIENT-<clientNumber>}.
+     * Each is
      * meaningless without a client number: the role says what the user may do, the client number says
      * whose rows they may do it to, and an external user with no client would otherwise fall through
      * to the unrestricted internal scope. So a client-scoped role held without a client number grants

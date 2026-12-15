@@ -85,11 +85,11 @@ differs from the new React copy, but those are the re-grounded truth asserted di
 - **Why here:** deleting a scaler is a **behaviour on the update surface**, not the display-only STA-002 the
   legacy slice implies. The DELETE endpoint is even exercised at API level (it's the suite's own cleanup),
   but never driven through the UI.
-- **Status:** CLOSED. Delete has left the edit form: it is the scaler record's title-bar action
-  (`pages/View/Scaler/index.tsx` + `useScalerDelete`). update.feature `@S01 @p1` (Delete from the title bar) drives it through the
-  UI (title Delete → confirm → DELETE → create form, API read-back 404) and asserts the edit form offers no
-  Delete. The ORA-02292 child-record banner has no deterministic E2E trigger; it is unit-tested in
-  `pages/View/Scaler/index.unit.test.tsx`.
+- **Status:** CLOSED. Delete has left the record: as nr-cbr's Site Search, it is the Scaler Search result
+  row's Actions › Delete (`pages/Queries/Scalers/index.tsx` + `useScalerDelete`). update.feature `@S01 @p1`
+  drives it through the UI (row Delete → confirm → DELETE → success toast, row gone, API read-back 404) and
+  asserts the record offers no Delete. The ORA-02292 child-record error toast has no deterministic E2E
+  trigger; it is unit-tested in `pages/Queries/Scalers/index.unit.test.tsx`.
 
 ### Coverage gap #6 — no edit negative reaches the backend (server-reject path uncovered)
 - **What's not tested (plain):** every edit validation slice is blocked CLIENT-SIDE (asserts the PUT spy

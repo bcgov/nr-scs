@@ -1,4 +1,5 @@
 import type { ScalerCreateRequest, ScalerDetail } from '@/services/scalers.service';
+import { appointmentTermError } from '@/utils/appointmentTerm';
 import { dateOnlyFieldError, isValidDateOnly } from '@/utils/dateOnly';
 import { selectFieldError, type SelectOption } from '@/utils/selectOptions';
 
@@ -119,10 +120,17 @@ export interface ValidateScalerFormOptions {
    * server's ReferenceDataValidator still refuses a retired org unit.
    */
   currentDistricts?: readonly SelectOption[];
+  /**
+   * The Appointment choices, so the chosen appointment's type is known and its longest term (Acting 1
+   * year, Licenced 2, Official 5) can be checked on the Expiry Date. Omitted, that check is skipped and
+   * only the server's applies.
+   */
+  appointmentOptions?: readonly ScalerAppointmentOption[];
 }
 
 const APPOINTMENT_REQUIRED_KEYS = ['appointment', 'provinceWide', 'appointmentEffectiveDate'] as const;
-const EXAM_REQUIRED_KEYS = ['examUpgrade', 'completedBy'] as const;
+// Completed By is optional, as in legacy (ScalerTrainingValidator: "completionDate is not required").
+const EXAM_REQUIRED_KEYS = ['examUpgrade'] as const;
 
 /**
  * Whether the appointment / exam section must be filled: always on create; on edit only when the
@@ -238,7 +246,11 @@ const apptExamSectionError = (
   return null;
 };
 
-const validateAppointmentSection = (values: ScalerFormValues, errors: FieldErrors) => {
+const validateAppointmentSection = (
+  values: ScalerFormValues,
+  errors: FieldErrors,
+  appointmentOptions: readonly ScalerAppointmentOption[] = [],
+) => {
   requireField(errors, 'appointment', values.appointment.trim() !== '', 'Appointment is required.');
   requireField(
     errors,
@@ -254,13 +266,20 @@ const validateAppointmentSection = (values: ScalerFormValues, errors: FieldError
   );
   checkDateField(errors, 'appointmentEffectiveDate', values.appointmentEffectiveDate, 'Appointment Effective Date');
   checkDateField(errors, 'appointmentExpiryDate', values.appointmentExpiryDate, 'Appointment Expiry Date');
+  // The type's longest term (legacy validateLicencePeriod), on the Expiry Date. The server checks it too.
+  if (!errors.appointmentExpiryDate && !errors.appointmentEffectiveDate) {
+    const type = appointmentOptions.find((option) => option.value === values.appointment)?.scalerAppointmentType;
+    const termError = appointmentTermError(type, values.appointmentEffectiveDate, values.appointmentExpiryDate);
+    if (termError) {
+      errors.appointmentExpiryDate = termError;
+    }
+  }
   delete errors.examUpgrade;
   delete errors.completedBy;
 };
 
 const validateExamSection = (values: ScalerFormValues, errors: FieldErrors) => {
   requireField(errors, 'examUpgrade', values.examUpgrade.trim() !== '', 'Exam / Upgrade is required.');
-  requireField(errors, 'completedBy', values.completedBy.trim() !== '', 'Completed By is required.');
   checkDateField(errors, 'completedBy', values.completedBy, 'Completed By');
   delete errors.appointment;
   delete errors.provinceWide;
@@ -311,7 +330,7 @@ export const validateScalerForm = (
   }
 
   if (presence.hasAppointment) {
-    validateAppointmentSection(values, nextErrors);
+    validateAppointmentSection(values, nextErrors, options.appointmentOptions);
   }
 
   if (presence.hasExam) {
@@ -337,7 +356,8 @@ const buildSections = (values: ScalerFormValues, appointmentOptions: ScalerAppoi
       ? {
           // Class code is derived server-side from the training type — not sent.
           scalerTrainingTypeId: values.examUpgrade,
-          completionDate: values.completedBy,
+          // Optional (legacy): left out when blank, rather than sent as an empty date.
+          completionDate: values.completedBy.trim() || undefined,
         }
       : undefined,
   };
@@ -371,3 +391,20 @@ export const buildUpdateRequest = (
   ],
   ...buildSections(values, appointmentOptions),
 });
+
+/**
+ * The appointment and exam fields: the appointment-or-exam rule belongs to their section rather than
+ * one field, so a page shows it once any of them has been left (or after Save).
+ */
+export const SCALER_SECTION_FIELDS = [
+  'appointment',
+  'provinceWide',
+  'appointmentEffectiveDate',
+  'appointmentExpiryDate',
+  'examUpgrade',
+  'completedBy',
+] as const;
+
+/** A value's error key: the form's values and its errors name one field differently, Reg / Dist. */
+export const scalerErrorKey = (field: keyof ScalerFormValues): string =>
+  field === 'regDist' ? 'district' : field;

@@ -56,6 +56,22 @@ describe('LayoutSideNav', () => {
     expect(document.querySelector('.cds--side-nav__submenu[aria-expanded="true"]')).not.toBeNull();
   });
 
+  /** The links Carbon marks current (`cds--side-nav__link--current`), by where they go. */
+  const currentItems = () =>
+    [...document.querySelectorAll('a.cds--side-nav__link--current')].map((el) => el.getAttribute('href'));
+
+  it('marks only the most specific entry: Create › Scaler on /scalers/create, not Queries › Scalers too', () => {
+    renderNav({ route: '/scalers/create' });
+
+    expect(new Set(currentItems())).toEqual(new Set(['/scalers/create']));
+  });
+
+  it('still marks Queries › Scalers on a scaler record beneath it', () => {
+    renderNav({ route: '/scalers/view/0001' });
+
+    expect(new Set(currentItems())).toEqual(new Set(['/scalers']));
+  });
+
   it('collapses each menu to a single rail button that opens the nav', () => {
     // Below lg the nav starts collapsed; groups render as rail buttons, not disclosures.
     breakpoint.current = 'sm';

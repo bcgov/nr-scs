@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapInspectionServerFieldErrors, mergeQuestionAnswerErrors } from './fieldErrors';
+import {
+  flattenInspectionErrors,
+  mapInspectionServerFieldErrors,
+  mergeQuestionAnswerErrors,
+  nestInspectionErrors,
+  questionErrorKey,
+} from './fieldErrors';
 
 /** Shapes an axios-style error carrying the backend's structured fieldErrors. */
 const apiError = (fieldErrors: Array<{ field: string; message: string }>) => ({
@@ -134,5 +140,25 @@ describe('mapInspectionServerFieldErrors', () => {
       previousInspectionId: 'Not found.',
       inspectionDate: 'Too early.',
     });
+  });
+});
+
+describe('flattenInspectionErrors / nestInspectionErrors', () => {
+  it('round-trips detail and per-question errors through flat keys', () => {
+    const nested = {
+      inspector: 'Inspector # is required.',
+      questionResponses: [{}, { followUpDueDate: 'Due Date is required when follow-up is required.' }],
+    };
+
+    const flat = flattenInspectionErrors(nested);
+    expect(flat).toEqual({
+      inspector: 'Inspector # is required.',
+      [questionErrorKey(1, 'followUpDueDate')]: 'Due Date is required when follow-up is required.',
+    });
+    expect(nestInspectionErrors(flat, 2)).toEqual(nested);
+  });
+
+  it('leaves out questionResponses when no question has an error', () => {
+    expect(nestInspectionErrors({ comments: 'Too long.' }, 3)).toEqual({ comments: 'Too long.' });
   });
 });

@@ -1,7 +1,7 @@
 import { Certificate, Location } from '@carbon/icons-react';
 import { Form, InlineNotification, TextArea, TextInput } from '@carbon/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type FC, useState } from 'react';
+import { type FC, useMemo, useState } from 'react';
 
 import DateInput from '@/components/core/DateInput';
 import { type PageEditBinding, usePageEditForm } from '@/components/core/PageEditActions/usePageEdit';
@@ -11,6 +11,7 @@ import ScaleSiteCombo from '@/components/core/ScaleSiteCombo';
 import StatusTag from '@/components/core/StatusTag';
 import AuthorizationConditionsSection from '@/components/Form/AuthorizationConditionsSection';
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import {
   toOutcome,
   validateScaleSiteAuthorizationBasics,
@@ -25,6 +26,7 @@ import type { ScaleSiteSearchResult } from '@/services/scaleSites.service';
 import { extractApiError } from '@/utils/extractApiError';
 import { requiredLabelIf } from '@/utils/requiredLabel';
 import { scrollToError } from '@/utils/scrollToError';
+import AuthorizationDateFields from '@/pages/authorizations/AuthorizationDateFields';
 
 import './index.scss';
 
@@ -72,9 +74,10 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
   );
   const [conditions, setConditions] = useState<ScaleAuthCondition[]>(() => record.conditions ?? []);
 
-  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // A failed save (the banner) is kept apart from the form's own rules, which are worked out from the
+  // values on every render and shown as nr-cbr shows them (useFieldErrors).
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const letterExists = Boolean(record.letterExists);
@@ -82,37 +85,30 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
   const label = (text: string) =>
     requiredLabelIf(!letterExists, text, 'scale-site-authorization-create__required');
 
-  const clearFieldError = (key: string) => {
-    setFieldErrors((prev) => {
-      if (!prev || !Object.hasOwn(prev, key)) {
-        return prev;
-      }
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
-  const validateBasics = () => {
-    // Once a letter exists the authorization is locked, so there is nothing left to validate.
-    if (letterExists) {
-      return toOutcome({});
-    }
-
-    return validateScaleSiteAuthorizationBasics({
-      scaleSiteNumber,
-      effectiveDate,
-      expiryDate,
-      expectedAnnualScaleVolume,
-    });
-  };
+  // The form's own rules, applied to the values as they are now. Once a letter exists the
+  // authorization is locked, so there is nothing left to validate.
+  const validation = useMemo(
+    () =>
+      letterExists
+        ? toOutcome({})
+        : validateScaleSiteAuthorizationBasics({
+            scaleSiteNumber,
+            effectiveDate,
+            expiryDate,
+            expectedAnnualScaleVolume,
+          }),
+    [letterExists, scaleSiteNumber, effectiveDate, expiryDate, expectedAnnualScaleVolume],
+  );
+  const { shown, leave, change, submit } = useFieldErrors<string>(validation.nextErrors, serverErrors);
+  const fieldErrors = shown as Record<string, string>;
+  /** For a field's change: drops the server's message about its old value. */
+  const clearFieldError = change;
 
   const onSaveRecord = async () => {
-    setSubmitAttempted(true);
-    const result = validateBasics();
-    setFieldErrors(result.nextErrors);
-    setFormError(result.formError);
-    if (!result.ok) {
+    setFormError(null);
+    setServerErrors({});
+    const fieldsOk = submit();
+    if (!fieldsOk || validation.formError) {
       scrollToError();
       return;
     }
@@ -121,10 +117,7 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
       expectedAnnualScaleVolume.trim().length > 0 ? Number(expectedAnnualScaleVolume) : null;
 
     if (!letterExists && expectedVolume != null && !Number.isFinite(expectedVolume)) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        expectedAnnualScaleVolume: 'Expected Annual Scale Volume must be a number.',
-      }));
+      setServerErrors({ expectedAnnualScaleVolume: 'Expected Annual Scale Volume must be a number.' });
       return;
     }
 
@@ -170,7 +163,7 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
 
   usePageEditForm(pageEdit, () => void onSaveRecord(), isSubmitting);
 
-  const showError = (key: string) => submitAttempted && Boolean(fieldErrors[key]);
+  const showError = (key: string) => Boolean(fieldErrors[key]);
 
   return (
     <Form
@@ -197,7 +190,7 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
               {letterExists ? (
                 <ReadOnlyField label="Scale Site #" valueId="scale-site-number" value={scaleSiteNumber} />
               ) : (
-                <div>
+                <div onBlur={() => leave('scaleSiteNumber')}>
                   <ScaleSiteCombo
                     id="scale-site-number"
                     titleText={label('Scale Site #')}
@@ -259,43 +252,18 @@ const ScaleSiteAuthorizationEditForm: FC<Props> = ({
                 </>
               ) : (
                 <>
-                  <div>
-                    <DateInput
-                      id="effective-date"
-                      value={effectiveDate}
-                      onChange={(v: string) => {
-                        setEffectiveDate(v);
-                        clearFieldError('effectiveDate');
-                        clearFieldError('expiryDate');
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      ariaLabel="Effective Date"
-                      labelText={label('Effective Date')}
-                      hideLabel={false}
-                      invalid={Boolean(fieldErrors.effectiveDate)}
-                      invalidText={fieldErrors.effectiveDate}
-                    />
-                  </div>
+                  <AuthorizationDateFields
+                    effectiveDate={effectiveDate}
+                    expiryDate={expiryDate}
+                    onEffectiveDateChange={setEffectiveDate}
+                    onExpiryDateChange={setExpiryDate}
+                    errors={fieldErrors}
+                    clearFieldError={clearFieldError}
+                    leave={leave}
+                    label={label}
+                  />
 
-                  <div>
-                    <DateInput
-                      id="expiry-date"
-                      value={expiryDate}
-                      onChange={(v: string) => {
-                        setExpiryDate(v);
-                        clearFieldError('expiryDate');
-                        clearFieldError('effectiveDate');
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      ariaLabel="Expiry Date"
-                      labelText={label('Expiry Date')}
-                      hideLabel={false}
-                      invalid={Boolean(fieldErrors.expiryDate)}
-                      invalidText={fieldErrors.expiryDate}
-                    />
-                  </div>
-
-                  <div>
+                  <div onBlur={() => leave('expectedAnnualScaleVolume')}>
                     <TextInput
                       id="expected-annual-scale-volume"
                       value={expectedAnnualScaleVolume}

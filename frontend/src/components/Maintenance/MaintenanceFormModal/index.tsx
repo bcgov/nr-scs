@@ -1,8 +1,9 @@
 import { Button, Form, InlineNotification, SkeletonText } from '@carbon/react';
-import type { ReactNode } from 'react';
+import type { FocusEvent, ReactNode } from 'react';
 
 import AuditFields from '@/components/core/AuditFields';
 import Dialog, { DialogActions } from '@/components/core/Dialog';
+import { holdFocus } from '@/hooks/useFieldErrors';
 import type { AuditDetails } from '@/services/audit.types';
 import PermissionGate from '@/components/PermissionGate';
 import type { PERMISSION_TYPE } from '@/context/auth/permissions';
@@ -42,6 +43,12 @@ type MaintenanceFormModalProps = {
 
   // --- Create / edit mode ---
   renderFormFields: () => ReactNode;
+  /**
+   * For inline validation (`useMaintenanceCrud`'s `leaveField`): called with a field's key when focus
+   * leaves it. A field is marked by a `data-field="<key>"` attribute on the element wrapping it (its
+   * grid `Column`); React's `onBlur` bubbles, so one listener on the form covers every input.
+   */
+  onFieldBlur?: (field: string) => void;
   onSave: () => void;
   /** Restore the form (empty in create mode, the loaded record in edit mode): a ghost "Reset". */
   onReset: () => void;
@@ -124,10 +131,24 @@ const DefaultFormActions = ({
     <Button kind="ghost" size="md" type="button" onClick={onReset} disabled={isSubmitting}>
       Reset
     </Button>
-    <Button kind="tertiary" size="md" type="button" onClick={onCancel} disabled={isSubmitting}>
+    <Button
+      kind="tertiary"
+      size="md"
+      type="button"
+      onMouseDown={holdFocus}
+      onClick={onCancel}
+      disabled={isSubmitting}
+    >
       Cancel
     </Button>
-    <Button kind="primary" size="md" type="button" onClick={onSave} disabled={isSubmitting}>
+    <Button
+      kind="primary"
+      size="md"
+      type="button"
+      onMouseDown={holdFocus}
+      onClick={onSave}
+      disabled={isSubmitting}
+    >
       {isSubmitting ? savingLabel : actionLabel}
     </Button>
   </DialogActions>
@@ -157,7 +178,14 @@ type FormBodyProps = {
   isSubmitting: boolean;
   renderFormFields: () => ReactNode;
   formActions: ReactNode;
+  onFieldBlur?: (field: string) => void;
 };
+
+/** The key of the field (`data-field`) that focus is leaving, if the blurred element sits in one. */
+const blurredField = (event: FocusEvent<HTMLElement>): string | null =>
+  event.target instanceof Element
+    ? (event.target.closest<HTMLElement>('[data-field]')?.dataset.field ?? null)
+    : null;
 
 const FormBody = ({
   errorBanner,
@@ -165,8 +193,18 @@ const FormBody = ({
   isSubmitting,
   renderFormFields,
   formActions,
+  onFieldBlur,
 }: FormBodyProps) => (
-  <Form className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`} onSubmit={(e) => e.preventDefault()}>
+  <Form
+    className={`scs__form${isSubmitting ? ' scs__submitting' : ''}`}
+    onSubmit={(e) => e.preventDefault()}
+    onBlur={(event: FocusEvent<HTMLElement>) => {
+      const field = onFieldBlur ? blurredField(event) : null;
+      if (field) {
+        onFieldBlur?.(field);
+      }
+    }}
+  >
     {errorBanner}
     {detailLoading ? (
       <SkeletonText paragraph lineCount={4} />
@@ -203,6 +241,7 @@ const MaintenanceFormModal = ({
   editPermission,
   renderViewActions,
   renderFormFields,
+  onFieldBlur,
   onSave,
   onReset,
   onBack,
@@ -278,6 +317,7 @@ const MaintenanceFormModal = ({
           isSubmitting={isSubmitting}
           renderFormFields={renderFormFields}
           formActions={formActions}
+          onFieldBlur={onFieldBlur}
         />
       ) : null}
     </Dialog>

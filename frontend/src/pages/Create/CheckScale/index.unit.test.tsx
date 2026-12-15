@@ -86,6 +86,26 @@ describe('Create Check Scale — step one', () => {
     expect(ddn).toHaveValue('C123');
   });
 
+  it('shows a tally field\'s error once the field is left, before Next', () => {
+    const { container } = renderPage();
+
+    // Untouched fields stay quiet.
+    expect(screen.queryByText('Required.')).not.toBeInTheDocument();
+    fireEvent.change(controlById(container, 'ddv-check'), { target: { value: 'abc' } });
+    expect(screen.queryByText(/Check Scale DDV must be a number\./i)).not.toBeInTheDocument();
+
+    fireEvent.focusOut(controlById(container, 'ddv-check'));
+
+    expect(screen.getByText(/Check Scale DDV must be a number\./i)).toBeInTheDocument();
+    // Only the field left shows its error; the others wait for Next.
+    expect(screen.queryByText('Required.')).not.toBeInTheDocument();
+
+    // From then on it follows corrections live.
+    fireEvent.change(controlById(container, 'ddv-check'), { target: { value: '1' } });
+    expect(screen.queryByText(/Check Scale DDV must be a number\./i)).not.toBeInTheDocument();
+    expect(apiMock.checkScale.validateCheckScale).not.toHaveBeenCalled();
+  });
+
   it('validates once a return type and tally numbers are supplied', async () => {
     apiMock.checkScale.validateCheckScale.mockResolvedValue({ ok: true, checkScale: {} });
     const { container } = renderPage();
@@ -215,6 +235,19 @@ describe('Create Check Scale — step two', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
     expect((await screen.findAllByText(/is required/i)).length).toBeGreaterThan(0);
+    expect(apiMock.checkScale.createCheckScale).not.toHaveBeenCalled();
+  });
+
+  it('shows a step two field\'s error once the field is left, before Save', async () => {
+    const { container } = renderPage();
+
+    await toStepTwo(container);
+    expect(screen.queryByText(/is required/i)).not.toBeInTheDocument();
+
+    fireEvent.focusOut(controlById(container, 'followed-good-practices'));
+
+    expect(screen.getByText('Followed Good Practices is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Original within Standard is required.')).not.toBeInTheDocument();
     expect(apiMock.checkScale.createCheckScale).not.toHaveBeenCalled();
   });
 

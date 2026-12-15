@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '@/context/auth/useAuth';
+import { useFieldErrors } from '@/hooks/useFieldErrors';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -54,12 +55,6 @@ export type MaintenanceCrudConfig<TListItem, TDetail, TForm, TCreate, TUpdate> =
    */
   onMutationSuccess?: () => void | Promise<void>;
   /**
-   * When true, `updateForm` re-runs `validate` on each change and updates the
-   * edited field's error live (clearing it once valid) instead of just clearing
-   * it until the next save. Off by default.
-   */
-  revalidateOnChange?: boolean;
-  /**
    * Maps a server `fieldErrors[].field` (the request's field name) onto the form key whose input shows
    * it. A field not listed maps to the form key of the same name when the form has one (most forms name
    * their keys after the request); anything else goes to the dialog's error banner.
@@ -77,6 +72,11 @@ export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
   selected: TDetail | null;
   detailLoading: boolean;
   formState: TForm;
+  /**
+   * The errors to show now, by nr-cbr's rule (`useFieldErrors`): `validate` is applied to the form on
+   * every render, and a field's error shows once the user has left it (`leaveField`) or after Save;
+   * a server error shows beside its field until that field is changed.
+   */
   formErrors: FormErrors;
   formMessage: string | null;
   isSubmitting: boolean;
@@ -96,6 +96,8 @@ export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
   cancelEdit: () => void;
   closeModal: () => void;
   updateForm: (patch: Partial<TForm>) => void;
+  /** For a field's blur: its error, if any, shows from now on (`MaintenanceFormModal`'s `onFieldBlur`). */
+  leaveField: (field: string) => void;
   onSave: () => Promise<void>;
   resetForm: () => void;
 
@@ -110,8 +112,6 @@ export type UseMaintenanceCrudResult<TListItem, TDetail, TForm> = {
   /** Dismiss the "cannot delete" notice a row Delete raised. */
   dismissDeleteBlocked: () => void;
   clearListMessage: () => void;
-
-  setFormErrors: React.Dispatch<React.SetStateAction<FormErrors>>;
 };
 
 /**
@@ -146,7 +146,6 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     messages,
     initialParams,
     onMutationSuccess,
-    revalidateOnChange = false,
     serverFieldMap,
   } = config;
 
@@ -171,7 +170,7 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
       return;
     }
     // Errors placed under their inputs get no banner; only those with no input of their own do.
-    setFormErrors((prev) => ({ ...prev, ...fieldErrors }));
+    setServerErrors(fieldErrors);
     setFormMessage(banner.length > 0 ? banner.join(' ') : null);
     if (Object.keys(fieldErrors).length > 0) {
       scrollToError();
@@ -210,7 +209,8 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
   const [selected, setSelected] = useState<TDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [formState, setFormState] = useState<TForm>(emptyForm);
-  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  // What the server refused on the last save, keyed by form field (see `applyServerErrors`).
+  const [serverErrors, setServerErrors] = useState<FormErrors>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -261,8 +261,24 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The form's own errors, from its current values on every render; `useFieldErrors` decides which show.
+  const ownErrors = useMemo<FormErrors>(
+    () => (modalMode === 'create' || modalMode === 'edit' ? validate(formState, modalMode) : {}),
+    [validate, formState, modalMode],
+  );
+  const {
+    shown,
+    leave: leaveField,
+    change: changeField,
+    submit,
+    reset: resetFieldErrors,
+  } = useFieldErrors<string>(ownErrors, serverErrors);
+  const formErrors = shown as FormErrors;
+
+  // Each opening of the form (and each Reset) starts fresh: nothing visited, nothing submitted.
   const clearFormFeedback = () => {
-    setFormErrors({});
+    setServerErrors({});
+    resetFieldErrors();
     setFormMessage(null);
   };
 
@@ -381,47 +397,18 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
   };
 
   const updateForm = (patch: Partial<TForm>) => {
-    const editedKeys = Object.keys(patch);
-
-    if (revalidateOnChange && (modalMode === 'create' || modalMode === 'edit')) {
-      // Live feedback: re-validate and set each edited field's error to its new
-      // result (clearing it once the field becomes valid).
-      const next = { ...formState, ...patch };
-      setFormState(next);
-      const nextErrors = validate(next, modalMode);
-      setFormErrors((prev) => {
-        const updated = { ...prev };
-        editedKeys.forEach((key) => {
-          if (nextErrors[key]) {
-            updated[key] = nextErrors[key];
-          } else {
-            delete updated[key];
-          }
-        });
-        return updated;
-      });
-      return;
-    }
-
     setFormState((prev) => ({ ...prev, ...patch }));
-    // Clear the validation error for any field being edited.
-    setFormErrors((prev) => {
-      if (!editedKeys.some((key) => key in prev)) {
-        return prev;
-      }
-      const next = { ...prev };
-      editedKeys.forEach((key) => delete next[key]);
-      return next;
-    });
+    // A changed field's server message no longer applies; its own error follows the new value.
+    Object.keys(patch).forEach((key) => changeField(key));
   };
 
   const onSave = async () => {
     if (modalMode !== 'create' && modalMode !== 'edit') {
       return;
     }
-    const errors = validate(formState, modalMode);
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
+    // Save shows every error; the server's messages are taken afresh from this save's response.
+    setServerErrors({});
+    if (!submit()) {
       scrollToError();
       return;
     }
@@ -570,6 +557,7 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     cancelEdit,
     closeModal,
     updateForm,
+    leaveField,
     onSave,
     resetForm,
 
@@ -579,7 +567,5 @@ export const useMaintenanceCrud = <TListItem, TDetail, TForm, TCreate, TUpdate>(
     cancelDelete,
     dismissDeleteBlocked,
     clearListMessage,
-
-    setFormErrors,
   };
 };
