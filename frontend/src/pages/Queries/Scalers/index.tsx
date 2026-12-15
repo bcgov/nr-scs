@@ -42,6 +42,35 @@ import { sortParams, type SortOrder } from '@/utils/headerSort';
 
 import { useScalerDelete } from './useScalerDelete';
 import './index.scss';
+
+type ScalerDeleteButtonProps = {
+  licenceNo: Scaler['scalerLicenceNo'];
+  disabled: boolean;
+  onDelete: (scalerLicenceNo: string) => void;
+};
+
+/**
+ * A result row's Delete: danger--ghost with the word, as nr-cbr's Site Search and every Actions column
+ * here; the licence it deletes is read out to a screen reader. Nothing for a row with no licence #.
+ */
+const ScalerDeleteButton = ({ licenceNo, disabled, onDelete }: ScalerDeleteButtonProps) => {
+  if (!licenceNo) {
+    return null;
+  }
+  return (
+    <CarbonButton
+      kind="danger--ghost"
+      size="sm"
+      type="button"
+      renderIcon={TrashCan}
+      data-testid={`scaler-delete-${licenceNo}`}
+      disabled={disabled}
+      onClick={() => onDelete(String(licenceNo))}
+    >
+      Delete <span className="cds--visually-hidden">scaler {licenceNo}</span>
+    </CarbonButton>
+  );
+};
 interface ScalerSearchForm {
   scalerLicenceNo: string;
   orgUnitNo: string;
@@ -641,24 +670,15 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
       }}
       sort={sort}
       onSortChange={handleSortChange}
-      rowActions={
+      renderRowActions={
         canDelete
-          ? (scaler) =>
-              scaler.scalerLicenceNo ? (
-                // danger--ghost with the word, as nr-cbr's Site Search and every Actions column here;
-                // the licence it deletes is read out to a screen reader.
-                <CarbonButton
-                  kind="danger--ghost"
-                  size="sm"
-                  type="button"
-                  renderIcon={TrashCan}
-                  data-testid={`scaler-delete-${scaler.scalerLicenceNo}`}
-                  disabled={scalerDelete.isDeleting}
-                  onClick={() => scalerDelete.requestDelete(String(scaler.scalerLicenceNo))}
-                >
-                  Delete <span className="cds--visually-hidden">scaler {scaler.scalerLicenceNo}</span>
-                </CarbonButton>
-              ) : null
+          ? (scaler) => (
+              <ScalerDeleteButton
+                licenceNo={scaler.scalerLicenceNo}
+                disabled={scalerDelete.isDeleting}
+                onDelete={scalerDelete.requestDelete}
+              />
+            )
           : undefined
       }
     />

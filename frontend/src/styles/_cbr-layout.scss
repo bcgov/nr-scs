@@ -156,7 +156,7 @@ $page-bottom: 2rem;
   }
 }
 
-// A results row's Actions cell (SearchResultsTable `rowActions`): a ghost button carries its own inline
+// A results row's Actions cell (SearchResultsTable `renderRowActions`): a ghost button carries its own inline
 // padding, which set "Delete" in from the "Actions" header above it. Pull the first button back by that
 // padding so its icon/label starts where the header's text does.
 .search-results__actions .cds--btn:first-child {

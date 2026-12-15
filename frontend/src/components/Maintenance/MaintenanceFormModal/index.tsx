@@ -184,7 +184,7 @@ type FormBodyProps = {
 /** The key of the field (`data-field`) that focus is leaving, if the blurred element sits in one. */
 const blurredField = (event: FocusEvent<HTMLElement>): string | null =>
   event.target instanceof Element
-    ? (event.target.closest('[data-field]')?.getAttribute('data-field') ?? null)
+    ? (event.target.closest<HTMLElement>('[data-field]')?.dataset.field ?? null)
     : null;
 
 const FormBody = ({

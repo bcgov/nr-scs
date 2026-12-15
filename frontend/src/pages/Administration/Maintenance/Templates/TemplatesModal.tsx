@@ -299,17 +299,15 @@ const TemplatesModal: React.FC<Props> = ({
   // The form's errors, from its values on every render, shown as nr-cbr shows them (useFieldErrors): a
   // field's once it has been left, all of them on Save, and a server refusal until its field is changed.
   const isFormMode = modalMode === 'create' || modalMode === 'edit';
+  const formMode = modalMode === 'edit' ? 'edit' : 'create';
+  const currentTypeOptions = typesReady ? typeOptions : undefined;
+  const currentDistrictOptions = districtsReady ? districtOptions : undefined;
   const validation = useMemo<TemplateFieldErrors>(
     () =>
       isFormMode
-        ? validateTemplateForm(
-            formValues,
-            modalMode === 'edit' ? 'edit' : 'create',
-            typesReady ? typeOptions : undefined,
-            districtsReady ? districtOptions : undefined,
-          )
+        ? validateTemplateForm(formValues, formMode, currentTypeOptions, currentDistrictOptions)
         : {},
-    [isFormMode, formValues, modalMode, typesReady, typeOptions, districtsReady, districtOptions],
+    [isFormMode, formValues, formMode, currentTypeOptions, currentDistrictOptions],
   );
   const {
     shown: fieldErrors,

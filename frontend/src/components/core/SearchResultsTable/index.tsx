@@ -44,7 +44,7 @@ type Props<Row, Column extends string> = {
    * A row's actions (nr-cbr's Site Search Delete), in a last, unsorted "Actions" column. Leave it out
    * for a role that may take none of them: the column is then not drawn at all, as nr-cbr's isn't.
    */
-  rowActions?: (row: Row) => ReactNode;
+  renderRowActions?: (row: Row) => ReactNode;
 };
 
 /**
@@ -68,9 +68,9 @@ const SearchResultsTable = <Row, Column extends string>({
   onPageChange,
   sort,
   onSortChange,
-  rowActions,
+  renderRowActions,
 }: Props<Row, Column>) => {
-  const columnCount = columns.length + (rowActions ? 1 : 0);
+  const columnCount = columns.length + (renderRowActions ? 1 : 0);
 
   if (loading) {
     return (
@@ -108,7 +108,7 @@ const SearchResultsTable = <Row, Column extends string>({
                   {label}
                 </SortableHeader>
               ))}
-              {rowActions && <TableHeader>Actions</TableHeader>}
+              {renderRowActions && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -124,9 +124,9 @@ const SearchResultsTable = <Row, Column extends string>({
                       {value(row)}
                     </TableCell>
                   ))}
-                  {rowActions && (
+                  {renderRowActions && (
                     <TableCell className={`${testId}__cell-actions search-results__actions`}>
-                      {rowActions(row)}
+                      {renderRowActions(row)}
                     </TableCell>
                   )}
                 </TableRow>

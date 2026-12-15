@@ -73,6 +73,20 @@ type UpdateRouteState = { backTo?: string; scalerName?: string; editing?: boolea
 const LOAD_WEIGH_FIELDS = ['loadArrivalNumber', 'weighSlipNumber'] as const;
 const NO_ERRORS: Record<string, string> = {};
 
+/**
+ * The Load Arrival # / Weigh Slip # rule's message, once it should show: after Save, or once either
+ * field has been left. Null otherwise, or when the pair is valid.
+ */
+const shownLoadWeighError = (
+  formError: string | null | undefined,
+  fields: { submitted: boolean; anyVisited: (keys: readonly string[]) => boolean },
+): string | null => {
+  if (!formError) {
+    return null;
+  }
+  return fields.submitted || fields.anyVisited(LOAD_WEIGH_FIELDS) ? formError : null;
+};
+
 const SummaryCheckScaleUpdatePage: FC = () => {
   const { checkScaleId } = useParams<{ checkScaleId: string }>();
   const trailNavigate = useTrailNavigate();
@@ -111,10 +125,7 @@ const SummaryCheckScaleUpdatePage: FC = () => {
   const headerFields = useFieldErrors<string>(headerResult?.errors ?? NO_ERRORS, headerServerErrors);
   // The Load Arrival # / Weigh Slip # rule: shown under that pair, never as a banner — after Save, or
   // once either field has been left.
-  const loadWeighError =
-    headerResult?.formError && (headerFields.submitted || headerFields.anyVisited(LOAD_WEIGH_FIELDS))
-      ? headerResult.formError
-      : null;
+  const loadWeighError = shownLoadWeighError(headerResult?.formError, headerFields);
 
   const spgReturnType = header?.returnType ?? 'Special Forest Product';
   const addResult = useMemo(

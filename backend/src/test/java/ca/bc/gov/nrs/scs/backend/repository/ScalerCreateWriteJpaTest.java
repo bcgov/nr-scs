@@ -98,8 +98,9 @@ class ScalerCreateWriteJpaTest {
   void insertScaler_aSecondScalerForTheSameClient_isRefusedByTheDatabase() {
     repository.insertScaler(command("00012345"));
     sql("ALTER TABLE SCALER ALTER COLUMN SCALER_LICENCE_NO SET DEFAULT '124A'");
+    var second = command("00012345");
 
-    assertThrows(PersistenceException.class, () -> repository.insertScaler(command("00012345")));
+    assertThrows(PersistenceException.class, () -> repository.insertScaler(second));
   }
 
   @Test

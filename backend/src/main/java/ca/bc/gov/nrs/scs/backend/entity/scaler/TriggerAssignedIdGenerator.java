@@ -31,8 +31,9 @@ public class TriggerAssignedIdGenerator implements OnExecutionGenerator {
     return false;
   }
 
+  /** Nothing is referenced in the SQL ({@link #referenceColumnsInSql} is false), so there are no values. */
   @Override
   public String[] getReferencedColumnValues(Dialect dialect) {
-    return null;
+    return new String[0];
   }
 }
