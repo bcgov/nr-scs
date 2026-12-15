@@ -295,6 +295,23 @@ class ScalerServiceTest {
     }
 
     @Test
+    @DisplayName("a Waste-only licence inserts the scaler and its type, with no appointment or exam")
+    void createScaler_wasteOnly_insertsNoAppointmentOrExam() {
+      ScalerCreateCommand cmd = createCommand(
+          1234L, LocalDate.of(2027, 1, 15), List.of(ScalerLicenceType.WA), null, null);
+      mockClientExists("12345678");
+      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("123A");
+      when(scalerRepository.getScaler("123A")).thenReturn(stubScaler("123A"));
+
+      service.createScaler(cmd);
+
+      verify(scalerCreateWriteRepository).insertAssignedLicType("123A", "WA");
+      verify(scalerCreateWriteRepository, never()).insertAppointment(any(), any());
+      verify(scalerCreateWriteRepository, never()).insertTraining(any(), any(), any(), any());
+      verifyNoInteractions(scalerExamService);
+    }
+
+    @Test
     @DisplayName("rejects when Waste is selected without licence expiry")
     void createScaler_rejectsWasteWithoutLicenceExpiry() {
       ScalerCreateCommand cmd = createCommand(

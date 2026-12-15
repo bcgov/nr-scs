@@ -12,6 +12,7 @@ import ca.bc.gov.nrs.scs.backend.model.SortDirection;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ScsAuthenticationToken;
 import ca.bc.gov.nrs.scs.backend.security.UserAccessScope;
+import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications;
 import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications.Criteria;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -153,6 +154,12 @@ class ScalerSearchJpaTest {
         .containsExactly("001B");
     assertThat(licences(search(new Criteria(null, null, null, null, "la", null, null, null))))
         .containsExactly("554D");
+  }
+
+  @Test
+  void blankNames_doNotFilter() {
+    assertThat(repository.findAll(ScalerSearchSpecifications.matching(
+        new Criteria(null, null, null, " ", " ", null, null, null)))).hasSize(4);
   }
 
   @Test

@@ -1,6 +1,6 @@
 import { Column, Grid } from '@carbon/react';
 import { Save as SaveIcon } from '@carbon/icons-react';
-import { type FC, useCallback, useMemo, useState } from 'react';
+import { type FC, useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import Button from '@/components/core/Button';
@@ -8,22 +8,17 @@ import PageTitle from '@/components/core/PageTitle';
 import ScaleSiteForm, {
   type ScaleSiteFormErrors,
   type ScaleSiteFormValues,
-  type ScaleSiteSiteTypeOption,
 } from '@/components/Form/ScaleSiteForm';
 import {
   buildCreateRequest,
   resolveScaleSiteServerErrors,
-  toSiteTypeSelectOptions,
   createEmptyScaleSiteFormValues,
   scaleSiteErrorKey,
-  validateScaleSiteForm,
 } from '@/components/Form/ScaleSiteForm/logic';
+import { useScaleSiteValidation } from '@/components/Form/ScaleSiteForm/useScaleSiteValidation';
 import { useAuth } from '@/context/auth/useAuth';
-import { useCurrentDistricts } from '@/hooks/useCurrentDistricts';
 import { holdFocus, useFieldErrors } from '@/hooks/useFieldErrors';
-import { useLovOptions } from '@/hooks/useLovOptions';
 import API from '@/services/APIs';
-import type { ScaleMethodTypeLov } from '@/services/lov.service';
 import { detached } from '@/utils/detached';
 import { scrollToError } from '@/utils/scrollToError';
 
@@ -43,41 +38,8 @@ const ScaleSiteCreatePage: FC = () => {
   const [serverErrors, setServerErrors] = useState<ScaleSiteFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadScaleMethodTypes = useCallback(async () => {
-    const token = await userToken();
-    return API.lov.getScaleMethodTypeLov(undefined, token);
-  }, [userToken]);
-
-  const {
-    data: scaleMethodTypes,
-    isLoading: isLoadingScaleMethodTypes,
-    error: scaleMethodTypesError,
-  } = useLovOptions<ScaleMethodTypeLov>(loadScaleMethodTypes, {
-    cacheKey: 'scale-method-type-lov',
-    errorMessage: 'Could not load site type options.',
-  });
-
-  const siteTypeOptions: ScaleSiteSiteTypeOption[] = useMemo(
-    () =>
-      (scaleMethodTypes ?? [])
-        .filter((m): m is { code: string; description: string } => Boolean(m.code && m.description))
-        .map((m) => ({ code: m.code, description: m.description })),
-    [scaleMethodTypes],
-  );
-
-  // Save refuses a Reg / Dist or site type no longer offered; each check waits for its list to load.
-  const districts = useCurrentDistricts();
-  const siteTypesReady = !isLoadingScaleMethodTypes && !scaleMethodTypesError;
-  const validationOptions = useMemo(
-    () => ({
-      currentDistricts: districts.ready ? districts.options : undefined,
-      currentSiteTypes: siteTypesReady ? toSiteTypeSelectOptions(siteTypeOptions) : undefined,
-    }),
-    [districts.ready, districts.options, siteTypesReady, siteTypeOptions],
-  );
-
-  // The form's own rules, applied to the values as they are now.
-  const validation = useMemo(() => validateScaleSiteForm(values, validationOptions), [values, validationOptions]);
+  // The site type list and the form's own rules, applied to the values as they are now.
+  const { siteTypeOptions, isLoadingSiteTypes, siteTypesError, validation } = useScaleSiteValidation(values);
   const { shown, leave, change, submit } = useFieldErrors<string>(validation.errors, serverErrors);
 
   const handleFieldChange = useCallback(
@@ -166,10 +128,10 @@ const ScaleSiteCreatePage: FC = () => {
             onFieldBlur={leave}
             isSubmitting={isSubmitting}
             formError={formError}
-            loadError={scaleMethodTypesError}
+            loadError={siteTypesError}
             onSave={handleSave}
             siteTypeOptions={siteTypeOptions}
-            isLoadingSiteTypes={isLoadingScaleMethodTypes}
+            isLoadingSiteTypes={isLoadingSiteTypes}
           />
         </div>
       </Column>

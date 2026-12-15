@@ -6,7 +6,7 @@ import type {
   CheckScaleFormErrors,
   CheckScaleFormValues,
 } from '@/components/Form/CheckScaleForm';
-import { checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
+import { validateCheckScaleOutcome } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
 import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
@@ -19,11 +19,10 @@ import type {
   FieldErrorField,
 } from '@/services/checkScales.service';
 import type { StaticLov } from '@/services/lov.service';
-import { detached } from '@/utils/detached';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
-import { validateNetValue } from '@/utils/netValue';
 import { formatNetVolume } from '@/utils/netVolume';
 import { scrollToError } from '@/utils/scrollToError';
+import { useCheckScaleLovs } from '@/components/Form/CheckScaleForm/useCheckScaleLovs';
 
 // The API payload is read defensively: besides the documented CheckScaleApiModel fields, several legacy
 // alias keys are checked as fallbacks, so unknown extra keys are allowed.
@@ -256,30 +255,6 @@ const validateStep1 = (values: CheckScaleFormValues): Record<string, string> => 
   return nextErrors;
 };
 
-/** Step 2's rules (legacy P076): the outcome fields. */
-const validateStep2 = (values: CheckScaleFormValues, checkScaleTypeOptions: StaticLov[]): CheckScaleFormErrors => {
-  const next: CheckScaleFormErrors = {};
-  const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
-  if (typeError) {
-    next.checkScaleType = typeError;
-  }
-  if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
-    next.followedGoodPractices = 'Followed Good Practices is required.';
-  }
-  if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
-    next.originalWithinStandard = 'Original within Standard is required.';
-  }
-  const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
-  if (originalNetValueError) {
-    next.originalNetValue = originalNetValueError;
-  }
-  const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
-  if (checkNetValueError) {
-    next.checkNetValue = checkNetValueError;
-  }
-  return next;
-};
-
 export interface UseCheckScaleCreateOptions {
   /** Called with the new check scale's id once the create succeeds (the caller navigates to it). */
   onCreated: (checkScaleId: string) => void;
@@ -297,43 +272,8 @@ export interface UseCheckScaleCreateOptions {
 export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) => {
   const { userToken } = useAuth();
   const queryClient = useQueryClient();
-  const [checkScaleTypeOptions, setCheckScaleTypeOptions] = useState<StaticLov[]>([]);
-  const [speciesLov, setSpeciesLov] = useState<StaticLov[]>([]);
-  const [productLov, setProductLov] = useState<StaticLov[]>([]);
-  const [gradeLov, setGradeLov] = useState<StaticLov[]>([]);
+  const { checkScaleTypeOptions, speciesLov, productLov, gradeLov } = useCheckScaleLovs();
   const [values, setValues] = useState<CheckScaleFormValues>(initialValues);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadLovs = async () => {
-      try {
-        const token = await userToken();
-        const [typeLov, species, product, grade] = await Promise.all([
-          API.lov.getStaticLov({ tableKey: 'CHECK_SCALE_TYPE_CODE' }, token),
-          API.lov.getStaticLov({ tableKey: 'SCALE_SPECIES_CODE' }, token),
-          API.lov.getStaticLov({ tableKey: 'SCALE_PRODUCT_CODE' }, token),
-          API.lov.getStaticLov({ tableKey: 'SCALE_GRADE_CODE' }, token),
-        ]);
-        if (!cancelled) {
-          setCheckScaleTypeOptions(typeLov ?? []);
-          setSpeciesLov(species ?? []);
-          setProductLov(product ?? []);
-          setGradeLov(grade ?? []);
-        }
-      } catch {
-        if (!cancelled) {
-          setCheckScaleTypeOptions([]);
-          setSpeciesLov([]);
-          setProductLov([]);
-          setGradeLov([]);
-        }
-      }
-    };
-    detached(loadLovs());
-    return () => {
-      cancelled = true;
-    };
-  }, [userToken]);
 
   const [serverError, setServerError] = useState('');
   const [apiResponse, setApiResponse] = useState<CheckScaleApiResponse | null>(null);
@@ -346,7 +286,7 @@ export const useCheckScaleCreate = ({ onCreated }: UseCheckScaleCreateOptions) =
   const [step1ServerErrors, setStep1ServerErrors] = useState<Record<string, string>>({});
   const [step2ServerErrors, setStep2ServerErrors] = useState<CheckScaleFormErrors>({});
   const step1Errors = useMemo(() => validateStep1(values), [values]);
-  const step2Errors = useMemo(() => validateStep2(values, checkScaleTypeOptions), [values, checkScaleTypeOptions]);
+  const step2Errors = useMemo(() => validateCheckScaleOutcome(values, checkScaleTypeOptions), [values, checkScaleTypeOptions]);
   const step1 = useFieldErrors<string>(step1Errors, step1ServerErrors);
   const step2 = useFieldErrors<CheckScaleFormEditableField>(step2Errors, step2ServerErrors);
   const { change: changeStep1 } = step1;

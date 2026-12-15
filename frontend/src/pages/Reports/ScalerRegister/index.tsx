@@ -1,6 +1,5 @@
 import { type FC, useCallback, useMemo, useState } from 'react';
 
-import DateInput from '@/components/core/DateInput';
 import FormSelect from '@/components/core/FormSelect';
 import RegDistSelect from '@/components/core/RegDistSelect';
 import ReportPage from '@/components/core/ReportPage';
@@ -10,6 +9,7 @@ import API from '@/services/APIs';
 import { reportDateFieldErrors } from '@/utils/reportDateRange';
 
 import type { ScalerRegisterReportRequest } from '@/services/reports.service';
+import ReportDateRangeFields from '@/pages/Reports/ReportDateRangeFields';
 
 const primarySortMap: Record<string, number> = {
   'Scaler Last Name': 1,
@@ -153,35 +153,15 @@ const ScalerRegisterPage: FC = () => {
           labelText="Appointment Type Status"
         />
 
-        <div onBlur={() => leave('fromDate')}>
-          <DateInput
-            id="from-date"
-            value={fromDate}
-            onChange={(v: string) => setFromDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="From Date"
-            labelText="From Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.fromDate)}
-            invalidText={dateErrors.fromDate}
-          />
-        </div>
-
-        <div onBlur={() => leave('toDate')}>
-          <DateInput
-            id="to-date"
-            value={toDate}
-            onChange={(v: string) => setToDate(v)}
-            disabled={isLoading}
-            placeholder="YYYY-MM-DD"
-            ariaLabel="To Date"
-            labelText="To Date"
-            hideLabel={false}
-            invalid={Boolean(dateErrors.toDate)}
-            invalidText={dateErrors.toDate}
-          />
-        </div>
+        <ReportDateRangeFields
+          fromDate={fromDate}
+          toDate={toDate}
+          onFromDateChange={setFromDate}
+          onToDateChange={setToDate}
+          errors={dateErrors}
+          leave={leave}
+          disabled={isLoading}
+        />
       </div>
     </ReportPage>
   );

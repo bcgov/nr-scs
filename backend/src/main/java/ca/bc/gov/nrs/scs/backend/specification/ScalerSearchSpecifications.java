@@ -100,7 +100,6 @@ public final class ScalerSearchSpecifications {
     }
   }
 
-  /** EXISTS a criterion row of this kind and code for the scaler. */
   /** As the Clients query's name criteria (ClientSearchSpecifications): "contains", ignoring case. */
   private static void containsIgnoreCase(
       List<Predicate> where, CriteriaBuilder cb, Expression<String> column, String value) {
@@ -109,6 +108,7 @@ public final class ScalerSearchSpecifications {
     }
   }
 
+  /** EXISTS a criterion row of this kind and code for the scaler. */
   private static void hasAny(
       List<Predicate> where,
       Root<ScalerSearchEntity> root,

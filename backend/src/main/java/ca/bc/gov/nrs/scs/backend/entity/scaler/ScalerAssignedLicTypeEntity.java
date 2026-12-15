@@ -45,14 +45,6 @@ public class ScalerAssignedLicTypeEntity {
     return entity;
   }
 
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getScalerLicenceTypeCode() {
-    return scalerLicenceTypeCode;
-  }
-
   /** The primary key {@code SLCT_PK}: licence and type. */
   public static class Key implements Serializable {
     private String scalerLicenceNo;

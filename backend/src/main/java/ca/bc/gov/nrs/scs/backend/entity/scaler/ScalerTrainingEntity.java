@@ -56,22 +56,6 @@ public class ScalerTrainingEntity {
     return entity;
   }
 
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getScalerTrainingClassCode() {
-    return scalerTrainingClassCode;
-  }
-
-  public String getScalerTrainingTypeId() {
-    return scalerTrainingTypeId;
-  }
-
-  public LocalDate getCompletionDate() {
-    return completionDate;
-  }
-
   /** The primary key {@code SRTR_PK}: licence, class and type. */
   public static class Key implements Serializable {
     private String scalerLicenceNo;

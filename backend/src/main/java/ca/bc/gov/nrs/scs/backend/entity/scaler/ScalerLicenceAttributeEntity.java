@@ -92,16 +92,4 @@ public class ScalerLicenceAttributeEntity {
   public Long getScalerLicenceAttributeId() {
     return scalerLicenceAttributeId;
   }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public Long getOrgUnitNo() {
-    return orgUnitNo;
-  }
-
-  public String getProvinceWideInd() {
-    return provinceWideInd;
-  }
 }

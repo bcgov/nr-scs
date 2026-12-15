@@ -84,24 +84,4 @@ public class ScalerEntity {
   public String getScalerLicenceNo() {
     return scalerLicenceNo;
   }
-
-  public String getClientNumber() {
-    return clientNumber;
-  }
-
-  public Long getOrgUnitNo() {
-    return orgUnitNo;
-  }
-
-  public LocalDate getIssuedDate() {
-    return issuedDate;
-  }
-
-  public String getOathTakenInd() {
-    return oathTakenInd;
-  }
-
-  public String getEntryUserid() {
-    return entryUserid;
-  }
 }

@@ -8,7 +8,7 @@ import CheckScaleForm, {
   type CheckScaleFormErrors,
   type CheckScaleFormValues,
 } from '@/components/Form/CheckScaleForm';
-import { buildFormValues, checkScaleTypeError } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
+import { buildFormValues, validateCheckScaleOutcome } from '@/components/Form/CheckScaleForm/checkScaleViewModel';
 import { useAuth } from '@/context/auth/useAuth';
 import { useFieldErrors } from '@/hooks/useFieldErrors';
 import API from '@/services/APIs';
@@ -16,7 +16,6 @@ import type { CheckScaleApiModel, CheckScaleUpdateRequest } from '@/services/che
 import type { StaticLov } from '@/services/lov.service';
 import { detached } from '@/utils/detached';
 import { extractApiError, extractFieldErrors } from '@/utils/extractApiError';
-import { validateNetValue } from '@/utils/netValue';
 import { scrollToError } from '@/utils/scrollToError';
 
 interface Props {
@@ -59,28 +58,10 @@ const CheckScaleEditForm: FC<Props> = ({
   const [isSaving, setIsSaving] = useState(false);
 
   // The form's own rules, applied to the values as they are now.
-  const validation = useMemo(() => {
-    const next: CheckScaleFormErrors = {};
-    const typeError = checkScaleTypeError(values.checkScaleType, checkScaleTypeOptions);
-    if (typeError) {
-      next.checkScaleType = typeError;
-    }
-    if (values.followedGoodPractices !== 'Yes' && values.followedGoodPractices !== 'No') {
-      next.followedGoodPractices = 'Followed Good Practices is required.';
-    }
-    if (values.originalWithinStandard !== 'Yes' && values.originalWithinStandard !== 'No') {
-      next.originalWithinStandard = 'Original within Standard is required.';
-    }
-    const originalNetValueError = validateNetValue('Original Scale Net Value', values.originalNetValue);
-    if (originalNetValueError) {
-      next.originalNetValue = originalNetValueError;
-    }
-    const checkNetValueError = validateNetValue('Check Scale Net Value', values.checkNetValue);
-    if (checkNetValueError) {
-      next.checkNetValue = checkNetValueError;
-    }
-    return next;
-  }, [values, checkScaleTypeOptions]);
+  const validation = useMemo(
+    () => validateCheckScaleOutcome(values, checkScaleTypeOptions),
+    [values, checkScaleTypeOptions],
+  );
   const { shown, leave, change, submit } = useFieldErrors<CheckScaleFormEditableField>(
     validation,
     serverErrors,

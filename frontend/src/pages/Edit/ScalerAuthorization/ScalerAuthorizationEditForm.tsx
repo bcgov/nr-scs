@@ -42,6 +42,7 @@ import { requiredLabelIf } from '@/utils/requiredLabel';
 import { filterScalerAuthorizationJobFunctions } from '@/utils/scalerAuthorizationJobFunctions';
 import { scrollToError } from '@/utils/scrollToError';
 import type { SelectOption } from '@/utils/selectOptions';
+import AuthorizationDateFields from '@/pages/authorizations/AuthorizationDateFields';
 
 import './index.scss';
 
@@ -475,41 +476,16 @@ const ScalerAuthorizationEditForm: FC<Props> = ({
                 </>
               ) : (
                 <>
-                  <div onBlur={() => leave('effectiveDate')}>
-                    <DateInput
-                      id="effective-date"
-                      value={effectiveDate}
-                      onChange={(v: string) => {
-                        setEffectiveDate(v);
-                        clearFieldError('effectiveDate');
-                        clearFieldError('expiryDate');
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      ariaLabel="Effective Date"
-                      labelText={label('Effective Date')}
-                      hideLabel={false}
-                      invalid={Boolean(fieldErrors.effectiveDate)}
-                      invalidText={fieldErrors.effectiveDate}
-                    />
-                  </div>
-
-                  <div onBlur={() => leave('expiryDate')}>
-                    <DateInput
-                      id="expiry-date"
-                      value={expiryDate}
-                      onChange={(v: string) => {
-                        setExpiryDate(v);
-                        clearFieldError('expiryDate');
-                        clearFieldError('effectiveDate');
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      ariaLabel="Expiry Date"
-                      labelText={label('Expiry Date')}
-                      hideLabel={false}
-                      invalid={Boolean(fieldErrors.expiryDate)}
-                      invalidText={fieldErrors.expiryDate}
-                    />
-                  </div>
+                  <AuthorizationDateFields
+                    effectiveDate={effectiveDate}
+                    expiryDate={expiryDate}
+                    onEffectiveDateChange={setEffectiveDate}
+                    onExpiryDateChange={setExpiryDate}
+                    errors={fieldErrors}
+                    clearFieldError={clearFieldError}
+                    leave={leave}
+                    label={label}
+                  />
 
                   <div onBlur={() => leave('regDist')}>
                     <DistrictSelect

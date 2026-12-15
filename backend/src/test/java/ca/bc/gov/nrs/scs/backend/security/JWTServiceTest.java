@@ -653,6 +653,11 @@ class JWTServiceTest {
     return builder.signWith(privateKey, Jwts.SIG.RS256).compact();
   }
 
+  @Test
+  void scopedClientNumber_nullGroup_scopesNothing() {
+    assertNull(JWTService.scopedClientNumber(null, "SCS_OWNER"));
+  }
+
   private record TokenFixture(PrivateKey privateKey, PublicKey publicKey) {}
 }
 
