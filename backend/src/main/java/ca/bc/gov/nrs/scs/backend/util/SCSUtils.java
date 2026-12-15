@@ -3,12 +3,13 @@ package ca.bc.gov.nrs.scs.backend.util;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.UUID;
+import java.util.function.Function;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 /**
@@ -23,6 +24,12 @@ public final class SCSUtils {
   private static final String LEGACY_GUID_HEX_PATTERN = "(?i)^[0-9a-f]{32}$";
 
   public record ParsedId(Long exactId, String wildcardPattern) {}
+
+  /**
+   * British Columbia's time zone, for "today" in a business rule (an authorization in force, a date not
+   * in the future): the server's default zone is not guaranteed to be BC's.
+   */
+  public static final ZoneId BC_ZONE = ZoneId.of("America/Vancouver");
 
   private SCSUtils() {
   }

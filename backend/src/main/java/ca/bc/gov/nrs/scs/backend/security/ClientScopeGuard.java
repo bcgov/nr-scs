@@ -9,6 +9,7 @@ import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteAuthorizedScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -114,7 +115,9 @@ public class ClientScopeGuard {
     if (SecurityContextUtils.currentUserClientNumber().equals(recordClientNumber)) {
       return;
     }
-    LOGGER.warn("Client-restricted caller refused scaler '{}'.", sanitizeForLog(scalerLicenceNo));
+    if (LOGGER.isWarnEnabled()) {
+      LOGGER.warn("Client-restricted caller refused scaler '{}'.", sanitizeForLog(scalerLicenceNo));
+    }
     throw new ForbiddenException(DENIED);
   }
 
@@ -205,7 +208,7 @@ public class ClientScopeGuard {
       return false;
     }
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     return authorizedScalerRepository.listAuthorizationCoverageForSite(scaleSiteIdNmbr).stream()
         .filter(coverage -> coverage.isInForce(today))
         .map(coverage -> trimToNull(coverage.scalerLicenceNo()))

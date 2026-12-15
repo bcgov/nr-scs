@@ -84,6 +84,21 @@ type ClientSearchPageProps = {
   hidePageTitle?: boolean;
 };
 
+/**
+ * The search the page shows: a client-restricted user's own client, listed straight away (nothing until
+ * the active client is known), or else the criteria last submitted (nothing before the first Search).
+ */
+const currentSearchParams = (
+  listsOwnClient: boolean,
+  restrictedClient: string | undefined,
+  submitted: ClientSearchParams | undefined,
+): ClientSearchParams | undefined => {
+  if (!listsOwnClient) {
+    return submitted;
+  }
+  return restrictedClient ? { clientNumber: restrictedClient } : undefined;
+};
+
 const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   modalMode,
   onClientSelect,
@@ -123,11 +138,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   // locations, so the page lists them straight away, with no criteria to fill in and no Search to press.
   // The picker dialog keeps its form.
   const listsOwnClient = isClientRestricted && !isModal;
-  const searchParams: ClientSearchParams | undefined = listsOwnClient
-    ? restrictedClient
-      ? { clientNumber: restrictedClient }
-      : undefined
-    : submitted;
+  const searchParams = currentSearchParams(listsOwnClient, restrictedClient, submitted);
   const hasSearched = searchParams !== undefined;
 
   // Zero-based, as the backend.

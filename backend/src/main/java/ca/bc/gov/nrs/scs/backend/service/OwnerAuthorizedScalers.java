@@ -6,7 +6,9 @@ import ca.bc.gov.nrs.scs.backend.entity.ScaleSiteSearchEntity;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteAuthorizedScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteSearchRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import org.springframework.data.jpa.domain.Specification;
@@ -54,8 +56,8 @@ public class OwnerAuthorizedScalers {
     }
     SortedSet<String> licences = new TreeSet<>();
     scalerRepository.listLicenceNumbersForClient(ownerClientNumber.trim()).stream()
-        .map(licence -> trimToNull(licence))
-        .filter(licence -> licence != null)
+        .map(SCSUtils::trimToNull)
+        .filter(Objects::nonNull)
         .forEach(licences::add);
     return licences;
   }
@@ -66,12 +68,12 @@ public class OwnerAuthorizedScalers {
     if (trimToNull(ownerClientNumber) == null) {
       return licences;
     }
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     for (ScaleSiteSearchEntity site : scaleSiteSearchRepository.findAll(ownedBy(ownerClientNumber))) {
       authorizedScalerRepository.listAuthorizationCoverageForSite(site.getScaleSiteIdNmbr()).stream()
           .filter(coverage -> coverage.isInForce(today))
           .map(coverage -> trimToNull(coverage.scalerLicenceNo()))
-          .filter(licence -> licence != null)
+          .filter(Objects::nonNull)
           .forEach(licences::add);
     }
     return licences;
