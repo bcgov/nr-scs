@@ -51,6 +51,6 @@ class ScalerWriteEntitiesTest {
     assertThat(generator.generatedOnExecution()).isTrue();
     assertThat(generator.referenceColumnsInSql(null)).isFalse();
     assertThat(generator.writePropertyValue()).isFalse();
-    assertThat(generator.getReferencedColumnValues(null)).isNull();
+    assertThat(generator.getReferencedColumnValues(null)).isEmpty();
   }
 }
