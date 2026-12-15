@@ -10,6 +10,8 @@ import {
   NAVIGATION_ITEMS,
   filterNavigation,
   isNavGroup,
+  releasedNavigation,
+  showsAllNavigation,
   type NavGroupItem,
   type NavItem,
   type NavLinkItem,
@@ -30,10 +32,15 @@ export const LayoutSideNav: FC = () => {
 
   // A user with no recognised SCS role gets no navigation at all (legacy SecurityFilter); everyone
   // else sees only the entries their permissions reveal, so no link can lead to /unauthorized.
-  const visibleItems = useMemo(
-    () => (hasWelcomeAccess(user) ? filterNavigation(NAVIGATION_ITEMS, can) : []),
-    [user, can],
-  );
+  // Only the pages released to the business for testing are in the menu (RELEASED_NAV_PATHS), unless
+  // VITE_SHOW_ALL_NAV is set.
+  const visibleItems = useMemo(() => {
+    if (!hasWelcomeAccess(user)) {
+      return [];
+    }
+    const menu = showsAllNavigation() ? NAVIGATION_ITEMS : releasedNavigation(NAVIGATION_ITEMS);
+    return filterNavigation(menu, can);
+  }, [user, can]);
 
   /** On this page, or on a record page beneath it (e.g. /scalers/view/123 under Scalers). */
   const matches = (path: string) =>

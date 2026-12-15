@@ -31,13 +31,11 @@ import org.springframework.web.servlet.HandlerMapping;
  * <ul>
  *   <li>a site an {@link ca.bc.gov.nrs.scs.backend.constants.Roles#SCS_INDUSTRY_SCALER} does not own —
  *       every licence number of the client and every authorization row for the site, intersected in
- *       Java;</li>
- *   <li>a scaler an {@link ca.bc.gov.nrs.scs.backend.constants.Roles#SCS_OWNER} does not employ — every
- *       authorization the scaler holds, then one indexed lookup per distinct site it names, stopping at
- *       the first the client owns.</li>
+ *       Java. That scales with authorization history rather than being a single row — acceptable
+ *       because there are on the order of twenty such accounts, but not free.</li>
  * </ul>
- * Both scale with authorization history rather than being single rows — acceptable because there are on
- * the order of twenty such accounts, but not free. Neither bridge is reached by the other's role.
+ * A {@link ca.bc.gov.nrs.scs.backend.constants.Roles#SCS_OWNER} reaches its own client's scaler record
+ * and no other, so a scaler path costs it the one single-row lookup.
  *
  * <p><b>Deliberate 403-before-404.</b> A restricted caller asking for an id that does not exist gets
  * 403, not 404, because the lookup runs before the handler. That is intentional: an external user has

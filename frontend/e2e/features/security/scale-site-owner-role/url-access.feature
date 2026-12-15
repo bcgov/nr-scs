@@ -25,10 +25,8 @@ Feature: Scale Site Owner — URL access
 
   # ROUTING ONLY. These assert the route is not redirected away by `ProtectedRoute` — i.e. the role holds
   # the page's permission. They say nothing about whether the record behind it is in the caller's client
-  # scope, which is `client-scoping.feature`'s job. `/scalers/view/IB60` is the one to read carefully:
-  # since 2026-08-20 that record is refused on scope (the scaler is not authorized at a site this client
-  # owns), so the page renders its access-denied card *without* redirecting — which is exactly what this
-  # outline asserts and is still the correct routing outcome.
+  # scope, which is `client-scoping.feature`'s job. `/scalers/view/IB60` is the owner's own scaler, which
+  # it reads (2026-12-15); another scaler's page also stays on its route, showing the access-denied card.
   @p0
   Scenario Outline: <route> is reachable by direct URL
     When I browse directly to "<route>"

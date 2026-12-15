@@ -237,6 +237,20 @@ export const isSystemAdministrator = (user: FamLoginUser | undefined): boolean =
   user?.roles?.includes(SYS_ADMIN_ROLE) ?? false;
 
 /**
+ * Whether a user is a Scale Site Owner who sees other people's scalers as licence numbers only: those
+ * authorized at the owner's sites, and nothing else about them (business decision, 2026-12-15 — what the
+ * public Harvest Billing System page shows). Its own client's scaler is shown, and opens, in full; every
+ * other scaler licence it sees is plain text, since that record would be refused. Mirrors the backend's `SecurityContextUtils.seesScalerLicencesOnly`:
+ * an owner who is also an Industry Scaler reads its own client's scaler records instead.
+ * @param {FamLoginUser | undefined} user - The authenticated user, if any.
+ * @returns {boolean} True for a client-restricted Scale Site Owner who is not also an Industry Scaler.
+ */
+export const seesScalerLicencesOnly = (user: FamLoginUser | undefined): boolean =>
+  Boolean(user?.isClientRestricted) &&
+  (user?.roles?.includes('SCS_OWNER') ?? false) &&
+  !(user?.roles?.includes('SCS_INDUSTRY_SCALER') ?? false);
+
+/**
  * Whether a user may view the welcome page and call its supporting endpoints. Any recognised role
  * grants access, matched case-sensitively against {@link AVAILABLE_ROLES}.
  *

@@ -124,15 +124,6 @@ class ClientScopeInterceptorTest {
         .thenReturn(new LinkedHashSet<>(Arrays.asList(licenceNumbers)));
   }
 
-  /** The sites a scaler holds a currently in-force authorization at — the owner's bridge. */
-  private void stubScalerAuthorizedAtSites(String licenceNo, String... siteIds) {
-    when(authorizedScalerRepository.listAuthorizationCoverageForScaler(licenceNo))
-        .thenReturn(Arrays.stream(siteIds)
-            .map(siteId -> new SiteAuthorizationCoverage(1L, licenceNo, siteId, "N",
-                LocalDate.now().minusYears(1), LocalDate.now().plusYears(1), null))
-            .toList());
-  }
-
   /** Scalers with a currently in-force authorization at a site. */
   private void stubSiteAuthorizedScalers(String siteId, String... licenceNumbers) {
     when(authorizedScalerRepository.listAuthorizationCoverageForSite(siteId))
@@ -461,71 +452,29 @@ class ClientScopeInterceptorTest {
     }
 
     /**
-     * roles-permissions.md §4's first bullet for the owner — "view select information on scalers
-     * authorized to scale at their sites" — and §1's legend, which defines this role's {@code (ltd)} as
-     * exactly that. Without this branch the site record's Authorized Scalers tab linked every row to a
-     * 403: the scalers listed there work for other companies by definition.
+     * The business decided on 2026-12-15 that a Scale Site Owner sees other people's scalers as licence
+     * numbers only, so their records are refused — the one authorized at the owner's own site included
+     * (admitted from 2026-08-20 until then). Its OWN client's scaler is its own data and opens.
      */
     @Test
-    @DisplayName("an owner is allowed a scaler authorized at a site their client owns")
-    void allowsOwnerOnScalerAuthorizedAtOwnedSite() {
-      authenticateOwner(OWN_CLIENT);
-      stubScalerClient("99999", OTHER_CLIENT);
-      stubScalerAuthorizedAtSites("99999", "777", "520");
-      stubSiteOwnerClient("777", OTHER_CLIENT);
-      stubSiteOwnerClient("520", OWN_CLIENT);
-
-      assertTrue(interceptor.preHandle(
-          requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
-    }
-
-    @Test
-    @DisplayName("an owner is refused a scaler authorized only at sites they do not own")
-    void refusesOwnerOnScalerAuthorizedElsewhere() {
-      authenticateOwner(OWN_CLIENT);
-      stubScalerClient("99999", OTHER_CLIENT);
-      stubScalerAuthorizedAtSites("99999", "777");
-      stubSiteOwnerClient("777", OTHER_CLIENT);
-
-      assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
-          requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
-    }
-
-    /**
-     * The rule is the bridge and nothing else: a scaler filed under the owner's <i>own</i> forest client
-     * is still refused unless it is authorized at a site that client owns. Dropped as a branch on
-     * 2026-08-20 — {@code SCALER.CLIENT_NUMBER} is documented only as "Reference to CLIENT", so it
-     * asserts an association rather than a current engagement, and §4 names the population by
-     * authorization instead. This is the assertion that pins the narrower rule.
-     */
-    @Test
-    @DisplayName("an owner is refused a scaler of their own client that is not authorized at their site")
-    void refusesOwnerOnOwnClientScalerWithoutAuthorization() {
+    @DisplayName("an owner is allowed its own client's scaler, and refused every other")
+    void allowsOwnerOnlyItsOwnClientsScaler() {
       authenticateOwner(OWN_CLIENT);
       stubScalerClient("12345", OWN_CLIENT);
-      stubScalerAuthorizedAtSites("12345", "777");
-      stubSiteOwnerClient("777", OTHER_CLIENT);
-
-      assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
-          requestWithPathVariables(Map.of("scalerLicenceNo", "12345")), response, new Object()));
-    }
-
-    /** Same scaler, same client — admitted once the authorization points at a site the owner owns. */
-    @Test
-    @DisplayName("an owner is allowed their own client's scaler when it is authorized at their site")
-    void allowsOwnerOnOwnClientScalerAuthorizedAtOwnedSite() {
-      authenticateOwner(OWN_CLIENT);
-      stubScalerClient("12345", OWN_CLIENT);
-      stubScalerAuthorizedAtSites("12345", "520");
-      stubSiteOwnerClient("520", OWN_CLIENT);
+      stubScalerClient("99999", OTHER_CLIENT);
+      stubSiteAuthorizedScalers("520", "99999");
 
       assertTrue(interceptor.preHandle(
           requestWithPathVariables(Map.of("scalerLicenceNo", "12345")), response, new Object()));
+      assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
+          requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
+      // An authorization at the owner's site is not access to the scaler's record: not even consulted.
+      verify(authorizedScalerRepository, never()).listAuthorizationCoverageForSite(anyString());
     }
 
     /**
-     * The industry scaler's rule is the mirror and is unchanged: its own client's scalers, and the
-     * ownership of the site they are authorized at is irrelevant to it.
+     * The industry scaler's rule: its own client's scalers, and the ownership of the site they are
+     * authorized at is irrelevant to it.
      */
     @Test
     @DisplayName("an industry scaler is allowed their own client's scaler with no authorization at all")
@@ -535,29 +484,11 @@ class ClientScopeInterceptorTest {
 
       assertTrue(interceptor.preHandle(
           requestWithPathVariables(Map.of("scalerLicenceNo", "12345")), response, new Object()));
-      verify(authorizedScalerRepository, never()).listAuthorizationCoverageForScaler(anyString());
-    }
-
-    /** An authorization out of force grants nothing in this direction either. */
-    @Test
-    @DisplayName("an owner is refused when the authorization at their site has expired")
-    void refusesOwnerOnExpiredAuthorizationAtOwnedSite() {
-      authenticateOwner(OWN_CLIENT);
-      stubScalerClient("99999", OTHER_CLIENT);
-      when(authorizedScalerRepository.listAuthorizationCoverageForScaler("99999"))
-          .thenReturn(List.of(new SiteAuthorizationCoverage(1L, "99999", "520", "N",
-              LocalDate.now().minusYears(5), LocalDate.now().minusYears(4), null)));
-
-      assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
-          requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
-      // Nothing to resolve: the only authorization is out of force, so no site is worth looking up.
-      verify(scaleSiteRepository, never()).getScaleSiteSummaryCore(anyString());
     }
 
     /**
-     * The mirror of {@link #refusesOwnerOnAuthorizedButNotOwnedSite}: the scaler bridge belongs to the
-     * owner, so an industry scaler gets no reach over another company's scaler just because that scaler
-     * is authorized at a site their own client happens to own.
+     * An industry scaler gets no reach over another company's scaler just because that scaler is
+     * authorized at a site their own client happens to own.
      */
     @Test
     @DisplayName("an industry scaler is refused another client's scaler authorized at a site they own")
@@ -567,8 +498,6 @@ class ClientScopeInterceptorTest {
 
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
-      // The owner's bridge is not even consulted.
-      verify(authorizedScalerRepository, never()).listAuthorizationCoverageForScaler(anyString());
     }
 
     /**
@@ -586,7 +515,6 @@ class ClientScopeInterceptorTest {
           requestWithPathVariables(Map.of("scalerLicenceNo", "99999")), response, new Object()));
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
-      verify(authorizedScalerRepository, never()).listAuthorizationCoverageForScaler(anyString());
       verify(authorizedScalerRepository, never()).listAuthorizationCoverageForSite(anyString());
     }
   }

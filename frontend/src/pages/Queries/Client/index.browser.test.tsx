@@ -30,7 +30,12 @@ vi.mock('@/services/APIs', () => ({
 }));
 
 vi.mock('@/components/core/PageTitle', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({ title, subtitle }: { title: string; subtitle?: string }) => (
+    <div>
+      {title}
+      {subtitle ? <p>{subtitle}</p> : null}
+    </div>
+  ),
 }));
 
 // Renders the client value it is given so the tests can assert what the page seeded the filter with.
@@ -104,21 +109,34 @@ describe('ClientSearchPage — client filter scope', () => {
       </QueryClientProvider>,
     );
 
-  it('seeds and locks the filter to the switched-to client, not the first one held', () => {
+  it('lists the switched-to client straight away, not the first one held', async () => {
     restrictedUser(['00001074', '00002000', '00003111']);
 
     renderPage('00002000', ['00001074', '00002000', '00003111']);
 
-    expect(screen.getByTestId('locked-client')).toHaveTextContent('00002000');
+    // The header names the switched-to client, and there is no search form at all.
+    expect(screen.getByText('Client locations of: 00002000')).toBeInTheDocument();
+    expect(screen.queryByTestId('locked-client')).not.toBeInTheDocument();
     expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Search$/i })).not.toBeInTheDocument();
+
+    // That client's locations are listed straight away.
+    await waitFor(() =>
+      expect(mockSearchClients).toHaveBeenCalledWith(
+        expect.objectContaining({ clientNumber: '00002000' }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
   });
 
-  it('seeds a single-client user with their only client', () => {
+  it('holds a single-client user to their only client', () => {
     restrictedUser(['00001074']);
 
     renderPage('00001074', ['00001074']);
 
-    expect(screen.getByTestId('locked-client')).toHaveTextContent('00001074');
+    expect(screen.getByText('Client locations of: 00001074')).toBeInTheDocument();
+    expect(screen.queryByTestId('client-combo')).not.toBeInTheDocument();
   });
 
   it('gives an internal user the client type-ahead, nothing picked', () => {

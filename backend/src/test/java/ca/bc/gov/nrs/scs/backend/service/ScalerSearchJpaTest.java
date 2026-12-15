@@ -2,6 +2,7 @@ package ca.bc.gov.nrs.scs.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 import ca.bc.gov.nrs.scs.backend.constants.Roles;
 import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
@@ -17,6 +18,7 @@ import ca.bc.gov.nrs.scs.backend.specification.ScalerSearchSpecifications.Criter
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * The scaler search (ScalerSearchService + ScalerSearchSpecifications + the @Subselect entities) run
@@ -43,6 +46,7 @@ class ScalerSearchJpaTest {
   @Autowired private TestEntityManager em;
   @Autowired private ScalerSearchService service;
   @Autowired private ScalerSearchRepository repository;
+  @MockitoBean private OwnerAuthorizedScalers ownerAuthorizedScalers;
 
   @BeforeEach
   void seed() {
@@ -229,15 +233,107 @@ class ScalerSearchJpaTest {
     assertThrows(ForbiddenException.class, () -> search(criteria));
   }
 
-  /**
-   * The owner is overridden to their own client like the Industry Scaler, and the list is NOT narrowed
-   * to the scalers they can open — dead links accepted (Decision: Jonah, 2026-08-20; see the service).
-   */
-  @Test
-  void owner_isOverriddenLikeTheIndustryScaler() {
+  private void authenticateOwner(String clientNumber) {
     SecurityContextHolder.getContext().setAuthentication(new ScsAuthenticationToken(
         "guid",
         List.of(new SimpleGrantedAuthority(Roles.SCS_OWNER)),
+        UserAccessScope.ofClients(Set.of(clientNumber))));
+  }
+
+  /**
+   * A Scale Site Owner sees the scalers authorized at its sites as licence numbers and nothing else
+   * (business decision, 2026-12-15): not its own client's scaler (legacy's rule), and no column but the
+   * licence #. The list comes from the authorization coverage, so a licence the scaler view lacks
+   * (ZZ99) is still listed, and every criterion but the licence # is ignored.
+   */
+  @Test
+  void owner_seesTheLicencesAuthorizedAtTheirSites_andNothingElse() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273"))
+        .thenReturn(new TreeSet<>(List.of("554D", "0001", "ZZ99")));
+
+    ScalerSearchPage page = search(new Criteria(null, "00048273", 50L, "FINONA", "VENITA", null, "SCS", null));
+
+    assertThat(licences(page)).containsExactly("0001", "554D", "ZZ99");
+    assertThat(page.getTotalElements()).isEqualTo(3);
+    ScalerResult row = page.getContent().get(0);
+    assertThat(row.getClientName().isPresent()).isFalse();
+    assertThat(row.getLegalFirstName().isPresent()).isFalse();
+    assertThat(row.getLegalMiddleName().isPresent()).isFalse();
+    assertThat(row.getOrgUnitName().isPresent()).isFalse();
+    assertThat(row.getLicenceType().isPresent()).isFalse();
+    assertThat(row.getScalerClientLoc().isPresent()).isFalse();
+  }
+
+  /**
+   * The owner's OWN client's scaler (an owner who is personally a licensed scaler) is listed too, in
+   * full — its own data, and the one row it may open (decided 2026-12-15) — beside the licence-only rows.
+   */
+  @Test
+  void owner_alsoSeesItsOwnClientsScaler_inFull() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273")).thenReturn(new TreeSet<>(List.of("554D")));
+    when(ownerAuthorizedScalers.ownLicenceNumbers("00048273")).thenReturn(new TreeSet<>(List.of("001B")));
+
+    ScalerSearchPage page = search(none());
+
+    assertThat(licences(page)).containsExactly("001B", "554D");
+    ScalerResult own = page.getContent().get(0);
+    assertThat(own.getClientName().orElse(null)).isEqualTo("FINONA");
+    assertThat(own.getScalerClientLoc().isPresent()).isTrue();
+    ScalerResult other = page.getContent().get(1);
+    assertThat(other.getClientName().isPresent()).isFalse();
+  }
+
+  @Test
+  void owner_licenceCriterion_matchesAsTheSearchDoes() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273"))
+        .thenReturn(new TreeSet<>(List.of("554D", "5541", "0001")));
+
+    assertThat(licences(search(new Criteria("554d", null, null, null, null, null, null, null))))
+        .containsExactly("554D");
+    assertThat(licences(search(new Criteria("554%", null, null, null, null, null, null, null))))
+        .containsExactly("5541", "554D");
+    assertThat(licences(search(new Criteria("_00_", null, null, null, null, null, null, null))))
+        .containsExactly("0001");
+  }
+
+  /** Only the licence # sorts: ordering by a hidden name would hint at which licence is whose. */
+  @Test
+  void owner_pagesAndSortsByLicenceOnly() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273"))
+        .thenReturn(new TreeSet<>(List.of("A1", "A2", "A3", "A4", "A5")));
+
+    ScalerSearchPage second = service.search(none(), 1, 2,
+        List.of(ScalerSortColumn.LAST_NAME, ScalerSortColumn.LICENCE),
+        List.of(SortDirection.ASC, SortDirection.DESC));
+
+    assertThat(licences(second)).containsExactly("A3", "A2");
+    assertThat(second.getTotalElements()).isEqualTo(5);
+    assertThat(second.getTotalPages()).isEqualTo(3);
+    assertThat(second.getPageNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void owner_withNoAuthorizedScalers_findsNone() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273")).thenReturn(new TreeSet<>());
+
+    ScalerSearchPage page = search(none());
+
+    assertThat(page.getContent()).isEmpty();
+    assertThat(page.getTotalElements()).isZero();
+  }
+
+  /** An Industry Scaler who also holds the owner role keeps its own client's records. */
+  @Test
+  void ownerWhoIsAlsoAnIndustryScaler_searchesTheirOwnClient() {
+    SecurityContextHolder.getContext().setAuthentication(new ScsAuthenticationToken(
+        "guid",
+        List.of(new SimpleGrantedAuthority(Roles.SCS_OWNER),
+            new SimpleGrantedAuthority(Roles.SCS_INDUSTRY_SCALER)),
         UserAccessScope.ofClients(Set.of("00048273"))));
 
     assertThat(licences(search(none()))).containsExactly("001B");
@@ -301,6 +397,18 @@ class ScalerSearchJpaTest {
 
     assertThat(suggest("went")).containsExactly("0001");
     assertThat(suggest("554")).isEmpty();
+  }
+
+  @Test
+  void suggest_owner_isOfferedTheirAuthorizedLicences_byLicenceOnly() {
+    authenticateOwner("00048273");
+    when(ownerAuthorizedScalers.licenceNumbers("00048273"))
+        .thenReturn(new TreeSet<>(List.of("554D", "0001")));
+
+    assertThat(suggest("55")).containsExactly("554D");
+    // A name finds nothing: the owner may not learn whose licence is whose.
+    assertThat(suggest("went")).isEmpty();
+    assertThat(service.suggest("0").get(0).getClientName().isPresent()).isFalse();
   }
 
   @Test

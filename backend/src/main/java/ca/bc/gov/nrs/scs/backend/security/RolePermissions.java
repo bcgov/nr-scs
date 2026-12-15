@@ -231,30 +231,21 @@ public final class RolePermissions {
    *
    * <p><b>Recorded decisions:</b>
    * <ol>
-   *   <li><b>§4 wins over §3 on the scaler record's Address and Exams / Upgrades tabs.</b> §3 is
-   *       {@code -} for both, yet §4 says the owner views "addresses, exam and upgrade history" for
-   *       scalers at their sites. {@link Permissions#SCALER_ADDRESS_READ} and
-   *       {@link Permissions#SCALER_EXAM_QUERY} are therefore granted alongside
-   *       {@link Permissions#SCALER_READ}. The other five scaler tabs stay denied — §3 and §4 agree
-   *       there, since §4 names only these two. (Decision: Jonah, 2026-08-18.)</li>
-   *   <li><b>A scaler <i>record</i> is reachable only when the scaler is authorized at a site the client
-   *       owns.</b> §1's legend defines the owner's {@code (ltd)} that way and §4's first bullet names the
-   *       same population ("scalers authorized to scale at their sites"), so that is the whole rule —
-   *       {@code ClientScopeGuard.assertScalerInScope}. The permissions granted here are exactly what
-   *       those scalers' tabs need.
-   *       <p>The scaler <b>search</b> keeps legacy's own-client binding and the screen keeps legacy's
-   *       read-only client field, so it can list a scaler whose record this rule then refuses. Those dead
-   *       links are accepted deliberately — see {@code ClientScopeGuard} and
-   *       {@code ScalerService.searchScalers}.
-   *       <p>Scoping by the scaler's own forest client was dropped on 2026-08-20. It was legacy's rule —
-   *       {@code SecurityUtils.hasScalerAccess} compared {@code SCALER.CLIENT_NUMBER} to the caller's
-   *       client and nothing else, for owner and industry scaler alike — but that column is documented
-   *       only as "Reference to CLIENT", so it asserts an association rather than a current engagement,
-   *       which is thin ground for reading a person's address and exam history. Legacy also did not keep
-   *       its search and its record rule aligned: {@code scaleSiteScalersList.jsp:61} linked every
-   *       licence on the Authorized Scalers tab and {@code hasScalerAccess} then threw for any scaler
-   *       outside the caller's client. Binding both layers to one population is what fixes that.
-   *       (Decision: Jonah, 2026-08-18; rule replaced 2026-08-20 after review.)</li>
+   *   <li><b>Other people's scalers as licence numbers only; its own scaler record in full.</b> The
+   *       business decided on 2026-12-15 that an owner may view only the <i>licence number</i> of the
+   *       scalers currently authorized at its sites — what the public Harvest Billing System page shows
+   *       — on privacy grounds: a scaler is a person. The Scalers search ({@link Permissions#SCALER_QUERY})
+   *       lists those licence numbers and nothing else ({@code ScalerSearchService}). An owner who is
+   *       personally a licensed scaler reads its OWN scaler record — Summary (with the address) and
+   *       Exams / Upgrades — which is why {@link Permissions#SCALER_READ},
+   *       {@link Permissions#SCALER_ADDRESS_READ} and {@link Permissions#SCALER_EXAM_QUERY} are granted;
+   *       {@code ClientScopeGuard} confines them to the owner's own client's scaler (decided
+   *       2026-12-15).
+   *       <p>This replaces two earlier rules: §4's "view select information on scalers authorized to
+   *       scale at their sites", read on 2026-08-18 as their summary, address and exam history (§4 over
+   *       §3), with the record reachable through an in-force authorization at the owner's site
+   *       (2026-08-20); and legacy's, which scoped the owner's scaler search and record to
+   *       {@code SCALER.CLIENT_NUMBER}. (Decision: the business, 2026-12-15.)</li>
    *   <li><b>Scale-site rows are scoped to the client that owns the site, and nothing else.</b> The
    *       Industry Scaler's "authorized at this site" bridge is <i>not</i> extended to this role: an
    *       owner whose client also employs an authorized scaler would otherwise reach another company's
@@ -273,8 +264,9 @@ public final class RolePermissions {
    *       search and record, §F {@code -} throughout) are not. {@code RolePermissionsTest} pins that.</li>
    *   <li>The Authorized Scalers tab is readable ({@code SCALE_SITE_AUTHORIZED_SCALER_QUERY}), but
    *       {@link Permissions#SCALER_AUTHORIZATION_READ} is withheld — §E's "Scaler Authorization" row
-   *       is {@code -} for {@code OWN}. The tab's authorization-id column therefore renders as plain
-   *       text via {@code PermissionLink} while its licence-number column stays a link.</li>
+   *       is {@code -} for {@code OWN}. The tab's authorization-id and licence-number columns render
+   *       as plain text, and the API leaves the scaler's name out of the rows
+   *       ({@code ScaleSiteAuthorizedScalerService}).</li>
    * </ul>
    */
   private static Set<String> scaleSiteOwner() {
@@ -283,10 +275,10 @@ public final class RolePermissions {
         Permissions.LOV_READ,
         // Queries – Clients / – Clients – Results: R / R (ltd)
         Permissions.CLIENT_QUERY,
-        // Queries – Scalers (+ results), Scaler Record – Summary: R (ltd)
+        // Queries – Scalers: the licence numbers of the scalers authorized at the owner's sites, and
+        // its own scaler record, which ClientScopeGuard confines these reads to (2026-12-15) — see (1)
         Permissions.SCALER_QUERY,
         Permissions.SCALER_READ,
-        // Scaler Record – Address / – Exams / Upgrades: §3 says -, §4 says yes — see (1) above
         Permissions.SCALER_ADDRESS_READ,
         Permissions.SCALER_EXAM_QUERY,
         // Queries – Scale Sites (+ results): R / R (ltd)

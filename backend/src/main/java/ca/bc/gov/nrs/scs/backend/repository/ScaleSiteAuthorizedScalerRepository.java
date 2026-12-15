@@ -74,40 +74,6 @@ public class ScaleSiteAuthorizedScalerRepository extends AbstractRepository {
         });
   }
 
-  /**
-   * Every authorization held by one scaler, for access decisions rather than display. The mirror of
-   * {@link #listAuthorizationCoverageForSite}: same view, same parameter list, bound by licence number
-   * (position 2) instead of site — so both directions of the owner/industry-scaler bridge read exactly
-   * the same rows and can never disagree about who is authorized where.
-   *
-   * <p>Answers "which sites may this scaler scale at", which is how a Scale Site Owner reaches a scaler
-   * who is not their own employee: {@code roles-permissions.md} §4 grants them "select information on
-   * scalers authorized to scale at their sites".
-   */
-  public List<SiteAuthorizationCoverage> listAuthorizationCoverageForScaler(String scalerLicenceNo) {
-    return queryCursorCall(buildSearchRecsCall(SITE_AUTH_SCALERS_VW_PKG, 10),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()                   // p_scaler_authorization_id
-            .string(scalerLicenceNo)         // p_scaler_licence_no
-            .nullNumeric()                   // p_org_unit_no
-            .nullString()                    // p_district_wide_ind
-            .nullDate()                      // p_authorization_effectiv_dt
-            .nullDate()                      // p_authorization_expiry_date
-            .nullDate()                      // p_cancellation_date
-            .nullString()                    // p_scale_site_id_nmbr
-            .intValue(2)                     // p_primary_sort: scaler licence no
-            .intValue(1),                    // p_secondary_sort: authorization id
-        rs -> {
-          List<SiteAuthorizationCoverage> rows = new ArrayList<>();
-          if (rs != null) {
-            while (rs.next()) {
-              rows.add(mapCoverageRow(rs));
-            }
-          }
-          return rows;
-        });
-  }
-
   private SiteAuthorizationCoverage mapCoverageRow(ResultSet rs) throws java.sql.SQLException {
     return new SiteAuthorizationCoverage(
         getLongNullable(rs, "scaler_authorization_id"),

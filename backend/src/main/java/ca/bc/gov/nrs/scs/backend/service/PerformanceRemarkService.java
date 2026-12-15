@@ -10,14 +10,14 @@ import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkRecor
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.entity.code.CodeTable;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
-import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
+import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
 import ca.bc.gov.nrs.scs.backend.model.ScalerPerformanceRemarkDetail;
 import ca.bc.gov.nrs.scs.backend.repository.PerformanceRemarkRepository;
 import ca.bc.gov.nrs.scs.backend.service.mapper.PerformanceRemarkApiMapper;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +29,6 @@ public class PerformanceRemarkService {
 
   private static final String ACTN_LOV = "SCALER_PERFORMANCE_ACTN_CODE";
   private static final String OUTCM_LOV = "SCALER_PERFORMANCE_OUTCM_CODE";
-  private static final ZoneId BC_ZONE = ZoneId.of("America/Vancouver");
 
   private final PerformanceRemarkRepository performanceRemarkRepository;
   private final ScalerService scalerService;
@@ -159,7 +158,7 @@ public class PerformanceRemarkService {
     LocalDate loggedTimestamp = command.loggedTimestamp();
     if (loggedTimestamp == null) {
       errors.add(new FieldErrorDetail("loggedTimestamp", "Date of incident is required."));
-    } else if (loggedTimestamp.isAfter(LocalDate.now(BC_ZONE))) {
+    } else if (loggedTimestamp.isAfter(LocalDate.now(SCSUtils.BC_ZONE))) {
       errors.add(new FieldErrorDetail("loggedTimestamp", "Date of incident cannot be in the future."));
     }
 

@@ -23,8 +23,10 @@ import DistrictSelect from '@/components/core/DistrictSelect';
 import PageTitle from '@/components/core/PageTitle';
 import SearchResultsTable, { type SearchResultsColumn } from '@/components/core/SearchResultsTable';
 import LockedClientField from '@/components/core/LockedClientField';
+import { useLockedClientLabel } from '@/components/core/LockedClientField/useLockedClientLabel';
 import { useActiveClient } from '@/context/activeClient/useActiveClient';
 import { useAuth } from '@/context/auth/useAuth';
+import { seesScalerLicencesOnly } from '@/context/auth/authUtils';
 import { usePermissions } from '@/context/auth/usePermissions';
 import { useTrailNavigate } from '@/context/breadcrumbTrail';
 import { useFieldErrors } from '@/hooks/useFieldErrors';
@@ -35,11 +37,21 @@ import type { AppointmentTypeLov, ScalerTrainingTypeLov, StaticLov } from '@/ser
 import type { Scaler, ScalerSearchParams, ScalerSortColumn } from '@/services/scalers.service';
 
 import { clientLabel } from '@/utils/clientSearch';
+import { asText } from '@/utils/display';
 import { extractApiError } from '@/utils/extractApiError';
 import { APPOINTMENT_TYPE_LOV } from '@/utils/lovCache';
 
 import { sortParams, type SortOrder } from '@/utils/headerSort';
 
+import {
+  DEFAULT_FORM,
+  type ScalerSearchForm,
+  criteriaRuleErrors,
+  isOwnersOwnScaler,
+  pageSubtitle,
+  resetForm,
+  toSearchParams,
+} from './logic';
 import { useScalerDelete } from './useScalerDelete';
 import './index.scss';
 
@@ -71,46 +83,10 @@ const ScalerDeleteButton = ({ licenceNo, disabled, onDelete }: ScalerDeleteButto
     </CarbonButton>
   );
 };
-interface ScalerSearchForm {
-  scalerLicenceNo: string;
-  orgUnitNo: string;
-  clientNumber: string;
-  clientLocnCode: string;
-  /** The picked client's label in the type-ahead ('' when none is picked). Display only. */
-  clientLabel: string;
-  /**
-   * Text in the Scaler (Client) type-ahead that is neither a picked client nor a client number:
-   * Search refuses it rather than silently searching without a client.
-   */
-  clientTextUnrecognised?: boolean;
-  scalerLicenceTypeCode: string;
-  clientName: string;
-  legalFirstName: string;
-  scalerAppointmentType: string;
-  scalarTrainingType: string;
-  checkScaleIdDisplay: string;
-}
-
-const DEFAULT_FORM: ScalerSearchForm = {
-  scalerLicenceNo: '',
-  orgUnitNo: '',
-  clientNumber: '',
-  clientLocnCode: '00',
-  clientLabel: '',
-  scalerLicenceTypeCode: '',
-  clientName: '',
-  legalFirstName: '',
-  scalerAppointmentType: '',
-  scalarTrainingType: '',
-  checkScaleIdDisplay: '',
-};
-
 /** Page sizes, as nr-cbr's search tables (and Client Search). */
 const PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 20;
 
-/** Shown under the Scaler (Client) type-ahead when its text is neither a pick nor a client number. */
-const UNRECOGNISED_CLIENT_MESSAGE = 'Pick a client from the list or type a client number';
 
 
 
@@ -133,9 +109,15 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   const trailNavigate = useTrailNavigate();
 
   const isClientRestricted = user?.isClientRestricted ?? false;
+  // A Scale Site Owner sees scalers as licence numbers only — those authorized at its sites — and
+  // searches by licence # alone (business decision, 2026-12-15; the API applies the same rule).
+  const licencesOnly = seesScalerLicencesOnly(user);
   // The client currently switched to, not simply the first one held: a multi-client user searches as
   // one client at a time, and this must agree with the scope the API will apply to the same request.
   const { activeClient: restrictedClient } = useActiveClient();
+  // A client-restricted user's header names its client: an owner's scalers are those authorized at that
+  // client's sites, and an Industry Scaler's is that client's own.
+  const restrictedClientLabel = useLockedClientLabel(isClientRestricted ? (restrictedClient ?? '') : '');
 
   // Persist list state across navigation only for the standalone route, never for the modal picker.
   const isModal = Boolean(modalMode);
@@ -156,7 +138,14 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     undefined,
     persist,
   );
-  const hasSearched = submitted !== undefined;
+  // A client-restricted user's list is fixed, so the page lists it straight away, with no criteria and no
+  // Search, as the Clients page does: a Scale Site Owner's is the licence numbers authorized at its sites
+  // (and its own scaler), an Industry Scaler's is its own client's scaler — the one row legacy's locked
+  // search could return. The API binds the caller's client whatever is sent. The picker dialog keeps its
+  // form.
+  const listsOwnClientScalers = isClientRestricted && !isModal;
+  const searchParams: ScalerSearchParams | undefined = listsOwnClientScalers ? {} : submitted;
+  const hasSearched = searchParams !== undefined;
 
   const [page, setPage] = usePersistentState('scalerQuery.page', 0, persist);
   const [storedPageSize, setPageSize] = usePersistentState('scalerQuery.pageSize', DEFAULT_PAGE_SIZE, persist);
@@ -171,11 +160,11 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   // One page at a time, paged, sorted and counted in the database (as nr-cbr's useSiteSearch and
   // Client Search): any change of criteria, page, page size or sort is a different query.
   const query = useQuery({
-    queryKey: ['scalerSearch', submitted, page, pageSize, sort, searchRun],
+    queryKey: ['scalerSearch', searchParams, page, pageSize, sort, searchRun],
     queryFn: async () => {
       const token = await userToken();
       return API.scalers.searchScalers(
-        submitted ?? {},
+        searchParams ?? {},
         { pageNumber: page, pageSize, ...sortParams(sort) },
         token,
       );
@@ -194,15 +183,8 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   // (useFieldErrors): a field's once it has been left, all of them on Search. The Scaler (Client)
   // type-ahead refuses text that is not a client, unless the check scale # search ignores it.
   const validation = useMemo(
-    () => ({
-      checkScaleIdDisplay:
-        usesCheckScale && !/^-?\d+$/.test(checkScaleId) ? 'Check Scale # must be a number.' : undefined,
-      scalerClient:
-        !usesCheckScale && !isClientRestricted && formData.clientTextUnrecognised
-          ? UNRECOGNISED_CLIENT_MESSAGE
-          : undefined,
-    }),
-    [checkScaleId, formData.clientTextUnrecognised, isClientRestricted, usesCheckScale],
+    () => criteriaRuleErrors(formData, usesCheckScale, isClientRestricted),
+    [formData, isClientRestricted, usesCheckScale],
   );
   // The check scale # search looks the record up before leaving the form, as legacy
   // QueriesScalersSearchAction.search() did: a miss is a field error here, not the view's generic one,
@@ -346,6 +328,11 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
           </button>
         );
       }
+      // An owner opens only its own client's scaler; every other row is a licence number to it (the API
+      // fills the client only on the owner's own row).
+      if (licencesOnly && !isOwnersOwnScaler(scaler.scalerClientLoc, restrictedClient)) {
+        return display;
+      }
       return (
         <PermissionLink
           permission={PERMISSIONS.SCALER_READ}
@@ -356,11 +343,18 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         </PermissionLink>
       );
     },
-    [handleModalScalerSelect, isModal, onScalerSelect, stopModalSelectEvent],
+    [handleModalScalerSelect, isModal, licencesOnly, onScalerSelect, restrictedClient, stopModalSelectEvent],
   );
 
-  const columns: SearchResultsColumn<Scaler, ScalerSortColumn>[] = [
-    { column: 'LICENCE', label: 'Licence #', value: renderLicence },
+  const licenceColumn: SearchResultsColumn<Scaler, ScalerSortColumn> = {
+    column: 'LICENCE',
+    label: 'Licence #',
+    value: renderLicence,
+  };
+  // An owner sees every column, but only its own scaler carries values: another person's scaler is a
+  // licence number to it, so the rest of that row reads "—". It sorts by licence # alone (the API
+  // ignores any other sort, which would hint at whose licence is whose), so the other headers are plain.
+  const detailColumns: SearchResultsColumn<Scaler, ScalerSortColumn>[] = [
     { column: 'REG_DIST', label: 'Reg / Dist', value: (s) => s.orgUnitName },
     { column: 'LAST_NAME', label: 'Last Name', value: (s) => s.clientName },
     { column: 'FIRST_NAME', label: 'First Name', value: (s) => s.legalFirstName },
@@ -368,6 +362,16 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     { column: 'LICENCE_TYPE', label: 'Licence Type', value: (s) => s.licenceType },
     { column: 'SCALER_CLIENT_LOC', label: 'Scaler (Client / Loc)', value: (s) => s.scalerClientLoc },
   ];
+  const columns: SearchResultsColumn<Scaler, ScalerSortColumn>[] = licencesOnly
+    ? [
+        licenceColumn,
+        ...detailColumns.map((detail) => ({
+          ...detail,
+          sortable: false,
+          value: (s: Scaler) => asText(detail.value(s)),
+        })),
+      ]
+    : [licenceColumn, ...detailColumns];
 
   /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
   const handleSortChange = (next: SortOrder<ScalerSortColumn>) => {
@@ -409,16 +413,8 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     setErrorDismissed(false);
     setPage(0);
 
-    const params: ScalerSearchParams = {
-      scalerLicenceNo: formData.scalerLicenceNo || undefined,
-      clientNumber: formData.clientNumber || undefined,
-      orgUnitNo: formData.orgUnitNo ? Number(formData.orgUnitNo) : undefined,
-      clientName: formData.clientName || undefined,
-      legalFirstName: formData.legalFirstName || undefined,
-      scalarTrainingType: formData.scalarTrainingType || undefined,
-      scalerLicenceTypeCode: formData.scalerLicenceTypeCode || undefined,
-      scalerAppointmentType: formData.scalerAppointmentType || undefined,
-    };
+    // An owner's search takes the licence # alone; the API ignores anything else it is sent.
+    const params = toSearchParams(formData, licencesOnly);
 
     // The rows are ordered by the results' headers (licence # when none is chosen).
     setSubmitted(params);
@@ -431,11 +427,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
   };
 
   const handleReset = () => {
-    setFormData(
-      isClientRestricted && restrictedClient
-        ? { ...DEFAULT_FORM, clientNumber: restrictedClient }
-        : DEFAULT_FORM,
-    );
+    setFormData(resetForm(isClientRestricted ? restrictedClient : undefined));
     setSubmitted(undefined);
     setPage(0);
     setPageSize(DEFAULT_PAGE_SIZE);
@@ -448,7 +440,21 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
 
   const busy = query.isFetching || checkScaleLookup.isPending;
 
-  const formFields = (
+  const licenceInput = (
+    <TextInput
+      id="scalerLicenceNo"
+      name="scalerLicenceNo"
+      labelText="Licence #"
+      value={formData.scalerLicenceNo}
+      onChange={handleElementChange}
+      disabled={query.isFetching}
+    />
+  );
+
+  // A Scale Site Owner searches the scalers authorized at its sites by licence # alone.
+  const formFields = licencesOnly ? (
+    <div className="scaler-search__criteria">{licenceInput}</div>
+  ) : (
     // Four criteria per row, as Client Search and nr-cbr's Site Search. Ordering is by the results'
     // column headers.
     <div className="scaler-search__criteria">
@@ -461,14 +467,7 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
           <LockedClientField label="Scaler (Client)" clientNumber={formData.clientNumber} valueId="scalerClient" />
         </div>
       ) : null}
-      <TextInput
-        id="scalerLicenceNo"
-        name="scalerLicenceNo"
-        labelText="Licence #"
-        value={formData.scalerLicenceNo}
-        onChange={handleElementChange}
-        disabled={query.isFetching}
-      />
+      {licenceInput}
       <DistrictSelect
         id="orgUnitNo"
         value={formData.orgUnitNo}
@@ -743,8 +742,9 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     // appear only once a search has been run.
     <Grid fullWidth className="default-grid scaler-search-page">
       <PageTitle
-        title="Scaler Search"
-        subtitle="Find a scaler by licence, district, client, name, licence type, appointment or exam."
+        // As the Clients page for a client-restricted user: the heading names the record, not a search.
+        title={listsOwnClientScalers ? 'Scaler' : 'Scaler Search'}
+        subtitle={pageSubtitle(licencesOnly, isClientRestricted, restrictedClientLabel)}
         // A link, as nr-cbr's "Inventory": the Queries section opens on its first screen.
         breadCrumbs={[{ name: 'Queries', path: '/client' }]}
       >
@@ -764,12 +764,14 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
         </Column>
       )}
 
-      <Column sm={4} md={8} lg={16}>
-        <Form onSubmit={handleSubmit} className="scaler-search-form">
-          {formFields}
-          {actions}
-        </Form>
-      </Column>
+      {listsOwnClientScalers ? null : (
+        <Column sm={4} md={8} lg={16}>
+          <Form onSubmit={handleSubmit} className="scaler-search-form">
+            {formFields}
+            {actions}
+          </Form>
+        </Column>
+      )}
 
       {hasSearched && (
         <Column sm={4} md={8} lg={16} className="scaler-search-results">

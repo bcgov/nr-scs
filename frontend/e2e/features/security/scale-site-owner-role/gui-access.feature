@@ -7,8 +7,8 @@
 # api-access.feature for that.
 #
 # The role is the MIRROR IMAGE of the industry scaler, and this file is where that shows most: the owner
-# lives on the SCALE-SITE record (nine readable tabs) and barely touches the scaler record (three), while
-# the industry scaler is the other way round. Where a scenario exists only to pin that inversion, the
+# lives on the SCALE-SITE record (nine readable tabs) and opens only its own scaler record — it sees other
+# people's scalers as licence numbers only (2026-12-15) — while the industry scaler is the other way round. Where a scenario exists only to pin that inversion, the
 # comment says so.
 #
 # Every deny scenario is paired with the same assertion run as an administrator. Without that contrast a
@@ -112,35 +112,38 @@ Feature: Scale Site Owner — GUI access
     When I open my own scale site record on the "contacts" tab
     Then the contacts table should offer row actions
 
-  # ------------------------------------------------------------------ the scaler record
+  # ------------------------------------------------------------------ scalers, as licence numbers only
   #
-  # WHICH SCALER, and why it is seeded. Since 2026-08-20 an owner reaches a scaler only through an
-  # in-force authorization at a site it owns, so these scenarios open one that has such an authorization,
-  # seeded per scenario on its own anchor. The client's OWN scaler (IB60) is refused now — asserted that
-  # way in client-scoping — so opening it here would fail on scope and prove nothing about tabs.
-
-  # Three tabs only, and two of them (Address, Exams / Upgrades) are present because §4 was taken as
-  # authoritative over §3's "-" for those rows — see RolePermissions.scaleSiteOwner() decision 1. This
-  # scenario is the executable record of that decision: if it is ever reverted to §3, this fails.
+  # The business decided on 2026-12-15 that a Scale Site Owner sees the scalers authorized at its sites as
+  # licence numbers only — what the public Harvest Billing System page shows — and nothing else about them.
+  # So the site's Authorized Scalers tab shows no Name column and no link to the scaler record, and that
+  # scaler's record does not open. The owner's OWN scaler record does, with its Summary and Exams tabs. Seeded on `4313` at the owned site `619`, so the tab has a row to
+  # assert on and the refused record is one the owner can genuinely see listed.
   @p0
-  Scenario: The scaler record offers only the three tabs the owner may read
+  Scenario: The Authorized Scalers tab lists scalers by licence number only
     Given a scaler is authorized to scale at a site I own
-    When I open the readable scaler record
-    Then the scaler record should offer only the owner's readable tabs
-
-  # The inversion against the industry scaler, stated as a denial: that role reads all eight scaler tabs,
-  # this one reads three.
-  @p0
-  Scenario: The scaler record withholds every other tab
-    Given a scaler is authorized to scale at a site I own
-    When I open the readable scaler record
-    Then the scaler record should not offer the tabs withheld from an owner
+    When I open the Authorized Scalers tab of the site that scaler is authorized at
+    Then the authorized scaler should be listed by licence number only
 
   @p1
-  Scenario: An administrator is offered the scaler tabs the owner is not
-    Given I am signed in as a system administrator
-    When I open the readable scaler record
-    Then the scaler record should offer the tabs withheld from an owner
+  Scenario: An administrator sees the scaler's name and record link on the same tab
+    Given a scaler is authorized to scale at a site I own
+    And I am signed in as a system administrator
+    When I open the Authorized Scalers tab of the site that scaler is authorized at
+    Then the authorized scaler should be listed with its name and record link
+
+  @p0
+  Scenario: A scaler authorized at my site does not open as a record
+    Given a scaler is authorized to scale at a site I own
+    When I open the record of the scaler authorized at my site
+    Then I should be told I have no access to that record
+
+  # The owner's own client's scaler (an owner who is personally a licensed scaler) is its own data:
+  # Summary (with the address) and Exams / Upgrades, and none of the tabs withheld from the role.
+  @p0
+  Scenario: My own scaler record opens with its Summary and Exams tabs only
+    When I open my own scaler record as a scale site owner
+    Then my own scaler record should offer only its Summary and Exams tabs
 
   # ------------------------------------------------------------------ query pages
 

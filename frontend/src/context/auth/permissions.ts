@@ -238,11 +238,14 @@ const INDUSTRY_SCALER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
 /**
  * Scale Site Owner / Operator / Contractor (`OWN`) — external and read-only; matrix column `OWN` is
  * `R` throughout. The mirror image of the Industry Scaler: this role lives on the scale-site record and
- * *does* hold `SCALE_SITE_QUERY`, while its reach into the scaler record stops at Summary, Address and
- * Exams / Upgrades. Note `SCALE_SITE_AUTHORIZED_SCALER_QUERY` without `SCALER_AUTHORIZATION_READ` (§E
- * is `-`), and `SCALE_SITE_MSD_QUERY` without `MSD_QUERY`/`MSD_READ` (§F is `-`). Mirrors
- * `RolePermissions.scaleSiteOwner()`, which records the judgement calls — including that §4 was taken
- * over §3 for the Address and Exams tabs.
+ * *does* hold `SCALE_SITE_QUERY`. The business decided on 2026-12-15 that an owner sees other people's
+ * scalers as licence numbers only — those authorized at its sites, in the Scalers search
+ * (`SCALER_QUERY`). The scaler reads (`SCALER_READ`, address, exams) are for its OWN scaler record, an
+ * owner who is personally a licensed scaler; the backend confines them to it (see
+ * `seesScalerLicencesOnly`).
+ * Note `SCALE_SITE_AUTHORIZED_SCALER_QUERY` without `SCALER_AUTHORIZATION_READ` (§E is `-`), and
+ * `SCALE_SITE_MSD_QUERY` without `MSD_QUERY`/`MSD_READ` (§F is `-`). Mirrors
+ * `RolePermissions.scaleSiteOwner()`, which records the judgement calls.
  */
 const SCALE_SITE_OWNER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
   // Risk assessment: read, scale-site subject only, client-scoped — the mirror of the Industry
@@ -254,6 +257,9 @@ const SCALE_SITE_OWNER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
   PERMISSIONS.WELCOME_READ,
   PERMISSIONS.LOV_READ,
   PERMISSIONS.CLIENT_QUERY,
+  // The Scalers search, as licence numbers only (business decision, 2026-12-15), and the owner's OWN
+  // scaler record — Summary (with the address) and Exams / Upgrades — which the backend confines these
+  // reads to.
   PERMISSIONS.SCALER_QUERY,
   PERMISSIONS.SCALER_READ,
   PERMISSIONS.SCALER_ADDRESS_READ,

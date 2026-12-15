@@ -20,13 +20,15 @@
 @sec @SEC-9 @OWN
 Feature: Scale Site Owner — API access
 
-# WHY THREE OUTLINES SEED AN AUTHORIZATION. Since 2026-08-20 an owner reaches a scaler only through an
-# in-force authorization at a site it owns, so the scaler rows below use a scaler that has one (`4313`,
-# seeded per scenario) rather than the client's own `IB60`, which is now refused.
+# THE OWNER READS ITS OWN SCALER RECORD AND NO OTHER. The business decided on 2026-12-15 that a Scale
+# Site Owner sees other people's scalers as licence numbers only — those authorized at its sites, in the
+# Scalers search. It holds SCALER_READ (+ address, exams) for its OWN client's scaler (`IB60`), and
+# `ClientScopeGuard` refuses every other — the one authorized at its own site included. Until then (from
+# 2026-08-20) it read the summary, address and exams of any scaler authorized at its site.
 #
-# That matters as much for the REFUSED rows as the allowed ones: `ClientScopeInterceptor` runs before
-# method security, so an unreadable scaler would answer 403 on scope and the row would stop proving
-# anything about the permission it names — the vacuous-denial trap `defects.md` Divergence #1 documents.
+# The refused scaler rows use `4313` with an in-force authorization at a site this client owns, SEEDED per
+# scenario: that is the strongest case for a refusal — the very scaler the owner may see listed by
+# licence number — so a regression that re-opened the record through the authorization would show here.
 #
 # The Given sits on the outline, so it also seeds for that outline's non-scaler rows. That is wasted
 # work (one POST + one DELETE each) rather than a correctness problem, and it was preferred to splitting
@@ -51,13 +53,13 @@ Feature: Scale Site Owner — API access
       | GET    | /api/scalers/search?clientNumber=00001009            |
       | GET    | /api/scale-sites/search?ownerClientNumber=00001009   |
 
-    Examples: a scaler of my client — SCALER_READ, plus the two §4 grants
+    Examples: my own scaler record — SCALER_READ + the address and exams, own client only (2026-12-15)
       | method | endpoint                    |
-      | GET    | /api/scalers/4313           |
-      | GET    | /api/scalers/4313/summary   |
-      | GET    | /api/scalers/4313/tombstone |
-      | GET    | /api/scalers/4313/address   |
-      | GET    | /api/scalers/4313/exams     |
+      | GET    | /api/scalers/IB60           |
+      | GET    | /api/scalers/IB60/summary   |
+      | GET    | /api/scalers/IB60/tombstone |
+      | GET    | /api/scalers/IB60/address   |
+      | GET    | /api/scalers/IB60/exams     |
 
     Examples: my own scale site record — SCALE_SITE_READ + SCALE_SITE_SUMMARY_READ
       | method | endpoint                          |
@@ -96,6 +98,15 @@ Feature: Scale Site Owner — API access
     Given a scaler is authorized to scale at a site I own
     When I call "<method>" "<endpoint>" as a scale site owner
     Then the API should refuse it
+
+    # A scaler authorized at the owner's own site, and still refused: licence numbers only (2026-12-15).
+    Examples: another person's scaler record, summary, address and exams — refused on scope
+      | method | endpoint                    |
+      | GET    | /api/scalers/4313           |
+      | GET    | /api/scalers/4313/summary   |
+      | GET    | /api/scalers/4313/tombstone |
+      | GET    | /api/scalers/4313/address   |
+      | GET    | /api/scalers/4313/exams     |
 
     Examples: scaler tabs §3.C withholds — the inversion against the industry scaler
       | method | endpoint                                   |
@@ -187,7 +198,7 @@ Feature: Scale Site Owner — API access
       | DELETE | /api/scale-site-authorizations/999999             |
       | POST   | /api/scaler-authorizations/999999/workbench/remove |
 
-    Examples: writes on a scaler of my own client — §3.C grants the owner no C/U/D
+    Examples: writes on a scaler authorized at my site — §3.C grants the owner no C/U/D
       | method | endpoint                                    |
       | DELETE | /api/scalers/4313/appointments/999999       |
       | DELETE | /api/scalers/4313/performance-remarks/999999 |
@@ -196,7 +207,7 @@ Feature: Scale Site Owner — API access
   # record survived rather than trusting the status code. A refusal reported while the row was deleted
   # anyway is the worst case, and the one a status assertion cannot see.
   @p0
-  Scenario: Deleting a scaler the owner may read is refused and the record survives
+  Scenario: Deleting a scaler authorized at my site is refused and the record survives
     Given a scaler is authorized to scale at a site I own
     When I call "DELETE" "/api/scalers/4313" as a scale site owner
     Then the API should refuse it
