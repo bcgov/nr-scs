@@ -51,8 +51,7 @@ describe('Queries — Scalers — lookups', () => {
 });
 
 describe('Queries — Scalers — a client-restricted user', () => {
-  it('is pinned to their own client and offered no client search', async () => {
-    // Their client as read-only text (number and name), in place of the type-ahead: no input at all.
+  it('is listed their own client\'s scaler straight away, with no search form', async () => {
     apiMock.client.searchClients.mockResolvedValue({
       content: [{ clientNumber: '00012345', clientLocnCode: '00', companyName: 'ACME LOGGING LTD.' }],
       totalElements: 1,
@@ -62,13 +61,14 @@ describe('Queries — Scalers — a client-restricted user', () => {
     } as never);
     const { container } = renderPage({ roles: ['SCS_INDUSTRY_SCALER'], clientNumbers: ['00012345'] });
 
-    await waitFor(() =>
-      expect(container.querySelector('#scalerClient')).toHaveTextContent('00012345 · ACME LOGGING LTD.'),
-    );
-    expect(container.querySelector('#scalerClient')?.tagName).toBe('SPAN');
-    // First in the criteria: it scopes every other criterion.
-    expect(container.querySelector('.scaler-search__criteria > :first-child #scalerClient')).not.toBeNull();
-    expect(container.querySelector('input#scalerClient, [role="combobox"]#scalerClient')).toBeNull();
+    // The header names their client; there are no criteria and no Search, as on the Clients page.
+    expect(await screen.findByText('Scaler record of: 00012345 · ACME LOGGING LTD.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Scaler' })).toBeInTheDocument();
+    expect(container.querySelector('#scalerClient')).toBeNull();
+    expect(container.querySelector('#scalerLicenceNo')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Search$/i })).not.toBeInTheDocument();
+    // Their scaler is listed straight away; the API binds their client.
+    await waitFor(() => expect(apiMock.scalers.searchScalers).toHaveBeenCalled());
   });
 });
 

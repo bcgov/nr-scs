@@ -8,7 +8,8 @@
 #
 # Asserted on all three levels, because it is enforced in three different places and a gap in any one of
 # them is a live data leak:
-#   GUI — the query pages seed and LOCK the client filter, so the search cannot be widened.
+#   GUI — the Scalers page lists my own client's scaler straight away, with no search form to widen
+#         (2026-12-15; legacy showed a search with the client locked, which could only return that row).
 #   URL — another client's record, opened by deep link, renders the access-denied card.
 #   API — the same record requested directly answers 403.
 #
@@ -23,14 +24,13 @@ Feature: Industry Scaler — client scoping
   # ------------------------------------------------------------------ GUI level
 
   @p0
-  Scenario: The scaler search filter is locked to my own client and returns only its scalers
-    When I open the Scalers query page
-    Then the client filter should be locked to my own client
-    When I search scalers with the locked filter
-    Then only my own client's scalers should be listed
+  Scenario: The Scalers page lists my own client's scaler straight away, with no search form
+    When I open the Scalers query page as an industry scaler
+    Then the Scalers page should offer no search form
+    And only my own client's scalers should be listed
 
-  # Contrast: the same field is freely editable for an internal user, so the lock above is the client
-  # scope acting and not a permanently read-only input.
+  # Contrast: an internal user keeps the search form, with the client freely editable, so the missing
+  # form above is the client scope acting and not a page that lost its criteria.
   @p1
   Scenario: An administrator's client filter is not locked
     Given I am signed in as a system administrator

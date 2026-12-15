@@ -10,6 +10,7 @@ import {
 } from '@carbon/icons-react';
 
 import { PERMISSIONS, type PERMISSION_TYPE } from '@/context/auth/permissions';
+import { env } from '@/env';
 
 /** A leaf navigation entry: a link to one screen, shown only if the user holds `permission`. */
 export type NavLinkItem = {
@@ -287,3 +288,49 @@ export const filterNavigation = (
     }
     return visible;
   }, []);
+
+/**
+ * The menu entries released to the business for testing, by path. The rest of the menu is hidden while
+ * each page is worked through; add a page's path here when it is ready for testing. Hiding an entry only
+ * takes it out of the menu: its route, its permission and any in-page link to it are unchanged, so a
+ * hidden page still opens by URL. The release list is kept locally in RELEASE-PAGES.local.md.
+ */
+export const RELEASED_NAV_PATHS: ReadonlySet<string> = new Set([
+  '/dashboard',
+  '/client',
+  '/scalers',
+  '/scalers/create',
+]);
+
+/**
+ * Prunes the navigation tree to the released entries: leaves whose path is not released are dropped,
+ * and a group left with no children is dropped with them (as `filterNavigation` does for permissions).
+ * @param {NavItem[]} items - The tree to filter.
+ * @param {ReadonlySet<string>} released - The released paths (defaults to `RELEASED_NAV_PATHS`).
+ * @returns {NavItem[]} The released subtree.
+ */
+export const releasedNavigation = (
+  items: readonly NavItem[],
+  released: ReadonlySet<string> = RELEASED_NAV_PATHS,
+): NavItem[] =>
+  items.reduce<NavItem[]>((visible, item) => {
+    if (!isNavGroup(item)) {
+      if (released.has(item.path)) {
+        visible.push(item);
+      }
+      return visible;
+    }
+    const children = releasedNavigation(item.children, released);
+    if (children.length > 0) {
+      visible.push({ ...item, children });
+    }
+    return visible;
+  }, []);
+
+/**
+ * Whether the whole menu shows, released or not: `VITE_SHOW_ALL_NAV=true` (in `.env.local`, or the
+ * runtime `config.js`), for local work on unreleased pages and for the E2E suite, which asserts every
+ * role's full menu. Unset everywhere else, so deployed zones show the released entries only.
+ * @returns {boolean} True when every menu entry should show.
+ */
+export const showsAllNavigation = (): boolean => env.VITE_SHOW_ALL_NAV === 'true';

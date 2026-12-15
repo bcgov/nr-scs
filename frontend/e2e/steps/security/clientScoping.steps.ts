@@ -14,7 +14,7 @@ import {
  * CLIENT SCOPING — the role's second axis: not *what* an industry scaler may do, but *whose rows* this
  * one may see. Asserted on all three levels, because it is enforced in three different places and a
  * gap in any one of them is a live data leak:
- *  - GUI — the query pages seed and LOCK the client filter, so the search cannot be widened.
+ *  - GUI — the Scalers page lists the user's own client's scaler straight away, with no search form.
  *  - URL — a record belonging to another client, opened by deep link, renders the access-denied card.
  *  - API — the same record requested directly answers 403 (`ClientScopeInterceptor` /
  *    `SecurityContextUtils.assertClientAccess`).
@@ -40,21 +40,14 @@ When('I open the Scalers query page', async ({ roleSession, scalerSearchPage }) 
   await expect(scalerSearchPage.licenceInput).toBeVisible({ timeout: 30_000 });
 });
 
-Then('the client filter should be locked to my own client', async ({ scalerSearchPage }) => {
-  // Read-only text ("<client #> · <name>", LockedClientField), not an input: nothing to widen it with.
-  await expect(scalerSearchPage.clientInput).toContainText(ownClientNumber);
-  await expect(
-    scalerSearchPage.page.locator('.scaler-search__client-loc input'),
-    'a client-restricted user must not be able to widen the search beyond their own client',
-  ).toHaveCount(0);
+/** A client-restricted user's list is fixed, so the page loads it straight away: no criteria, no Search. */
+When('I open the Scalers query page as an industry scaler', async ({ roleSession, scalerSearchPage }) => {
+  await roleSession.visit('/scalers');
+  await expect(scalerSearchPage.results).toBeVisible({ timeout: 30_000 });
 });
 
 Then('the client filter should be free to edit', async ({ scalerSearchPage }) => {
   await expect(scalerSearchPage.clientInput).toBeEditable();
-});
-
-When('I search scalers with the locked filter', async ({ scalerSearchPage }) => {
-  await scalerSearchPage.clickSearch();
 });
 
 Then('only my own client\'s scalers should be listed', async ({ scalerSearchPage }) => {

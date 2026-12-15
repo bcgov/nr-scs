@@ -64,12 +64,25 @@ describe('Queries — Clients — as a picker', () => {
 });
 
 describe('Queries — Clients — more', () => {
-  it('pins a client-restricted user to their client', async () => {
+  it('lists a client-restricted user their own client straight away, with no search form', async () => {
     const { container } = renderWithProviders(<QueriesClient />, { roles: ['SCS_INDUSTRY_SCALER'], clientNumbers: ['00012345'] });
 
-    // Shown as read-only text, not an input.
-    await waitFor(() => expect(container.querySelector('#clientNumber')).toHaveTextContent('00012345'));
-    expect(container.querySelector('input#clientNumber, [role="combobox"]#clientNumber')).toBeNull();
+    // Named in the header; no criteria and no Search, since there is only the one client to list.
+    expect(await screen.findByText('Client locations of: 00012345')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Client' })).toBeInTheDocument();
+    expect(screen.queryByText('Client Search')).not.toBeInTheDocument();
+    expect(container.querySelector('#clientNumber')).toBeNull();
+    expect(container.querySelector('#companyName')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Search$/i })).not.toBeInTheDocument();
+
+    // Its locations are listed straight away, for the user's own client.
+    await waitFor(() =>
+      expect(apiMock.client.searchClients).toHaveBeenLastCalledWith(
+        expect.objectContaining({ clientNumber: '00012345' }),
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
   });
 
   it('lets a failed search be dismissed', async () => {

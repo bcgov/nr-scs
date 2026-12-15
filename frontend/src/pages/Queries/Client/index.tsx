@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Button from "@/components/core/Button";
 import ClientCombo from "@/components/core/ClientCombo";
 import PageTitle from "@/components/core/PageTitle";
-import LockedClientField from "@/components/core/LockedClientField";
+import { useLockedClientLabel } from "@/components/core/LockedClientField/useLockedClientLabel";
 
 import ClientSearchResults from "./ClientSearchResults";
 
@@ -84,6 +84,21 @@ type ClientSearchPageProps = {
   hidePageTitle?: boolean;
 };
 
+/**
+ * The search the page shows: a client-restricted user's own client, listed straight away (nothing until
+ * the active client is known), or else the criteria last submitted (nothing before the first Search).
+ */
+const currentSearchParams = (
+  listsOwnClient: boolean,
+  restrictedClient: string | undefined,
+  submitted: ClientSearchParams | undefined,
+): ClientSearchParams | undefined => {
+  if (!listsOwnClient) {
+    return submitted;
+  }
+  return restrictedClient ? { clientNumber: restrictedClient } : undefined;
+};
+
 const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   modalMode,
   onClientSelect,
@@ -93,6 +108,8 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
 
   const isClientRestricted = user?.isClientRestricted ?? false;
   const { activeClient: restrictedClient } = useActiveClient();
+  // A client-restricted user's header names the one client they can search.
+  const restrictedClientLabel = useLockedClientLabel(isClientRestricted ? (restrictedClient ?? "") : "");
 
   // Persist list state across navigation only for the standalone route, never for the modal picker.
   const isModal = Boolean(modalMode);
@@ -117,7 +134,12 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   const [submitted, setSubmitted] = usePersistentState<
     ClientSearchParams | undefined
   >("clientQuery.lastSearchParams", undefined, persist);
-  const hasSearched = submitted !== undefined;
+  // A client-restricted user (Scale Site Owner, Industry Scaler) can only ever see their own client's
+  // locations, so the page lists them straight away, with no criteria to fill in and no Search to press.
+  // The picker dialog keeps its form.
+  const listsOwnClient = isClientRestricted && !isModal;
+  const searchParams = currentSearchParams(listsOwnClient, restrictedClient, submitted);
+  const hasSearched = searchParams !== undefined;
 
   // Zero-based, as the backend.
   const [page, setPage] = usePersistentState("clientQuery.page", 0, persist);
@@ -160,11 +182,11 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
   // One page at a time, paged, sorted and counted in the database (as nr-cbr's useSiteSearch): any
   // change of criteria, page, page size or sort is a different query.
   const query = useQuery({
-    queryKey: ["clientSearch", submitted, page, pageSize, sort, searchRun],
+    queryKey: ["clientSearch", searchParams, page, pageSize, sort, searchRun],
     queryFn: async () => {
       const token = await userToken();
       return API.client.searchClients(
-        submitted ?? {},
+        searchParams ?? {},
         { pageNumber: page, pageSize, ...sortParams(sort) },
         token,
       );
@@ -188,15 +210,17 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     setFormData,
   ]);
 
+  // A failed search's banner is closed by its close button, until the next search.
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const serverError = useMemo(() => {
-    if (!query.isError) {
+    if (!query.isError || errorDismissed) {
       return null;
     }
     return extractApiError(
       query.error,
       "An error occurred while searching. Please try again.",
     );
-  }, [query.isError, query.error]);
+  }, [query.isError, query.error, errorDismissed]);
 
   /** A header click (nr-cbr): add the column ascending, flip it to descending, then drop it. */
   const handleSortChange = useCallback(
@@ -286,6 +310,7 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     }
     // Back to page one: the previous page number belongs to the previous result set.
     setPage(0);
+    setErrorDismissed(false);
     setSubmitted({
       clientNumber: formData.clientNumber || undefined,
       clientLocnCode: formData.clientLocnCode || undefined,
@@ -323,11 +348,9 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     // Four criteria per row, as nr-cbr's Site Search lays out its criteria. Ordering is by the
     // results' column headers.
     <div className="client-search__criteria">
-      {isClientRestricted ? (
-        // A client-restricted user is held to their own client (the API enforces it too): shown as
-        // read-only text, number and name, across all of the client's locations.
-        <LockedClientField label="Client" clientNumber={formData.clientNumber} valueId="clientNumber" />
-      ) : (
+      {/* A client-restricted user is held to their own client (the API enforces it too), which the
+          page header names, so the form has no client field for them. */}
+      {isClientRestricted ? null : (
         // The type-ahead used on Scaler Search (nr-cbr's client picker), across every location.
         <div onBlur={() => leave("clientNumber")}>
           <ClientCombo
@@ -422,7 +445,10 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
       lowContrast
       title="Search failed"
       subtitle={serverError}
-      onCloseButtonClick={() => setSubmitted(undefined)}
+      onCloseButtonClick={() => {
+        setErrorDismissed(true);
+        setSubmitted(undefined);
+      }}
       className="client-search__notification"
     />
   ) : null;
@@ -488,8 +514,13 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
     // appear only once a search has been run, so an untouched page is the form alone.
     <Grid fullWidth className="default-grid client-search-page">
       <PageTitle
-        title="Client Search"
-        subtitle="Find a client by client number and location, company name or person's name."
+        // A client-restricted user is listed their own client, not given a search.
+        title={listsOwnClient ? "Client" : "Client Search"}
+        subtitle={
+          isClientRestricted
+            ? `Client locations of: ${restrictedClientLabel}`
+            : "Find a client by client number and location, company name or person's name."
+        }
         // A link, as nr-cbr's "Inventory": the Queries section opens on its first screen, this one.
         breadCrumbs={[{ name: "Queries", path: "/client" }]}
       />
@@ -500,14 +531,16 @@ const ClientSearchPage: React.FC<ClientSearchPageProps> = ({
         </Column>
       )}
 
-      <Column sm={4} md={8} lg={16}>
-        {/* Not `scs__form`: that older shared style caps the form at 82rem and adds 2rem above it,
-            which left a gap on the right and under the title. The grid's row gap spaces it here. */}
-        <Form onSubmit={handleSubmit} className="client-search-form">
-          {formFields}
-          {actions}
-        </Form>
-      </Column>
+      {listsOwnClient ? null : (
+        <Column sm={4} md={8} lg={16}>
+          {/* Not `scs__form`: that older shared style caps the form at 82rem and adds 2rem above it,
+              which left a gap on the right and under the title. The grid's row gap spaces it here. */}
+          <Form onSubmit={handleSubmit} className="client-search-form">
+            {formFields}
+            {actions}
+          </Form>
+        </Column>
+      )}
 
       {hasSearched && (
         <Column sm={4} md={8} lg={16} className="client-search-results">

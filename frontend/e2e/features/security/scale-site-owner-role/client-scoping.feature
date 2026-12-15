@@ -8,7 +8,7 @@
 #
 # Asserted on all three levels, because it is enforced in three different places and a gap in any one of
 # them is a live data leak:
-#   GUI — the query pages seed and LOCK the client filter, so the search cannot be widened.
+#   GUI — the scale site search LOCKS the client filter; the Scalers page lists licence numbers, no form.
 #   URL — another client's record, opened by deep link, renders the access-denied card.
 #   API — the same record requested directly answers 403.
 #
@@ -26,18 +26,14 @@
 #     scale-site search never lists. Asserted below with the authorization SEEDED AND LIVE, since a
 #     refusal with no authorization present would prove nothing about which rule is in force.
 #
-#  2. A scaler RECORD is reachable only when the scaler is authorized at a site the client owns. Being
-#     filed under the owner's own forest client is not enough. §1's legend defines the owner's "(ltd)"
-#     this way and §4's first bullet names the same population.
+#  2. The owner sees other people's scalers as licence numbers only (business decision, 2026-12-15). Its
+#     Scalers page lists the licence numbers of the scalers holding an in-force authorization at a site
+#     its client owns — what the public Harvest Billing System page shows — and nothing else about them
+#     (no name, district or client), straight away with no search form. Their records are refused, the
+#     one authorized at the owner's own site included (it opened from 2026-08-20 until then).
 #
-#     Legacy did the opposite: SecurityUtils.hasScalerAccess compared SCALER.CLIENT_NUMBER to the
-#     caller's client and nothing else. The narrowing is deliberate — that column is documented only as
-#     "Reference to CLIENT", so it records an association, not a current engagement.
-#
-#     THE SEARCH IS NOT NARROWED TO MATCH. It keeps legacy's own-client binding and legacy's read-only
-#     client field, so it lists scalers whose records this rule refuses. Those dead links are accepted
-#     (legacy had them too, via the Authorized Scalers tab) and are asserted from both sides below, so
-#     nobody "fixes" the search without revisiting the decision.
+#     Its OWN client's scaler (IB60 — an owner who is personally a licensed scaler) is its own data: it
+#     is listed too, linked, and its record opens (decided 2026-12-15).
 @sec @SEC-9 @OWN
 Feature: Scale Site Owner — client scoping
 
@@ -61,22 +57,16 @@ Feature: Scale Site Owner — client scoping
     When I open the Scale Sites query page
     Then the owner client filter should be free to edit
 
-  # The search keeps legacy's own-client binding and legacy's read-only field
-  # (QueriesScalersSearchAction:103 + scalerSearch.jsp:37, both keyed on isRestrictUserToClient()).
-  #
-  # SO THE SEARCH IS WIDER THAN WHAT THE ROLE CAN OPEN, and that is accepted rather than filtered out:
-  # IB60 is listed here and its record is REFUSED two scenarios down, because it holds no in-force
-  # authorization at any site this client owns. Those two scenarios are the same fact stated twice, and
-  # together they are the executable record of the decision — the client number is the criterion the
-  # screen states, and whatever it returns is the correct answer to it. Narrowing the result to the
-  # openable set was built on 2026-08-20 and reverted, because it makes the stated criterion and the
-  # applied one differ. Do not re-add it here. (Decision: Jonah, 2026-08-20.)
+  # Note 2. The scaler is seeded with an in-force authorization at a site this client owns, so the listing
+  # has a licence-only row to prove; the client's own scaler (IB60) is listed too, and linked.
   @p0
-  Scenario: The scaler search is locked to my own client and lists its scalers, openable or not
-    When I open the Scalers query page
-    Then the scaler client filter should be locked to my client
-    When I search scalers with the locked filter
-    Then only my own client's scaler should be listed
+  Scenario: The Scalers page lists the licence numbers authorized at my sites straight away, and nothing else
+    Given a scaler is authorized to scale at a site I own
+    When I open the Scalers query page as a scale site owner
+    Then the Scalers page should offer no search form
+    And the scaler authorized at my site should be listed by licence number only
+    And my own client's scaler should be listed with a link to its record
+    And another client's scaler should not be listed
 
   # ------------------------------------------------------------------ URL level
 
@@ -90,37 +80,25 @@ Feature: Scale Site Owner — client scoping
     When I browse directly to a scale site owned by another client
     Then I should be told I have no access to that record
 
-  # Being filed under the owner's own forest client is NOT access. This scaler is the one their client is
-  # registered against, and it holds no in-force authorization at any site they own — so it is refused,
-  # exactly like a third party's. Legacy allowed this read (SecurityUtils.hasScalerAccess compared
-  # SCALER.CLIENT_NUMBER and nothing else); the rule was narrowed deliberately on 2026-08-20 because that
-  # column records an association, not a current engagement.
+  # Note 2: the owner's own client's scaler is its own data and opens (decided 2026-12-15).
   @p0
-  Scenario: A scaler of my own client is refused when it is not authorized at a site I own
+  Scenario: My own client's scaler record opens by direct URL
     When I browse directly to a scaler record of my own client
-    Then I should be told I have no access to that record
+    Then the record should load
 
   @p0
   Scenario: Another client's scaler record is refused by direct URL
     When I browse directly to a scaler of another client
     Then I should be told I have no access to that record
 
-  # §4's first bullet, and note 2 in this file's header: "select information on scalers authorized to
-  # scale at their sites". The scaler belongs to a THIRD client and is employed by nobody this owner is
-  # entitled to — the only thing that admits it is an in-force authorization at a site this client OWNS,
-  # which is the mirror of the industry scaler's site bridge.
-  #
-  # Same seed-inside-one-scenario shape as the site scenarios, for the same `fullyParallel` reason, and on
-  # its own scaler anchor: seeding onto `otherScalerLicenceNo` instead would make the two "another
-  # client's scaler is refused" scenarios above flap, since that scaler would be reachable while the seed
-  # was live.
+  # Note 2: even the scaler an in-force authorization ties to a site this client OWNS is refused. Until
+  # 2026-12-15 that authorization admitted the record; seeding it here is what shows it no longer does.
+  # Its own scaler anchor (`001A`), so the "another client's scaler" scenarios above cannot flap on it.
   @p0
-  Scenario: A scaler authorized at a site I own is readable only while that authorization exists
-    When I browse directly to the scaler authorized at my site
-    Then I should be told I have no access to that record
+  Scenario: A scaler authorized at a site I own is refused by direct URL
     Given another client's scaler has been authorized to scale at a site I own
     When I browse directly to the scaler authorized at my site
-    Then the record should load
+    Then I should be told I have no access to that record
 
   # Owner-only site scope (note 1 in this file's header). The site is owned by a DIFFERENT client and one
   # of THIS client's scalers holds a currently in-force authorization there — the exact combination that
@@ -153,33 +131,26 @@ Feature: Scale Site Owner — client scoping
     When I request a scale site owned by another client from the API
     Then the API should refuse it as out of my client scope
 
-  # The API half of the same narrowing. Paired with the admin contrast two scenarios down, so the 403
-  # cannot be a broken endpoint.
+  # The API half: the owner reads its own client's scaler record (paired with the refusal below).
   @p0
-  Scenario: A scaler of my own client is refused by the API when not authorized at a site I own
+  Scenario: My own client's scaler is served by the API
     When I request a scaler of my own client from the API
-    Then the API should refuse it as out of my client scope
+    Then the API should allow it
 
   @p0
   Scenario: Another client's scaler is refused by the API
     When I request a scaler of another client from the API
     Then the API should refuse it as out of my client scope
 
-  # The API half of the scaler bridge, on its own scaler anchor for the same reason the site pair uses two
-  # sites. It asks for the DETAIL read specifically: that endpoint carries a second, service-level guard
-  # of its own (`ScalerService.getScaler`), and when the bridge was first added that guard still compared
-  # employers only — so the interceptor admitted the request and the service then refused it. The tabs
-  # (`/address`, `/exams`) had no such guard and passed, which is why nothing caught it. Asserting the
-  # detail read is what pins the two layers agreeing.
+  # The API half of note 2, with the authorization SEEDED AND LIVE, so the refusal cannot be explained by
+  # its absence. The detail read and the summary, address and exams reads are all refused.
   @p0
-  Scenario: The API serves a scaler authorized at a site I own only while that authorization exists
-    When I request the scaler authorized at my site from the API
-    Then the API should refuse it as out of my client scope
+  Scenario: The API refuses a scaler authorized at a site I own, and its address and exams
     Given another client's scaler has been authorized at a site I own for the API query
     When I request the scaler authorized at my site from the API
-    Then the API should allow it
+    Then the API should refuse it
     When I request that scaler's address and exam history from the API
-    Then the API should allow both of them
+    Then the API should refuse both of them
 
   # Same single-scenario shape as the URL-level pair above, and against a DIFFERENT site — two scenarios
   # seeding one site overlap under `fullyParallel`, so each seeding scenario owns its own anchor.
@@ -202,18 +173,20 @@ Feature: Scale Site Owner — client scoping
   # ------------------------------------------------------------------ the server-side override
   #
   # Every other scoping assertion here sends the owner's OWN client, so all of them would still pass if
-  # `ScaleSiteService`/`ScalerService`'s "override if the user messed with the form" were deleted. These
-  # two are the only ones that ask for SOMEONE ELSE'S rows and check what comes back — the rows are the
-  # evidence, because the status is 200 either way.
+  # `ScaleSiteSearchService`'s "override if the user messed with the form" were deleted. These two are
+  # the only ones that ask for SOMEONE ELSE'S rows and check what comes back — the rows are the
+  # evidence, because the status is 200 either way. The scaler one also asks for a name, which an owner
+  # may not filter by, and checks every row but the owner's own carries the licence # alone.
   @p0
   Scenario: Asking the API for another client's scale sites returns my own
     When I search the API for another client's scale sites
     Then the API should return only my own scale sites
 
   @p0
-  Scenario: Asking the API for another client's scalers returns my own
+  Scenario: Asking the API for another client's scalers returns the licence numbers authorized at my sites, and my own
+    Given a scaler is authorized to scale at a site I own
     When I search the API for another client's scalers
-    Then the API should return only my own client's scalers
+    Then the API should return the licence numbers authorized at my sites, and my own scaler in full
 
   # 403 before 404 for a scoped caller: `ClientScopeInterceptor` runs before the handler, so a
   # nonexistent id is refused rather than reported missing. That is deliberate — it removes an existence

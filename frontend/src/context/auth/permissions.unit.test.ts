@@ -437,6 +437,27 @@ describe('permissions', () => {
       expect([...granted].sort()).toEqual(expected.sort());
     });
 
+    // Other people's scalers as licence numbers only; its own scaler's Summary and Exams (2026-12-15).
+    it("reads its own scaler's Summary and Exams, and no other scaler tab", () => {
+      for (const held of [
+        PERMISSIONS.SCALER_QUERY,
+        PERMISSIONS.SCALER_READ,
+        PERMISSIONS.SCALER_ADDRESS_READ,
+        PERMISSIONS.SCALER_EXAM_QUERY,
+      ]) {
+        expect(granted).toContain(held);
+      }
+      for (const denied of [
+        PERMISSIONS.SCALER_AUTHORIZATION_QUERY,
+        PERMISSIONS.SCALER_CHECK_SCALE_QUERY,
+        PERMISSIONS.SCALER_APPOINTMENT_QUERY,
+        PERMISSIONS.SCALER_PERFORMANCE_REMARK_QUERY,
+        PERMISSIONS.SCALER_RISK_RATING_QUERY,
+      ]) {
+        expect(granted).not.toContain(denied);
+      }
+    });
+
     /**
      * The mirror of the Industry Scaler's grant: the site subject only, read only, and reached from the
      * record only. The contrast that makes the last part deliberate is asserted here too — this role
@@ -471,24 +492,6 @@ describe('permissions', () => {
         (permission) => !permission.endsWith('_READ') && !permission.endsWith('_QUERY'),
       );
       expect(mutating).toEqual([]);
-    });
-
-    /**
-     * The one place §3 and §4 disagree: §3 is `-` on the scaler record's Address and Exams / Upgrades
-     * rows, §4 grants the owner "addresses, exam and upgrade history". §4 won, for those two rows only.
-     */
-    it('reads a scaler Summary, Address and Exams — and no other scaler tab', () => {
-      expect(granted).toContain(PERMISSIONS.SCALER_ADDRESS_READ);
-      expect(granted).toContain(PERMISSIONS.SCALER_EXAM_QUERY);
-      for (const denied of [
-        PERMISSIONS.SCALER_AUTHORIZATION_QUERY,
-        PERMISSIONS.SCALER_CHECK_SCALE_QUERY,
-        PERMISSIONS.SCALER_APPOINTMENT_QUERY,
-        PERMISSIONS.SCALER_PERFORMANCE_REMARK_QUERY,
-        PERMISSIONS.SCALER_RISK_RATING_QUERY,
-      ]) {
-        expect(granted).not.toContain(denied);
-      }
     });
 
     /** Unlike the Industry Scaler: §D grants "Queries – Scale Sites" plain `R` to this role. */

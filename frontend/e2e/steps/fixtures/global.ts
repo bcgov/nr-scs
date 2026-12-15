@@ -165,6 +165,8 @@ export type ScsWorld = {
    * server discarded the requested client and bound the caller's own. A status code cannot show it. */
   scopedSiteIds?: string[];
   scopedScalerLicences?: string[];
+  /** SEC-9: fields other than the licence # that carried a value in an owner's scaler search rows. */
+  scopedScalerExtraFields?: string[];
   /** UC-QRY-004: the URL of the scale site search a header click (or Clear sort) caused, for the Then that
    * asserts the `sortBy` / `sortDirection` it sent — the sort is done on the server. */
   scaleSiteSearchUrl?: string;

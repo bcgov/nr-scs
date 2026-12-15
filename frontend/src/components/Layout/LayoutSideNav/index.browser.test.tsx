@@ -1,8 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { env } from '@/env';
 
 import type { FamLoginUser } from '@/context/auth/types';
 
@@ -83,8 +84,15 @@ const renderWithProviders = async (pathname = '/dashboard') => {
 };
 
 describe('LayoutSideNav', () => {
+  // These tests are about the permission gating of the whole menu, so every entry is shown, released
+  // or not (VITE_SHOW_ALL_NAV); the release list has its own tests below.
   beforeEach(() => {
     mockUser = adminUser;
+    env.VITE_SHOW_ALL_NAV = 'true';
+  });
+
+  afterEach(() => {
+    delete env.VITE_SHOW_ALL_NAV;
   });
 
   it('renders menu links and menu items', async () => {
@@ -198,5 +206,43 @@ describe('LayoutSideNav', () => {
 
     expect(screen.queryByText('Queries')).not.toBeInTheDocument();
     expect(screen.queryByText('Administration')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Only the pages released to the business for testing are in the menu (RELEASED_NAV_PATHS), unless
+ * VITE_SHOW_ALL_NAV is set. Of the fixture tree, /client is released and the rest is not.
+ */
+describe('LayoutSideNav — released pages only', () => {
+  beforeEach(() => {
+    mockUser = adminUser;
+    delete env.VITE_SHOW_ALL_NAV;
+  });
+
+  it('shows only the released entries, and drops groups left empty', async () => {
+    await renderWithProviders('/client');
+
+    expect(screen.getByText('Clients')).toBeInTheDocument();
+    expect(screen.queryByText('Scale Sites')).not.toBeInTheDocument();
+    expect(screen.queryByText('Administration')).not.toBeInTheDocument();
+    expect(screen.queryByText('Authorization Clauses')).not.toBeInTheDocument();
+  });
+
+  it('still applies permissions to the released entries', async () => {
+    mockUser = nonAdminUser;
+
+    await renderWithProviders('/client');
+
+    expect(screen.queryByText('Clients')).not.toBeInTheDocument();
+  });
+
+  it('shows every entry when VITE_SHOW_ALL_NAV is set', async () => {
+    env.VITE_SHOW_ALL_NAV = 'true';
+
+    await renderWithProviders('/client');
+
+    expect(screen.getByText('Scale Sites')).toBeInTheDocument();
+    expect(screen.getByText('Authorization Clauses')).toBeInTheDocument();
+    delete env.VITE_SHOW_ALL_NAV;
   });
 });

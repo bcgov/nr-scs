@@ -1,7 +1,9 @@
 import { type FC } from 'react';
 
 import PermissionLink from '@/components/core/PermissionLink';
+import { seesScalerLicencesOnly } from '@/context/auth/authUtils';
 import { PERMISSIONS } from '@/context/auth/permissions';
+import { useAuth } from '@/context/auth/useAuth';
 
 interface Props {
   licenceNo?: string | null;
@@ -17,11 +19,19 @@ interface Props {
  * licence numbers on their check-scale lists stay clickable — and one they are not entitled to see is
  * refused per record by the data-scoping layer (an access-denied card on the scaler page), which is a
  * separate question from whether the route is reachable at all.
+ *
+ * A Scale Site Owner holds it too, but only for its own scaler record: every other scaler is a licence
+ * number to it (business decision, 2026-12-15), so the licence is plain text rather than a link to a
+ * record it would be refused.
  */
 const ScalerLicenceLink: FC<Props> = ({ licenceNo, className = 'scs__tab-view__table-link', newTab = false }) => {
+  const { user } = useAuth();
   const normalized = (licenceNo ?? '').trim();
   if (normalized.length === 0) {
     return <>—</>;
+  }
+  if (seesScalerLicencesOnly(user)) {
+    return <>{normalized}</>;
   }
   return (
     <PermissionLink

@@ -104,6 +104,27 @@ describe('AuthorizedScalersTab', () => {
     expect(within(table).getByText('Yes')).toBeInTheDocument();
   });
 
+  /**
+   * A Scale Site Owner sees the scalers at its site by licence # only (business decision, 2026-12-15):
+   * no Name column, and the licence # is plain text, since the owner opens no scaler record.
+   */
+  it('shows a Scale Site Owner licence numbers only, unlinked and without names', async () => {
+    mockUseAuth.mockReturnValue({
+      ...createAuthContextValue(),
+      user: { roles: ['SCS_OWNER'], privileges: {}, clientNumbers: ['00001074'], isClientRestricted: true },
+    });
+    // The API sends no name to an owner.
+    mockGetScaleSiteAuthorizedScalers.mockResolvedValue([{ ...activeScaler, clientName: undefined }]);
+
+    renderTab();
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('1234')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '1234' })).not.toBeInTheDocument();
+    expect(within(table).queryByText('Name')).not.toBeInTheDocument();
+    expect(within(table).getByText('Owner, Acting')).toBeInTheDocument();
+  });
+
   it('filters rows by status client-side', async () => {
     mockGetScaleSiteAuthorizedScalers.mockResolvedValue([activeScaler, expiredScaler]);
 
