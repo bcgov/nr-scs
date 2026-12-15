@@ -15,6 +15,7 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryCore;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerSummaryRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.ConflictException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.Client;
@@ -22,7 +23,7 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
-import ca.bc.gov.nrs.scs.backend.repository.ScalerCreateWriteRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerWriteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
@@ -33,6 +34,7 @@ import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +55,8 @@ public class ScalerService {
   private final ClientScopeGuard clientScopeGuard;
   private final ScalerSearchRepository scalerSearchRepository;
   private final ReferenceDataValidator referenceData;
-  private final ScalerCreateWriteRepository scalerCreateWriteRepository;
+  private final ScalerWriteRepository scalerWriteRepository;
+  private final ScalerDeleteBlockers deleteBlockers;
 
   public ScalerService(
       ScalerRepository scalerRepository,
@@ -63,7 +66,8 @@ public class ScalerService {
       ClientScopeGuard clientScopeGuard,
       ScalerSearchRepository scalerSearchRepository,
       ReferenceDataValidator referenceData,
-      ScalerCreateWriteRepository scalerCreateWriteRepository) {
+      ScalerWriteRepository scalerWriteRepository,
+      ScalerDeleteBlockers deleteBlockers) {
     this.scalerRepository = scalerRepository;
     this.clientRepository = clientRepository;
     this.scalerExamService = scalerExamService;
@@ -71,7 +75,8 @@ public class ScalerService {
     this.clientScopeGuard = clientScopeGuard;
     this.scalerSearchRepository = scalerSearchRepository;
     this.referenceData = referenceData;
-    this.scalerCreateWriteRepository = scalerCreateWriteRepository;
+    this.scalerWriteRepository = scalerWriteRepository;
+    this.deleteBlockers = deleteBlockers;
   }
 
   @Transactional
@@ -103,19 +108,19 @@ public class ScalerService {
       scalerAppointmentService.validateNewAppointment(cmd.appointment());
     }
 
-    // The inserts, through JPA (ScalerCreateWriteRepository) — a port of the package calls, in their
+    // The inserts, through JPA (ScalerWriteRepository) — a port of the package calls, in their
     // order: the scaler (its trigger numbers the licence), its licence types, then the appointment or
     // exam (legacy ScalerDelegate.saveApptExam: the appointment wins if both were sent).
-    String licNo = scalerCreateWriteRepository.insertScaler(cmd);
+    String licNo = scalerWriteRepository.insertScaler(cmd);
 
     for (ScalerLicenceType licType : cmd.licenceTypes()) {
-      scalerCreateWriteRepository.insertAssignedLicType(licNo, licType.name());
+      scalerWriteRepository.insertAssignedLicType(licNo, licType.name());
     }
 
     if (cmd.appointment() != null) {
-      scalerCreateWriteRepository.insertAppointment(licNo, cmd.appointment());
+      scalerWriteRepository.insertAppointment(licNo, cmd.appointment());
     } else if (newExam != null) {
-      scalerCreateWriteRepository.insertTraining(
+      scalerWriteRepository.insertTraining(
           licNo, newExam.classCode(), newExam.typeId(), cmd.exam().completionDate());
     }
 
@@ -190,31 +195,47 @@ public class ScalerService {
   }
 
   /**
-   * Deletes a scaler, reproducing the legacy {@code ScalerDelegate.deleteScaler} cascade in one
-   * transaction (there is no DB {@code ON DELETE CASCADE}): clear the scaler's intrinsic sub-records
-   * — assigned licence types, then the appointment or exam if present — then delete the core row.
-   * Dependent records the cascade does not clear (authorizations, performance remarks, risk
-   * questionnaires) raise {@code ORA-02292}; it is caught and surfaced as the legacy generic
-   * child-record message (400).
+   * Deletes a scaler, if nothing depends on it — nr-cbr's site delete pattern ({@code
+   * SiteService.delete}). <b>A hard delete, and not recoverable</b>, as legacy's.
+   *
+   * <p>First the scaler's records are checked ({@link ScalerDeleteBlockers}): authorizations, check
+   * scales, summary check scales, performance remarks, risk assessments, and a second appointment or
+   * exam. Any of them refuses the delete with a 409 naming what is in the way, which the screen shows
+   * as it is — rather than the database's {@code ORA-02292}, which says nothing a user can act on.
+   *
+   * <p>Then legacy's {@code ScalerDelegate.deleteScaler} cascade, in one transaction (there is no DB
+   * {@code ON DELETE CASCADE}): the assigned licence types, the first appointment and the first exam,
+   * then the scaler row — through JPA ({@code ScalerWriteRepository}), as a port of the four
+   * {@code delete_rec} calls, which were plain {@code DELETE}s on tables with no delete trigger. The check is read-then-delete, not a lock; the foreign keys stay the backstop,
+   * for a record added in between and for the other systems' tables SCS cannot read (log tallies,
+   * weigh slips, scale summaries).
    */
   @Transactional
   public void deleteScaler(String scalerLicenceNo) {
     Scaler scaler = getScaler(scalerLicenceNo); // load-first; 404 when absent
+    String licence = scaler.scalerLicenceNo() != null ? scaler.scalerLicenceNo() : scalerLicenceNo;
 
-    for (ScalerLicenceType licenceType : scaler.licenceTypes()) {
-      scalerRepository.deleteAssignedLicTypeIfPresent(scalerLicenceNo, licenceType.name());
+    Optional<String> refusal = deleteBlockers.refusal(licence);
+    if (refusal.isPresent()) {
+      throw new ConflictException(refusal.get());
     }
-    scalerAppointmentService.deleteFirstForScaler(scalerLicenceNo);
-    scalerExamService.deleteFirstForScaler(scalerLicenceNo);
+
+    // Legacy's cascade, through JPA (ScalerWriteRepository): the licence types, the first appointment and
+    // the first exam, then the scaler row.
+    for (ScalerLicenceType licenceType : scaler.licenceTypes()) {
+      scalerWriteRepository.deleteAssignedLicType(licence, licenceType.name());
+    }
+    scalerWriteRepository.deleteFirstAppointment(licence);
+    scalerWriteRepository.deleteFirstTraining(licence);
 
     try {
-      scalerRepository.deleteScaler(scalerLicenceNo);
+      scalerWriteRepository.deleteScaler(licence);
     } catch (DataIntegrityViolationException ex) {
-      // Dependent records the cascade does not clear (authorizations, performance remarks, risk
-      // questionnaires) raise ORA-02292; surface the legacy generic child-record message (400).
+      // The foreign keys' backstop (ORA-02292): a record added since the check, or one in another
+      // system's table that SCS cannot read.
       logger.debug("Scaler {} delete blocked by dependent records (ORA-02292).", SCSUtils.sanitizeForLog(scalerLicenceNo), ex);
-      throw new BadRequestException(
-          "Database Exception: The record can not be deleted because there are associated records that exist.");
+      throw new ConflictException("Scaler " + licence + " is still referenced by other records, such as "
+          + "log tallies, weigh slips or scale summaries, and cannot be deleted.");
     }
   }
 

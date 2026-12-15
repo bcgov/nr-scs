@@ -114,23 +114,6 @@ public class ScalerExamService {
     scalerExamRepository.delete(scalerLicenceNo, classCode, typeId);
   }
 
-  /**
-   * Deletes one of the scaler's exams (if any) for the scaler-delete cascade
-   * ({@code ScalerService.deleteScaler}). Legacy {@code ScalerDb.loadScaler} loaded only the first
-   * {@code scTrains.get(0)} training row and {@code ScalerDelegate.deleteScaler} deleted just that
-   * one; any further exam rows are intentionally left to block the scaler's core delete via
-   * ORA-02292 — so a scaler with more than one exam is not deletable, matching legacy. One writer
-   * per table: the scaler service delegates here rather than touching {@code scaler_training}
-   * directly. The class code comes off the record, so no LOV round-trip is needed.
-   */
-  @Transactional
-  public void deleteFirstForScaler(String scalerLicenceNo) {
-    scalerExamRepository.findByScalerLicenceNo(scalerLicenceNo).stream()
-        .findFirst()
-        .ifPresent(exam -> scalerExamRepository.delete(
-            exam.scalerLicenceNo(), exam.scalerTrainingClassCode(), exam.scalerTrainingTypeId()));
-  }
-
   private static final String EXAM_LABEL = "Exam / Upgrade";
 
   /** The class code of a training type in effect (the Exam / Upgrade dropdown's rows). */

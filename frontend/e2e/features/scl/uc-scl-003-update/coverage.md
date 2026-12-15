@@ -40,7 +40,7 @@ is non-deterministic — re-verify pins on any DB re-extract.
 | Expiry before Effective date | (not in slices — app-enforced) | ScalerForm L168-174 ("Scaler effective date must be on or before the licence expiry date.") | validation.feature `@p1` | covered (+ spec-gap) | defects.md Spec gap #1 |
 | Status → authorization eligibility (BR-SCL-003-01) | slices.md S01 BR | legacy `generateLicense`/`removeLicense` after update | — (exercised by the S01 licence-fields save; not asserted directly) | deferred | defects.md Coverage gap #3 |
 | Edit Record button visible (STA-001) | slices.md S01 | SummaryTab "Edit Record" | — (used to reach every edit slice; not asserted as a state) | not-applicable | display-only state |
-| Delete — Scaler Search result row + confirm + delete + toast (STA-002, re-placed out of the edit, as nr-cbr's Site Search) | slices.md S01 | `pages/Queries/Scalers/index.tsx` Actions column + `useScalerDelete` (DELETE /api/scalers/{no}, success toast and search re-run, ORA-02292 error toast); the record and its edit carry no Delete | update.feature `@S01 @p1` (Delete from the search result row) | covered | defects.md Coverage gap #5 CLOSED (the ORA-02292 toast stays unit-tested only) |
+| Delete — Scaler Search result row + confirm + delete + toast (STA-002, re-placed out of the edit, as nr-cbr's Site Search) | slices.md S01 | `pages/Queries/Scalers/index.tsx` Actions column + `useScalerDelete` (DELETE /api/scalers/{no}, success toast and search re-run, 409 error toast naming what blocks the delete); the record and its edit carry no Delete | update.feature `@S01 @p1` (Delete from the search result row) | covered | defects.md Coverage gap #5 CLOSED (the blocked-delete toast is unit-tested only) |
 
 **Symmetry check:** core required fields (Reg/Dist / Effective Date / Oath) — all three arms covered.
 Licence-type Scaling/Waste — both the required-at-least-one guard (S03) and the Waste-expiry guard (S06)
@@ -57,8 +57,12 @@ and is tracked there, not as a gap in this UC.
 its Scaler Search result row: an Actions column, drawn only for a role holding `SCALER_DELETE` (as the old
 Delete Record was gated). The flow (row Delete → confirm → DELETE → success toast, the search re-run without
 the row) is driven through the UI by update.feature `@S01` "Delete the scaler from its search result row",
-which also asserts the record (title bar and edit form) offers no Delete. The ORA-02292 child-record error
-toast has no deterministic E2E trigger and is covered by `pages/Queries/Scalers/index.unit.test.tsx`.
+which also asserts the record (title bar and edit form) offers no Delete. A blocked delete follows nr-cbr's
+site delete pattern (2026-12-15): the server checks first (`ScalerDeleteBlockers`) and refuses with a 409
+naming what is in the way ("Scaler 120Y has 2 authorizations and cannot be deleted."), shown as the error
+toast; ORA-02292 is only the backstop. Unit-tested (`ScalerDeleteBlockersTest`, `ScalerServiceTest`,
+`pages/Queries/Scalers/index.unit.test.tsx`); an E2E scenario could now drive it on a seeded scaler that
+holds an authorization.
 Coverage gap #5 CLOSED.
 
 **Role / permission coverage:** blocked by mock auth (grants only `SCS_SYS_ADMIN`; the ERR-005 / S10

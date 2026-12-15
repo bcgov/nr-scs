@@ -208,19 +208,6 @@ class ScalerExamServiceTest {
   }
 
   @Test
-  void deleteFirstForScaler_deletesOnlyTheFirstExam() {
-    // Legacy parity: only the first (get(0)) exam is removed; extras are left to block the scaler's
-    // core delete via ORA-02292, so a multi-exam scaler is not deletable.
-    when(scalerExamRepository.findByScalerLicenceNo("1234"))
-        .thenReturn(List.of(examRecord("1234", "SC", "SCEX"), examRecord("1234", "SC", "OTHR")));
-
-    service.deleteFirstForScaler("1234");
-
-    verify(scalerExamRepository).delete("1234", "SC", "SCEX");
-    verify(scalerExamRepository, never()).delete("1234", "SC", "OTHR");
-  }
-
-  @Test
   @DisplayName("update keeps a historical exam editable: a retired type's class code comes from the stored row")
   void updateScalerExam_retiredTypeUsesStoredClassCode() {
     ScalerExamCommand request = examCommand("OLDX", LocalDate.of(2025, 2, 1));

@@ -683,17 +683,29 @@ const ScalerSearch: React.FC<ScalerSearchPageProps> = ({
     />
   );
 
+  // As nr-cbr's Site Search delete (its DestructiveModal): "Delete site", "Are you sure you would like to
+  // delete site X? This cannot be undone.", Cancel and Delete both held while the delete runs, and a
+  // click outside closes it unless it is running.
   const deleteDialog = scalerDelete.pending ? (
     <Dialog
       open
-      heading={`Delete Scaler ${scalerDelete.pending}`}
+      heading="Delete scaler"
       variant="confirm"
       data-testid="scaler-delete-dialog"
       onRequestClose={scalerDelete.cancelDelete}
+      preventCloseOnClickOutside={scalerDelete.isDeleting}
     >
-      <p className="scs-dialog__message">Are you sure you want to delete this record?</p>
+      <p className="scs-dialog__message">
+        {`Are you sure you would like to delete scaler ${scalerDelete.pending}? This cannot be undone.`}
+      </p>
       <DialogActions>
-        <CarbonButton kind="tertiary" size="md" type="button" onClick={scalerDelete.cancelDelete}>
+        <CarbonButton
+          kind="tertiary"
+          size="md"
+          type="button"
+          onClick={scalerDelete.cancelDelete}
+          disabled={scalerDelete.isDeleting}
+        >
           Cancel
         </CarbonButton>
         <CarbonButton

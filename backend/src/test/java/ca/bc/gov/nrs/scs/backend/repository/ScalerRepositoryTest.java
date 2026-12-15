@@ -113,20 +113,6 @@ class ScalerRepositoryTest {
     verify(licInsert).setString(3, "SCS");
   }
 
-  /** delete_rec is a procedure — the single IN param binds at index 1 (verified scs_scaler_pkg.pks:67). */
-  @Test
-  void deleteScaler_bindsLicenceNoToDeleteRec() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerRepository repository = new ScalerRepository(jdbcTemplate);
-    var captured = stubAndCaptureBySql(jdbcTemplate, java.util.Map.of());
-
-    repository.deleteScaler("1234");
-
-    CallableStatement delete = byFragment(captured, "scs_scaler_pkg.delete_rec");
-    assertNotNull(delete, "scaler delete_rec was never executed");
-    verify(delete).setString(1, "1234"); // in_scaler_licence_no
-  }
-
   /** The domain read: core row + licence types + appointment compose the aggregate (appointment wins over exam). */
   @Test
   void getScaler_mapsDomainAggregate() throws Exception {

@@ -88,8 +88,9 @@ differs from the new React copy, but those are the re-grounded truth asserted di
 - **Status:** CLOSED. Delete has left the record: as nr-cbr's Site Search, it is the Scaler Search result
   row's Actions › Delete (`pages/Queries/Scalers/index.tsx` + `useScalerDelete`). update.feature `@S01 @p1`
   drives it through the UI (row Delete → confirm → DELETE → success toast, row gone, API read-back 404) and
-  asserts the record offers no Delete. The ORA-02292 child-record error toast has no deterministic E2E
-  trigger; it is unit-tested in `pages/Queries/Scalers/index.unit.test.tsx`.
+  asserts the record offers no Delete. A blocked delete is refused with a 409 naming what is in the way
+  (nr-cbr's site delete pattern, 2026-12-15), shown as the error toast; unit-tested in
+  `pages/Queries/Scalers/index.unit.test.tsx`, `ScalerDeleteBlockersTest` and `ScalerServiceTest`.
 
 ### Coverage gap #6 — no edit negative reaches the backend (server-reject path uncovered)
 - **What's not tested (plain):** every edit validation slice is blocked CLIENT-SIDE (asserts the PUT spy

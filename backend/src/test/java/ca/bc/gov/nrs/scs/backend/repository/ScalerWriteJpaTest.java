@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
@@ -22,7 +23,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * Create Scaler's JPA inserts against H2. H2 has no SCS triggers, so the tables stand in for them with
+ * The scaler's JPA writes against H2: Delete Scaler's deletes (see the tests under "Delete Scaler") and
+ * Create Scaler's inserts.
+ *
+ * <p>Create Scaler's inserts: H2 has no SCS triggers, so the tables stand in for them with
  * column defaults: the licence number and appointment id, the timestamps and the revision count are
  * filled by the database, as the triggers fill them on Oracle. What this proves is the Java side of the
  * port: the inserts write exactly the columns the packages wrote, leave the rest to the database, and
@@ -30,13 +34,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * stays in Oracle.
  */
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop"})
-@Import(ScalerCreateWriteRepository.class)
-class ScalerCreateWriteJpaTest {
+@Import(ScalerWriteRepository.class)
+class ScalerWriteJpaTest {
 
   private static final LocalDate ISSUED = LocalDate.of(2026, 12, 1);
 
   @Autowired private TestEntityManager em;
-  @Autowired private ScalerCreateWriteRepository repository;
+  @Autowired private ScalerWriteRepository repository;
 
   @BeforeEach
   void tables() {
@@ -136,6 +140,102 @@ class ScalerCreateWriteJpaTest {
   private static ScalerCreateCommand command(String clientNumber) {
     return new ScalerCreateCommand(
         clientNumber, 1826L, ISSUED, null, YesNo.Y, null, List.of(), null, null);
+  }
+
+  // ---------------------------------------------------------------- Delete Scaler
+
+  private long count(String select) {
+    em.clear();
+    return ((Number) em.getEntityManager().createNativeQuery(select).getSingleResult()).longValue();
+  }
+
+  /** A scaler with both licence types, two appointments and two exams, inserted as rows. */
+  private void scalerWithChildren() {
+    String user = ", 'JSMITH', 'JSMITH'";
+    sql("INSERT INTO SCALER (SCALER_LICENCE_NO, CLIENT_NUMBER, ORG_UNIT_NO, ISSUED_DATE, OATH_TAKEN_IND,"
+        + " ENTRY_USERID, UPDATE_USERID) VALUES ('123A', '00012345', 1826, DATE '2026-01-01', 'Y'" + user + ")");
+    sql("INSERT INTO SCALER_ASSIGNED_LIC_TYPE (SCALER_LICENCE_NO, SCALER_LICENCE_TYPE_CODE, ENTRY_USERID,"
+        + " UPDATE_USERID) VALUES ('123A', 'SCS'" + user + "), ('123A', 'WA'" + user + ")");
+    sql("INSERT INTO SCALER_LICENCE_ATTRIBUTE (SCALER_LICENCE_ATTRIBUTE_ID, SCALER_LICENCE_NO,"
+        + " SCALER_APPOINTMENT_TYPE, SCALE_GRADING_SYSTEM_CODE, PROVINCE_WIDE_IND, ISSUED_DATE, EXPIRY_DATE,"
+        + " ENTRY_USERID, UPDATE_USERID) VALUES"
+        + " (1, '123A', 'FORS', 'BC', 'N', DATE '2020-01-01', DATE '2021-01-01'" + user + "),"
+        + " (2, '123A', 'FORS', 'BC', 'N', DATE '2024-01-01', NULL" + user + "),"
+        + " (3, '123A', 'FORS', 'BC', 'N', DATE '2025-01-01', DATE '2030-01-01'" + user + ")");
+    sql("INSERT INTO SCALER_TRAINING (SCALER_LICENCE_NO, SCALER_TRAINING_CLASS_CODE, SCALER_TRAINING_TYPE_ID,"
+        + " ENTRY_USERID, UPDATE_USERID) VALUES ('123A', 'UPGR', '2'" + user + "), ('123A', 'EXAM', '7'"
+        + user + ")");
+  }
+
+  @Test
+  void deleteAssignedLicType_removesThatTypeOnly() {
+    scalerWithChildren();
+
+    repository.deleteAssignedLicType("123A", "SCS");
+
+    assertThat(count("SELECT COUNT(*) FROM SCALER_ASSIGNED_LIC_TYPE WHERE SCALER_LICENCE_TYPE_CODE = 'SCS'"))
+        .isZero();
+    assertThat(count("SELECT COUNT(*) FROM SCALER_ASSIGNED_LIC_TYPE WHERE SCALER_LICENCE_TYPE_CODE = 'WA'"))
+        .isEqualTo(1);
+  }
+
+  /** search_recs' order: expiry date, latest first, with no expiry first (Oracle's DESC puts nulls first). */
+  @Test
+  void deleteFirstAppointment_removesTheOneWithNoExpiry_thenTheLatest_one_atATime() {
+    scalerWithChildren();
+
+    repository.deleteFirstAppointment("123A");
+    assertThat(count("SELECT COUNT(*) FROM SCALER_LICENCE_ATTRIBUTE WHERE SCALER_LICENCE_ATTRIBUTE_ID = 2"))
+        .isZero();
+    assertThat(count("SELECT COUNT(*) FROM SCALER_LICENCE_ATTRIBUTE")).isEqualTo(2);
+
+    repository.deleteFirstAppointment("123A");
+    assertThat(count("SELECT COUNT(*) FROM SCALER_LICENCE_ATTRIBUTE WHERE SCALER_LICENCE_ATTRIBUTE_ID = 3"))
+        .isZero();
+    assertThat(count("SELECT COUNT(*) FROM SCALER_LICENCE_ATTRIBUTE")).isEqualTo(1);
+  }
+
+  @Test
+  void deleteFirstTraining_removesTheFirstByKey_only() {
+    scalerWithChildren();
+
+    repository.deleteFirstTraining("123A");
+
+    assertThat(count("SELECT COUNT(*) FROM SCALER_TRAINING WHERE SCALER_TRAINING_CLASS_CODE = 'EXAM'"))
+        .isZero();
+    assertThat(count("SELECT COUNT(*) FROM SCALER_TRAINING")).isEqualTo(1);
+  }
+
+  @Test
+  void deletes_ofAScalerWithNothing_doNothing() {
+    repository.deleteAssignedLicType("999Z", "SCS");
+    repository.deleteFirstAppointment("999Z");
+    repository.deleteFirstTraining("999Z");
+    repository.deleteScaler("999Z");
+
+    assertThat(count("SELECT COUNT(*) FROM SCALER")).isZero();
+  }
+
+  @Test
+  void deleteScaler_removesTheScalerRow_onceItsChildrenAreGone() {
+    scalerWithChildren();
+    sql("DELETE FROM SCALER_ASSIGNED_LIC_TYPE");
+    sql("DELETE FROM SCALER_LICENCE_ATTRIBUTE");
+    sql("DELETE FROM SCALER_TRAINING");
+
+    repository.deleteScaler("123A");
+
+    assertThat(count("SELECT COUNT(*) FROM SCALER")).isZero();
+  }
+
+  /** The foreign keys stay the backstop, surfaced as Spring's DataIntegrityViolationException. */
+  @Test
+  void deleteScaler_refusedByAForeignKey_isADataIntegrityViolation() {
+    sql("ALTER TABLE SCALER_TRAINING ADD CONSTRAINT SRTR_SCLR_FK FOREIGN KEY (SCALER_LICENCE_NO)"
+        + " REFERENCES SCALER (SCALER_LICENCE_NO)");
+    scalerWithChildren();
+
+    assertThrows(DataIntegrityViolationException.class, () -> repository.deleteScaler("123A"));
   }
 
   private void sql(String statement) {

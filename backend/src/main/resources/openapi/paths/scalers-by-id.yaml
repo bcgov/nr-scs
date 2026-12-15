@@ -76,30 +76,34 @@ delete:
     Delete a scaler record and its intrinsic sub-records. This matches the legacy scaler
     Delete Record flow (`ScalerDelegate.deleteScaler`), which runs an explicit app-side cascade
     in one transaction (there is no DB `ON DELETE CASCADE`):
-    1. Remove the assigned licence-type rows the scaler holds — `SCS` and/or `WA`
-       (`SCS_SCALER_ASSIGND_LIC_TYP_PKG`).
-    2. Delete the appointment if one is present (`SCS_SCALER_LICENCE_ATTRIBT_PKG`).
-    3. Delete the exam/training if one is present (`scs_scaler_training_pkg`).
-    4. Delete the core scaler row (`scs_scaler_pkg.delete_rec`).
+    1. Remove the assigned licence-type rows the scaler holds — `SCS` and/or `WA`.
+    2. Delete the appointment if one is present.
+    3. Delete the exam/training if one is present.
+    4. Delete the core scaler row.
 
-    A scaler that still has dependent records the cascade does not clear (authorizations,
-    performance remarks, risk questionnaires) cannot be deleted — the core delete raises an
-    Oracle child-record constraint and the request is rejected with `400`.
+    The four deletes run through JPA, as a port of the `delete_rec` calls legacy made
+    (`scs_scaler_assignd_lic_typ_pkg`, `scs_scaler_licence_attribt_pkg`, `scs_scaler_training_pkg`,
+    `scs_scaler_pkg`), which were plain `DELETE`s on tables with no delete trigger.
+
+    Refused, before anything is deleted, when the scaler still has records the cascade does not clear
+    — authorizations, check scales, summary check scales, performance remarks, risk assessments, or
+    more than one appointment or exam — with `409` naming them (nr-cbr's site delete pattern). Records
+    in other systems' tables that SCS cannot check (log tallies, weigh slips, scale summaries) are
+    refused by the database's foreign keys, also as `409`.
   operationId: deleteScaler
   responses:
     '204':
       description: Scaler deleted successfully
-    '400':
+    '409':
       description: |
-        The scaler cannot be deleted because dependent records still reference it
-        (Oracle child-record constraint).
+        The scaler cannot be deleted because records still refer to it; the message names them.
       content:
         application/json:
           schema:
             $ref: '../root.yaml#/components/schemas/Error'
           example:
-            code: "BAD_REQUEST"
-            message: "Database Exception: The record can not be deleted because there are associated records that exist."
+            code: "CONFLICT"
+            message: "Scaler 120Y has 2 authorizations and 1 performance remark and cannot be deleted."
     '404':
       description: Scaler not found
       content:

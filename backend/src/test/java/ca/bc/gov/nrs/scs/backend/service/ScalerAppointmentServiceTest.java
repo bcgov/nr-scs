@@ -349,19 +349,6 @@ class ScalerAppointmentServiceTest {
   }
 
   @Test
-  void deleteFirstForScaler_deletesOnlyTheFirstAppointment() {
-    // Legacy parity: only the first (get(0)) appointment is removed; extras are left to block the
-    // scaler's core delete via ORA-02292, so a multi-appointment scaler is not deletable.
-    when(scalerAppointmentRepository.findByScalerLicenceNo("1234"))
-        .thenReturn(List.of(appointmentRecord("1234", 5001L), appointmentRecord("1234", 5002L)));
-
-    service.deleteFirstForScaler("1234");
-
-    verify(scalerAppointmentRepository).delete(5001L);
-    verify(scalerAppointmentRepository, never()).delete(5002L);
-  }
-
-  @Test
   @DisplayName("create refuses an appointment pair no longer offered, with a field error, and writes nothing")
   void createScalerAppointment_rejectsRetiredAppointmentPair() {
     ScalerAppointmentCommand command = new ScalerAppointmentCommand(

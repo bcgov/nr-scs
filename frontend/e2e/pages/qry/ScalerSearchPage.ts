@@ -97,7 +97,10 @@ export class ScalerSearchPage {
     await rowDelete.click();
     const dialog = this.page.getByTestId('scaler-delete-dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Are you sure you want to delete this record?')).toBeVisible();
+    // nr-cbr's Site Search delete wording.
+    await expect(
+      dialog.getByText(`Are you sure you would like to delete scaler ${licenceNo}? This cannot be undone.`),
+    ).toBeVisible();
     // Carbon prefixes a danger button's name with a visually hidden "danger".
     await dialog.getByRole('button', { name: /Delete$/ }).click();
     await expect(dialog).toBeHidden();
