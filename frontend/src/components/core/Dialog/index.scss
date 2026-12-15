@@ -16,17 +16,29 @@
   }
 }
 
+// The confirm dialog is Carbon's small modal exactly as nr-cbr draws it (its DestructiveModal): Carbon's
+// own widths, restated here only because styles/index.scss sizes every modal 75vw.
 .cds--modal.scs-dialog--confirm .cds--modal-container {
   inline-size: auto;
   max-inline-size: none;
 
   @include breakpoint(md) {
-    inline-size: 48%;
+    inline-size: 60%;
   }
 
   @include breakpoint(lg) {
-    inline-size: 32%;
+    inline-size: 42%;
   }
+
+  @include breakpoint(xlg) {
+    inline-size: 36%;
+  }
+}
+
+// ...and Carbon's heading size, as nr-cbr's: styles/index.scss sets every modal heading at page-title
+// size (heading-05), which towers over a one-sentence confirmation.
+.cds--modal.scs-dialog--confirm .cds--modal-header__heading {
+  @include type.type-style('heading-03');
 }
 
 .scs-dialog {

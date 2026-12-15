@@ -55,18 +55,6 @@ public class ScalerRepository extends AbstractRepository {
     super(jdbcTemplate);
   }
 
-  /**
-   * Deletes the core scaler row via {@code scs_scaler_pkg.delete_rec} (procedure, single IN param —
-   * verified against {@code scs_scaler_pkg.pks:67}). The scaler's intrinsic sub-records
-   * (assigned licence types, appointment, exam) are cleared first by {@link ca.bc.gov.nrs.scs.backend.service.ScalerService};
-   * dependent records the cascade does not clear raise {@code ORA-02292} here.
-   */
-  public void deleteScaler(String scalerLicenceNo) {
-    executeVoidCall(buildDeleteRecCall(SCALER_PKG, 1),
-        cs -> ParameterBinder.fromStart(cs)
-            .string(scalerLicenceNo)); // in_scaler_licence_no
-  }
-
   public Scaler getScaler(String scalerLicenceNo) {
     CoreScalerRow core = queryCursorCall(buildSelectRecCall(SCALER_PKG, 1),
         cs -> cs.setString(2, scalerLicenceNo),

@@ -425,8 +425,11 @@ describe('Queries — Scalers — Delete from a result row (nr-cbr Site Search)'
     await search();
 
     fireEvent.click(screen.getByTestId('scaler-delete-123A'));
-    expect(within(dialog()).getByText('Are you sure you want to delete this record?')).toBeInTheDocument();
-    expect(within(dialog()).getByText('Delete Scaler 123A')).toBeInTheDocument();
+    // nr-cbr's Site Search delete wording.
+    expect(
+      within(dialog()).getByText('Are you sure you would like to delete scaler 123A? This cannot be undone.'),
+    ).toBeInTheDocument();
+    expect(within(dialog()).getByText('Delete scaler')).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId('scaler-delete-dialog')).not.toBeInTheDocument());
@@ -450,10 +453,13 @@ describe('Queries — Scalers — Delete from a result row (nr-cbr Site Search)'
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("keeps the row and shows the server's reason when the delete is blocked (400)", async () => {
-    const message =
-      'Database Exception: The record can not be deleted because there are associated records that exist.';
-    apiMock.scalers.deleteScaler.mockRejectedValue({ response: { data: { code: 'BAD_REQUEST', message } } });
+  // nr-cbr's site delete pattern: the server checks first and refuses with a 409 naming what is in the
+  // way, which the notification shows as it is.
+  it("keeps the row and shows the server's reason when the delete is blocked (409)", async () => {
+    const message = 'Scaler 123A has 2 authorizations and 1 performance remark and cannot be deleted.';
+    apiMock.scalers.deleteScaler.mockRejectedValue({
+      response: { status: 409, data: { code: 'CONFLICT', message } },
+    });
     await search();
 
     fireEvent.click(screen.getByTestId('scaler-delete-123A'));

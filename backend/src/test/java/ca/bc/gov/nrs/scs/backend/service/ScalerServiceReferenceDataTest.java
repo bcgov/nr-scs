@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.scs.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,7 +19,7 @@ import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException.FieldErrorDetail;
 import ca.bc.gov.nrs.scs.backend.model.RegionDistrictLov;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
-import ca.bc.gov.nrs.scs.backend.repository.ScalerCreateWriteRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerWriteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
@@ -51,7 +52,7 @@ class ScalerServiceReferenceDataTest {
   @Mock private ClientScopeGuard clientScopeGuard;
   @Mock private ScalerSearchRepository scalerSearchRepository;
   @Mock private LovService lovService;
-  @Mock private ScalerCreateWriteRepository scalerCreateWriteRepository;
+  @Mock private ScalerWriteRepository scalerWriteRepository;
 
   private ScalerService service;
 
@@ -60,7 +61,7 @@ class ScalerServiceReferenceDataTest {
     service = new ScalerService(
         scalerRepository, clientRepository, scalerExamService, scalerAppointmentService,
         clientScopeGuard, scalerSearchRepository, new ReferenceDataValidator(lovService),
-        scalerCreateWriteRepository);
+        scalerWriteRepository, mock(ScalerDeleteBlockers.class));
     when(lovService.getRegionDistrictLov(null, null)).thenReturn(List.of(
         new RegionDistrictLov().code(String.valueOf(CURRENT_DISTRICT)).description("DCC - Cariboo-Chilcotin")));
   }
@@ -131,7 +132,7 @@ class ScalerServiceReferenceDataTest {
             .containsExactly("orgUnitNo"));
 
     verifyNoInteractions(clientRepository);
-    verify(scalerCreateWriteRepository, never()).insertScaler(any());
+    verify(scalerWriteRepository, never()).insertScaler(any());
   }
 
   @Test

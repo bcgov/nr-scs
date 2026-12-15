@@ -88,22 +88,6 @@ public class ScalerAppointmentService {
   }
 
   /**
-   * Deletes the scaler's first appointment (if any) for the scaler-delete cascade
-   * ({@code ScalerService.deleteScaler}). Legacy {@code ScalerDb.loadScaler} loaded only
-   * {@code licAtts.get(0)} (appointments come back ordered by expiry desc) and
-   * {@code ScalerDelegate.deleteScaler} deleted just that one; any further appointment rows are
-   * intentionally left to block the scaler's core delete via ORA-02292 — so a scaler with more than
-   * one appointment is not deletable, matching legacy. One writer per table: the scaler service
-   * delegates here rather than touching {@code scaler_licence_attribute} directly.
-   */
-  @Transactional
-  public void deleteFirstForScaler(String scalerLicenceNo) {
-    scalerAppointmentRepository.findByScalerLicenceNo(scalerLicenceNo).stream()
-        .findFirst()
-        .ifPresent(appointment -> scalerAppointmentRepository.delete(appointment.scalerLicenceAttributeId()));
-  }
-
-  /**
    * Shared appointment rules (province-wide/district, date order, duration). Owned here as the sole
    * appointment-table writer: both the tab (create/update) and the scaler form's embedded
    * appointment (via {@code ScalerService}) validate through this path.

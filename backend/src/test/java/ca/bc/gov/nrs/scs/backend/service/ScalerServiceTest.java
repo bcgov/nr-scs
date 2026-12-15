@@ -31,6 +31,7 @@ import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerTombstoneRecord;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import ca.bc.gov.nrs.scs.backend.exception.BadRequestException;
+import ca.bc.gov.nrs.scs.backend.exception.ConflictException;
 import ca.bc.gov.nrs.scs.backend.exception.FieldValidationException;
 import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
 import ca.bc.gov.nrs.scs.backend.exception.ResourceNotFoundException;
@@ -40,7 +41,7 @@ import ca.bc.gov.nrs.scs.backend.model.ScalerAddress;
 import ca.bc.gov.nrs.scs.backend.model.ScalerSummary;
 import ca.bc.gov.nrs.scs.backend.model.ScalerTombstone;
 import ca.bc.gov.nrs.scs.backend.repository.ClientRepository;
-import ca.bc.gov.nrs.scs.backend.repository.ScalerCreateWriteRepository;
+import ca.bc.gov.nrs.scs.backend.repository.ScalerWriteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerSearchRepository;
 import ca.bc.gov.nrs.scs.backend.security.ClientScopeGuard;
@@ -48,6 +49,7 @@ import ca.bc.gov.nrs.scs.backend.security.ScsAuthenticationToken;
 import ca.bc.gov.nrs.scs.backend.security.UserAccessScope;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -89,7 +91,11 @@ class ScalerServiceTest {
   private ReferenceDataValidator referenceDataValidator;
 
   @Mock
-  private ScalerCreateWriteRepository scalerCreateWriteRepository;
+  private ScalerWriteRepository scalerWriteRepository;
+
+  /** Nothing blocks a delete unless a test says so (a mock list is empty). */
+  @Mock
+  private ScalerDeleteBlockers deleteBlockers;
 
   @InjectMocks
   private ScalerService service;
@@ -217,18 +223,18 @@ class ScalerServiceTest {
       ScalerCreateCommand cmd = minimalCreateCommand();
       mockClientExists("12345678");
 
-      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("9999");
+      when(scalerWriteRepository.insertScaler(cmd)).thenReturn("9999");
       when(scalerRepository.getScaler("9999")).thenReturn(stubScaler("9999"));
 
       Scaler result = service.createScaler(cmd);
 
       assertNotNull(result);
       assertEquals("9999", result.scalerLicenceNo());
-      var order = inOrder(scalerAppointmentService, scalerCreateWriteRepository);
+      var order = inOrder(scalerAppointmentService, scalerWriteRepository);
       order.verify(scalerAppointmentService).validateNewAppointment(cmd.appointment());
-      order.verify(scalerCreateWriteRepository).insertScaler(cmd);
-      order.verify(scalerCreateWriteRepository).insertAssignedLicType("9999", "SCS");
-      order.verify(scalerCreateWriteRepository).insertAppointment("9999", cmd.appointment());
+      order.verify(scalerWriteRepository).insertScaler(cmd);
+      order.verify(scalerWriteRepository).insertAssignedLicType("9999", "SCS");
+      order.verify(scalerWriteRepository).insertAppointment("9999", cmd.appointment());
       verify(scalerAppointmentService, never()).createScalerAppointment(any(), any());
       verify(scalerRepository).getScaler("9999");
     }
@@ -243,7 +249,7 @@ class ScalerServiceTest {
 
       assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
-      verifyNoInteractions(scalerCreateWriteRepository);
+      verifyNoInteractions(scalerWriteRepository);
     }
 
     @Test
@@ -255,17 +261,17 @@ class ScalerServiceTest {
 
       when(scalerExamService.resolveNewExam(cmd.exam()))
           .thenReturn(new ScalerExamService.NewExam(cmd.exam().scalerTrainingTypeId(), "EXAM"));
-      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("1234");
+      when(scalerWriteRepository.insertScaler(cmd)).thenReturn("1234");
       when(scalerRepository.getScaler("1234")).thenReturn(stubScaler("1234"));
 
       Scaler result = service.createScaler(cmd);
 
       assertNotNull(result);
-      verify(scalerCreateWriteRepository).insertScaler(cmd);
-      verify(scalerCreateWriteRepository).insertAssignedLicType("1234", "SCS");
-      verify(scalerCreateWriteRepository).insertTraining(
+      verify(scalerWriteRepository).insertScaler(cmd);
+      verify(scalerWriteRepository).insertAssignedLicType("1234", "SCS");
+      verify(scalerWriteRepository).insertTraining(
           "1234", "EXAM", cmd.exam().scalerTrainingTypeId(), cmd.exam().completionDate());
-      verify(scalerCreateWriteRepository, never()).insertAppointment(any(), any());
+      verify(scalerWriteRepository, never()).insertAppointment(any(), any());
       verify(scalerExamService, never()).createScalerExam(any(), any());
       verify(scalerRepository).getScaler("1234");
     }
@@ -279,7 +285,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("When Scaling is selected, exactly one of appointment or exam is required.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -291,7 +297,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("When Scaling is selected, exactly one of appointment or exam is required.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -300,14 +306,14 @@ class ScalerServiceTest {
       ScalerCreateCommand cmd = createCommand(
           1234L, LocalDate.of(2027, 1, 15), List.of(ScalerLicenceType.WA), null, null);
       mockClientExists("12345678");
-      when(scalerCreateWriteRepository.insertScaler(cmd)).thenReturn("123A");
+      when(scalerWriteRepository.insertScaler(cmd)).thenReturn("123A");
       when(scalerRepository.getScaler("123A")).thenReturn(stubScaler("123A"));
 
       service.createScaler(cmd);
 
-      verify(scalerCreateWriteRepository).insertAssignedLicType("123A", "WA");
-      verify(scalerCreateWriteRepository, never()).insertAppointment(any(), any());
-      verify(scalerCreateWriteRepository, never()).insertTraining(any(), any(), any(), any());
+      verify(scalerWriteRepository).insertAssignedLicType("123A", "WA");
+      verify(scalerWriteRepository, never()).insertAppointment(any(), any());
+      verify(scalerWriteRepository, never()).insertTraining(any(), any(), any(), any());
       verifyNoInteractions(scalerExamService);
     }
 
@@ -321,7 +327,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Licence expiry date is required when Waste is selected.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -334,7 +340,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Appointment or exam details can only be provided when Scaling is selected.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -347,7 +353,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("Scaler effective date must be on or before the licence expiry date.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -362,7 +368,7 @@ class ScalerServiceTest {
       BadRequestException ex = assertThrows(BadRequestException.class, () -> service.createScaler(cmd));
 
       assertEquals("No client found for client number 12345678 at location 00.", ex.getMessage());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
     @Test
@@ -378,7 +384,7 @@ class ScalerServiceTest {
       assertEquals(1, ex.getFieldErrors().size());
       assertEquals("clientNumber", ex.getFieldErrors().get(0).field());
       assertEquals("A scaler already exists for this client.", ex.getFieldErrors().get(0).message());
-      verify(scalerCreateWriteRepository, never()).insertScaler(any());
+      verify(scalerWriteRepository, never()).insertScaler(any());
     }
 
   }
@@ -878,17 +884,17 @@ class ScalerServiceTest {
   class DeleteScaler {
 
     @Test
-    @DisplayName("clears licence types → all appointments → all exams → core row, in order")
+    @DisplayName("clears licence types → first appointment → first exam → core row, in order, through JPA")
     void deleteScaler_clearsAllChildrenThenCore() {
       when(scalerRepository.getScaler("1234")).thenReturn(stubScaler("1234"));
 
       service.deleteScaler("1234");
 
-      InOrder ordered = inOrder(scalerRepository, scalerAppointmentService, scalerExamService);
-      ordered.verify(scalerRepository).deleteAssignedLicTypeIfPresent("1234", "SCS");
-      ordered.verify(scalerAppointmentService).deleteFirstForScaler("1234");
-      ordered.verify(scalerExamService).deleteFirstForScaler("1234");
-      ordered.verify(scalerRepository).deleteScaler("1234");
+      InOrder ordered = inOrder(scalerWriteRepository);
+      ordered.verify(scalerWriteRepository).deleteAssignedLicType("1234", "SCS");
+      ordered.verify(scalerWriteRepository).deleteFirstAppointment("1234");
+      ordered.verify(scalerWriteRepository).deleteFirstTraining("1234");
+      ordered.verify(scalerWriteRepository).deleteScaler("1234");
     }
 
     @Test
@@ -898,20 +904,40 @@ class ScalerServiceTest {
 
       assertThrows(ResourceNotFoundException.class, () -> service.deleteScaler("XXXX"));
 
-      verify(scalerRepository, never()).deleteScaler(any());
+      verify(scalerWriteRepository, never()).deleteScaler(any());
     }
 
+    /** nr-cbr's site delete pattern: checked first, refused naming what is in the way, nothing deleted. */
     @Test
-    @DisplayName("maps a child-record constraint (ORA-02292) to a 400 with the legacy message")
-    void deleteScaler_dependentRecords_throwsBadRequest() {
+    @DisplayName("refuses with a 409 naming what blocks it, before deleting anything")
+    void deleteScaler_blocked_throwsConflictNamingTheBlockers() {
       when(scalerRepository.getScaler("1234")).thenReturn(stubScaler("1234"));
-      doThrow(new DataIntegrityViolationException("ORA-02292")).when(scalerRepository).deleteScaler("1234");
+      when(deleteBlockers.refusal("1234")).thenReturn(Optional.of(
+          "Scaler 1234 has 2 authorizations and 1 performance remark and cannot be deleted."));
 
-      BadRequestException ex = assertThrows(
-          BadRequestException.class, () -> service.deleteScaler("1234"));
+      ConflictException ex = assertThrows(ConflictException.class, () -> service.deleteScaler("1234"));
 
       assertEquals(
-          "Database Exception: The record can not be deleted because there are associated records that exist.",
+          "Scaler 1234 has 2 authorizations and 1 performance remark and cannot be deleted.",
+          ex.getMessage());
+      verify(scalerWriteRepository, never()).deleteAssignedLicType(any(), any());
+      verify(scalerWriteRepository, never()).deleteFirstAppointment(any());
+      verify(scalerWriteRepository, never()).deleteFirstTraining(any());
+      verify(scalerWriteRepository, never()).deleteScaler(any());
+    }
+
+    /** The foreign keys stay the backstop: a record added since the check, or another system's. */
+    @Test
+    @DisplayName("maps a child-record constraint (ORA-02292) the check could not see to a 409")
+    void deleteScaler_constraintBackstop_throwsConflict() {
+      when(scalerRepository.getScaler("1234")).thenReturn(stubScaler("1234"));
+      doThrow(new DataIntegrityViolationException("ORA-02292")).when(scalerWriteRepository).deleteScaler("1234");
+
+      ConflictException ex = assertThrows(ConflictException.class, () -> service.deleteScaler("1234"));
+
+      assertEquals(
+          "Scaler 1234 is still referenced by other records, such as log tallies, weigh slips or scale "
+              + "summaries, and cannot be deleted.",
           ex.getMessage());
     }
   }
