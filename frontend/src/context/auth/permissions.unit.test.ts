@@ -415,8 +415,6 @@ describe('permissions', () => {
         PERMISSIONS.CLIENT_QUERY,
         PERMISSIONS.SCALER_QUERY,
         PERMISSIONS.SCALER_READ,
-        PERMISSIONS.SCALER_ADDRESS_READ,
-        PERMISSIONS.SCALER_EXAM_QUERY,
         PERMISSIONS.SCALE_SITE_QUERY,
         PERMISSIONS.SCALE_SITE_READ,
         PERMISSIONS.SCALE_SITE_SUMMARY_READ,
@@ -437,17 +435,15 @@ describe('permissions', () => {
       expect([...granted].sort()).toEqual(expected.sort());
     });
 
-    // Other people's scalers as licence numbers only; its own scaler's Summary and Exams (2026-12-15).
-    it("reads its own scaler's Summary and Exams, and no other scaler tab", () => {
-      for (const held of [
-        PERMISSIONS.SCALER_QUERY,
-        PERMISSIONS.SCALER_READ,
-        PERMISSIONS.SCALER_ADDRESS_READ,
-        PERMISSIONS.SCALER_EXAM_QUERY,
-      ]) {
+    // Other people's scalers as licence numbers only; its own scaler's Summary tab only, as legacy
+    // showed an owner (2026-12-15).
+    it("reads its own scaler's Summary tab only, as in legacy", () => {
+      for (const held of [PERMISSIONS.SCALER_QUERY, PERMISSIONS.SCALER_READ]) {
         expect(granted).toContain(held);
       }
       for (const denied of [
+        PERMISSIONS.SCALER_ADDRESS_READ,
+        PERMISSIONS.SCALER_EXAM_QUERY,
         PERMISSIONS.SCALER_AUTHORIZATION_QUERY,
         PERMISSIONS.SCALER_CHECK_SCALE_QUERY,
         PERMISSIONS.SCALER_APPOINTMENT_QUERY,

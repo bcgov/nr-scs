@@ -236,11 +236,12 @@ public final class RolePermissions {
    *       scalers currently authorized at its sites — what the public Harvest Billing System page shows
    *       — on privacy grounds: a scaler is a person. The Scalers search ({@link Permissions#SCALER_QUERY})
    *       lists those licence numbers and nothing else ({@code ScalerSearchService}). An owner who is
-   *       personally a licensed scaler reads its OWN scaler record — Summary (with the address) and
-   *       Exams / Upgrades — which is why {@link Permissions#SCALER_READ},
-   *       {@link Permissions#SCALER_ADDRESS_READ} and {@link Permissions#SCALER_EXAM_QUERY} are granted;
-   *       {@code ClientScopeGuard} confines them to the owner's own client's scaler (decided
-   *       2026-12-15).
+   *       personally a licensed scaler reads its OWN scaler record's Summary tab, and nothing more, as
+   *       legacy showed an owner ({@code action_lnk.sql} grants {@code SCS_OWNER} {@code scalerSummary}
+   *       and no other scaler tab): {@link Permissions#SCALER_READ} is granted, and
+   *       {@code ClientScopeGuard} confines it to the owner's own client's scaler;
+   *       {@link Permissions#SCALER_ADDRESS_READ} and {@link Permissions#SCALER_EXAM_QUERY} are not
+   *       (decided 2026-12-15).
    *       <p>This replaces two earlier rules: §4's "view select information on scalers authorized to
    *       scale at their sites", read on 2026-08-18 as their summary, address and exam history (§4 over
    *       §3), with the record reachable through an in-force authorization at the owner's site
@@ -276,11 +277,10 @@ public final class RolePermissions {
         // Queries – Clients / – Clients – Results: R / R (ltd)
         Permissions.CLIENT_QUERY,
         // Queries – Scalers: the licence numbers of the scalers authorized at the owner's sites, and
-        // its own scaler record, which ClientScopeGuard confines these reads to (2026-12-15) — see (1)
+        // its own scaler record, which ClientScopeGuard confines this read to (2026-12-15) — its Summary
+        // tab only, as legacy showed an owner (no address cards, no Exams / Upgrades) — see (1)
         Permissions.SCALER_QUERY,
         Permissions.SCALER_READ,
-        Permissions.SCALER_ADDRESS_READ,
-        Permissions.SCALER_EXAM_QUERY,
         // Queries – Scale Sites (+ results): R / R (ltd)
         Permissions.SCALE_SITE_QUERY,
         // Scale Site Record – Summary: R (ltd) — opening the record, and its Summary tab

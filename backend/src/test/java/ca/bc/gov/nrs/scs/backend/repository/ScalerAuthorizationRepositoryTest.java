@@ -49,14 +49,18 @@ class ScalerAuthorizationRepositoryTest {
   private static final String AUTH_PKG = "scs_scaler_authorization_pkg";
   private static final String JOB_FUNCTION_PKG = "scs_scale_job_function_pkg";
   private static final String FOREST_PRODUCT_PKG = "scs_authorized_forst_prdct_pkg";
-  private static final String AUTHORIZED_SITE_PKG = "scs_scaler_authorized_site_pkg";
   private static final String AUTHORIZED_STATUS_PKG = "scs_scaler_authorzd_sts_vw_pkg";
   private static final String CONDITION_VW_PKG = "scs_scaler_condition_vw_pkg";
-  private static final String AUTHORZTN_CNDTN_PKG = "scs_scaler_authorztn_cndtn_pkg";
   private static final String GET_LETTER = "prc_get_letter";
   private static final String SAVE_LETTER = "prc_save_letter";
   /** {@code ReportDefinition.SCALER_AUTHORIZATION_LETTER} — the letter store is keyed by report name. */
   private static final String LETTER_REPORT = "SCS_REP003.rpt";
+
+  /** The JPA port of {@code search_recs} (ScalerAuthorizationReadJpaTest); the list's base rows come from it. */
+  private final ScalerAuthorizationReadRepository reads = mock(ScalerAuthorizationReadRepository.class);
+
+  /** The JPA port of the writes (ScalerAuthorizationWriteJpaTest); the write methods delegate to it. */
+  private final ScalerAuthorizationWriteRepository writes = mock(ScalerAuthorizationWriteRepository.class);
 
   // ---------------------------------------------------------------------------
   // listScalerAuthorizationsByLicence
@@ -65,10 +69,12 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void listScalerAuthorizationsByLicence_callsSearchRecsAndEnrichesRows() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     AtomicReference<CallableStatement> searchStatement = new AtomicReference<>();
     stubRoutedExecute(jdbcTemplate, searchStatement, false);
+    when(reads.findByScalerLicenceNo("1234"))
+        .thenReturn(List.of(baseDetail(LocalDate.of(2020, 1, 15), LocalDate.of(2099, 1, 15), null)));
 
     List<ScalerAuthorizationListEntry> items = repository.listScalerAuthorizationsByLicence("1234");
 
@@ -83,9 +89,9 @@ class ScalerAuthorizationRepositoryTest {
     assertEquals("Active", item.status());
     assertTrue(item.letterExists());
 
-    // search_recs binds the scaler licence number at parameter position 3 (cursor is position 1).
-    assertNotNull(searchStatement.get());
-    verify(searchStatement.get()).setString(3, "1234");
+    // The base rows are search_recs' JPA port's; the package is no longer called for them.
+    verify(reads).findByScalerLicenceNo("1234");
+    assertNull(searchStatement.get());
   }
 
   /**
@@ -96,10 +102,12 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void listScalerAuthorizationsByLicence_treatsNoDataFoundLetterAsMissing() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     AtomicReference<CallableStatement> searchStatement = new AtomicReference<>();
     stubRoutedExecute(jdbcTemplate, searchStatement, true);
+    when(reads.findByScalerLicenceNo("1234"))
+        .thenReturn(List.of(baseDetail(LocalDate.of(2020, 1, 15), LocalDate.of(2099, 1, 15), null)));
 
     List<ScalerAuthorizationListEntry> items = repository.listScalerAuthorizationsByLicence("1234");
 
@@ -170,8 +178,9 @@ class ScalerAuthorizationRepositoryTest {
   /** Runs the list flow with a single base row carrying the given dates and returns its status. */
   private String statusFor(LocalDate effective, LocalDate expiry, LocalDate cancellation) throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-    stubExecute(jdbcTemplate, new Router().on(AUTH_PKG, baseResultSet(effective, expiry, cancellation)));
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
+    stubExecute(jdbcTemplate, new Router());
+    when(reads.findByScalerLicenceNo("1234")).thenReturn(List.of(baseDetail(effective, expiry, cancellation)));
 
     return repository.listScalerAuthorizationsByLicence("1234").get(0).status();
   }
@@ -183,7 +192,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorization_assemblesTheDetailFromEveryAssociationCall() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     LocalDate today = LocalDate.now();
     Blob letterBlob = mock(Blob.class);
@@ -219,7 +228,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorization_returnsNullAndSkipsEnrichmentWhenTheBaseRowIsMissing() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     // Every call yields an empty cursor, so select_rec finds nothing.
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
@@ -231,113 +240,88 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   // ---------------------------------------------------------------------------
-  // create / update / delete
+  // create / update / delete — written through JPA, re-selected through select_rec
   // ---------------------------------------------------------------------------
 
   @Test
-  void createScalerAuthorization_bindsEveryColumnInOrderAndStampsTheAuditUser() throws Exception {
+  void createScalerAuthorization_insertsThroughJpa_thenReselectsTheAssignedId() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     LocalDate today = LocalDate.now();
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
         .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null)));
-
     ScalerAuthorizationCreate request = new ScalerAuthorizationCreate();
     request.setScalerLicenceNo("8437");
-    request.setOrgUnitNo(1234L);
-    request.setDistrictWideInd("Y");
-    request.setAuthorizationEffectiveDate(LocalDate.of(2026, 1, 1));
-    request.setAuthorizationExpiryDate(LocalDate.of(2026, 12, 31));
-    request.setExpiryNotificationInd("N");
+    when(writes.insertAuthorization(request)).thenReturn(4001L);
 
     ScalerAuthorizationDetail created = repository.createScalerAuthorization(request);
 
-    assertNotNull(created);
-    RecordedCall insert = callContaining(calls, AUTH_PKG + ".insert_rec");
-    // 12 IN parameters behind the function's return slot.
-    assertEquals("{ ? = call scs_scaler_authorization_pkg.insert_rec(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) }",
-        insert.sql());
-
-    CallableStatement cs = insert.cs();
-    verify(cs).setNull(2, Types.NUMERIC);                              // id is DB-generated
-    verify(cs).setString(3, "8437");
-    verify(cs).setLong(4, 1234L);
-    verify(cs).setString(5, "Y");
-    verify(cs).setNull(6, Types.VARCHAR);                              // letterArcsFileNumber
-    verify(cs).setDate(7, Date.valueOf(LocalDate.of(2026, 1, 1)));
-    verify(cs).setDate(8, Date.valueOf(LocalDate.of(2026, 12, 31)));
-    verify(cs).setString(9, "N");
-    verify(cs).setNull(10, Types.DATE);                                // cancellationDate
-    verify(cs).setNull(11, Types.VARCHAR);                             // cancellationReasonTxt
-    // No security context in a plain unit test → the audit columns fall back to SYSTEM.
-    verify(cs).setString(12, "SYSTEM");
-    verify(cs).setString(13, "SYSTEM");
+    assertEquals(4001L, created.getScalerAuthorizationId());
+    RecordedCall select = callContaining(calls, AUTH_PKG + ".select_rec");
+    verify(select.cs()).setLong(2, 4001L);
+    assertTrue(callsContaining(calls, ".insert_rec").isEmpty());
   }
 
   @Test
-  void updateScalerAuthorization_preservesTheOriginalEntryUser() throws Exception {
+  void updateScalerAuthorization_updatesThroughJpa_thenReselects_orIsNullForNoRow() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     LocalDate today = LocalDate.now();
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
         .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null)));
-
-    repository.updateScalerAuthorization(new ScalerAuthorizationRecord(
+    ScalerAuthorizationRecord saRecord = new ScalerAuthorizationRecord(
         4001L, "8437", 1234L, "N", "ARCS-1",
         LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "Y",
-        LocalDate.of(2026, 6, 1), "Reassigned", "ORIGINAL_USER"));
+        LocalDate.of(2026, 6, 1), "Reassigned", "ORIGINAL_USER");
+    when(writes.updateAuthorization(saRecord)).thenReturn(1);
 
-    RecordedCall update = callContaining(calls, AUTH_PKG + ".update_rec");
-    CallableStatement cs = update.cs();
-    verify(cs).setLong(2, 4001L);
-    verify(cs).setString(3, "8437");
-    verify(cs).setLong(4, 1234L);
-    verify(cs).setString(5, "N");
-    verify(cs).setString(6, "ARCS-1");
-    verify(cs).setDate(7, Date.valueOf(LocalDate.of(2026, 1, 1)));
-    verify(cs).setDate(8, Date.valueOf(LocalDate.of(2026, 12, 31)));
-    verify(cs).setString(9, "Y");
-    verify(cs).setDate(10, Date.valueOf(LocalDate.of(2026, 6, 1)));
-    verify(cs).setString(11, "Reassigned");
-    // entry_userid keeps the creator; only update_userid moves to the current user.
-    verify(cs).setString(12, "ORIGINAL_USER");
-    verify(cs).setString(13, "SYSTEM");
+    assertNotNull(repository.updateScalerAuthorization(saRecord));
+    verify(callContaining(calls, AUTH_PKG + ".select_rec").cs()).setLong(2, 4001L);
+    assertTrue(callsContaining(calls, ".update_rec").isEmpty());
+
+    calls.clear();
+    when(writes.updateAuthorization(saRecord)).thenReturn(0);
+    assertNull(repository.updateScalerAuthorization(saRecord));
+    assertTrue(calls.isEmpty());
+  }
+
+  /** select_rec, then update_rec of every column as read with the new indicator; false when none. */
+  @Test
+  void setExpiryNotificationInd_rewritesTheReadRowWithTheIndicator() throws Exception {
+    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
+    LocalDate effective = LocalDate.now().minusDays(1);
+    LocalDate expiry = LocalDate.now().plusDays(1);
+    stubExecute(jdbcTemplate, new Router().on(AUTH_PKG, baseResultSet(effective, expiry, null)));
+    ScalerAuthorizationRecord expected = new ScalerAuthorizationRecord(
+        4001L, "1234", 1234L, "N", null, effective, expiry, "Y", null, null, "SYSTEM");
+    when(writes.updateAuthorization(expected)).thenReturn(1);
+
+    assertTrue(repository.setExpiryNotificationInd(4001L, "Y"));
+    verify(writes).updateAuthorization(expected);
   }
 
   @Test
-  void updateScalerAuthorization_defaultsTheEntryUserWhenTheRecordCarriesNone() throws Exception {
+  void setExpiryNotificationInd_isFalse_andWritesNothing_forNoAuthorization() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
+    stubExecute(jdbcTemplate, new Router()); // select_rec: empty cursor
 
-    LocalDate today = LocalDate.now();
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
-        .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null)));
-
-    repository.updateScalerAuthorization(new ScalerAuthorizationRecord(
-        4001L, "8437", 1234L, "N", null,
-        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), "N",
-        null, null, null));
-
-    CallableStatement cs = callContaining(calls, AUTH_PKG + ".update_rec").cs();
-    verify(cs).setString(12, "SYSTEM");
-    verify(cs).setString(13, "SYSTEM");
+    assertFalse(repository.setExpiryNotificationInd(4002L, "Y"));
+    org.mockito.Mockito.verifyNoInteractions(writes);
   }
 
   @Test
-  void deleteScalerAuthorization_callsDeleteRecBoundFromTheFirstPosition() throws Exception {
+  void deleteScalerAuthorization_deletesThroughJpa() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     repository.deleteScalerAuthorization(4001L);
 
-    RecordedCall delete = callContaining(calls, AUTH_PKG + ".delete_rec");
-    // A procedure call has no return slot, so the id sits at position 1.
-    assertEquals("{ call scs_scaler_authorization_pkg.delete_rec(?) }", delete.sql());
-    verify(delete.cs()).setLong(1, 4001L);
+    verify(writes).deleteAuthorization(4001L);
+    org.mockito.Mockito.verifyNoInteractions(jdbcTemplate);
   }
 
   // ---------------------------------------------------------------------------
@@ -345,75 +329,48 @@ class ScalerAuthorizationRepositoryTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  void addJobFunctions_insertsOneRowPerCodeAgainstTheJobFunctionPackage() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
-
-    repository.addJobFunctions(4001L, List.of("P", "W"));
-
-    List<RecordedCall> inserts = callsContaining(calls, JOB_FUNCTION_PKG + ".insert_rec");
-    assertEquals(2, inserts.size());
-    verify(inserts.get(0).cs()).setLong(2, 4001L);
-    verify(inserts.get(0).cs()).setString(3, "P");
-    verify(inserts.get(0).cs()).setString(4, "SYSTEM");
-    verify(inserts.get(0).cs()).setString(5, "SYSTEM");
-    verify(inserts.get(1).cs()).setString(3, "W");
-  }
-
-  @Test
-  void addJobFunctions_skipsBlankCodesAndIssuesNoCallForAnEmptyList() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
+  void addJobFunctions_insertsOneRowPerCode_skippingBlanks() {
+    ScalerAuthorizationRepository repository =
+        new ScalerAuthorizationRepository(mock(JdbcTemplate.class), reads, writes);
 
     repository.addJobFunctions(4001L, java.util.Arrays.asList("P", null, "  ", "W"));
-    assertEquals(2, callsContaining(calls, JOB_FUNCTION_PKG + ".insert_rec").size());
-
-    calls.clear();
     repository.addJobFunctions(4001L, List.of());
     repository.addJobFunctions(4001L, null);
-    assertTrue(calls.isEmpty());
+
+    var order = org.mockito.Mockito.inOrder(writes);
+    order.verify(writes).insertJobFunction(4001L, "P");
+    order.verify(writes).insertJobFunction(4001L, "W");
+    org.mockito.Mockito.verifyNoMoreInteractions(writes);
   }
 
   @Test
-  void addAuthorizedForestProducts_targetsTheForestProductPackage() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
+  void addAuthorizedForestProducts_andScaleSites_andConditions_insertThroughJpa() {
+    ScalerAuthorizationRepository repository =
+        new ScalerAuthorizationRepository(mock(JdbcTemplate.class), reads, writes);
+    var condition = new ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionRef();
+    condition.setScaleAuthConditionId(77L);
+    condition.setScaleConditionClassCode("SCA");
+    var noId = new ca.bc.gov.nrs.scs.backend.model.ScaleAuthConditionRef();
 
     repository.addAuthorizedForestProducts(4001L, List.of("SHAKE"));
+    repository.addScaleSites(4001L, List.of("A123"));
+    repository.addConditions(4001L, java.util.Arrays.asList(condition, null, noId));
 
-    RecordedCall insert = callContaining(calls, FOREST_PRODUCT_PKG + ".insert_rec");
-    verify(insert.cs()).setLong(2, 4001L);
-    verify(insert.cs()).setString(3, "SHAKE");
-  }
-
-  @Test
-  void addScaleSites_targetsTheAuthorizedSitePackage() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
-
-    List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
-
-    repository.addScaleSites(4001L, List.of("A12345"));
-
-    RecordedCall insert = callContaining(calls, AUTHORIZED_SITE_PKG + ".insert_rec");
-    verify(insert.cs()).setLong(2, 4001L);
-    verify(insert.cs()).setString(3, "A12345");
+    verify(writes).insertForestProduct(4001L, "SHAKE");
+    verify(writes).insertScaleSite(4001L, "A123");
+    verify(writes).insertCondition(4001L, "SCA", 77L);
+    org.mockito.Mockito.verifyNoMoreInteractions(writes);
   }
 
   // ---------------------------------------------------------------------------
   // Cascade delete of associations
   // ---------------------------------------------------------------------------
 
+  /** The rows to delete are still read through the packages; each is deleted through JPA, by its key. */
   @Test
   void deleteScalerAuthorizationAssociations_removesEveryAssociationItRead() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
         .on(CONDITION_VW_PKG, conditionsResultSet())
@@ -423,36 +380,26 @@ class ScalerAuthorizationRepositoryTest {
 
     repository.deleteScalerAuthorizationAssociations(4001L);
 
-    // Conditions delete binds from position 1: id, class code, condition id.
-    RecordedCall conditionDelete = callContaining(calls, AUTHORZTN_CNDTN_PKG + ".delete_rec");
-    verify(conditionDelete.cs()).setLong(1, 4001L);
-    verify(conditionDelete.cs()).setString(2, "SCA");
-    verify(conditionDelete.cs()).setLong(3, 77L);
-
-    RecordedCall productDelete = callContaining(calls, FOREST_PRODUCT_PKG + ".delete_rec");
-    verify(productDelete.cs()).setLong(1, 4001L);
-    verify(productDelete.cs()).setString(2, "SHAKE");
-
-    RecordedCall jobFunctionDelete = callContaining(calls, JOB_FUNCTION_PKG + ".delete_rec");
-    verify(jobFunctionDelete.cs()).setLong(1, 4001L);
-    verify(jobFunctionDelete.cs()).setString(2, "P");
-
+    var order = org.mockito.Mockito.inOrder(writes);
+    order.verify(writes).deleteCondition(4001L, "SCA", 77L);
+    order.verify(writes).deleteForestProduct(4001L, "SHAKE");
+    order.verify(writes).deleteJobFunction(4001L, "P");
     // Sites are read from the status view but deleted from the authorized-site table.
-    RecordedCall siteDelete = callContaining(calls, AUTHORIZED_SITE_PKG + ".delete_rec");
-    verify(siteDelete.cs()).setLong(1, 4001L);
-    verify(siteDelete.cs()).setString(2, "A12345");
+    order.verify(writes).deleteScaleSite(4001L, "A12345");
+    assertTrue(callsContaining(calls, ".delete_rec").isEmpty());
   }
 
   @Test
   void deleteScalerAuthorizationAssociations_isANoOpForANullId() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
 
     repository.deleteScalerAuthorizationAssociations(null);
 
     assertTrue(calls.isEmpty());
+    org.mockito.Mockito.verifyNoInteractions(writes);
   }
 
   // ---------------------------------------------------------------------------
@@ -462,7 +409,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void upsertScalerAuthorizationLetter_bindsTheIdReportNameAndBytes() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
 
@@ -478,7 +425,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void upsertScalerAuthorizationLetter_isANoOpWithoutAnIdOrBlob() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
 
@@ -491,7 +438,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorizationLetter_returnsTheStoredBytes() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     byte[] pdf = new byte[] {9, 8, 7};
     Blob blob = mock(Blob.class);
@@ -515,7 +462,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorizationLetter_translatesNoDataFoundToNull() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     stubExecute(jdbcTemplate, new Router().on(GET_LETTER, noDataFound()));
 
@@ -525,7 +472,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorizationLetter_returnsNullWhenTheBlobIsAbsent() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     // Router leaves getBlob(1) unstubbed → null blob.
     stubExecute(jdbcTemplate, new Router());
@@ -536,7 +483,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorizationLetter_isANoOpForANullId() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router());
 
@@ -548,7 +495,7 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void getScalerAuthorizationLetter_rethrowsErrorsThatAreNotNoDataFound() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     stubExecute(jdbcTemplate, new Router().on(GET_LETTER, new UncategorizedSQLException(
         "PRC_GET_LETTER", "sql", new SQLException("ORA-00942: table or view does not exist", "42000", 942))));
@@ -559,11 +506,12 @@ class ScalerAuthorizationRepositoryTest {
   @Test
   void listScalerAuthorizationsByLicence_propagatesLetterErrorsThatAreNotNoDataFound() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate);
+    ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
     LocalDate today = LocalDate.now();
+    when(reads.findByScalerLicenceNo("1234"))
+        .thenReturn(List.of(baseDetail(today.minusDays(1), today.plusDays(1), null)));
     stubExecute(jdbcTemplate, new Router()
-        .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null))
         .on(GET_LETTER, new UncategorizedSQLException(
             "PRC_GET_LETTER", "sql", new SQLException("ORA-00942", "42000", 942))));
 
@@ -691,6 +639,20 @@ class ScalerAuthorizationRepositoryTest {
     return rs;
   }
 
+  /** A {@code search_recs} base row, as the JPA port returns it, with the dates driving status derivation. */
+  private static ScalerAuthorizationDetail baseDetail(LocalDate effective, LocalDate expiry, LocalDate cancellation) {
+    ScalerAuthorizationDetail detail = new ScalerAuthorizationDetail();
+    detail.setScalerAuthorizationId(4001L);
+    detail.setScalerLicenceNo("1234");
+    detail.setOrgUnitNo(1234L);
+    detail.setDistrictWideInd("N");
+    detail.setAuthorizationEffectiveDate(effective);
+    detail.setAuthorizationExpiryDate(expiry);
+    detail.setExpiryNotificationInd("N");
+    detail.setCancellationDate(cancellation);
+    return detail;
+  }
+
   /** Job-function / forest-product association rows: the code sits at column 2. */
   private ResultSet codeResultSet(String code) throws Exception {
     ResultSet rs = mock(ResultSet.class);
@@ -721,7 +683,8 @@ class ScalerAuthorizationRepositoryTest {
 
   /**
    * Routes each {@code jdbcTemplate.execute} to a different result based on the package named in the
-   * prepared call string: the authorization package (base rows, cursor), the authorized-status
+   * prepared call string: the authorization package (base rows, cursor — recorded in
+   * {@code searchStatement}, so a test can show the list no longer calls it), the authorized-status
    * package (sites, cursor), and CRYSTAL_REPORTS PRC_GET_LETTER (letter-exists, an out BLOB). The
    * results are built up front so no stubbing happens inside the answer lambda.
    *

@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * A {@code SCALER} row, for inserting one (Create Scaler) — the JPA port of
@@ -54,6 +55,17 @@ public class ScalerEntity {
   @Column(name = "UPDATE_USERID", length = 30)
   private String updateUserid;
 
+  // Read-only: set by the table's BEFORE INSERT OR UPDATE trigger, never written from Java. Mapped for
+  // ScalerReadRepository's reads (the select_rec / search_recs ports).
+  @Column(name = "ENTRY_TIMESTAMP", insertable = false, updatable = false)
+  private LocalDateTime entryTimestamp;
+
+  @Column(name = "UPDATE_TIMESTAMP", insertable = false, updatable = false)
+  private LocalDateTime updateTimestamp;
+
+  @Column(name = "REVISION_COUNT", insertable = false, updatable = false)
+  private Long revisionCount;
+
   protected ScalerEntity() {
     // JPA
   }
@@ -83,5 +95,17 @@ public class ScalerEntity {
   /** The licence number the trigger assigned, once the row is inserted. */
   public String getScalerLicenceNo() {
     return scalerLicenceNo;
+  }
+
+  public LocalDateTime getEntryTimestamp() {
+    return entryTimestamp;
+  }
+
+  public LocalDateTime getUpdateTimestamp() {
+    return updateTimestamp;
+  }
+
+  public Long getRevisionCount() {
+    return revisionCount;
   }
 }

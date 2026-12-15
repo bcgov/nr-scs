@@ -1,231 +1,170 @@
 package ca.bc.gov.nrs.scs.backend.repository;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkCreateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkRecord;
 import ca.bc.gov.nrs.scs.backend.domain.performanceremark.PerformanceRemarkUpdateCommand;
-import java.sql.CallableStatement;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.ResultSet;
-import java.sql.Types;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.CallableStatementCallback;
-import org.springframework.jdbc.core.CallableStatementCreator;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+/**
+ * The Performance Remarks tab's writes, the JPA port of {@code scs_scaler_performanc_rmrk_pkg}
+ * {@code insert_rec} / {@code update_rec} / {@code delete_rec}, against H2.
+ *
+ * <p>H2 has no trigger: the id is a column default on the remark sequence, and the timestamps and
+ * revision count defaults, as {@code SCS_SCPR_BR_IU_TRG} fills them on Oracle. {@code LOGGED_USERID} is
+ * the trigger's alone (it overwrote what the package passed), so here it stays null on insert and keeps
+ * its seeded value on update — which shows Java never writes it.
+ */
+@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop"})
+@Import({PerformanceRemarkRepository.class, PerformanceRemarkReadRepository.class})
 class PerformanceRemarkRepositoryTest {
 
+  private static final LocalDate LOGGED = LocalDate.of(2026, 3, 4);
+
+  @Autowired private TestEntityManager em;
+  @Autowired private PerformanceRemarkRepository repository;
+
+  @BeforeEach
+  void table() {
+    sql("DROP TABLE IF EXISTS SCALER_PERFORMANCE_REMARK CASCADE");
+    sql("DROP SEQUENCE IF EXISTS SCALER_PERFORMANCE_REMARK_SEQ");
+    sql("CREATE SEQUENCE SCALER_PERFORMANCE_REMARK_SEQ START WITH 300");
+    sql("CREATE TABLE SCALER_PERFORMANCE_REMARK (SCALER_PERFORMANCE_REMARK_ID NUMERIC(15)"
+        + " DEFAULT NEXT VALUE FOR SCALER_PERFORMANCE_REMARK_SEQ PRIMARY KEY,"
+        + " SCALER_LICENCE_NO VARCHAR(4) NOT NULL, LOGGED_TIMESTAMP TIMESTAMP NOT NULL, LOGGED_USERID VARCHAR(30),"
+        + " PERFORMANCE_REMARK_DESC VARCHAR(2000), SCALER_PERFORMANCE_ACTN_CODE VARCHAR(4),"
+        + " SCALER_PERFORMANCE_OUTCM_CODE VARCHAR(4), OUTCOME_DESC VARCHAR(2000), SUSPEND_START_DATE DATE,"
+        + " CHECK_SCALE_ID NUMERIC(15), SUSPEND_END_DATE DATE,"
+        + " ENTRY_TIMESTAMP TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL, ENTRY_USERID VARCHAR(30) NOT NULL,"
+        + " UPDATE_TIMESTAMP TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL, UPDATE_USERID VARCHAR(30) NOT NULL,"
+        + " REVISION_COUNT NUMERIC(15) DEFAULT 0 NOT NULL)");
+    var auth = new UsernamePasswordAuthenticationToken("guid", null, List.of());
+    auth.setDetails("JSMITH");
+    SecurityContextHolder.getContext().setAuthentication(auth);
+  }
+
   @AfterEach
-  void tearDown() {
+  void clearSecurityContext() {
     SecurityContextHolder.clearContext();
   }
 
-  @Test
-  void findByScalerLicenceNo_bindsLicenceAndMapsRows() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    PerformanceRemarkRepository repository = new PerformanceRemarkRepository(jdbcTemplate);
+  private static PerformanceRemarkCreateCommand create() {
+    return new PerformanceRemarkCreateCommand(LOGGED, "Late submission", "WARN", "SUSP", "Suspended",
+        LocalDate.of(2026, 4, 1), LocalDate.of(2026, 5, 1), 77L);
+  }
 
-    ResultSet rs = remarkResultSet();
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    AtomicReference<String> capturedSql = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, rs, captured, capturedSql);
-
-    List<PerformanceRemarkRecord> out = repository.findByScalerLicenceNo("1234");
-
-    // Call string targets the verified package + search_recs with 13 IN placeholders.
-    assertTrue(capturedSql.get().contains("scs_scaler_performanc_rmrk_pkg.search_recs"));
-    assertEquals(13, capturedSql.get().chars().filter(c -> c == '?').count() - 1);
-
-    // p_scaler_performance_rmrk_d (index 2) is null; the licence (index 3) is bound.
-    verify(captured.get()).setNull(2, Types.NUMERIC);
-    verify(captured.get()).setString(3, "1234");
-
-    assertEquals(1, out.size());
-    PerformanceRemarkRecord record = out.get(0);
-    assertEquals(1001L, record.scalerPerformanceRemarkId());
-    assertEquals("1234", record.scalerLicenceNo());
-    assertEquals(LocalDate.of(2025, 1, 10), record.loggedTimestamp());
-    assertEquals("Late submission", record.performanceRemarkDesc());
-    assertEquals("W", record.scalerPerformanceActnCode());
-    assertEquals("R", record.scalerPerformanceOutcmCode());
-    assertEquals(LocalDate.of(2025, 2, 1), record.suspendStartDate());
-    assertEquals(LocalDate.of(2025, 3, 1), record.suspendEndDate());
-    assertEquals(55001L, record.checkScaleId());
+  /** A remark seeded by another user: id 9, revision 4, logged by CREATOR. */
+  private void seeded() {
+    sql("INSERT INTO SCALER_PERFORMANCE_REMARK (SCALER_PERFORMANCE_REMARK_ID, SCALER_LICENCE_NO,"
+        + " LOGGED_TIMESTAMP, LOGGED_USERID, PERFORMANCE_REMARK_DESC, CHECK_SCALE_ID, ENTRY_USERID,"
+        + " UPDATE_USERID, UPDATE_TIMESTAMP, REVISION_COUNT) VALUES (9, '123A', TIMESTAMP '2025-01-10 15:00:00',"
+        + " 'CREATOR', 'Old', 5, 'CREATOR', 'CREATOR', TIMESTAMP '2020-01-01 00:00:00', 4)");
   }
 
   @Test
-  void insert_bindsParamsAndDefaultsUserIdWhenNoAuthentication() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    PerformanceRemarkRepository repository = new PerformanceRemarkRepository(jdbcTemplate);
+  void insert_writesThePackagesColumns_andReturnsTheRowOfTheSequenceId() {
+    PerformanceRemarkRecord created = repository.insert("123A", create());
 
-    ResultSet rs = remarkResultSet();
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    AtomicReference<String> capturedSql = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, rs, captured, capturedSql);
-
-    PerformanceRemarkCreateCommand command = new PerformanceRemarkCreateCommand(
-        LocalDate.of(2025, 1, 10), "Late submission", "W", null, null, null, null, null);
-
-    PerformanceRemarkRecord created = repository.insert("1234", command);
-
-    // Call string targets insert_rec with the same 13 IN placeholders as search_recs.
-    assertTrue(capturedSql.get().contains("scs_scaler_performanc_rmrk_pkg.insert_rec"));
-    assertEquals(13, capturedSql.get().chars().filter(c -> c == '?').count() - 1);
-
-    // in_scaler_performance_rmrk_d (index 2) generated by DB; licence, logged userid, desc, action.
-    verify(captured.get()).setNull(2, Types.NUMERIC);
-    verify(captured.get()).setString(3, "1234");
-    verify(captured.get()).setString(5, "SYSTEM"); // in_logged_userid — acting user
-    verify(captured.get()).setString(6, "Late submission");
-    verify(captured.get()).setString(7, "W");
-    verify(captured.get()).setString(13, "SYSTEM"); // in_entry_userid
-    verify(captured.get()).setString(14, "SYSTEM"); // in_update_userid
-
-    assertNotNull(created);
-    assertEquals(1001L, created.scalerPerformanceRemarkId());
+    assertThat(created.scalerPerformanceRemarkId()).isEqualTo(300L);
+    assertThat(created.scalerLicenceNo()).isEqualTo("123A");
+    assertThat(created.loggedTimestamp()).isEqualTo(LOGGED);
+    assertThat(created.revisionCount()).isZero();
+    Map<String, Object> row = row();
+    assertThat(row)
+        .containsEntry("PERFORMANCE_REMARK_DESC", "Late submission")
+        .containsEntry("SCALER_PERFORMANCE_ACTN_CODE", "WARN")
+        .containsEntry("SCALER_PERFORMANCE_OUTCM_CODE", "SUSP")
+        .containsEntry("OUTCOME_DESC", "Suspended")
+        .containsEntry("SUSPEND_START_DATE", java.sql.Date.valueOf(LocalDate.of(2026, 4, 1)))
+        .containsEntry("SUSPEND_END_DATE", java.sql.Date.valueOf(LocalDate.of(2026, 5, 1)))
+        .containsEntry("CHECK_SCALE_ID", BigDecimal.valueOf(77))
+        .containsEntry("ENTRY_USERID", "JSMITH")
+        .containsEntry("UPDATE_USERID", "JSMITH");
+    // setDate bound the logged date: midnight.
+    assertThat(row.get("LOGGED_TIMESTAMP").toString()).isEqualTo("2026-03-04 00:00:00.0");
+    assertThat(row.get("LOGGED_USERID")).isNull(); // the trigger's
   }
 
   @Test
-  void findById_bindsIdAndMapsRow() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    PerformanceRemarkRepository repository = new PerformanceRemarkRepository(jdbcTemplate);
+  void insert_refusedByTheTable_isADataIntegrityViolation() {
+    var noLogged = new PerformanceRemarkCreateCommand(null, "x", null, null, null, null, null, null);
 
-    ResultSet rs = remarkResultSet();
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    AtomicReference<String> capturedSql = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, rs, captured, capturedSql);
-
-    PerformanceRemarkRecord record = repository.findById(1001L);
-
-    // Call string targets select_rec with a single IN placeholder (the PK).
-    assertTrue(capturedSql.get().contains("scs_scaler_performanc_rmrk_pkg.select_rec"));
-    assertEquals(1, capturedSql.get().chars().filter(c -> c == '?').count() - 1);
-
-    // p_scaler_performance_rmrk_d (index 2) carries the id.
-    verify(captured.get()).setLong(2, 1001L);
-
-    assertNotNull(record);
-    assertEquals(1001L, record.scalerPerformanceRemarkId());
-    assertEquals("1234", record.scalerLicenceNo());
+    assertThrows(DataIntegrityViolationException.class, () -> repository.insert("123A", noLogged));
   }
 
   @Test
-  void update_bindsPkAndParamsAndDefaultsUserIdWhenNoAuthentication() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    PerformanceRemarkRepository repository = new PerformanceRemarkRepository(jdbcTemplate);
+  void update_writesEveryColumnUpdateRecWrote_notTheTriggers() {
+    seeded();
 
-    ResultSet rs = remarkResultSet();
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    AtomicReference<String> capturedSql = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, rs, captured, capturedSql);
+    PerformanceRemarkRecord updated = repository.update("123A", 9L, new PerformanceRemarkUpdateCommand(
+        LOGGED, "New", "WARN", null, null, null, null, null));
 
-    PerformanceRemarkUpdateCommand command = new PerformanceRemarkUpdateCommand(
-        LocalDate.of(2025, 1, 10), "Late submission", "W", null, null, null, null, null);
+    assertThat(updated.performanceRemarkDesc()).isEqualTo("New");
+    Map<String, Object> row = row();
+    assertThat(row)
+        .containsEntry("PERFORMANCE_REMARK_DESC", "New")
+        .containsEntry("SCALER_PERFORMANCE_ACTN_CODE", "WARN")
+        .containsEntry("LOGGED_USERID", "CREATOR")
+        .containsEntry("ENTRY_USERID", "CREATOR")
+        .containsEntry("UPDATE_USERID", "JSMITH")
+        .containsEntry("REVISION_COUNT", BigDecimal.valueOf(4));
+    assertThat(row.get("CHECK_SCALE_ID")).isNull();
+    assertThat(row.get("LOGGED_TIMESTAMP").toString()).isEqualTo("2026-03-04 00:00:00.0");
+    assertThat(row.get("UPDATE_TIMESTAMP").toString()).startsWith("2020-01-01");
+  }
 
-    PerformanceRemarkRecord updated = repository.update("1234", 1001L, command);
+  /** update_rec re-selected the row; none failed the JDBC caller with a SQLException. */
+  @Test
+  void update_ofNoRow_failsAsTheEmptyReselectDid() {
+    var command = new PerformanceRemarkUpdateCommand(LOGGED, "x", null, null, null, null, null, null);
 
-    // Call string targets update_rec with the same 13 IN placeholders as insert_rec.
-    assertTrue(capturedSql.get().contains("scs_scaler_performanc_rmrk_pkg.update_rec"));
-    assertEquals(13, capturedSql.get().chars().filter(c -> c == '?').count() - 1);
-
-    // in_scaler_performance_rmrk_d (index 2) carries the PK of the row being updated.
-    verify(captured.get()).setLong(2, 1001L);
-    verify(captured.get()).setString(3, "1234");          // in_scaler_licence_no
-    verify(captured.get()).setString(5, "SYSTEM");        // in_logged_userid — acting user
-    verify(captured.get()).setString(6, "Late submission"); // in_performance_remark_desc
-    verify(captured.get()).setString(7, "W");             // in_scaler_performance_ctn_cd
-    verify(captured.get()).setString(13, "SYSTEM");       // in_entry_userid
-    verify(captured.get()).setString(14, "SYSTEM");       // in_update_userid
-
-    assertNotNull(updated);
-    assertEquals(1001L, updated.scalerPerformanceRemarkId());
+    assertThrows(UncategorizedSQLException.class, () -> repository.update("123A", 99L, command));
   }
 
   @Test
-  void delete_bindsIdToDeleteRecProcedure() throws Exception {
-    JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-    PerformanceRemarkRepository repository = new PerformanceRemarkRepository(jdbcTemplate);
+  void delete_removesThatRemark_andNoneIsNotAnError() {
+    seeded();
 
-    AtomicReference<CallableStatement> captured = new AtomicReference<>();
-    AtomicReference<String> capturedSql = new AtomicReference<>();
-    stubJdbcExecute(jdbcTemplate, null, captured, capturedSql);
-
-    repository.delete(1001L);
-
-    // Call string targets delete_rec — a procedure (no return placeholder) with one IN param.
-    assertTrue(capturedSql.get().contains("scs_scaler_performanc_rmrk_pkg.delete_rec"));
-    assertEquals(1, capturedSql.get().chars().filter(c -> c == '?').count());
-
-    // The PK is bound from index 1 (no cursor/return slot to skip).
-    verify(captured.get()).setLong(1, 1001L);
-    verify(captured.get()).execute();
+    repository.delete(99L);
+    assertThat(count()).isEqualTo(1);
+    repository.delete(9L);
+    assertThat(count()).isZero();
   }
 
-  private void stubJdbcExecute(
-      JdbcTemplate jdbcTemplate,
-      ResultSet rs,
-      AtomicReference<CallableStatement> captured,
-      AtomicReference<String> capturedSql) {
-    when(jdbcTemplate.execute(any(CallableStatementCreator.class), any(CallableStatementCallback.class)))
-        .thenAnswer(invocation -> {
-          CallableStatementCreator creator = invocation.getArgument(0);
-          CallableStatementCallback<?> callback = invocation.getArgument(1);
-
-          Connection con = mock(Connection.class);
-          CallableStatement cs = mock(CallableStatement.class);
-          when(con.prepareCall(anyString())).thenAnswer(call -> {
-            capturedSql.set(call.getArgument(0));
-            return cs;
-          });
-          captured.set(cs);
-
-          creator.createCallableStatement(con);
-          if (rs != null) {
-            when(cs.getObject(1)).thenReturn(rs);
-          }
-
-          return callback.doInCallableStatement(cs);
-        });
+  private void sql(String statement) {
+    em.getEntityManager().createNativeQuery(statement).executeUpdate();
   }
 
-  private ResultSet remarkResultSet() throws Exception {
-    ResultSet rs = mock(ResultSet.class);
-    when(rs.next()).thenReturn(true, false);
+  private long count() {
+    em.clear();
+    return ((Number) em.getEntityManager()
+        .createNativeQuery("SELECT COUNT(*) FROM SCALER_PERFORMANCE_REMARK").getSingleResult()).longValue();
+  }
 
-    when(rs.getObject("scaler_performance_remark_id")).thenReturn(1001L);
-    when(rs.getLong("scaler_performance_remark_id")).thenReturn(1001L);
-    when(rs.getString("scaler_licence_no")).thenReturn("1234");
-    when(rs.getDate("logged_timestamp")).thenReturn(Date.valueOf(LocalDate.of(2025, 1, 10)));
-    when(rs.getString("logged_userid")).thenReturn("JSMITH");
-    when(rs.getString("performance_remark_desc")).thenReturn("Late submission");
-    when(rs.getString("scaler_performance_actn_code")).thenReturn("W");
-    when(rs.getString("scaler_performance_outcm_code")).thenReturn("R");
-    when(rs.getString("outcome_desc")).thenReturn("Resolved after review");
-    when(rs.getDate("suspend_start_date")).thenReturn(Date.valueOf(LocalDate.of(2025, 2, 1)));
-    when(rs.getObject("check_scale_id")).thenReturn(55001L);
-    when(rs.getLong("check_scale_id")).thenReturn(55001L);
-    when(rs.getDate("suspend_end_date")).thenReturn(Date.valueOf(LocalDate.of(2025, 3, 1)));
-    when(rs.getTimestamp("entry_timestamp")).thenReturn(null);
-    when(rs.getString("entry_userid")).thenReturn("JSMITH");
-    when(rs.getTimestamp("update_timestamp")).thenReturn(null);
-    when(rs.getString("update_userid")).thenReturn("JSMITH");
-    when(rs.getObject("revision_count")).thenReturn(1L);
-    when(rs.getLong("revision_count")).thenReturn(1L);
-
-    return rs;
+  private Map<String, Object> row() {
+    em.clear();
+    var tuple = (jakarta.persistence.Tuple) em.getEntityManager()
+        .createNativeQuery("SELECT * FROM SCALER_PERFORMANCE_REMARK", jakarta.persistence.Tuple.class)
+        .getSingleResult();
+    Map<String, Object> map = new HashMap<>();
+    tuple.getElements().forEach(e -> map.put(e.getAlias().toUpperCase(), tuple.get(e)));
+    return map;
   }
 }

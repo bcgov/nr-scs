@@ -292,18 +292,18 @@ export const readableScaleSiteTabs = [
 export const withheldScaleSiteTab = 'Risk Rating';
 
 /**
- * The tabs of the owner's OWN scaler record (`ownScalerLicenceNo`). The owner sees other people's scalers
- * as licence numbers only (business decision, 2026-12-15) and opens none of their records; its own it
- * reads — Summary (which carries the address) and Exams / Upgrades (`RolePermissions.scaleSiteOwner()`
- * decision 1).
+ * The tabs of the owner's OWN scaler record (`ownScalerLicenceNo`): Summary only, as legacy showed an
+ * owner — `action_lnk.sql` grants `SCS_OWNER` `scalerSummary` and no other scaler tab (decided
+ * 2026-12-15). Its Summary carries no address cards either (no `SCALER_ADDRESS_READ`).
  */
-export const readableScalerTabs = ['Summary', 'Exams / Upgrades'] as const;
+export const readableScalerTabs = ['Summary'] as const;
 
 /** The scaler-record tabs withheld from the owner, even on its own scaler record. */
 export const withheldScalerTabs = [
   'Authorizations',
   'Check Scales',
   'Summary Check Scales',
+  'Exams / Upgrades',
   'Appointments',
   'Performance Remarks',
   'Risk Rating',

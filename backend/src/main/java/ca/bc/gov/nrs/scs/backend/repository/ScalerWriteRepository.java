@@ -4,20 +4,21 @@ import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUse
 
 import ca.bc.gov.nrs.scs.backend.domain.appointment.ScalerAppointmentCommand;
 import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerCreateCommand;
+import ca.bc.gov.nrs.scs.backend.domain.scaler.ScalerUpdateCommand;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import ca.bc.gov.nrs.scs.backend.entity.scaler.ScalerAssignedLicTypeEntity;
 import ca.bc.gov.nrs.scs.backend.entity.scaler.ScalerEntity;
 import ca.bc.gov.nrs.scs.backend.entity.scaler.ScalerLicenceAttributeEntity;
 import ca.bc.gov.nrs.scs.backend.entity.scaler.ScalerTrainingEntity;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.time.LocalDate;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 /**
- * The scaler's writes through JPA: Create Scaler's inserts and Delete Scaler's deletes.
+ * The scaler's writes through JPA, on its own four tables ({@code SCALER}, {@code SCALER_ASSIGNED_LIC_TYPE},
+ * {@code SCALER_LICENCE_ATTRIBUTE}, {@code SCALER_TRAINING}): Create Scaler's inserts, Delete Scaler's
+ * deletes, and the Summary, Appointments and Exams / Upgrades tabs' writes (see "Tab writes" below).
  *
  * <h2>Inserts</h2>
  * Create Scaler's inserts — a faithful port of the four package calls it replaces
@@ -47,17 +48,27 @@ import org.springframework.stereotype.Repository;
  * {@code DataIntegrityViolationException}, translated for this {@code @Repository} as for the package
  * calls.
  *
+ * <h2>Tab writes</h2>
+ * The Summary, Appointments and Exams / Upgrades tabs' writes — a faithful port of
+ * {@code scs_scaler_pkg.update_rec}, {@code scs_scaler_assignd_lic_typ_pkg} ({@code search_recs} as an
+ * existence check, {@code insert_rec}, {@code delete_rec}), and {@code scs_scaler_licence_attribt_pkg} /
+ * {@code scs_scaler_training_pkg} {@code insert_rec} / {@code update_rec} / {@code delete_rec}. Each
+ * {@code update_rec} is a plain {@code UPDATE … SET <every column it took but entry_userid> WHERE <key>}
+ * then {@code RETURN select_rec(<key>)}: no revision-count check, no {@code SQL%ROWCOUNT} check, no
+ * application error. So each is a JPQL bulk {@code UPDATE} of the same columns on the same key; the
+ * tables' {@code BEFORE INSERT OR UPDATE} triggers still set {@code update_timestamp} and add one to
+ * {@code revision_count}, and keep the {@code update_userid} given ({@code NVL}). The caller re-reads the
+ * row as {@code select_rec} did ({@code *ReadRepository.findById}).
+ *
  * <p>Runs in the caller's transaction: {@code JpaTransactionManager} binds the JDBC connection the
  * package reads use as well, so the reads that follow see these writes.
  */
 @Repository
-public class ScalerWriteRepository {
+public class ScalerWriteRepository extends AbstractJpaWriteRepository {
 
   /** The query parameter every delete binds the scaler's licence number to. */
   private static final String LICENCE = "licence";
-
-  @PersistenceContext
-  private EntityManager entityManager;
+  private static final String USER = "user";
 
   /** {@code scs_scaler_pkg.insert_rec}: the new scaler; returns the licence number its trigger assigned. */
   public String insertScaler(ScalerCreateCommand cmd) {
@@ -70,16 +81,14 @@ public class ScalerWriteRepository {
         YesNo.toCode(cmd.oathTakenInd()),
         cmd.licenceCancelledDate(),
         userId);
-    entityManager.persist(scaler);
-    entityManager.flush();
+    entityManager().persist(scaler);
+    entityManager().flush();
     return scaler.getScalerLicenceNo();
   }
 
   /** {@code scs_scaler_assignd_lic_typ_pkg.insert_rec}: a licence type on the scaler's licence. */
   public void insertAssignedLicType(String scalerLicenceNo, String typeCode) {
-    entityManager.persist(
-        ScalerAssignedLicTypeEntity.forInsert(scalerLicenceNo, typeCode, currentUserIdOrSystem()));
-    entityManager.flush();
+    insert(ScalerAssignedLicTypeEntity.forInsert(scalerLicenceNo, typeCode, currentUserIdOrSystem()));
   }
 
   /**
@@ -96,17 +105,14 @@ public class ScalerWriteRepository {
         command.issuedDate(),
         command.expiryDate(),
         currentUserIdOrSystem());
-    entityManager.persist(appointment);
-    entityManager.flush();
-    return appointment.getScalerLicenceAttributeId();
+    return insert(appointment).getScalerLicenceAttributeId();
   }
 
   /** {@code scs_scaler_training_pkg.insert_rec}: the scaler's first exam / upgrade. */
   public void insertTraining(
       String scalerLicenceNo, String classCode, String typeId, LocalDate completionDate) {
-    entityManager.persist(ScalerTrainingEntity.forInsert(
+    insert(ScalerTrainingEntity.forInsert(
         scalerLicenceNo, classCode, typeId, completionDate, currentUserIdOrSystem()));
-    entityManager.flush();
   }
 
   /**
@@ -114,7 +120,7 @@ public class ScalerWriteRepository {
    * to delete is not an error, as the package's {@code DELETE} was not.
    */
   public void deleteAssignedLicType(String scalerLicenceNo, String typeCode) {
-    entityManager.createQuery("""
+    entityManager().createQuery("""
             DELETE FROM ScalerAssignedLicTypeEntity t
             WHERE t.scalerLicenceNo = :licence AND t.scalerLicenceTypeCode = :type""")
         .setParameter(LICENCE, scalerLicenceNo)
@@ -129,7 +135,7 @@ public class ScalerWriteRepository {
    * tie. Any further appointment is left, and refuses the scaler's delete at its foreign key.
    */
   public void deleteFirstAppointment(String scalerLicenceNo) {
-    entityManager.createQuery("""
+    entityManager().createQuery("""
             SELECT a.scalerLicenceAttributeId FROM ScalerLicenceAttributeEntity a
             WHERE a.scalerLicenceNo = :licence
             ORDER BY a.expiryDate DESC NULLS FIRST, a.scalerLicenceAttributeId""", Long.class)
@@ -137,7 +143,7 @@ public class ScalerWriteRepository {
         .setMaxResults(1)
         .getResultStream()
         .findFirst()
-        .ifPresent(id -> entityManager.createQuery(
+        .ifPresent(id -> entityManager().createQuery(
                 "DELETE FROM ScalerLicenceAttributeEntity a WHERE a.scalerLicenceAttributeId = :id")
             .setParameter("id", id)
             .executeUpdate());
@@ -150,7 +156,7 @@ public class ScalerWriteRepository {
    * delete at its foreign key.
    */
   public void deleteFirstTraining(String scalerLicenceNo) {
-    entityManager.createQuery("""
+    entityManager().createQuery("""
             SELECT t.scalerTrainingClassCode, t.scalerTrainingTypeId FROM ScalerTrainingEntity t
             WHERE t.scalerLicenceNo = :licence
             ORDER BY t.scalerTrainingClassCode, t.scalerTrainingTypeId""", Object[].class)
@@ -161,7 +167,7 @@ public class ScalerWriteRepository {
         .ifPresent(key -> {
           String classCode = (String) key[0];
           String typeId = (String) key[1];
-          entityManager.createQuery("""
+          entityManager().createQuery("""
                   DELETE FROM ScalerTrainingEntity t
                   WHERE t.scalerLicenceNo = :licence
                     AND t.scalerTrainingClassCode = :classCode
@@ -181,12 +187,150 @@ public class ScalerWriteRepository {
    */
   public void deleteScaler(String scalerLicenceNo) {
     try {
-      entityManager.createQuery("DELETE FROM ScalerEntity s WHERE s.scalerLicenceNo = :licence")
+      entityManager().createQuery("DELETE FROM ScalerEntity s WHERE s.scalerLicenceNo = :licence")
           .setParameter(LICENCE, scalerLicenceNo)
           .executeUpdate();
     } catch (ConstraintViolationException ex) {
       throw new DataIntegrityViolationException(
           "Scaler " + scalerLicenceNo + " is still referenced: " + ex.getConstraintName(), ex);
     }
+  }
+
+  // ---------------------------------------------------------------- Summary tab
+
+  /**
+   * {@code scs_scaler_pkg.update_rec}: the scaler's columns as given, {@code update_userid} the signed-in
+   * user; {@code entry_userid} is a parameter the procedure never wrote, so it is not written here. The
+   * licence number is the key ({@code SET scaler_licence_no = in_scaler_licence_no} rewrote it unchanged).
+   * The licence cancelled date is the caller's ({@code ScalerRepository.updateScaler} passes the stored
+   * one). Returns the rows updated: none when no scaler has the licence, which the package did not treat
+   * as an error either.
+   */
+  public int updateScaler(ScalerUpdateCommand cmd, LocalDate licenceCancelledDate) {
+    return updateScalerRow(cmd.scalerLicenceNo(), cmd.clientNumber(), cmd.orgUnitNo(), cmd.issuedDate(),
+        cmd.expiryDate(), YesNo.toCode(cmd.oathTakenInd()), licenceCancelledDate);
+  }
+
+  /**
+   * The cancel-date form's write, as legacy's {@code cancelScaler} and the JDBC code it replaces did it:
+   * read the scaler's columns ({@code select_rec}), then {@code scs_scaler_pkg.update_rec} with those and
+   * the new date. The columns are read as the JDBC mapper read them — the client number as stored, the
+   * dates as dates — and written back, so the row ends as it did before. Returns the rows updated: none
+   * when the scaler is absent ({@code select_rec} found nothing, so the package was never called).
+   */
+  public int updateLicenceCancelledDate(String scalerLicenceNo, LocalDate licenceCancelledDate) {
+    return entityManager().createQuery("""
+            SELECT s.clientNumber, s.orgUnitNo, s.issuedDate, s.expiryDate, s.oathTakenInd
+            FROM ScalerEntity s WHERE s.scalerLicenceNo = :licence""", Object[].class)
+        .setParameter(LICENCE, scalerLicenceNo)
+        .setMaxResults(1)
+        .getResultStream()
+        .findFirst()
+        .map(row -> updateScalerRow(scalerLicenceNo, (String) row[0], (Long) row[1], (LocalDate) row[2],
+            (LocalDate) row[3], (String) row[4], licenceCancelledDate))
+        .orElse(0);
+  }
+
+  /** {@code scs_scaler_pkg.update_rec}'s {@code UPDATE}: every column it wrote, on the licence. */
+  @SuppressWarnings("java:S107") // one argument per column the package wrote
+  private int updateScalerRow(String scalerLicenceNo, String clientNumber, Long orgUnitNo, LocalDate issuedDate,
+      LocalDate expiryDate, String oathTakenInd, LocalDate licenceCancelledDate) {
+    return execute(entityManager().createQuery("""
+            UPDATE ScalerEntity s
+            SET s.clientNumber = :client, s.orgUnitNo = :orgUnit, s.issuedDate = :issued,
+                s.expiryDate = :expiry, s.oathTakenInd = :oath, s.licenceCancelledDate = :cancelled,
+                s.updateUserid = :user
+            WHERE s.scalerLicenceNo = :licence""")
+        .setParameter("client", clientNumber)
+        .setParameter("orgUnit", orgUnitNo)
+        .setParameter("issued", issuedDate)
+        .setParameter("expiry", expiryDate)
+        .setParameter("oath", oathTakenInd)
+        .setParameter("cancelled", licenceCancelledDate)
+        .setParameter(USER, currentUserIdOrSystem())
+        .setParameter(LICENCE, scalerLicenceNo));
+  }
+
+  /**
+   * {@code scs_scaler_assignd_lic_typ_pkg.search_recs} with the licence and type given (no wildcards), as
+   * an existence check: {@code LIKE} on a value without {@code %} / {@code _} is {@code =}.
+   */
+  public boolean assignedLicTypeExists(String scalerLicenceNo, String typeCode) {
+    return !entityManager().createQuery("""
+            SELECT 1 FROM ScalerAssignedLicTypeEntity t
+            WHERE t.scalerLicenceNo LIKE :licence AND t.scalerLicenceTypeCode LIKE :type""", Integer.class)
+        .setParameter(LICENCE, scalerLicenceNo)
+        .setParameter("type", typeCode)
+        .setMaxResults(1)
+        .getResultList()
+        .isEmpty();
+  }
+
+  // ---------------------------------------------------------------- Appointments tab
+
+  /**
+   * {@code scs_scaler_licence_attribt_pkg.update_rec}: every column it took but the id (its key, rewritten
+   * unchanged) and {@code entry_userid} (never written). Returns the rows updated.
+   */
+  public int updateAppointment(
+      String scalerLicenceNo, Long scalerLicenceAttributeId, ScalerAppointmentCommand command) {
+    return execute(entityManager().createQuery("""
+            UPDATE ScalerLicenceAttributeEntity a
+            SET a.scalerLicenceNo = :licence, a.scalerAppointmentType = :type,
+                a.scaleGradingSystemCode = :grading, a.orgUnitNo = :orgUnit,
+                a.provinceWideInd = :provinceWide, a.issuedDate = :issued, a.expiryDate = :expiry,
+                a.cancellationDate = :cancelled, a.cancellationReasonTxt = :reason,
+                a.updateUserid = :user
+            WHERE a.scalerLicenceAttributeId = :id""")
+        .setParameter(LICENCE, scalerLicenceNo)
+        .setParameter("type", command.scalerAppointmentType())
+        .setParameter("grading", command.scaleGradingSystemCode())
+        .setParameter("orgUnit", command.orgUnitNo())
+        .setParameter("provinceWide", YesNo.toCode(command.provinceWideInd()))
+        .setParameter("issued", command.issuedDate())
+        .setParameter("expiry", command.expiryDate())
+        .setParameter("cancelled", command.cancellationDate())
+        .setParameter("reason", command.cancellationReasonTxt())
+        .setParameter(USER, currentUserIdOrSystem())
+        .setParameter("id", scalerLicenceAttributeId));
+  }
+
+  /** {@code scs_scaler_licence_attribt_pkg.delete_rec}: the appointment by id; none is not an error. */
+  public void deleteAppointment(Long scalerLicenceAttributeId) {
+    execute(entityManager().createQuery(
+            "DELETE FROM ScalerLicenceAttributeEntity a WHERE a.scalerLicenceAttributeId = :id")
+        .setParameter("id", scalerLicenceAttributeId));
+  }
+
+  // ---------------------------------------------------------------- Exams / Upgrades tab
+
+  /**
+   * {@code scs_scaler_training_pkg.update_rec}: the completion date and {@code update_userid}, on the key
+   * (which it rewrote unchanged). Returns the rows updated.
+   */
+  public int updateTraining(
+      String scalerLicenceNo, String classCode, String typeId, LocalDate completionDate) {
+    return execute(entityManager().createQuery("""
+            UPDATE ScalerTrainingEntity t SET t.completionDate = :completion, t.updateUserid = :user
+            WHERE t.scalerLicenceNo = :licence
+              AND t.scalerTrainingClassCode = :classCode
+              AND t.scalerTrainingTypeId = :typeId""")
+        .setParameter("completion", completionDate)
+        .setParameter(USER, currentUserIdOrSystem())
+        .setParameter(LICENCE, scalerLicenceNo)
+        .setParameter("classCode", classCode)
+        .setParameter("typeId", typeId));
+  }
+
+  /** {@code scs_scaler_training_pkg.delete_rec}: the exam by its key; none is not an error. */
+  public void deleteTraining(String scalerLicenceNo, String classCode, String typeId) {
+    execute(entityManager().createQuery("""
+            DELETE FROM ScalerTrainingEntity t
+            WHERE t.scalerLicenceNo = :licence
+              AND t.scalerTrainingClassCode = :classCode
+              AND t.scalerTrainingTypeId = :typeId""")
+        .setParameter(LICENCE, scalerLicenceNo)
+        .setParameter("classCode", classCode)
+        .setParameter("typeId", typeId));
   }
 }

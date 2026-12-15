@@ -240,8 +240,8 @@ const INDUSTRY_SCALER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
  * `R` throughout. The mirror image of the Industry Scaler: this role lives on the scale-site record and
  * *does* hold `SCALE_SITE_QUERY`. The business decided on 2026-12-15 that an owner sees other people's
  * scalers as licence numbers only — those authorized at its sites, in the Scalers search
- * (`SCALER_QUERY`). The scaler reads (`SCALER_READ`, address, exams) are for its OWN scaler record, an
- * owner who is personally a licensed scaler; the backend confines them to it (see
+ * (`SCALER_QUERY`). `SCALER_READ` is for its OWN scaler record (an owner who is personally a licensed
+ * scaler), whose Summary tab is all it sees, as in legacy; the backend confines the read to it (see
  * `seesScalerLicencesOnly`).
  * Note `SCALE_SITE_AUTHORIZED_SCALER_QUERY` without `SCALER_AUTHORIZATION_READ` (§E is `-`), and
  * `SCALE_SITE_MSD_QUERY` without `MSD_QUERY`/`MSD_READ` (§F is `-`). Mirrors
@@ -258,12 +258,10 @@ const SCALE_SITE_OWNER_PERMISSIONS: readonly PERMISSION_TYPE[] = [
   PERMISSIONS.LOV_READ,
   PERMISSIONS.CLIENT_QUERY,
   // The Scalers search, as licence numbers only (business decision, 2026-12-15), and the owner's OWN
-  // scaler record — Summary (with the address) and Exams / Upgrades — which the backend confines these
-  // reads to.
+  // scaler record's Summary tab only, as legacy showed an owner (no address cards, no Exams / Upgrades);
+  // the backend confines the read to it.
   PERMISSIONS.SCALER_QUERY,
   PERMISSIONS.SCALER_READ,
-  PERMISSIONS.SCALER_ADDRESS_READ,
-  PERMISSIONS.SCALER_EXAM_QUERY,
   PERMISSIONS.SCALE_SITE_QUERY,
   PERMISSIONS.SCALE_SITE_READ,
   PERMISSIONS.SCALE_SITE_SUMMARY_READ,

@@ -255,8 +255,6 @@ class RolePermissionsTest {
           Permissions.CLIENT_QUERY,
           Permissions.SCALER_QUERY,
           Permissions.SCALER_READ,
-          Permissions.SCALER_ADDRESS_READ,
-          Permissions.SCALER_EXAM_QUERY,
           Permissions.SCALE_SITE_QUERY,
           Permissions.SCALE_SITE_READ,
           Permissions.SCALE_SITE_SUMMARY_READ,
@@ -292,30 +290,28 @@ class RolePermissionsTest {
 
     /**
      * The business decided on 2026-12-15 that an owner sees other people's scalers as licence numbers
-     * only (the Scalers search). The scaler reads are held for the owner's OWN scaler record — Summary
-     * (with the address) and Exams / Upgrades — and {@code ClientScopeGuard} confines them to it. The
-     * other tabs stay withheld. See {@code RolePermissions.scaleSiteOwner()} decision (1).
+     * only (the Scalers search). {@link Permissions#SCALER_READ} is held for the owner's OWN scaler
+     * record, which {@code ClientScopeGuard} confines it to, and on it the owner sees the Summary tab
+     * only — as legacy, whose {@code action_lnk.sql} grants {@code SCS_OWNER} {@code scalerSummary} and
+     * no other scaler tab (decided 2026-12-15). See {@code RolePermissions.scaleSiteOwner()} decision (1).
      */
     @Test
-    @DisplayName("reads its own scaler's Summary and Exams only, and no other scaler tab")
-    void readsOnlyItsOwnScalersSummaryAndExams() {
-      for (String held : List.of(
-          Permissions.SCALER_QUERY,
-          Permissions.SCALER_READ,
-          Permissions.SCALER_ADDRESS_READ,
-          Permissions.SCALER_EXAM_QUERY)) {
+    @DisplayName("reads its own scaler's Summary tab only, as in legacy")
+    void readsOnlyItsOwnScalersSummary() {
+      for (String held : List.of(Permissions.SCALER_QUERY, Permissions.SCALER_READ)) {
         assertTrue(granted.contains(held), () -> "the owner reads its own scaler record: " + held);
       }
 
       for (String denied : List.of(
+          Permissions.SCALER_ADDRESS_READ,
+          Permissions.SCALER_EXAM_QUERY,
           Permissions.SCALER_AUTHORIZATION_QUERY,
           Permissions.SCALER_CHECK_SCALE_QUERY,
           Permissions.SCALER_APPOINTMENT_QUERY,
           Permissions.SCALER_PERFORMANCE_REMARK_QUERY,
           Permissions.SCALER_RISK_RATING_QUERY)) {
         assertFalse(granted.contains(denied),
-            () -> "the Scale Site Owner reads only its own scaler's Summary and Exams, so is denied "
-                + denied);
+            () -> "the Scale Site Owner reads only its own scaler's Summary tab, so is denied " + denied);
       }
     }
 
