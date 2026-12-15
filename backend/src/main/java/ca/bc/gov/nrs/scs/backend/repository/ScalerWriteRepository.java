@@ -53,6 +53,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ScalerWriteRepository {
 
+  /** The query parameter every delete binds the scaler's licence number to. */
+  private static final String LICENCE = "licence";
+
   @PersistenceContext
   private EntityManager entityManager;
 
@@ -114,7 +117,7 @@ public class ScalerWriteRepository {
     entityManager.createQuery("""
             DELETE FROM ScalerAssignedLicTypeEntity t
             WHERE t.scalerLicenceNo = :licence AND t.scalerLicenceTypeCode = :type""")
-        .setParameter("licence", scalerLicenceNo)
+        .setParameter(LICENCE, scalerLicenceNo)
         .setParameter("type", typeCode)
         .executeUpdate();
   }
@@ -130,12 +133,12 @@ public class ScalerWriteRepository {
             SELECT a.scalerLicenceAttributeId FROM ScalerLicenceAttributeEntity a
             WHERE a.scalerLicenceNo = :licence
             ORDER BY a.expiryDate DESC NULLS FIRST, a.scalerLicenceAttributeId""", Long.class)
-        .setParameter("licence", scalerLicenceNo)
+        .setParameter(LICENCE, scalerLicenceNo)
         .setMaxResults(1)
         .getResultStream()
         .findFirst()
-        .ifPresent(id -> entityManager.createQuery("""
-                DELETE FROM ScalerLicenceAttributeEntity a WHERE a.scalerLicenceAttributeId = :id""")
+        .ifPresent(id -> entityManager.createQuery(
+                "DELETE FROM ScalerLicenceAttributeEntity a WHERE a.scalerLicenceAttributeId = :id")
             .setParameter("id", id)
             .executeUpdate());
   }
@@ -151,7 +154,7 @@ public class ScalerWriteRepository {
             SELECT t.scalerTrainingClassCode, t.scalerTrainingTypeId FROM ScalerTrainingEntity t
             WHERE t.scalerLicenceNo = :licence
             ORDER BY t.scalerTrainingClassCode, t.scalerTrainingTypeId""", Object[].class)
-        .setParameter("licence", scalerLicenceNo)
+        .setParameter(LICENCE, scalerLicenceNo)
         .setMaxResults(1)
         .getResultStream()
         .findFirst()
@@ -163,7 +166,7 @@ public class ScalerWriteRepository {
                   WHERE t.scalerLicenceNo = :licence
                     AND t.scalerTrainingClassCode = :classCode
                     AND t.scalerTrainingTypeId = :typeId""")
-              .setParameter("licence", scalerLicenceNo)
+              .setParameter(LICENCE, scalerLicenceNo)
               .setParameter("classCode", classCode)
               .setParameter("typeId", typeId)
               .executeUpdate();
@@ -179,7 +182,7 @@ public class ScalerWriteRepository {
   public void deleteScaler(String scalerLicenceNo) {
     try {
       entityManager.createQuery("DELETE FROM ScalerEntity s WHERE s.scalerLicenceNo = :licence")
-          .setParameter("licence", scalerLicenceNo)
+          .setParameter(LICENCE, scalerLicenceNo)
           .executeUpdate();
     } catch (ConstraintViolationException ex) {
       throw new DataIntegrityViolationException(
