@@ -15,7 +15,7 @@ Repository facts for automated coding assistants. Teams may edit or remove this 
 - Deploys to OpenShift run from GitHub Actions (PR open, merge), not from a workstation
 
 ## Shared actions
-- Uses bcgov shared actions and workflows (`bcgov/action-*`, `bcgov/actions/*`, `bcgov/actions-openshift/*`, `bcgov/quickstart-openshift-helpers`). Use them as provided; don't copy or fork them.
+- Uses bcgov shared actions and workflows (`bcgov/action-*`, `bcgov/actions/*`, `bcgov/actions-openshift/*`). Use them as provided; don't copy or fork them.
 - Never pin `@main`. Pin bcgov shared actions to a published release SHA with a `# vX.Y.Z` comment.
 
 ## Settings
