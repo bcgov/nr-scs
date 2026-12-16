@@ -13,6 +13,7 @@ import ca.bc.gov.nrs.scs.backend.entity.ScaleSiteSearchEntity;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteAuthorizedScalerRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteSearchRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +27,7 @@ import org.springframework.data.jpa.domain.Specification;
 @ExtendWith(MockitoExtension.class)
 class OwnerAuthorizedScalersTest {
 
-  private static final LocalDate TODAY = LocalDate.now();
+  private static final LocalDate TODAY = LocalDate.now(SCSUtils.BC_ZONE);
 
   @Mock private ScaleSiteSearchRepository scaleSiteSearchRepository;
   @Mock private ScaleSiteAuthorizedScalerRepository authorizedScalerRepository;

@@ -19,6 +19,7 @@ import ca.bc.gov.nrs.scs.backend.exception.ForbiddenException;
 import ca.bc.gov.nrs.scs.backend.repository.ScaleSiteRepository;
 import ca.bc.gov.nrs.scs.backend.repository.ScalerRepository;
 import ca.bc.gov.nrs.scs.backend.security.annotations.RequiresPermission;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.Method;
@@ -128,8 +129,8 @@ class ClientScopeInterceptorTest {
   private void stubSiteAuthorizedScalers(String siteId, String... licenceNumbers) {
     when(authorizedScalerRepository.listAuthorizationCoverageForSite(siteId))
         .thenReturn(Arrays.stream(licenceNumbers)
-            .map(licence -> authorization(licence, LocalDate.now().minusYears(1),
-                LocalDate.now().plusYears(1), null))
+            .map(licence -> authorization(licence, LocalDate.now(SCSUtils.BC_ZONE).minusYears(1),
+                LocalDate.now(SCSUtils.BC_ZONE).plusYears(1), null))
             .toList());
   }
 
@@ -235,8 +236,8 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
-          authorization("67890", LocalDate.now().minusYears(5),
-              LocalDate.now().minusYears(4), null));
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).minusYears(5),
+              LocalDate.now(SCSUtils.BC_ZONE).minusYears(4), null));
 
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -250,8 +251,8 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
-          authorization("67890", LocalDate.now().minusYears(1),
-              LocalDate.now().plusYears(1), LocalDate.now().minusMonths(2)));
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).minusYears(1),
+              LocalDate.now(SCSUtils.BC_ZONE).plusYears(1), LocalDate.now(SCSUtils.BC_ZONE).minusMonths(2)));
 
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -264,8 +265,8 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
-          authorization("67890", LocalDate.now().plusMonths(1),
-              LocalDate.now().plusYears(1), null));
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).plusMonths(1),
+              LocalDate.now(SCSUtils.BC_ZONE).plusYears(1), null));
 
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -279,10 +280,10 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("12345", "67890");
       stubSiteAuthorizations("777",
-          authorization("12345", LocalDate.now().minusYears(5),
-              LocalDate.now().minusYears(4), null),
-          authorization("67890", LocalDate.now().minusYears(1),
-              LocalDate.now().plusYears(1), null));
+          authorization("12345", LocalDate.now(SCSUtils.BC_ZONE).minusYears(5),
+              LocalDate.now(SCSUtils.BC_ZONE).minusYears(4), null),
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).minusYears(1),
+              LocalDate.now(SCSUtils.BC_ZONE).plusYears(1), null));
 
       assertTrue(interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -302,7 +303,7 @@ class ClientScopeInterceptorTest {
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
           new SiteAuthorizationCoverage(149514L, "67890", "777", "Y",
-              LocalDate.now().minusYears(1), LocalDate.now().plusYears(1), null));
+              LocalDate.now(SCSUtils.BC_ZONE).minusYears(1), LocalDate.now(SCSUtils.BC_ZONE).plusYears(1), null));
 
       assertTrue(interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -320,7 +321,7 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
-          authorization("67890", LocalDate.now().minusYears(1), LocalDate.now(), null));
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).minusYears(1), LocalDate.now(SCSUtils.BC_ZONE), null));
 
       assertThrows(ForbiddenException.class, () -> interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
@@ -334,8 +335,8 @@ class ClientScopeInterceptorTest {
       stubSiteOwnerClient("777", OTHER_CLIENT);
       stubClientScalers("67890");
       stubSiteAuthorizations("777",
-          authorization("67890", LocalDate.now().minusYears(1), LocalDate.now().plusYears(1),
-              LocalDate.now().plusMonths(3)));
+          authorization("67890", LocalDate.now(SCSUtils.BC_ZONE).minusYears(1), LocalDate.now(SCSUtils.BC_ZONE).plusYears(1),
+              LocalDate.now(SCSUtils.BC_ZONE).plusMonths(3)));
 
       assertTrue(interceptor.preHandle(
           requestWithPathVariables(Map.of("scaleSiteIdNmbr", "777")), response, new Object()));
