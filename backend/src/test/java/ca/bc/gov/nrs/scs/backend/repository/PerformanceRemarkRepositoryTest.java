@@ -98,7 +98,7 @@ class PerformanceRemarkRepositoryTest {
         .containsEntry("ENTRY_USERID", "JSMITH")
         .containsEntry("UPDATE_USERID", "JSMITH");
     // setDate bound the logged date: midnight.
-    assertThat(row.get("LOGGED_TIMESTAMP").toString()).isEqualTo("2026-03-04 00:00:00.0");
+    assertThat(row.get("LOGGED_TIMESTAMP")).hasToString("2026-03-04 00:00:00.0");
     assertThat(row.get("LOGGED_USERID")).isNull(); // the trigger's
   }
 
@@ -126,7 +126,7 @@ class PerformanceRemarkRepositoryTest {
         .containsEntry("UPDATE_USERID", "JSMITH")
         .containsEntry("REVISION_COUNT", BigDecimal.valueOf(4));
     assertThat(row.get("CHECK_SCALE_ID")).isNull();
-    assertThat(row.get("LOGGED_TIMESTAMP").toString()).isEqualTo("2026-03-04 00:00:00.0");
+    assertThat(row.get("LOGGED_TIMESTAMP")).hasToString("2026-03-04 00:00:00.0");
     assertThat(row.get("UPDATE_TIMESTAMP").toString()).startsWith("2020-01-01");
   }
 

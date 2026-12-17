@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.UserStampedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -17,7 +18,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "SCALE_JOB_FUNCTION")
 @IdClass(ScaleJobFunctionEntity.Key.class)
-public class ScaleJobFunctionEntity {
+public class ScaleJobFunctionEntity extends UserStampedEntity {
 
   @Id
   @Column(name = "SCALER_AUTHORIZATION_ID")
@@ -27,12 +28,6 @@ public class ScaleJobFunctionEntity {
   @Column(name = "SCALE_METHOD_TYPE_CODE", length = 4)
   private String scaleMethodTypeCode;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected ScaleJobFunctionEntity() {
     // JPA
   }
@@ -41,8 +36,7 @@ public class ScaleJobFunctionEntity {
     ScaleJobFunctionEntity entity = new ScaleJobFunctionEntity();
     entity.scalerAuthorizationId = scalerAuthorizationId;
     entity.scaleMethodTypeCode = scaleMethodTypeCode;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

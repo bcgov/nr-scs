@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "RISK_QUESTION_RESPONSE")
-public class RiskQuestionResponseEntity {
+public class RiskQuestionResponseEntity extends UserStampedEntity {
 
   @Id
   @TriggerAssigned
@@ -32,12 +32,6 @@ public class RiskQuestionResponseEntity {
   @Column(name = "RISK_VALID_ANSWER_ID")
   private Long riskValidAnswerId;
 
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
-
   protected RiskQuestionResponseEntity() {
     // JPA
   }
@@ -48,8 +42,7 @@ public class RiskQuestionResponseEntity {
     entity.riskQuestionnaireId = riskQuestionnaireId;
     entity.riskQuestionId = riskQuestionId;
     entity.riskValidAnswerId = riskValidAnswerId;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

@@ -19,7 +19,7 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "CHECK_SCALE")
-public class CheckScaleEntity {
+public class CheckScaleEntity extends UserStampedEntity {
 
   @Id
   @TriggerAssigned
@@ -133,12 +133,6 @@ public class CheckScaleEntity {
 
   @Column(name = "CHK_SCALE_TOTAL_LENGTH")
   private Double chkScaleTotalLength;
-
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
 
   protected CheckScaleEntity() {
     // JPA
@@ -340,8 +334,7 @@ public class CheckScaleEntity {
 
     /** The row, with the signed-in user as entry and update user, as the package was given them. */
     public CheckScaleEntity build(String userId) {
-      entity.entryUserid = userId;
-      entity.updateUserid = userId;
+      entity.stampUser(userId);
       return entity;
     }
   }

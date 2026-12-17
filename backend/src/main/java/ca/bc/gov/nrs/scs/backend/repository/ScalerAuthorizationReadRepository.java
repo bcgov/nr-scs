@@ -34,7 +34,7 @@ public class ScalerAuthorizationReadRepository extends AbstractJpaReadRepository
                a.entryUserid AS entryUserid, a.updateTimestamp AS updateTimestamp,
                a.updateUserid AS updateUserid, a.revisionCount AS revisionCount
         FROM ScalerAuthorizationEntity a""",
-        new Where().like("a.scalerLicenceNo", "licence", scalerLicenceNo),
+        new Where().like("a.scalerLicenceNo", LICENCE, scalerLicenceNo),
         " ORDER BY CASE"
             + " WHEN sysdate >= a.cancellationDate THEN 'CANCELLED'"
             + " WHEN sysdate >= a.authorizationExpiryDate THEN 'EXPIRED'"
@@ -48,7 +48,7 @@ public class ScalerAuthorizationReadRepository extends AbstractJpaReadRepository
   private static ScalerAuthorizationDetail map(Tuple a) {
     ScalerAuthorizationDetail detail = new ScalerAuthorizationDetail();
     detail.setScalerAuthorizationId(a.get("id", Long.class));
-    detail.setScalerLicenceNo(a.get("licence", String.class));
+    detail.setScalerLicenceNo(a.get(LICENCE, String.class));
     detail.setOrgUnitNo(a.get("orgUnitNo", Long.class));
     detail.setDistrictWideInd(a.get("districtWideInd", String.class));
     detail.setLetterArcsFileNumber(a.get("letterArcsFileNumber", String.class));

@@ -33,7 +33,7 @@ public class PerformanceRemarkReadRepository extends AbstractJpaReadRepository {
    * <em>and time</em>, latest first (Oracle's DESC: none first), then by id.
    */
   public List<PerformanceRemarkRecord> findByScalerLicenceNo(String scalerLicenceNo) {
-    return query(SELECT, new Where().like("r.scalerLicenceNo", "licence", scalerLicenceNo),
+    return query(SELECT, new Where().like("r.scalerLicenceNo", LICENCE, scalerLicenceNo),
         " ORDER BY r.loggedTimestamp DESC NULLS FIRST, r.scalerPerformanceRemarkId ASC NULLS LAST")
         .getResultList().stream().map(PerformanceRemarkReadRepository::map).toList();
   }
@@ -56,7 +56,7 @@ public class PerformanceRemarkReadRepository extends AbstractJpaReadRepository {
     LocalDateTime logged = r.get("loggedTimestamp", LocalDateTime.class);
     return new PerformanceRemarkRecord(
         r.get("id", Long.class),
-        r.get("licence", String.class),
+        r.get(LICENCE, String.class),
         logged == null ? null : logged.toLocalDate(),
         r.get("loggedUserid", String.class),
         r.get("remark", String.class),

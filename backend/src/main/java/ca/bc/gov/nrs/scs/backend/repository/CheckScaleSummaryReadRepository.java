@@ -4,7 +4,6 @@ import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScaleSummary;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.ScalerCheckScaleFilter;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.SummaryCheckScaleEntry;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
-import jakarta.persistence.Tuple;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +26,8 @@ public class CheckScaleSummaryReadRepository extends AbstractJpaReadRepository {
 
   private static final String CHECK_SCALE_DATE = "checkScaleDate";
   private static final String CHECK_SCALE_ID = "checkScaleId";
+  private static final String PRIM_CHECK = "primCheck";
+  private static final String PRIM_ORIG = "primOrig";
 
   /**
    * {@code scs_check_scale_summary_vw_pkg.search_recs} with the filter's licence criteria and sort codes
@@ -54,9 +55,9 @@ public class CheckScaleSummaryReadRepository extends AbstractJpaReadRepository {
         .map(t -> new CheckScaleSummary(
             t.get(CHECK_SCALE_ID, Long.class),
             t.get("scaleSiteIdNmbr", String.class),
-            t.get("primCheck", String.class),
+            t.get(PRIM_CHECK, String.class),
             t.get("secCheck", String.class),
-            t.get("primOrig", String.class),
+            t.get(PRIM_ORIG, String.class),
             t.get("secOrig", String.class),
             t.get("origScaleDate", LocalDate.class),
             t.get(CHECK_SCALE_DATE, LocalDate.class),
@@ -93,8 +94,8 @@ public class CheckScaleSummaryReadRepository extends AbstractJpaReadRepository {
         .map(t -> new SummaryCheckScaleEntry(
             t.get(CHECK_SCALE_ID, Long.class),
             t.get("ckscType", String.class),
-            t.get("primCheck", String.class),
-            t.get("primOrig", String.class),
+            t.get(PRIM_CHECK, String.class),
+            t.get(PRIM_ORIG, String.class),
             t.get("origScaleDate", LocalDate.class),
             t.get(CHECK_SCALE_DATE, LocalDate.class),
             t.get("pieceDiff", BigDecimal.class),
@@ -110,9 +111,9 @@ public class CheckScaleSummaryReadRepository extends AbstractJpaReadRepository {
   /** The four licence criteria, in the packages' order. */
   private static Where licences(String primCheck, String secCheck, String primOrig, String secOrig) {
     return new Where().anyLike(
-        "v.primCheckLicenceNo", "primCheck", primCheck,
+        "v.primCheckLicenceNo", PRIM_CHECK, primCheck,
         "v.secCheckLicenceNo", "secCheck", secCheck,
-        "v.primOrigLicenceNo", "primOrig", primOrig,
+        "v.primOrigLicenceNo", PRIM_ORIG, primOrig,
         "v.secOrigLicenceNo", "secOrig", secOrig);
   }
 }

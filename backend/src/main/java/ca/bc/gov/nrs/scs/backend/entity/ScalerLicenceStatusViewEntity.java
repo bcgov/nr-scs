@@ -30,12 +30,4 @@ public class ScalerLicenceStatusViewEntity {
   protected ScalerLicenceStatusViewEntity() {
     // for JPA
   }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getScalerLicenseStatus() {
-    return scalerLicenseStatus;
-  }
 }

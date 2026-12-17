@@ -45,32 +45,4 @@ public class ScalerViewEntity {
   protected ScalerViewEntity() {
     // for JPA
   }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getClientNumber() {
-    return clientNumber;
-  }
-
-  public String getOrgUnitName() {
-    return orgUnitName;
-  }
-
-  public LocalDate getIssuedDate() {
-    return issuedDate;
-  }
-
-  public LocalDate getExpiryDate() {
-    return expiryDate;
-  }
-
-  public String getOathTakenInd() {
-    return oathTakenInd;
-  }
-
-  public LocalDate getLicenceCancelledDate() {
-    return licenceCancelledDate;
-  }
 }

@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.UserStampedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -17,7 +18,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "AUTHORIZED_FOREST_PRODUCT")
 @IdClass(AuthorizedForestProductEntity.Key.class)
-public class AuthorizedForestProductEntity {
+public class AuthorizedForestProductEntity extends UserStampedEntity {
 
   @Id
   @Column(name = "SCALER_AUTHORIZATION_ID")
@@ -27,12 +28,6 @@ public class AuthorizedForestProductEntity {
   @Column(name = "SCALE_PRODUCT_CODE", length = 4)
   private String scaleProductCode;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected AuthorizedForestProductEntity() {
     // JPA
   }
@@ -41,8 +36,7 @@ public class AuthorizedForestProductEntity {
     AuthorizedForestProductEntity entity = new AuthorizedForestProductEntity();
     entity.scalerAuthorizationId = scalerAuthorizationId;
     entity.scaleProductCode = scaleProductCode;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

@@ -36,7 +36,7 @@ public class ScalerAppointmentReadRepository extends AbstractJpaReadRepository {
    * latest expiry first (none first).
    */
   public List<ScalerAppointmentRecord> findByScalerLicenceNo(String scalerLicenceNo) {
-    return query(SELECT, new Where().like("a.scalerLicenceNo", "licence", scalerLicenceNo), ORDER_BY)
+    return query(SELECT, new Where().like("a.scalerLicenceNo", LICENCE, scalerLicenceNo), ORDER_BY)
         .getResultList().stream().map(ScalerAppointmentReadRepository::map).toList();
   }
 
@@ -54,7 +54,7 @@ public class ScalerAppointmentReadRepository extends AbstractJpaReadRepository {
   static ScalerAppointmentRecord map(Tuple a) {
     return new ScalerAppointmentRecord(
         a.get("id", Long.class),
-        a.get("licence", String.class),
+        a.get(LICENCE, String.class),
         a.get("appointmentType", String.class),
         a.get("gradingSystem", String.class),
         a.get("orgUnitNo", Long.class),

@@ -55,14 +55,18 @@ class ScalerAuthorizationReadJpaTest {
    * commits, so it is created over a connection of its own, outside the test's transaction.
    */
   @BeforeEach
-  void sysdate() throws SQLException {
+  void setUp() throws SQLException {
+    sysdate();
+    rows();
+  }
+
+  private void sysdate() throws SQLException {
     try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
       statement.execute("CREATE CONSTANT IF NOT EXISTS SYSDATE VALUE LOCALTIMESTAMP");
     }
   }
 
-  @BeforeEach
-  void rows() {
+  private void rows() {
     authorization(1, "001B", TODAY.minusDays(100), TODAY.plusDays(100), TODAY.minusDays(1)); // CANCELLED
     authorization(2, "001B", TODAY.minusDays(100), TODAY.minusDays(10), null);              // EXPIRED
     authorization(3, "001B", TODAY.minusDays(10), TODAY.plusDays(10), null);                // ACTIVE

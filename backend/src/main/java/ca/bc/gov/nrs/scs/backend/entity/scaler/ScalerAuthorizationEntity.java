@@ -1,11 +1,11 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 /**
  * A {@code SCALER_AUTHORIZATION} row — the port of {@code scs_scaler_authorization_pkg}: its
@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "SCALER_AUTHORIZATION")
-public class ScalerAuthorizationEntity {
+public class ScalerAuthorizationEntity extends AuditedEntity {
 
   @Id
   @TriggerAssigned
@@ -54,21 +54,6 @@ public class ScalerAuthorizationEntity {
   @Column(name = "CANCELLATION_REASON_TXT")
   private String cancellationReasonTxt;
 
-  @Column(name = "ENTRY_TIMESTAMP", insertable = false, updatable = false)
-  private LocalDateTime entryTimestamp;
-
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_TIMESTAMP", insertable = false, updatable = false)
-  private LocalDateTime updateTimestamp;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
-
-  @Column(name = "REVISION_COUNT", insertable = false, updatable = false)
-  private Long revisionCount;
-
   protected ScalerAuthorizationEntity() {
     // for JPA
   }
@@ -96,68 +81,11 @@ public class ScalerAuthorizationEntity {
     entity.expiryNotificationInd = expiryNotificationInd;
     entity.cancellationDate = cancellationDate;
     entity.cancellationReasonTxt = cancellationReasonTxt;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 
   public Long getScalerAuthorizationId() {
     return scalerAuthorizationId;
-  }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public Long getOrgUnitNo() {
-    return orgUnitNo;
-  }
-
-  public String getDistrictWideInd() {
-    return districtWideInd;
-  }
-
-  public String getLetterArcsFileNumber() {
-    return letterArcsFileNumber;
-  }
-
-  public LocalDate getAuthorizationEffectiveDate() {
-    return authorizationEffectiveDate;
-  }
-
-  public LocalDate getAuthorizationExpiryDate() {
-    return authorizationExpiryDate;
-  }
-
-  public String getExpiryNotificationInd() {
-    return expiryNotificationInd;
-  }
-
-  public LocalDate getCancellationDate() {
-    return cancellationDate;
-  }
-
-  public String getCancellationReasonTxt() {
-    return cancellationReasonTxt;
-  }
-
-  public LocalDateTime getEntryTimestamp() {
-    return entryTimestamp;
-  }
-
-  public String getEntryUserid() {
-    return entryUserid;
-  }
-
-  public LocalDateTime getUpdateTimestamp() {
-    return updateTimestamp;
-  }
-
-  public String getUpdateUserid() {
-    return updateUserid;
-  }
-
-  public Long getRevisionCount() {
-    return revisionCount;
   }
 }

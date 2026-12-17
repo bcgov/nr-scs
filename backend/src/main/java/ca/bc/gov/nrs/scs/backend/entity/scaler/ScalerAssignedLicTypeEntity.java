@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.UserStampedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -16,7 +17,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "SCALER_ASSIGNED_LIC_TYPE")
 @IdClass(ScalerAssignedLicTypeEntity.Key.class)
-public class ScalerAssignedLicTypeEntity {
+public class ScalerAssignedLicTypeEntity extends UserStampedEntity {
 
   @Id
   @Column(name = "SCALER_LICENCE_NO", length = 4)
@@ -26,12 +27,6 @@ public class ScalerAssignedLicTypeEntity {
   @Column(name = "SCALER_LICENCE_TYPE_CODE", length = 4)
   private String scalerLicenceTypeCode;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected ScalerAssignedLicTypeEntity() {
     // JPA
   }
@@ -40,8 +35,7 @@ public class ScalerAssignedLicTypeEntity {
     ScalerAssignedLicTypeEntity entity = new ScalerAssignedLicTypeEntity();
     entity.scalerLicenceNo = scalerLicenceNo;
     entity.scalerLicenceTypeCode = typeCode;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

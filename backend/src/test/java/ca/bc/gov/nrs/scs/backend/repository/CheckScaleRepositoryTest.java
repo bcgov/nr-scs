@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -82,7 +83,7 @@ class CheckScaleRepositoryTest {
   /** The writes are the JPA port's (CheckScaleWriteJpaTest); no package call. */
   @Test
   void writes_delegateToTheJpaPort() {
-    CheckScaleParams params = org.mockito.Mockito.mock(CheckScaleParams.class);
+    CheckScaleParams params = mock(CheckScaleParams.class);
     SummaryCheckScaleSpgRowCommand row =
         new SummaryCheckScaleSpgRowCommand("FI", " ", "1", 1, 1.0, 1.0, 1, 1.0, 1.0);
     when(writes.insertCheckScale(params)).thenReturn(200L);

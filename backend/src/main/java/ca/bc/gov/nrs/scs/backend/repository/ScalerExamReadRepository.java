@@ -30,7 +30,7 @@ public class ScalerExamReadRepository extends AbstractJpaReadRepository {
    * order (the package has no {@code ORDER BY}).
    */
   public List<ScalerExamRecord> findByScalerLicenceNo(String scalerLicenceNo) {
-    return query(SELECT, new Where().like("t.scalerLicenceNo", "licence", scalerLicenceNo), "")
+    return query(SELECT, new Where().like("t.scalerLicenceNo", LICENCE, scalerLicenceNo), "")
         .getResultList().stream().map(ScalerExamReadRepository::map).toList();
   }
 
@@ -40,7 +40,7 @@ public class ScalerExamReadRepository extends AbstractJpaReadRepository {
       return null; // "= NULL" matches no row
     }
     return first(query(SELECT, new Where()
-            .eq("t.scalerLicenceNo", "licence", scalerLicenceNo)
+            .eq("t.scalerLicenceNo", LICENCE, scalerLicenceNo)
             .eq("t.scalerTrainingClassCode", "classCode", classCode)
             .eq("t.scalerTrainingTypeId", "typeId", typeId), ""))
         .map(ScalerExamReadRepository::map)
@@ -50,7 +50,7 @@ public class ScalerExamReadRepository extends AbstractJpaReadRepository {
   /** As {@code ScalerExamRepository}'s JDBC mapper mapped a row. */
   static ScalerExamRecord map(Tuple t) {
     return new ScalerExamRecord(
-        t.get("licence", String.class),
+        t.get(LICENCE, String.class),
         t.get("classCode", String.class),
         t.get("typeId", String.class),
         t.get("completionDate", LocalDate.class),

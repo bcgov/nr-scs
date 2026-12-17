@@ -59,48 +59,4 @@ public class RiskSummaryViewEntity {
   protected RiskSummaryViewEntity() {
     // for JPA
   }
-
-  public Long getRiskQuestionnaireId() {
-    return riskQuestionnaireId;
-  }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getScalerAssessmentInd() {
-    return scalerAssessmentInd;
-  }
-
-  public LocalDateTime getEntryTimestamp() {
-    return entryTimestamp;
-  }
-
-  public BigDecimal getRiskRating() {
-    return riskRating;
-  }
-
-  public String getRiskTypeCode() {
-    return riskTypeCode;
-  }
-
-  public String getCodeDescription() {
-    return codeDescription;
-  }
-
-  public Integer getRangeLowValue() {
-    return rangeLowValue;
-  }
-
-  public Integer getRangeHighValue() {
-    return rangeHighValue;
-  }
-
-  public String getRatingDescription() {
-    return ratingDescription;
-  }
-
-  public Long getVersionNo() {
-    return versionNo;
-  }
 }

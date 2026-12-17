@@ -28,7 +28,7 @@ public class ScalerRiskRatingReadRepository extends AbstractJpaReadRepository {
                v.ratingDescription AS ratingDescription, v.versionNo AS versionNo
         FROM RiskSummaryViewEntity v""",
         new Where()
-            .like("v.scalerLicenceNo", "licence", scalerLicenceNo)
+            .like("v.scalerLicenceNo", LICENCE, scalerLicenceNo)
             .like("v.scalerAssessmentInd", "scalerAssessmentInd", "Y"),
         " ORDER BY v.riskQuestionnaireId ASC NULLS LAST")
         .getResultList().stream()

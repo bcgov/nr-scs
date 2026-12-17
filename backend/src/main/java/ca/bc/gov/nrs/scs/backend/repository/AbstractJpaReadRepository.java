@@ -28,9 +28,19 @@ abstract class AbstractJpaReadRepository {
   @PersistenceContext
   private EntityManager entityManager;
 
-  /** {@code select} + {@code where} + {@code orderBy}, with {@code where}'s parameters bound. */
+  /** The bind parameter every read's licence criterion uses. */
+  protected static final String LICENCE = "licence";
+
+  /**
+   * {@code select} + {@code where} + {@code orderBy}, with {@code where}'s parameters bound.
+   *
+   * <p>The JPQL is assembled only from fragments written in these repositories: the {@code select} and
+   * {@code orderBy} are constants, and {@link Where} adds column names given in code. A caller's value
+   * never enters the text; it is always a bound {@code :parameter}. Hence the java:S2077 suppression.
+   */
   protected TypedQuery<Tuple> query(String select, Where where, String orderBy) {
-    TypedQuery<Tuple> query = entityManager.createQuery(select + where.jpql() + orderBy, Tuple.class);
+    String jpql = select + where.jpql() + orderBy;
+    TypedQuery<Tuple> query = entityManager.createQuery(jpql, Tuple.class); // NOSONAR java:S2077 — fixed fragments, values bound
     where.params.forEach(query::setParameter);
     return query;
   }

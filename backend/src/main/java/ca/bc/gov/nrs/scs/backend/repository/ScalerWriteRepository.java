@@ -68,6 +68,8 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
 
   /** The query parameter every delete binds the scaler's licence number to. */
   private static final String LICENCE = "licence";
+  private static final String CLASS_CODE = "classCode";
+  private static final String TYPE_ID = "typeId";
   private static final String USER = "user";
 
   /** {@code scs_scaler_pkg.insert_rec}: the new scaler; returns the licence number its trigger assigned. */
@@ -173,8 +175,8 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
                     AND t.scalerTrainingClassCode = :classCode
                     AND t.scalerTrainingTypeId = :typeId""")
               .setParameter(LICENCE, scalerLicenceNo)
-              .setParameter("classCode", classCode)
-              .setParameter("typeId", typeId)
+              .setParameter(CLASS_CODE, classCode)
+              .setParameter(TYPE_ID, typeId)
               .executeUpdate();
         });
   }
@@ -318,8 +320,8 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
         .setParameter("completion", completionDate)
         .setParameter(USER, currentUserIdOrSystem())
         .setParameter(LICENCE, scalerLicenceNo)
-        .setParameter("classCode", classCode)
-        .setParameter("typeId", typeId));
+        .setParameter(CLASS_CODE, classCode)
+        .setParameter(TYPE_ID, typeId));
   }
 
   /** {@code scs_scaler_training_pkg.delete_rec}: the exam by its key; none is not an error. */
@@ -330,7 +332,7 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
               AND t.scalerTrainingClassCode = :classCode
               AND t.scalerTrainingTypeId = :typeId""")
         .setParameter(LICENCE, scalerLicenceNo)
-        .setParameter("classCode", classCode)
-        .setParameter("typeId", typeId));
+        .setParameter(CLASS_CODE, classCode)
+        .setParameter(TYPE_ID, typeId));
   }
 }

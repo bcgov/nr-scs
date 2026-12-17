@@ -120,8 +120,8 @@ class RiskQuestionnaireWriteJpaTest {
         .containsEntry("ENTRY_USERID", "CREATOR")
         .containsEntry("UPDATE_USERID", "JSMITH")
         .containsEntry("REVISION_COUNT", BigDecimal.valueOf(4));
-    assertThat(row.get("START_QUESTIONNAIRE_DATE").toString()).isEqualTo("2026-03-04 00:00:00.0");
-    assertThat(row.get("COMPLETED_QUESTIONNAIRE_DATE").toString()).isEqualTo("2026-03-05 00:00:00.0");
+    assertThat(row.get("START_QUESTIONNAIRE_DATE")).hasToString("2026-03-04 00:00:00.0");
+    assertThat(row.get("COMPLETED_QUESTIONNAIRE_DATE")).hasToString("2026-03-05 00:00:00.0");
     assertThat(row.get("UPDATE_TIMESTAMP").toString()).startsWith("2020-01-01");
   }
 

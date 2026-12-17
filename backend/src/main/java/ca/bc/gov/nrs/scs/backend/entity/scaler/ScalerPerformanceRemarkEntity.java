@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -25,7 +26,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "SCALER_PERFORMANCE_REMARK")
-public class ScalerPerformanceRemarkEntity {
+public class ScalerPerformanceRemarkEntity extends AuditedEntity {
 
   @Id
   @TriggerAssigned
@@ -62,21 +63,6 @@ public class ScalerPerformanceRemarkEntity {
   @Column(name = "SUSPEND_END_DATE")
   private LocalDate suspendEndDate;
 
-  @Column(name = "ENTRY_TIMESTAMP", insertable = false, updatable = false)
-  private LocalDateTime entryTimestamp;
-
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_TIMESTAMP", insertable = false, updatable = false)
-  private LocalDateTime updateTimestamp;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
-
-  @Column(name = "REVISION_COUNT", insertable = false, updatable = false)
-  private Long revisionCount;
-
   protected ScalerPerformanceRemarkEntity() {
     // for JPA
   }
@@ -107,72 +93,11 @@ public class ScalerPerformanceRemarkEntity {
     entity.suspendStartDate = suspendStartDate;
     entity.checkScaleId = checkScaleId;
     entity.suspendEndDate = suspendEndDate;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 
   public Long getScalerPerformanceRemarkId() {
     return scalerPerformanceRemarkId;
-  }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public LocalDateTime getLoggedTimestamp() {
-    return loggedTimestamp;
-  }
-
-  public String getLoggedUserid() {
-    return loggedUserid;
-  }
-
-  public String getPerformanceRemarkDesc() {
-    return performanceRemarkDesc;
-  }
-
-  public String getScalerPerformanceActnCode() {
-    return scalerPerformanceActnCode;
-  }
-
-  public String getScalerPerformanceOutcmCode() {
-    return scalerPerformanceOutcmCode;
-  }
-
-  public String getOutcomeDesc() {
-    return outcomeDesc;
-  }
-
-  public LocalDate getSuspendStartDate() {
-    return suspendStartDate;
-  }
-
-  public Long getCheckScaleId() {
-    return checkScaleId;
-  }
-
-  public LocalDate getSuspendEndDate() {
-    return suspendEndDate;
-  }
-
-  public LocalDateTime getEntryTimestamp() {
-    return entryTimestamp;
-  }
-
-  public String getEntryUserid() {
-    return entryUserid;
-  }
-
-  public LocalDateTime getUpdateTimestamp() {
-    return updateTimestamp;
-  }
-
-  public String getUpdateUserid() {
-    return updateUserid;
-  }
-
-  public Long getRevisionCount() {
-    return revisionCount;
   }
 }

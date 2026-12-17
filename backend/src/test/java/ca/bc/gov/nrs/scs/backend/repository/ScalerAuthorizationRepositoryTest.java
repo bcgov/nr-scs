@@ -121,13 +121,13 @@ class ScalerAuthorizationRepositoryTest {
   // ---------------------------------------------------------------------------
 
   @Test
-  void status_isActiveWhenTodayIsInsideTheAuthorizationWindow() throws Exception {
+  void status_isActiveWhenTodayIsInsideTheAuthorizationWindow() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Active", statusFor(today.minusDays(1), today.plusDays(1), null));
   }
 
   @Test
-  void status_isActiveFromTheEffectiveDateUntilTheDayBeforeExpiry() throws Exception {
+  void status_isActiveFromTheEffectiveDateUntilTheDayBeforeExpiry() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     // The effective date is inclusive; the expiry date is not (legacy: SYSDATE >= expiry_date is Expired).
     assertEquals("Active", statusFor(today, today.plusDays(30), null));
@@ -135,7 +135,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void status_isExpiredFromTheExpiryDate() throws Exception {
+  void status_isExpiredFromTheExpiryDate() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Expired", statusFor(today.minusDays(30), today.minusDays(1), null));
     // The expiry date itself is already Expired, as in legacy and the list's status sort.
@@ -144,13 +144,13 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void status_isInactiveBeforeTheEffectiveDate() throws Exception {
+  void status_isInactiveBeforeTheEffectiveDate() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Inactive", statusFor(today.plusDays(1), today.plusDays(30), null));
   }
 
   @Test
-  void status_isInactiveWhenTheWindowIsIncomplete() throws Exception {
+  void status_isInactiveWhenTheWindowIsIncomplete() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     // No expiry → the Active branch cannot be reached and the row is not Expired either.
     assertEquals("Inactive", statusFor(today.minusDays(1), null, null));
@@ -158,7 +158,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void status_isCancelledOnceTheCancellationDateHasArrived() throws Exception {
+  void status_isCancelledOnceTheCancellationDateHasArrived() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Cancelled", statusFor(today.minusDays(30), today.plusDays(30), today.minusDays(1)));
     // The cancellation date itself counts as cancelled (the check is "not before").
@@ -166,20 +166,20 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void status_cancellationOutranksExpiry() throws Exception {
+  void status_cancellationOutranksExpiry() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Cancelled", statusFor(today.minusDays(30), today.minusDays(2), today.minusDays(1)));
   }
 
   @Test
-  void status_ignoresAFutureCancellationDate() throws Exception {
+  void status_ignoresAFutureCancellationDate() {
     LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     // A scheduled future cancellation must not retire a currently-valid authorization.
     assertEquals("Active", statusFor(today.minusDays(1), today.plusDays(30), today.plusDays(5)));
   }
 
   /** Runs the list flow with a single base row carrying the given dates and returns its status. */
-  private String statusFor(LocalDate effective, LocalDate expiry, LocalDate cancellation) throws Exception {
+  private String statusFor(LocalDate effective, LocalDate expiry, LocalDate cancellation) {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
     stubExecute(jdbcTemplate, new Router());
@@ -229,7 +229,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void getScalerAuthorization_returnsNullAndSkipsEnrichmentWhenTheBaseRowIsMissing() throws Exception {
+  void getScalerAuthorization_returnsNullAndSkipsEnrichmentWhenTheBaseRowIsMissing() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -307,7 +307,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void setExpiryNotificationInd_isFalse_andWritesNothing_forNoAuthorization() throws Exception {
+  void setExpiryNotificationInd_isFalse_andWritesNothing_forNoAuthorization() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
     stubExecute(jdbcTemplate, new Router()); // select_rec: empty cursor
@@ -393,7 +393,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void deleteScalerAuthorizationAssociations_isANoOpForANullId() throws Exception {
+  void deleteScalerAuthorizationAssociations_isANoOpForANullId() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -426,7 +426,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void upsertScalerAuthorizationLetter_isANoOpWithoutAnIdOrBlob() throws Exception {
+  void upsertScalerAuthorizationLetter_isANoOpWithoutAnIdOrBlob() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -463,7 +463,7 @@ class ScalerAuthorizationRepositoryTest {
    * the download endpoint depends on that becoming a null (→ 404) instead of a 500.
    */
   @Test
-  void getScalerAuthorizationLetter_translatesNoDataFoundToNull() throws Exception {
+  void getScalerAuthorizationLetter_translatesNoDataFoundToNull() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -473,7 +473,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void getScalerAuthorizationLetter_returnsNullWhenTheBlobIsAbsent() throws Exception {
+  void getScalerAuthorizationLetter_returnsNullWhenTheBlobIsAbsent() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -484,7 +484,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void getScalerAuthorizationLetter_isANoOpForANullId() throws Exception {
+  void getScalerAuthorizationLetter_isANoOpForANullId() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -496,7 +496,7 @@ class ScalerAuthorizationRepositoryTest {
 
   /** Only ORA-01403 means "absent" — any other database failure must still surface. */
   @Test
-  void getScalerAuthorizationLetter_rethrowsErrorsThatAreNotNoDataFound() throws Exception {
+  void getScalerAuthorizationLetter_rethrowsErrorsThatAreNotNoDataFound() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
@@ -507,7 +507,7 @@ class ScalerAuthorizationRepositoryTest {
   }
 
   @Test
-  void listScalerAuthorizationsByLicence_propagatesLetterErrorsThatAreNotNoDataFound() throws Exception {
+  void listScalerAuthorizationsByLicence_propagatesLetterErrorsThatAreNotNoDataFound() {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 

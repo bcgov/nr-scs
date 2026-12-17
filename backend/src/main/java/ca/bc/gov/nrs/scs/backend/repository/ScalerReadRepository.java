@@ -59,7 +59,7 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ScalerReadRepository.class);
 
-  private static final String LICENCE = "licence";
+  private static final String VIEW_LICENCE = "v.scalerLicenceNo";
 
   // -------------------------------------------------------------------------------- record header
 
@@ -94,7 +94,7 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
                v.orgUnitName AS orgUnitName, v.issuedDate AS issuedDate,
                v.expiryDate AS expiryDate, v.licenceCancelledDate AS licenceCancelledDate,
                v.oathTakenInd AS oathTakenInd
-        FROM ScalerViewEntity v""", "v.scalerLicenceNo",
+        FROM ScalerViewEntity v""", VIEW_LICENCE,
         " ORDER BY v.scalerLicenceNo, v.clientNumber", scalerLicenceNo))
         .map(t -> new ScalerSummaryCore(
             t.get(LICENCE, String.class),
@@ -114,7 +114,7 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
   public List<ScalerLicenceTypeEntry> getScalerSummaryLicenceTypes(String scalerLicenceNo) {
     return licenceQuery("""
         SELECT v.code AS code, v.description AS description
-        FROM ScalerLicenceTypeViewEntity v""", "v.scalerLicenceNo", " ORDER BY v.description",
+        FROM ScalerLicenceTypeViewEntity v""", VIEW_LICENCE, " ORDER BY v.description",
         scalerLicenceNo)
         .getResultList()
         .stream()
@@ -128,9 +128,9 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
    * {@link ScalerLicenceStatus} is dropped and logged, as before.
    */
   public ScalerLicenceStatus getScalerSummaryStatus(String scalerLicenceNo) {
-    return first(licenceQuery("""
-        SELECT v.scalerLicenseStatus AS status FROM ScalerLicenceStatusViewEntity v""",
-        "v.scalerLicenceNo", "", scalerLicenceNo))
+    return first(licenceQuery(
+        "SELECT v.scalerLicenseStatus AS status FROM ScalerLicenceStatusViewEntity v",
+        VIEW_LICENCE, "", scalerLicenceNo))
         .map(t -> {
           String raw = t.get("status", String.class);
           ScalerLicenceStatus status = ScalerLicenceStatus.fromCode(raw);
@@ -156,7 +156,7 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
                v.cellPhone AS cellPhone, v.faxNumber AS faxNumber, v.emailAddress AS emailAddress,
                v.address1 AS address1, v.address2 AS address2, v.address3 AS address3, v.city AS city,
                v.province AS province, v.country AS country, v.postalCode AS postalCode
-        FROM ScalerAddressViewEntity v""", "v.scalerLicenceNo",
+        FROM ScalerAddressViewEntity v""", VIEW_LICENCE,
         " ORDER BY v.scalerLicenceNo, v.company", scalerLicenceNo))
         .map(t -> new ScalerAddressRecord(
             t.get(LICENCE, String.class),
@@ -209,8 +209,8 @@ public class ScalerReadRepository extends AbstractJpaReadRepository {
     }
     Tuple scaler = core.get();
 
-    List<ScalerLicenceType> licenceTypes = licenceQuery("""
-        SELECT t.scalerLicenceTypeCode AS code FROM ScalerAssignedLicTypeEntity t""",
+    List<ScalerLicenceType> licenceTypes = licenceQuery(
+        "SELECT t.scalerLicenceTypeCode AS code FROM ScalerAssignedLicTypeEntity t",
         "t.scalerLicenceNo", "", scalerLicenceNo)
         .getResultList()
         .stream()

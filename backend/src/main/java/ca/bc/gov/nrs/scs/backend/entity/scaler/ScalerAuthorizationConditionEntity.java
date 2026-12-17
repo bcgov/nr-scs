@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.UserStampedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -17,7 +18,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "SCALER_AUTHORIZATION_CONDITION")
 @IdClass(ScalerAuthorizationConditionEntity.Key.class)
-public class ScalerAuthorizationConditionEntity {
+public class ScalerAuthorizationConditionEntity extends UserStampedEntity {
 
   @Id
   @Column(name = "SCALER_AUTHORIZATION_ID")
@@ -31,12 +32,6 @@ public class ScalerAuthorizationConditionEntity {
   @Column(name = "SCALE_AUTH_CONDITION_ID")
   private Long scaleAuthConditionId;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected ScalerAuthorizationConditionEntity() {
     // JPA
   }
@@ -46,8 +41,7 @@ public class ScalerAuthorizationConditionEntity {
     entity.scalerAuthorizationId = scalerAuthorizationId;
     entity.scaleConditionClassCode = scaleConditionClassCode;
     entity.scaleAuthConditionId = scaleAuthConditionId;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

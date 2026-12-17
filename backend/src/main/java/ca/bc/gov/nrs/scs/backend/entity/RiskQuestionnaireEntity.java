@@ -21,7 +21,7 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "RISK_QUESTIONNAIRE")
-public class RiskQuestionnaireEntity {
+public class RiskQuestionnaireEntity extends UserStampedEntity {
 
   @Id
   @TriggerAssigned
@@ -64,12 +64,6 @@ public class RiskQuestionnaireEntity {
   @Column(name = "CRUISE_PLAN_STAGE_CODE")
   private String cruisePlanStageCode;
 
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
-
   protected RiskQuestionnaireEntity() {
     // JPA
   }
@@ -91,8 +85,7 @@ public class RiskQuestionnaireEntity {
     entity.scaleSiteIdNmbr = scaleSiteIdNmbr;
     entity.riskTemplateType = riskTemplateType;
     entity.riskQuestionnaireTemplateId = templateId;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

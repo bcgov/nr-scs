@@ -38,24 +38,4 @@ public class ScalerTombstoneViewEntity {
   protected ScalerTombstoneViewEntity() {
     // for JPA
   }
-
-  public String getScalerLicenseNo() {
-    return scalerLicenseNo;
-  }
-
-  public String getDistrictName() {
-    return districtName;
-  }
-
-  public String getRegionName() {
-    return regionName;
-  }
-
-  public String getClientName() {
-    return clientName;
-  }
-
-  public String getLegalFirstName() {
-    return legalFirstName;
-  }
 }

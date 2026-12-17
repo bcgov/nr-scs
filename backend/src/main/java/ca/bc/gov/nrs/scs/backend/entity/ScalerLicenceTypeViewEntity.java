@@ -38,18 +38,6 @@ public class ScalerLicenceTypeViewEntity {
     // for JPA
   }
 
-  public String getCode() {
-    return code;
-  }
-
-  public String getScalerLicenceNo() {
-    return scalerLicenceNo;
-  }
-
-  public String getDescription() {
-    return description;
-  }
-
   /** The view's natural key. */
   public static class Key implements Serializable {
     private String code;

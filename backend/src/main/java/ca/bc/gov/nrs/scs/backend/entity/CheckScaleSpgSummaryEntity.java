@@ -17,7 +17,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "CHECK_SCALE_SPG_SUMMARY")
 @IdClass(CheckScaleSpgSummaryEntity.Key.class)
-public class CheckScaleSpgSummaryEntity {
+public class CheckScaleSpgSummaryEntity extends UserStampedEntity {
 
   @Id
   @Column(name = "CHECK_SCALE_ID")
@@ -53,12 +53,6 @@ public class CheckScaleSpgSummaryEntity {
   @Column(name = "CHECK_SCALE_NET_VALUE")
   private Double checkScaleNetValue;
 
-  @Column(name = "ENTRY_USERID", updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID")
-  private String updateUserid;
-
   protected CheckScaleSpgSummaryEntity() {
     // JPA
   }
@@ -87,8 +81,7 @@ public class CheckScaleSpgSummaryEntity {
     entity.checkScalePieceCnt = checkPieces;
     entity.checkScaleNetVolume = checkNetVolume;
     entity.checkScaleNetValue = checkNetValue;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 
