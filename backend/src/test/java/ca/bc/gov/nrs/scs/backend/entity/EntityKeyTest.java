@@ -51,7 +51,7 @@ class EntityKeyTest {
       field.set(changed, sample(field.getType(), 2));
       assertThat(changed).as(field.getName()).isNotEqualTo(base);
     }
-    assertThat(base).isNotEqualTo("not a key").isNotEqualTo(null);
+    assertThat(base).isNotNull().isNotEqualTo("not a key");
   }
 
   private static Object filled(Class<?> type, int seed) throws Exception {

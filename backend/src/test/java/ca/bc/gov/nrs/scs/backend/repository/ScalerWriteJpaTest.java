@@ -333,16 +333,16 @@ class ScalerWriteJpaTest {
 
   @Test
   void appointmentInsert_returnsTheRowWithTheSequenceId() {
-    var record = appointments.insert("123A", new ScalerAppointmentCommand(
+    var saved = appointments.insert("123A", new ScalerAppointmentCommand(
         "FORS", "BC", 1826L, YesNo.N, ISSUED, ISSUED.plusYears(1), ISSUED, "ignored on insert"));
 
-    assertThat(record.scalerLicenceAttributeId()).isEqualTo(500L);
-    assertThat(record.scalerLicenceNo()).isEqualTo("123A");
-    assertThat(record.entryUserid()).isEqualTo("JSMITH");
-    assertThat(record.revisionCount()).isZero();
+    assertThat(saved.scalerLicenceAttributeId()).isEqualTo(500L);
+    assertThat(saved.scalerLicenceNo()).isEqualTo("123A");
+    assertThat(saved.entryUserid()).isEqualTo("JSMITH");
+    assertThat(saved.revisionCount()).isZero();
     // insert_rec was passed null for both: the tab's insert never wrote a cancellation.
-    assertThat(record.cancellationDate()).isNull();
-    assertThat(record.cancellationReasonTxt()).isNull();
+    assertThat(saved.cancellationDate()).isNull();
+    assertThat(saved.cancellationReasonTxt()).isNull();
   }
 
   @Test
@@ -350,10 +350,10 @@ class ScalerWriteJpaTest {
     scalerForTabs();
     LocalDate cancelled = LocalDate.of(2026, 3, 1);
 
-    var record = appointments.update("123A", 7L, new ScalerAppointmentCommand(
+    var saved = appointments.update("123A", 7L, new ScalerAppointmentCommand(
         "CHKS", "MTR", null, YesNo.Y, ISSUED, null, cancelled, "Moved"));
 
-    assertThat(record.scalerAppointmentType()).isEqualTo("CHKS");
+    assertThat(saved.scalerAppointmentType()).isEqualTo("CHKS");
     Map<String, Object> row = row("SELECT * FROM SCALER_LICENCE_ATTRIBUTE");
     assertThat(row)
         .containsEntry("SCALER_LICENCE_NO", "123A")
@@ -391,11 +391,11 @@ class ScalerWriteJpaTest {
 
   @Test
   void examInsert_returnsTheRow_andADuplicateIsADuplicateKey() {
-    var record = exams.insert("123A", "EXAM", "2", ISSUED);
+    var saved = exams.insert("123A", "EXAM", "2", ISSUED);
 
-    assertThat(record.scalerTrainingTypeId()).isEqualTo("2");
-    assertThat(record.completionDate()).isEqualTo(ISSUED);
-    assertThat(record.updateUserid()).isEqualTo("JSMITH");
+    assertThat(saved.scalerTrainingTypeId()).isEqualTo("2");
+    assertThat(saved.completionDate()).isEqualTo(ISSUED);
+    assertThat(saved.updateUserid()).isEqualTo("JSMITH");
     // SRTR_PK: ORA-00001 reached the API as DuplicateKeyException (a 400); so does this.
     assertThrows(DuplicateKeyException.class, () -> exams.insert("123A", "EXAM", "2", null));
   }
@@ -404,9 +404,9 @@ class ScalerWriteJpaTest {
   void examUpdate_writesTheCompletionDateAndUser_only() {
     scalerForTabs();
 
-    var record = exams.update("123A", "EXAM", "2", null);
+    var saved = exams.update("123A", "EXAM", "2", null);
 
-    assertThat(record.completionDate()).isNull();
+    assertThat(saved.completionDate()).isNull();
     Map<String, Object> row = row("SELECT * FROM SCALER_TRAINING");
     assertThat(row.get("COMPLETION_DATE")).isNull();
     assertLeftToTheTrigger(row);
