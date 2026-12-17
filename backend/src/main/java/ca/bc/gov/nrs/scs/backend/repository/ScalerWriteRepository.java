@@ -141,7 +141,7 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
             ORDER BY a.expiryDate DESC NULLS FIRST, a.scalerLicenceAttributeId""", Long.class)
         .setParameter(LICENCE, scalerLicenceNo)
         .setMaxResults(1)
-        .getResultStream()
+        .getResultList().stream()
         .findFirst()
         .ifPresent(id -> entityManager().createQuery(
                 "DELETE FROM ScalerLicenceAttributeEntity a WHERE a.scalerLicenceAttributeId = :id")
@@ -162,7 +162,7 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
             ORDER BY t.scalerTrainingClassCode, t.scalerTrainingTypeId""", Object[].class)
         .setParameter(LICENCE, scalerLicenceNo)
         .setMaxResults(1)
-        .getResultStream()
+        .getResultList().stream()
         .findFirst()
         .ifPresent(key -> {
           String classCode = (String) key[0];
@@ -224,7 +224,7 @@ public class ScalerWriteRepository extends AbstractJpaWriteRepository {
             FROM ScalerEntity s WHERE s.scalerLicenceNo = :licence""", Object[].class)
         .setParameter(LICENCE, scalerLicenceNo)
         .setMaxResults(1)
-        .getResultStream()
+        .getResultList().stream()
         .findFirst()
         .map(row -> updateScalerRow(scalerLicenceNo, (String) row[0], (Long) row[1], (LocalDate) row[2],
             (LocalDate) row[3], (String) row[4], licenceCancelledDate))

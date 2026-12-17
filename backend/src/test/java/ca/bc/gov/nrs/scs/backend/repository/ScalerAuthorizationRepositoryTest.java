@@ -16,6 +16,7 @@ import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationListEnt
 import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationRecord;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAuthorizationCreate;
 import ca.bc.gov.nrs.scs.backend.model.ScalerAuthorizationDetail;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import java.sql.Blob;
 import java.sql.CallableStatement;
 import java.sql.Connection;
@@ -121,34 +122,36 @@ class ScalerAuthorizationRepositoryTest {
 
   @Test
   void status_isActiveWhenTodayIsInsideTheAuthorizationWindow() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Active", statusFor(today.minusDays(1), today.plusDays(1), null));
   }
 
   @Test
-  void status_isActiveOnTheEffectiveAndExpiryBoundaries() throws Exception {
-    LocalDate today = LocalDate.now();
-    // Both bounds are inclusive: a window that opens and closes today is still Active.
+  void status_isActiveFromTheEffectiveDateUntilTheDayBeforeExpiry() throws Exception {
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
+    // The effective date is inclusive; the expiry date is not (legacy: SYSDATE >= expiry_date is Expired).
     assertEquals("Active", statusFor(today, today.plusDays(30), null));
-    assertEquals("Active", statusFor(today.minusDays(30), today, null));
-    assertEquals("Active", statusFor(today, today, null));
+    assertEquals("Active", statusFor(today.minusDays(30), today.plusDays(1), null));
   }
 
   @Test
-  void status_isExpiredOnceTheExpiryDateHasPassed() throws Exception {
-    LocalDate today = LocalDate.now();
+  void status_isExpiredFromTheExpiryDate() throws Exception {
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Expired", statusFor(today.minusDays(30), today.minusDays(1), null));
+    // The expiry date itself is already Expired, as in legacy and the list's status sort.
+    assertEquals("Expired", statusFor(today.minusDays(30), today, null));
+    assertEquals("Expired", statusFor(today, today, null));
   }
 
   @Test
   void status_isInactiveBeforeTheEffectiveDate() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Inactive", statusFor(today.plusDays(1), today.plusDays(30), null));
   }
 
   @Test
   void status_isInactiveWhenTheWindowIsIncomplete() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     // No expiry → the Active branch cannot be reached and the row is not Expired either.
     assertEquals("Inactive", statusFor(today.minusDays(1), null, null));
     assertEquals("Inactive", statusFor(null, null, null));
@@ -156,7 +159,7 @@ class ScalerAuthorizationRepositoryTest {
 
   @Test
   void status_isCancelledOnceTheCancellationDateHasArrived() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Cancelled", statusFor(today.minusDays(30), today.plusDays(30), today.minusDays(1)));
     // The cancellation date itself counts as cancelled (the check is "not before").
     assertEquals("Cancelled", statusFor(today.minusDays(30), today.plusDays(30), today));
@@ -164,13 +167,13 @@ class ScalerAuthorizationRepositoryTest {
 
   @Test
   void status_cancellationOutranksExpiry() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     assertEquals("Cancelled", statusFor(today.minusDays(30), today.minusDays(2), today.minusDays(1)));
   }
 
   @Test
   void status_ignoresAFutureCancellationDate() throws Exception {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     // A scheduled future cancellation must not retire a currently-valid authorization.
     assertEquals("Active", statusFor(today.minusDays(1), today.plusDays(30), today.plusDays(5)));
   }
@@ -194,7 +197,7 @@ class ScalerAuthorizationRepositoryTest {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     Blob letterBlob = mock(Blob.class);
     when(letterBlob.length()).thenReturn(42L);
 
@@ -248,7 +251,7 @@ class ScalerAuthorizationRepositoryTest {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
         .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null)));
     ScalerAuthorizationCreate request = new ScalerAuthorizationCreate();
@@ -268,7 +271,7 @@ class ScalerAuthorizationRepositoryTest {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     List<RecordedCall> calls = stubExecute(jdbcTemplate, new Router()
         .on(AUTH_PKG, baseResultSet(today.minusDays(1), today.plusDays(1), null)));
     ScalerAuthorizationRecord saRecord = new ScalerAuthorizationRecord(
@@ -292,8 +295,8 @@ class ScalerAuthorizationRepositoryTest {
   void setExpiryNotificationInd_rewritesTheReadRowWithTheIndicator() throws Exception {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
-    LocalDate effective = LocalDate.now().minusDays(1);
-    LocalDate expiry = LocalDate.now().plusDays(1);
+    LocalDate effective = LocalDate.now(SCSUtils.BC_ZONE).minusDays(1);
+    LocalDate expiry = LocalDate.now(SCSUtils.BC_ZONE).plusDays(1);
     stubExecute(jdbcTemplate, new Router().on(AUTH_PKG, baseResultSet(effective, expiry, null)));
     ScalerAuthorizationRecord expected = new ScalerAuthorizationRecord(
         4001L, "1234", 1234L, "N", null, effective, expiry, "Y", null, null, "SYSTEM");
@@ -508,7 +511,7 @@ class ScalerAuthorizationRepositoryTest {
     JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     ScalerAuthorizationRepository repository = new ScalerAuthorizationRepository(jdbcTemplate, reads, writes);
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(SCSUtils.BC_ZONE);
     when(reads.findByScalerLicenceNo("1234"))
         .thenReturn(List.of(baseDetail(today.minusDays(1), today.plusDays(1), null)));
     stubExecute(jdbcTemplate, new Router()

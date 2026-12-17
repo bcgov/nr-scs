@@ -596,8 +596,15 @@ describe('releasedNavigation', () => {
     }
   });
 
+  it('releases every menu entry, so the whole menu shows (permissions still apply)', () => {
+    expect(releasedNavigation(NAVIGATION_ITEMS)).toEqual(NAVIGATION_ITEMS);
+  });
+
   it('keeps the released entries, in menu order, and drops groups left empty', () => {
-    const released = releasedNavigation(NAVIGATION_ITEMS);
+    const released = releasedNavigation(
+      NAVIGATION_ITEMS,
+      new Set(['/dashboard', '/client', '/scalers', '/scalers/create']),
+    );
 
     expect(released.map((item) => item.name)).toEqual(['Dashboard', 'Queries', 'Create']);
     expect(flatten(released).map((item) => item.path)).toEqual([

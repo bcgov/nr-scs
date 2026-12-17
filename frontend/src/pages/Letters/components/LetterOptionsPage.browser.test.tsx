@@ -176,6 +176,36 @@ describe('LetterOptionsPage', () => {
     await waitFor(() => expect(onBack).toHaveBeenCalled());
   });
 
+  it('tells the host the letter was created before going back, so its lists show "View Letter"', async () => {
+    mockSearchSignatureBlocks.mockResolvedValue([
+      { scaleSignatoryBlockId: 744, fullName: 'Zoe Allard', signatureTitle: 'Checkscaler' },
+    ]);
+    const order: string[] = [];
+    const onCreated = vi.fn(() => order.push('created'));
+    renderPage({ onCreated, onBack: vi.fn(() => order.push('back')) });
+
+    const signatorySelect = (await screen.findByLabelText(/^Select Letter Signature/)) as HTMLSelectElement;
+    await waitFor(() => expect(signatorySelect.value).toBe('744'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send / View Letter' }));
+
+    await waitFor(() => expect(order).toEqual(['created', 'back']));
+  });
+
+  it('does not report a letter as created when the send fails', async () => {
+    mockSearchSignatureBlocks.mockResolvedValue([
+      { scaleSignatoryBlockId: 744, fullName: 'Zoe Allard', signatureTitle: 'Checkscaler' },
+    ]);
+    const onCreated = vi.fn();
+    renderPage({ onCreated, createLetter: vi.fn().mockRejectedValue(new Error('Letter service unavailable.')) });
+
+    const signatorySelect = (await screen.findByLabelText(/^Select Letter Signature/)) as HTMLSelectElement;
+    await waitFor(() => expect(signatorySelect.value).toBe('744'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send / View Letter' }));
+
+    expect(await screen.findByText('Letter service unavailable.')).toBeInTheDocument();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
   it('Cancel returns to the record the trail came from, with the trail as it stood there', async () => {
     const { onBack } = renderPage({}, { trail: RECORD_TRAIL });
 

@@ -48,6 +48,11 @@ public class ScalerExamService {
     assertScalerExists(scalerLicenceNo);
 
     NewExam exam = resolveNewExam(command);
+    // Legacy ScalerTraining.validateCreate: look for the exam first and refuse it under the field, rather
+    // than let the primary key (licence, class, type) refuse the insert with a generic error.
+    if (scalerExamRepository.findById(scalerLicenceNo, exam.classCode(), exam.typeId()) != null) {
+      throw fieldError(EXAM_ALREADY_EXISTS);
+    }
 
     ScalerExamRecord created =
         scalerExamRepository.insert(scalerLicenceNo, exam.classCode(), exam.typeId(), command.completionDate());
@@ -115,6 +120,8 @@ public class ScalerExamService {
   }
 
   private static final String EXAM_LABEL = "Exam / Upgrade";
+  /** Legacy {@code errors.db.uk.custom} ("{0} already exists.") with "Exam / Upgrade". */
+  static final String EXAM_ALREADY_EXISTS = EXAM_LABEL + " already exists.";
 
   /** The class code of a training type in effect (the Exam / Upgrade dropdown's rows). */
   private Optional<String> currentClassCode(String typeId) {

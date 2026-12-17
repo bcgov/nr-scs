@@ -12,6 +12,7 @@ import { scrollToError } from '@/utils/scrollToError';
 
 import type { ScalerPerformanceRemarkDetail } from '@/services/scalerPerformanceRemarks.types';
 import PerformanceRemarksForm from './PerformanceRemarksForm';
+import { refreshPerformanceRemarks } from './refreshScalerQueries';
 import {
   buildCreateRequest,
   buildIssueTypeOptions,
@@ -139,9 +140,8 @@ const PerformanceRemarksAction: FC<Props> = ({ scalerLicenceNo, remark, onCancel
       );
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ['scaler-performance-remarks', scalerLicenceNo],
-      });
+      // A remark's suspension dates decide whether the licence is Suspended: refresh the status too.
+      await refreshPerformanceRemarks(queryClient, scalerLicenceNo);
       onSaved();
     },
     onError: (error: unknown) => {

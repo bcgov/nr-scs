@@ -69,6 +69,11 @@ interface Props {
   // Allow an empty signatory (check scale advisory letter R004 only).
   allowEmptySignatory?: boolean;
   createLetter: (letterId: number, payload: LetterReportRequest, token?: string) => Promise<ReportDownload>;
+  /**
+   * Runs once the letter is stored, before going back: a host whose lists show whether a letter exists
+   * ("View Letter") clears them here, so they read it again rather than show the copy from before.
+   */
+  onCreated?: () => void;
 }
 
 const LetterOptionsPage: FC<Props> = ({
@@ -82,6 +87,7 @@ const LetterOptionsPage: FC<Props> = ({
   signatureLabel = 'Show Signature',
   allowEmptySignatory = false,
   createLetter,
+  onCreated,
 }) => {
   const { userToken } = useAuth();
   const navigate = useNavigate();
@@ -317,6 +323,7 @@ const LetterOptionsPage: FC<Props> = ({
       }
 
       setSuccess('Letter generated');
+      onCreated?.();
       onBack();
     } catch (err) {
       // The letter is requested as a file (responseType 'blob'), so a failure's `{ code, message }` body
@@ -331,6 +338,7 @@ const LetterOptionsPage: FC<Props> = ({
     downloadReport,
     emailRecipient,
     onBack,
+    onCreated,
     payload,
     previewReport,
     signatureBlocksError,

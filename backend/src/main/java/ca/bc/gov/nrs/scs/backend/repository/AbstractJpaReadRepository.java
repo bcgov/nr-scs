@@ -37,7 +37,10 @@ abstract class AbstractJpaReadRepository {
 
   /** The cursor's first row, as the JDBC callers took it ({@code rs.next()} once). */
   protected static Optional<Tuple> first(TypedQuery<Tuple> query) {
-    return query.setMaxResults(1).getResultStream().findFirst();
+    // getResultList, never getResultStream: a stream reads the cursor lazily, and outside a transaction
+    // Hibernate releases the connection once the statement has run, so Oracle has closed the ResultSet
+    // before the first row is read (ORA-17010). The list reads it while it is open.
+    return query.setMaxResults(1).getResultList().stream().findFirst();
   }
 
   /**

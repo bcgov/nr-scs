@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationListEnt
 import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationRecord;
 import ca.bc.gov.nrs.scs.backend.model.*;
 import ca.bc.gov.nrs.scs.backend.model.report.ReportDefinition;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -528,22 +529,26 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
     }
   }
 
+  /**
+   * The package's status (legacy {@code ScalerAuthorizationBo.getStatus}, the view's {@code CASE}): Cancelled
+   * from the cancellation date, Expired from the expiry date ({@code SYSDATE >= expiry_date}, so the expiry date
+   * itself is already Expired, as the list's status sort has it), Active from the effective date until then.
+   */
   private String computeScalerAuthorizationStatus(ScalerAuthorizationDetail detail) {
-    LocalDate now = LocalDate.now();
+    LocalDate now = LocalDate.now(SCSUtils.BC_ZONE);
     LocalDate cancellationDate = detail.getCancellationDate();
     if (cancellationDate != null && !now.isBefore(cancellationDate)) {
       return "Cancelled";
     }
 
     LocalDate expiryDate = detail.getAuthorizationExpiryDate();
-    if (expiryDate != null && now.isAfter(expiryDate)) {
+    if (expiryDate != null && !now.isBefore(expiryDate)) {
       return "Expired";
     }
 
     LocalDate effectiveDate = detail.getAuthorizationEffectiveDate();
     if (effectiveDate != null && expiryDate != null
-        && !now.isBefore(effectiveDate)
-        && !now.isAfter(expiryDate)) {
+        && !now.isBefore(effectiveDate)) {
       return "Active";
     }
 

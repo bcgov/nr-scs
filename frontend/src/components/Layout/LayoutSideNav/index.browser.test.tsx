@@ -211,21 +211,22 @@ describe('LayoutSideNav', () => {
 
 /**
  * Only the pages released to the business for testing are in the menu (RELEASED_NAV_PATHS), unless
- * VITE_SHOW_ALL_NAV is set. Of the fixture tree, /client is released and the rest is not.
+ * VITE_SHOW_ALL_NAV is set. Every menu entry is released now, so the whole fixture tree shows; the
+ * pruning itself is covered with an explicit release list in navigation.unit.test.ts.
  */
-describe('LayoutSideNav — released pages only', () => {
+describe('LayoutSideNav — released pages', () => {
   beforeEach(() => {
     mockUser = adminUser;
     delete env.VITE_SHOW_ALL_NAV;
   });
 
-  it('shows only the released entries, and drops groups left empty', async () => {
+  it('shows every released entry, without VITE_SHOW_ALL_NAV', async () => {
     await renderWithProviders('/client');
 
     expect(screen.getByText('Clients')).toBeInTheDocument();
-    expect(screen.queryByText('Scale Sites')).not.toBeInTheDocument();
-    expect(screen.queryByText('Administration')).not.toBeInTheDocument();
-    expect(screen.queryByText('Authorization Clauses')).not.toBeInTheDocument();
+    expect(screen.getByText('Scale Sites')).toBeInTheDocument();
+    expect(screen.getByText('Administration')).toBeInTheDocument();
+    expect(screen.getByText('Authorization Clauses')).toBeInTheDocument();
   });
 
   it('still applies permissions to the released entries', async () => {
