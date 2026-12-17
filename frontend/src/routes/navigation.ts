@@ -289,18 +289,19 @@ export const filterNavigation = (
     return visible;
   }, []);
 
+/** Every page path in the menu tree, groups' children included. */
+const menuPaths = (items: readonly NavItem[]): string[] =>
+  items.flatMap((item) => (isNavGroup(item) ? menuPaths(item.children) : [item.path]));
+
 /**
- * The menu entries released to the business for testing, by path. The rest of the menu is hidden while
- * each page is worked through; add a page's path here when it is ready for testing. Hiding an entry only
- * takes it out of the menu: its route, its permission and any in-page link to it are unchanged, so a
- * hidden page still opens by URL. The release list is kept locally in RELEASE-PAGES.local.md.
+ * The menu entries released to the business for testing, by path. Hiding an entry only takes it out of
+ * the menu: its route, its permission and any in-page link to it are unchanged, so a hidden page still
+ * opens by URL. The release list is kept locally in RELEASE-PAGES.local.md.
+ *
+ * Every entry is released (2026-12-17), each still behind its permission. To hide pages again, replace
+ * this with the paths to show, e.g. `new Set(['/dashboard', '/client', '/scalers', '/scalers/create'])`.
  */
-export const RELEASED_NAV_PATHS: ReadonlySet<string> = new Set([
-  '/dashboard',
-  '/client',
-  '/scalers',
-  '/scalers/create',
-]);
+export const RELEASED_NAV_PATHS: ReadonlySet<string> = new Set(menuPaths(NAVIGATION_ITEMS));
 
 /**
  * Prunes the navigation tree to the released entries: leaves whose path is not released are dropped,

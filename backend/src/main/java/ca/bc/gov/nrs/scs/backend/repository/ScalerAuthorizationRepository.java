@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationListEnt
 import ca.bc.gov.nrs.scs.backend.domain.authorization.ScalerAuthorizationRecord;
 import ca.bc.gov.nrs.scs.backend.model.*;
 import ca.bc.gov.nrs.scs.backend.model.report.ReportDefinition;
+import ca.bc.gov.nrs.scs.backend.util.SCSUtils;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,45 +21,41 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
-import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUserIdOrSystem;
 import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.getNullable;
-import static ca.bc.gov.nrs.scs.backend.util.SCSUtils.isBlank;
 
 @Repository
 public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositorySupport {
 
     private static final String AUTHORIZED_FORST_PRDCT_PKG = "SCS_AUTHORIZED_FORST_PRDCT_PKG";
     private static final String SCALE_JOB_FUNCTION_PKG = "scs_scale_job_function_pkg";
-    private static final String SCALER_AUTHORZTN_CNDTN_PKG = "SCS_SCALER_AUTHORZTN_CNDTN_PKG";
     private static final String SCALER_AUTHORIZATION_PKG = "scs_scaler_authorization_pkg";
-    private static final String SCALER_AUTHORIZED_SITE_PKG = "scs_scaler_authorized_site_pkg";
     private static final String CRYSTAL_REPORTS_PKG = "SCS_CRYSTAL_REPORTS_PKG";
     private static final String SCALER_AUTHORIZED_STATUS_PKG = "SCS_SCALER_AUTHORZD_STS_VW_PKG";
     private static final String SCALER_CONDITION_PKG = "scs_scaler_condition_vw_pkg";
 
-  public ScalerAuthorizationRepository(JdbcTemplate jdbcTemplate) {
+  private final ScalerAuthorizationReadRepository reads;
+
+  /**
+   * The authorization's writes and its associations', through JPA ({@link ScalerAuthorizationWriteRepository});
+   * the write methods below delegate. The re-selects ({@code select_rec}) and the association reads the
+   * deletes are driven by still go through the packages.
+   */
+  private final ScalerAuthorizationWriteRepository writes;
+
+  public ScalerAuthorizationRepository(
+      JdbcTemplate jdbcTemplate,
+      ScalerAuthorizationReadRepository reads,
+      ScalerAuthorizationWriteRepository writes) {
     super(jdbcTemplate);
+    this.reads = reads;
+    this.writes = writes;
   }
 
+  /** {@code insert_rec}, then {@code select_rec} of the id its trigger assigned. */
   public ScalerAuthorizationDetail createScalerAuthorization(ScalerAuthorizationCreate req) {
-    final String userId = currentUserIdOrSystem();
-
-    return queryCursorCall(buildInsertRecCall(SCALER_AUTHORIZATION_PKG, 12),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()                                    // scaler_authorization_id
-            .string(req.getScalerLicenceNo())
-            .longValue(req.getOrgUnitNo())
-            .string(req.getDistrictWideInd())
-            .string(req.getLetterArcsFileNumber())
-            .date(req.getAuthorizationEffectiveDate())
-            .date(req.getAuthorizationExpiryDate())
-            .string(req.getExpiryNotificationInd())
-            .date(req.getCancellationDate())
-            .string(req.getCancellationReasonTxt())
-            .string(userId)
-            .string(userId),
-        rs -> rs.next() ? mapScalerAuthorizationRow(rs) : null);
+    return getScalerAuthorizationBase(writes.insertAuthorization(req));
   }
 
   public ScalerAuthorizationDetail getScalerAuthorization(Long scalerAuthorizationId) {
@@ -73,33 +70,12 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
 
   /**
    * Lists every authorization belonging to a scaler, mirroring the legacy
-   * {@code ScalerAuthorizationAction.list()}. Calls {@code scs_scaler_authorization_pkg.search_recs}
-   * bound by {@code scaler_licence_no} (parameter position 2), then enriches each row with its
-   * authorized sites, a computed status, and a letter-exists flag.
+   * {@code ScalerAuthorizationAction.list()}: the rows of {@code scs_scaler_authorization_pkg.search_recs}
+   * by licence, now read through JPA ({@link ScalerAuthorizationReadRepository}), each enriched with its
+   * authorized sites, a computed status, and a letter-exists flag (those still through the packages).
    */
   public List<ScalerAuthorizationListEntry> listScalerAuthorizationsByLicence(String scalerLicenceNo) {
-    List<ScalerAuthorizationDetail> baseRows = queryCursorCall(
-        buildSearchRecsCall(SCALER_AUTHORIZATION_PKG, 12),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()                  // scaler_authorization_id
-            .string(scalerLicenceNo)        // scaler_licence_no
-            .nullNumeric()                  // org_unit_no
-            .nullString()                   // district_wide_ind
-            .nullString()                   // letter_arcs_file_number
-            .nullDate()                     // authorization_effective_date
-            .nullDate()                     // authorization_expiry_date
-            .nullString()                   // expiry_notification_ind
-            .nullDate()                     // cancellation_date
-            .nullString()                   // cancellation_reason_txt
-            .nullString()                   // entry_userid
-            .nullString(),                  // update_userid
-        rs -> {
-          List<ScalerAuthorizationDetail> rows = new ArrayList<>();
-          while (rs.next()) {
-            rows.add(mapScalerAuthorizationRow(rs));
-          }
-          return rows;
-        });
+    List<ScalerAuthorizationDetail> baseRows = reads.findByScalerLicenceNo(scalerLicenceNo);
 
     List<ScalerAuthorizationListEntry> items = new ArrayList<>();
     // N+1 by design: each row is enriched with two more queries (authorized sites + letter-exists),
@@ -138,60 +114,42 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
         letterExists);
   }
 
+  /**
+   * Sets the authorization's expiry notification indicator (the workbench's "remove"): {@code select_rec},
+   * then {@code update_rec} with every column as read and the new indicator; false when there is no such
+   * authorization ({@code select_rec} found nothing) — and, as the re-select after the update would, when
+   * the row was gone by then.
+   */
   public boolean setExpiryNotificationInd(Long scalerAuthorizationId, String expiryNotificationInd) {
     ScalerAuthorizationDetail detail = getScalerAuthorizationBase(scalerAuthorizationId);
     if (detail == null) {
       return false;
     }
-
-    final String userId = currentUserIdOrSystem();
-    final String detailEntryUserId = detail.getEntryUserid().orElse(null);
-    final String entryUserId = isBlank(detailEntryUserId) ? userId : detailEntryUserId;
-
-    ScalerAuthorizationDetail updated = queryCursorCall(buildUpdateRecCall(SCALER_AUTHORIZATION_PKG, 12),
-        cs -> ParameterBinder.afterReturn(cs)
-            .longValue(detail.getScalerAuthorizationId())
-            .string(detail.getScalerLicenceNo())
-            .longValue(detail.getOrgUnitNo())
-            .string(detail.getDistrictWideInd())
-            .string(detail.getLetterArcsFileNumber())
-            .date(detail.getAuthorizationEffectiveDate())
-            .date(detail.getAuthorizationExpiryDate())
-            .string(expiryNotificationInd)
-            .date(detail.getCancellationDate())
-            .string(detail.getCancellationReasonTxt())
-            .string(entryUserId)
-            .string(userId),
-        rs -> rs.next() ? mapScalerAuthorizationRow(rs) : null);
-
-    return updated != null;
+    return writes.updateAuthorization(new ScalerAuthorizationRecord(
+        detail.getScalerAuthorizationId(),
+        detail.getScalerLicenceNo(),
+        detail.getOrgUnitNo(),
+        detail.getDistrictWideInd(),
+        detail.getLetterArcsFileNumber(),
+        detail.getAuthorizationEffectiveDate(),
+        detail.getAuthorizationExpiryDate(),
+        expiryNotificationInd,
+        detail.getCancellationDate(),
+        detail.getCancellationReasonTxt(),
+        detail.getEntryUserid().orElse(null))) > 0;
   }
 
+  /** {@code update_rec}, then {@code select_rec} of the id: null when no row has it. */
   public ScalerAuthorizationDetail updateScalerAuthorization(ScalerAuthorizationRecord saRecord) {
-    final String userId = currentUserIdOrSystem();
-    final String entryUserId = saRecord.entryUserid() == null ? userId : saRecord.entryUserid();
-
-    return queryCursorCall(buildUpdateRecCall(SCALER_AUTHORIZATION_PKG, 12),
-        cs -> ParameterBinder.afterReturn(cs)
-            .longValue(saRecord.scalerAuthorizationId())
-            .string(saRecord.scalerLicenceNo())
-            .longValue(saRecord.orgUnitNo())
-            .string(saRecord.districtWideInd())
-            .string(saRecord.letterArcsFileNumber())
-            .date(saRecord.authorizationEffectiveDate())
-            .date(saRecord.authorizationExpiryDate())
-            .string(saRecord.expiryNotificationInd())
-            .date(saRecord.cancellationDate())
-            .string(saRecord.cancellationReasonTxt())
-            .string(entryUserId)
-            .string(userId),
-        rs -> rs.next() ? mapScalerAuthorizationRow(rs) : null);
+    if (writes.updateAuthorization(saRecord) == 0) {
+      return null;
+    }
+    return getScalerAuthorizationBase(saRecord.scalerAuthorizationId());
   }
 
+  /** {@code delete_rec}. */
   public void deleteScalerAuthorization(Long scalerAuthorizationId) {
-    executeVoidCall(buildDeleteRecCall(SCALER_AUTHORIZATION_PKG, 1),
-        cs -> ParameterBinder.fromStart(cs)
-            .longValue(scalerAuthorizationId));
+    writes.deleteAuthorization(scalerAuthorizationId);
   }
 
   public void addConditions(Long scalerAuthorizationId,
@@ -200,53 +158,36 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
       return;
     }
 
-    final String userId = currentUserIdOrSystem();
-
     for (var condition : conditions) {
       if (condition == null || condition.getScaleAuthConditionId() == null) {
         continue;
       }
-      queryCursorCall(buildInsertRecCall(SCALER_AUTHORZTN_CNDTN_PKG, 5),
-          cs -> ParameterBinder.afterReturn(cs)
-              .longValue(scalerAuthorizationId)
-              .string(condition.getScaleConditionClassCode())
-              .longValue(condition.getScaleAuthConditionId())
-              .string(userId)
-              .string(userId),
-          rs -> null);
+      writes.insertCondition(
+          scalerAuthorizationId, condition.getScaleConditionClassCode(), condition.getScaleAuthConditionId());
     }
   }
 
   public void addJobFunctions(Long scalerAuthorizationId, List<String> jobFunctions) {
-    addStringAssociations(buildInsertRecCall(SCALE_JOB_FUNCTION_PKG, 4), scalerAuthorizationId, jobFunctions);
+    forEachValue(jobFunctions, value -> writes.insertJobFunction(scalerAuthorizationId, value));
   }
 
   public void addAuthorizedForestProducts(Long scalerAuthorizationId, List<String> products) {
-    addStringAssociations(buildInsertRecCall(AUTHORIZED_FORST_PRDCT_PKG, 4), scalerAuthorizationId, products);
+    forEachValue(products, value -> writes.insertForestProduct(scalerAuthorizationId, value));
   }
 
   public void addScaleSites(Long scalerAuthorizationId, List<String> scaleSites) {
-    addStringAssociations(buildInsertRecCall(SCALER_AUTHORIZED_SITE_PKG, 4), scalerAuthorizationId, scaleSites);
+    forEachValue(scaleSites, value -> writes.insertScaleSite(scalerAuthorizationId, value));
   }
 
-  private void addStringAssociations(String sql, Long scalerAuthorizationId, List<String> values) {
-    if (values == null || values.isEmpty()) {
+  /** Each non-blank value, in order: the association inserts and deletes skip null / blank ones. */
+  private static void forEachValue(List<String> values, Consumer<String> write) {
+    if (values == null) {
       return;
     }
-
-    final String userId = currentUserIdOrSystem();
-
     for (String value : values) {
-      if (value == null || value.isBlank()) {
-        continue;
+      if (value != null && !value.isBlank()) {
+        write.accept(value);
       }
-      queryCursorCall(sql,
-          cs -> ParameterBinder.afterReturn(cs)
-              .longValue(scalerAuthorizationId)
-              .string(value)
-              .string(userId)
-              .string(userId),
-          rs -> null);
     }
   }
 
@@ -554,11 +495,11 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
   }
 
   private void deleteScalerAuthorizationJobFunctions(Long scalerAuthorizationId, List<String> jobFunctions) {
-    deleteStringAssociations(buildDeleteRecCall(SCALE_JOB_FUNCTION_PKG, 2), scalerAuthorizationId, jobFunctions);
+    forEachValue(jobFunctions, value -> writes.deleteJobFunction(scalerAuthorizationId, value));
   }
 
   private void deleteScalerAuthorizationForestProducts(Long scalerAuthorizationId, List<String> products) {
-    deleteStringAssociations(buildDeleteRecCall(AUTHORIZED_FORST_PRDCT_PKG, 2), scalerAuthorizationId, products);
+    forEachValue(products, value -> writes.deleteForestProduct(scalerAuthorizationId, value));
   }
 
   private void deleteScalerAuthorizationScaleSites(Long scalerAuthorizationId, List<ScaleSiteSearchResult> scaleSites) {
@@ -571,7 +512,7 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
         }
       }
     }
-    deleteStringAssociations(buildDeleteRecCall(SCALER_AUTHORIZED_SITE_PKG, 2), scalerAuthorizationId, siteNumbers);
+    forEachValue(siteNumbers, value -> writes.deleteScaleSite(scalerAuthorizationId, value));
   }
 
   private void deleteScalerAuthorizationConditions(Long scalerAuthorizationId, List<ScaleAuthCondition> conditions) {
@@ -583,46 +524,31 @@ public class ScalerAuthorizationRepository extends ScaleAuthConditionRepositoryS
       if (condition == null || condition.getScaleAuthConditionId() == null) {
         continue;
       }
-      executeVoidCall(buildDeleteRecCall(SCALER_AUTHORZTN_CNDTN_PKG, 3),
-          cs -> ParameterBinder.fromStart(cs)
-              .longValue(scalerAuthorizationId)
-              .string(condition.getScaleConditionClassCode())
-              .longValue(condition.getScaleAuthConditionId()));
+      writes.deleteCondition(
+          scalerAuthorizationId, condition.getScaleConditionClassCode(), condition.getScaleAuthConditionId());
     }
   }
 
-    private void deleteStringAssociations(String sql, Long scalerAuthorizationId, List<String> values) {
-      if (values == null || values.isEmpty()) {
-        return;
-      }
-
-      for (String value : values) {
-        if (value == null || value.isBlank()) {
-          continue;
-        }
-        executeVoidCall(sql,
-            cs -> ParameterBinder.fromStart(cs)
-                .longValue(scalerAuthorizationId)
-                .string(value));
-      }
-    }
-
+  /**
+   * The package's status (legacy {@code ScalerAuthorizationBo.getStatus}, the view's {@code CASE}): Cancelled
+   * from the cancellation date, Expired from the expiry date ({@code SYSDATE >= expiry_date}, so the expiry date
+   * itself is already Expired, as the list's status sort has it), Active from the effective date until then.
+   */
   private String computeScalerAuthorizationStatus(ScalerAuthorizationDetail detail) {
-    LocalDate now = LocalDate.now();
+    LocalDate now = LocalDate.now(SCSUtils.BC_ZONE);
     LocalDate cancellationDate = detail.getCancellationDate();
     if (cancellationDate != null && !now.isBefore(cancellationDate)) {
       return "Cancelled";
     }
 
     LocalDate expiryDate = detail.getAuthorizationExpiryDate();
-    if (expiryDate != null && now.isAfter(expiryDate)) {
+    if (expiryDate != null && !now.isBefore(expiryDate)) {
       return "Expired";
     }
 
     LocalDate effectiveDate = detail.getAuthorizationEffectiveDate();
     if (effectiveDate != null && expiryDate != null
-        && !now.isBefore(effectiveDate)
-        && !now.isAfter(expiryDate)) {
+        && !now.isBefore(effectiveDate)) {
       return "Active";
     }
 

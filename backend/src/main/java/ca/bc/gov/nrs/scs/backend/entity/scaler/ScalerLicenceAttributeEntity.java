@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -18,7 +19,7 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "SCALER_LICENCE_ATTRIBUTE")
-public class ScalerLicenceAttributeEntity {
+public class ScalerLicenceAttributeEntity extends AuditedEntity {
 
   @Id
   @TriggerAssigned
@@ -52,12 +53,6 @@ public class ScalerLicenceAttributeEntity {
   @Column(name = "CANCELLATION_REASON_TXT", length = 200)
   private String cancellationReasonTxt;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected ScalerLicenceAttributeEntity() {
     // JPA
   }
@@ -83,8 +78,7 @@ public class ScalerLicenceAttributeEntity {
     entity.expiryDate = expiryDate;
     entity.cancellationDate = null;
     entity.cancellationReasonTxt = null;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

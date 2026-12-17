@@ -2,6 +2,7 @@ import { type FC } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import LetterOptionsPage from '../components/LetterOptionsPage';
+import { signedLetter } from '../components/signedLetter';
 
 import API from '@/services/APIs';
 
@@ -18,7 +19,7 @@ const MarkSiteDesignationLetterPage: FC = () => {
       letterId={letterId}
       showSignatureBlockToggle={false}
       onBack={() => navigate(-1)}
-      createLetter={(id, payload, token) => API.markSiteDesignation.createMarkSiteDesignationLetter(id, payload, token)}
+      createLetter={(id, payload, token) => API.markSiteDesignation.createMarkSiteDesignationLetter(id, signedLetter(payload), token)}
     />
   );
 };

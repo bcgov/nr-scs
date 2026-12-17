@@ -53,13 +53,11 @@ Feature: Scale Site Owner — API access
       | GET    | /api/scalers/search?clientNumber=00001009            |
       | GET    | /api/scale-sites/search?ownerClientNumber=00001009   |
 
-    Examples: my own scaler record — SCALER_READ + the address and exams, own client only (2026-12-15)
+    Examples: my own scaler record — SCALER_READ, own client only: its Summary tab (2026-12-15)
       | method | endpoint                    |
       | GET    | /api/scalers/IB60           |
       | GET    | /api/scalers/IB60/summary   |
       | GET    | /api/scalers/IB60/tombstone |
-      | GET    | /api/scalers/IB60/address   |
-      | GET    | /api/scalers/IB60/exams     |
 
     Examples: my own scale site record — SCALE_SITE_READ + SCALE_SITE_SUMMARY_READ
       | method | endpoint                          |
@@ -100,6 +98,12 @@ Feature: Scale Site Owner — API access
     Then the API should refuse it
 
     # A scaler authorized at the owner's own site, and still refused: licence numbers only (2026-12-15).
+    # The owner's own address and exams: its Summary tab only, as legacy showed an owner (2026-12-15).
+    Examples: my own scaler's address and exams — no SCALER_ADDRESS_READ / SCALER_EXAM_QUERY
+      | method | endpoint                  |
+      | GET    | /api/scalers/IB60/address |
+      | GET    | /api/scalers/IB60/exams   |
+
     Examples: another person's scaler record, summary, address and exams — refused on scope
       | method | endpoint                    |
       | GET    | /api/scalers/4313           |

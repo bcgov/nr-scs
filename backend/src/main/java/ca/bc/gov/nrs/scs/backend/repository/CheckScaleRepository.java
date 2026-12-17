@@ -1,6 +1,5 @@
 package ca.bc.gov.nrs.scs.backend.repository;
 
-import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUserIdOrSystem;
 
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScale;
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.CheckScaleParams;
@@ -22,7 +21,6 @@ import ca.bc.gov.nrs.scs.backend.domain.checkscale.SummaryCheckScaleSpgRowComman
 import ca.bc.gov.nrs.scs.backend.domain.checkscale.TallyDoc;
 import ca.bc.gov.nrs.scs.backend.domain.shared.YesNo;
 import java.math.BigDecimal;
-import java.sql.CallableStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -43,18 +41,13 @@ public class CheckScaleRepository extends AbstractRepository {
   private static final String SMPL_TLLY_DTL_SMMRY_VW_PKG = "scs_smpl_tlly_dtl_smmry_vw_pkg";
   private static final String LOG_TALLY_DTL_SMMRY_VW_PKG = "scs_log_tally_dtl_smmry_vw_pkg";
   private static final String CHECK_SCALE_SPG_SUMMRY_PKG = "scs_check_scale_spg_summry_pkg";
-  private static final String CHECK_SCALE_SUMMARY_VW_PKG = "scs_check_scale_summary_vw_pkg";
   private static final String CS_SITE_SUMMRY_VW_PKG = "scs_cs_site_summry_vw_pkg";
-  private static final String SUMMARY_CHECK_SCALE_VW_PKG = "scs_summary_check_scal_vw_pkg";
   private static final String CALC_CHECK_SCALE_PKG = "scs_calc_check_scale_pkg";
 
   // Legacy tab sort arguments for the summary-view search_recs ORDER BY case blocks.
-  private static final int SORT_CHECK_SCALE_ID = 1;
   private static final int SORT_SCALE_SITE_ID_NMBR = 2;
   private static final int SORT_CHECK_SCALE_DATE = 8;
 
-  private static final int SUMMARY_SORT_PRIMARY = 10;
-  private static final int SUMMARY_SORT_SECONDARY = 0;
 
   // calculate_check_scale OUT parameter positions.
   private static final int OUT_ALL_VOLUME = 5;
@@ -107,21 +100,24 @@ public class CheckScaleRepository extends AbstractRepository {
 
   // Parameter counts.
   private static final int CHECK_SCALE_SEARCH_PARAM_COUNT = 39;
-  private static final int CHECK_SCALE_WRITE_PARAM_COUNT = 39;
   private static final int CHECK_SCALE_SPG_SUMMARY_PARAM_COUNT = 12;
-  private static final int CHECK_SCALE_SPG_INSERT_PARAM_COUNT = 12;
-  private static final int CHECK_SCALE_SPG_DELETE_PARAM_COUNT = 4;
   private static final int LOG_TALLY_HEADER_PARAM_COUNT = 50;
   private static final int SAMPLE_LOG_TALLY_HEADER_PARAM_COUNT = 49;
   private static final int LOG_TALLY_DETAIL_SUMMARY_PARAM_COUNT = 12;
   private static final int SAMPLE_LOG_TALLY_DETAIL_SUMMARY_PARAM_COUNT = 12;
-  private static final int CHECK_SCALE_SUMMARY_VW_PARAM_COUNT = 6;
   private static final int CS_SITE_SUMMRY_VW_PARAM_COUNT = 4;
-  private static final int SUMMARY_CHECK_SCALE_VW_PARAM_COUNT = 24;
   private static final int CALC_CHECK_SCALE_PARAM_COUNT = 10;
 
-  public CheckScaleRepository(JdbcTemplate jdbcTemplate) {
+  private final CheckScaleSummaryReadRepository reads;
+
+  /** The check scale's writes, through JPA ({@link CheckScaleWriteRepository}); the write methods delegate. */
+  private final CheckScaleWriteRepository writes;
+
+  public CheckScaleRepository(
+      JdbcTemplate jdbcTemplate, CheckScaleSummaryReadRepository reads, CheckScaleWriteRepository writes) {
     super(jdbcTemplate);
+    this.reads = reads;
+    this.writes = writes;
   }
 
   public List<CheckScale> searchCheckScales(CheckScaleSearchCriteria c) {
@@ -250,80 +246,26 @@ public class CheckScaleRepository extends AbstractRepository {
     return out;
   }
 
+  /** {@code scs_check_scale_pkg.insert_rec}: the id its trigger assigned (which its re-select returned). */
   public Long createCheckScale(CheckScaleParams p) {
-    return queryCursorCall(
-        buildInsertRecCall(CHECK_SCALE_PKG, CHECK_SCALE_WRITE_PARAM_COUNT),
-        cs -> bindWriteParams(cs, null, p), // null id — assigned by the DB on insert
-        rs -> rs != null && rs.next() ? getLongNullable(rs, 1) : null);
-  }
-
-  public Long updateCheckScale(Long checkScaleId, CheckScaleParams p) {
-    return queryCursorCall(
-        buildUpdateRecCall(CHECK_SCALE_PKG, CHECK_SCALE_WRITE_PARAM_COUNT),
-        cs -> bindWriteParams(cs, checkScaleId, p),
-        rs -> rs != null && rs.next() ? getLongNullable(rs, 1) : null);
+    return writes.insertCheckScale(p);
   }
 
   /**
-   * Deletes an entire check scale via {@code scs_check_scale_pkg.delete_rec}. The procedure cascades
-   * to the {@code check_scale_spg_summary} children before removing the {@code check_scale} header,
-   * so summary check scales need no separate child cleanup. A {@code delete_rec} procedure call has
-   * no return slot, so the single id binds at index 1.
+   * {@code scs_check_scale_pkg.update_rec}: the id, as its re-select returned it, or null when no check
+   * scale has it.
+   */
+  public Long updateCheckScale(Long checkScaleId, CheckScaleParams p) {
+    return writes.updateCheckScale(checkScaleId, p) == 0 ? null : checkScaleId;
+  }
+
+  /**
+   * Deletes an entire check scale ({@code scs_check_scale_pkg.delete_rec}), which cascades to the
+   * {@code check_scale_spg_summary} children before removing the {@code check_scale} header, so summary
+   * check scales need no separate child cleanup.
    */
   public void deleteCheckScale(Long checkScaleId) {
-    executeVoidCall(
-        buildDeleteRecCall(CHECK_SCALE_PKG, 1),
-        cs -> ParameterBinder.fromStart(cs).longValue(checkScaleId));
-  }
-
-  /**
-   * Binds the shared {@code insert_rec} / {@code update_rec} parameter list (positions 2..40).
-   * {@code checkScaleId} is null on insert (DB assigns) and the target id on update. Audit userids
-   * come from the authenticated principal.
-   */
-  private void bindWriteParams(CallableStatement cs, Long checkScaleId, CheckScaleParams p)
-      throws SQLException {
-    String userId = currentUserIdOrSystem();
-    ParameterBinder.afterReturn(cs)
-        .longValue(checkScaleId)
-        .string(p.checkScaleTypeCode())
-        .string(p.ckscType())
-        .string(p.partialInd())
-        .string(YesNo.toCode(p.followedGoodPractice()))
-        .string(YesNo.toCode(p.originalWithinStandard()))
-        .doubleValue(p.originalScaleNetValue())
-        .doubleValue(p.checkScaleNetValue())
-        .string(p.commentTxt())
-        .string(p.orgLogTallyDocNo())
-        .intValue(p.orgLogTallyVer())
-        .string(p.chkLogTallyDocNo())
-        .intValue(p.chkLogTallyVer())
-        .intValue(p.orgSampleLogTallyVer())
-        .string(p.orgSampleLogTallyDocNo())
-        .intValue(p.chkSampleLogTallyVer())
-        .string(p.chkSampleLogTallyDocNo())
-        .string(p.originalScalerLicenceNo())
-        .string(p.checkScalerLicenceNo())
-        .string(p.scaleSiteIdNmbr())
-        .string(p.timberMark())
-        .string(p.loadArrivalNumber())
-        .intValue(p.weighSlipNumber())
-        .string(YesNo.toCode(p.checkReplacesOriginal()))
-        .string(p.population())
-        .string(p.stratum())
-        .intValue(p.samplingYear())
-        .date(p.originalScaleDate())
-        .intValue(p.originalScaleReturnNo())
-        .intValue(p.originalScaleTotalTops())
-        .intValue(p.originalScaleTotalButts())
-        .doubleValue(p.originalScaleTotalLength())
-        .date(p.chkScaleDate())
-        .intValue(p.chkScaleReturnNo())
-        .intValue(p.chkScaleTotalTops())
-        .intValue(p.chkScaleTotalButts())
-        .doubleValue(p.chkScaleTotalLength())
-        .string(userId)
-        .string(userId);
+    writes.deleteCheckScale(checkScaleId);
   }
 
   public ExistenceResult existsHbsRecord(String ddn, Integer ver, boolean sample) {
@@ -358,49 +300,22 @@ public class CheckScaleRepository extends AbstractRepository {
   }
 
   /**
-   * Inserts one SPG roll-up row for a summary check scale via
-   * {@code scs_check_scale_spg_summry_pkg.insert_rec}, keyed to {@code checkScaleId}. Bind order
-   * mirrors the legacy {@code CheckScaleSpgSummaryMapper}: id, species, product, grade, original
-   * pieces/volume/value, check pieces/volume/value, then the two audit userids. Audit userids come
-   * from the authenticated principal. Lives here (not in a separate summary repository) because this
-   * repository already owns the {@code scs_check_scale_spg_summry_pkg} read path
-   * ({@link #getSpgSummary}); the SPG delete (CHK-5) belongs here too.
+   * Inserts one SPG roll-up row for a summary check scale ({@code scs_check_scale_spg_summry_pkg.insert_rec}),
+   * keyed to {@code checkScaleId}. Lives here because this repository owns the package's read path
+   * ({@link #getSpgSummary}) too.
    */
   public void insertSpgSummaryRow(Long checkScaleId, SummaryCheckScaleSpgRowCommand row) {
-    String userId = currentUserIdOrSystem();
-    queryCursorCall(
-        buildInsertRecCall(CHECK_SCALE_SPG_SUMMRY_PKG, CHECK_SCALE_SPG_INSERT_PARAM_COUNT),
-        cs -> ParameterBinder.afterReturn(cs)
-            .longValue(checkScaleId)
-            .string(row.speciesCode())
-            .string(row.productCode())
-            .string(row.gradeCode())
-            .intValue(row.originalPieces())
-            .doubleValue(row.originalNetVolume())
-            .doubleValue(row.originalNetValue())
-            .intValue(row.checkPieces())
-            .doubleValue(row.checkNetVolume())
-            .doubleValue(row.checkNetValue())
-            .string(userId)
-            .string(userId),
-        rs -> null);
+    writes.insertSpgSummaryRow(checkScaleId, row);
   }
 
   /**
-   * Deletes one SPG roll-up row via {@code scs_check_scale_spg_summry_pkg.delete_rec}, keyed by the
-   * composite PK {@code (check_scale_id, species, product, grade)}. A {@code delete_rec} procedure
-   * call has no return slot, so the IN params bind from index 1. A non-matching key is a no-op (the
-   * service enforces the "cannot delete the last remaining row" rule before calling this).
+   * Deletes one SPG roll-up row ({@code scs_check_scale_spg_summry_pkg.delete_rec}), keyed by the composite
+   * PK {@code (check_scale_id, species, product, grade)}. A non-matching key is a no-op (the service
+   * enforces the "cannot delete the last remaining row" rule before calling this).
    */
   public void deleteSpgSummaryRow(
       Long checkScaleId, String species, String product, String grade) {
-    executeVoidCall(
-        buildDeleteRecCall(CHECK_SCALE_SPG_SUMMRY_PKG, CHECK_SCALE_SPG_DELETE_PARAM_COUNT),
-        cs -> ParameterBinder.fromStart(cs)
-            .longValue(checkScaleId)   // p_check_scale_id
-            .string(species)           // p_species
-            .string(product)           // p_product
-            .string(grade));           // p_grade
+    writes.deleteSpgSummaryRow(checkScaleId, species, product, grade);
   }
 
   public CheckScaleSpgSummary getSpgSummary(Long checkScaleId) {
@@ -745,19 +660,13 @@ public class CheckScaleRepository extends AbstractRepository {
     return null;
   }
 
+  /**
+   * The scaler Check Scales tab's list ({@code scs_check_scale_summary_vw_pkg.search_recs}), now through
+   * JPA ({@link CheckScaleSummaryReadRepository}).
+   */
   public List<CheckScaleSummary> searchScalerCheckScaleSummaries(
       ScalerCheckScaleFilter filter, String scalerLicenceNo) {
-    return querySearchRecs(
-        CHECK_SCALE_SUMMARY_VW_PKG,
-        CHECK_SCALE_SUMMARY_VW_PARAM_COUNT,
-        cs -> ParameterBinder.afterReturn(cs)
-            .string(filter.primCheckLicenceNo(scalerLicenceNo))
-            .string(filter.secCheckLicenceNo(scalerLicenceNo))
-            .string(filter.primOrigLicenceNo(scalerLicenceNo))
-            .string(filter.secOrigLicenceNo(scalerLicenceNo))
-            .intValue(SORT_CHECK_SCALE_DATE)
-            .intValue(SORT_CHECK_SCALE_ID),
-        this::mapCheckScaleSummaryRows);
+    return reads.searchScalerCheckScaleSummaries(filter, scalerLicenceNo);
   }
 
   public List<CheckScaleSummary> searchScaleSiteCheckScaleSummaries(
@@ -775,40 +684,11 @@ public class CheckScaleRepository extends AbstractRepository {
 
   /**
    * Summary check scale rows for the Scaler Summary Check Scales tab (legacy P132,
-   * {@code summaryCheckScaleList.jsp}). Calls {@code scs_summary_check_scal_vw_pkg.search_recs}
-   * with all four licence criteria bound to the scaler licence, the other view criteria as NULLs,
-   * and the legacy default sort.
+   * {@code summaryCheckScaleList.jsp}): {@code scs_summary_check_scal_vw_pkg.search_recs}, now through
+   * JPA ({@link CheckScaleSummaryReadRepository}).
    */
   public List<SummaryCheckScaleEntry> searchScalerSummaryCheckScales(String scalerLicenceNo) {
-    return querySearchRecs(
-        SUMMARY_CHECK_SCALE_VW_PKG,
-        SUMMARY_CHECK_SCALE_VW_PARAM_COUNT,
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullString() // cksc_type
-            .nullString() // partial_ind
-            .nullNumeric() // check_scale_id
-            .nullString() // scale_site_id_nmbr
-            .string(scalerLicenceNo) // prim_check_licence_no
-            .string(scalerLicenceNo) // sec_check_licence_no
-            .string(scalerLicenceNo) // prim_orig_licence_no
-            .string(scalerLicenceNo) // sec_orig_licence_no
-            .nullDate() // orig_scale_date
-            .nullDate() // check_scale_date
-            .nullNumeric() // piece_diff
-            .nullNumeric() // volume_variance
-            .nullNumeric() // value_variance
-            .nullString() // replaced_ind
-            .nullString() // check_scale_type_code
-            .nullString() // record_type
-            .nullString() // followed_good_practice_ind
-            .nullString() // original_within_standard_ind
-            .nullNumeric() // orig_volume
-            .nullNumeric() // check_volume
-            .nullNumeric() // orig_value
-            .nullNumeric() // check_value
-            .intValue(SUMMARY_SORT_PRIMARY)
-            .intValue(SUMMARY_SORT_SECONDARY),
-        this::mapSummaryCheckScaleEntryRows);
+    return reads.searchScalerSummaryCheckScales(scalerLicenceNo);
   }
 
   public CheckScaleStats calculateCheckScaleStats(
@@ -857,32 +737,6 @@ public class CheckScaleRepository extends AbstractRepository {
               YesNo.fromCode(rs.getString("replaced_ind")),
               rs.getString("check_scale_type_code"),
               rs.getString("record_type"),
-              YesNo.fromCode(rs.getString("followed_good_practice_ind")),
-              YesNo.fromCode(rs.getString("original_within_standard_ind"))));
-    }
-    return out;
-  }
-
-  private List<SummaryCheckScaleEntry> mapSummaryCheckScaleEntryRows(ResultSet rs)
-      throws SQLException {
-    List<SummaryCheckScaleEntry> out = new ArrayList<>();
-    if (rs == null) {
-      return out;
-    }
-    while (rs.next()) {
-      out.add(
-          new SummaryCheckScaleEntry(
-              getLongNullable(rs, "check_scale_id"),
-              rs.getString("cksc_type"),
-              rs.getString("prim_check_licence_no"),
-              rs.getString("prim_orig_licence_no"),
-              getLocalDateNullable(rs, "orig_scale_date"),
-              getLocalDateNullable(rs, "check_scale_date"),
-              rs.getBigDecimal("piece_diff"),
-              rs.getBigDecimal("volume_variance"),
-              rs.getBigDecimal("value_variance"),
-              YesNo.fromCode(rs.getString("replaced_ind")),
-              rs.getString("check_scale_type_code"),
               YesNo.fromCode(rs.getString("followed_good_practice_ind")),
               YesNo.fromCode(rs.getString("original_within_standard_ind"))));
     }

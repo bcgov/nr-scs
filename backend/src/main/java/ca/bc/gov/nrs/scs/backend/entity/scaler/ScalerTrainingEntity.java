@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.scs.backend.entity.scaler;
 
+import ca.bc.gov.nrs.scs.backend.entity.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -17,7 +18,7 @@ import java.util.Objects;
 @Entity
 @Table(name = "SCALER_TRAINING")
 @IdClass(ScalerTrainingEntity.Key.class)
-public class ScalerTrainingEntity {
+public class ScalerTrainingEntity extends AuditedEntity {
 
   @Id
   @Column(name = "SCALER_LICENCE_NO", length = 4)
@@ -34,12 +35,6 @@ public class ScalerTrainingEntity {
   @Column(name = "COMPLETION_DATE")
   private LocalDate completionDate;
 
-  @Column(name = "ENTRY_USERID", length = 30, updatable = false)
-  private String entryUserid;
-
-  @Column(name = "UPDATE_USERID", length = 30)
-  private String updateUserid;
-
   protected ScalerTrainingEntity() {
     // JPA
   }
@@ -51,8 +46,7 @@ public class ScalerTrainingEntity {
     entity.scalerTrainingClassCode = classCode;
     entity.scalerTrainingTypeId = typeId;
     entity.completionDate = completionDate;
-    entity.entryUserid = userId;
-    entity.updateUserid = userId;
+    entity.stampUser(userId);
     return entity;
   }
 

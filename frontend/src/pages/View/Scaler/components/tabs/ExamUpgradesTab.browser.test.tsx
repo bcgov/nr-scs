@@ -170,6 +170,23 @@ describe('ExamUpgradesTab', () => {
     expect(mockCreateScalerExam).not.toHaveBeenCalled();
   });
 
+  it('refuses an exam the scaler already has under its select, as legacy did', async () => {
+    mockGetScalerExams.mockResolvedValue([
+      { scalerLicenceNo: '1234', scalerTrainingTypeId: 'SCEX', scalerTrainingClassCode: 'SC', completionDate: null },
+    ]);
+
+    const { container } = renderTab();
+
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('button', { name: 'Add Exam / Upgrade' }));
+    await userEvent.selectOptions(trainingTypeSelect(container), 'SCEX');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findAllByText('Exam / Upgrade already exists.')).toHaveLength(1);
+    expect(screen.queryByText('Could not save exam / upgrade.')).not.toBeInTheDocument();
+    expect(mockCreateScalerExam).not.toHaveBeenCalled();
+  });
+
   it('shows a failed save from the API in the banner', async () => {
     mockGetScalerExams.mockResolvedValue([]);
     mockCreateScalerExam.mockRejectedValue({ response: { data: { message: 'Database unavailable.' } } });

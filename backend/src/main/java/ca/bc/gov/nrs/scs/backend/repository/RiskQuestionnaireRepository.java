@@ -1,13 +1,10 @@
 package ca.bc.gov.nrs.scs.backend.repository;
 
-import static ca.bc.gov.nrs.scs.backend.security.SecurityContextUtils.currentUserIdOrSystem;
-
 import ca.bc.gov.nrs.scs.backend.dto.ActiveTemplateRow;
 import ca.bc.gov.nrs.scs.backend.dto.QuestionnaireRow;
 import ca.bc.gov.nrs.scs.backend.dto.ResponseRow;
 import ca.bc.gov.nrs.scs.backend.dto.RiskRatingRow;
 import ca.bc.gov.nrs.scs.backend.dto.TemplateQaRow;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -16,7 +13,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Reads and writes the data-driven structure of a risk assessment (scaler or scale site). The
+ * Reads and writes the data-driven structure of a risk assessment (scaler or scale site). The reads
+ * go through the packages; the writes through JPA ({@link RiskQuestionnaireWriteRepository}). The
  * questionnaire instance ({@code RISK_QUESTIONNAIRE}) is bound to a specific template version via
  * {@code risk_questionnaire_template_id}; the template version defines the sections, questions,
  * answers, and risk-level thresholds. Nothing about the structure is hardcoded here - it all comes
@@ -39,8 +37,12 @@ public class RiskQuestionnaireRepository extends AbstractRepository {
    */
   private static final String OBSOLETE_ANSWER_MARKER = "[OBSOLETE - DO NOT USE]";
 
-  public RiskQuestionnaireRepository(JdbcTemplate jdbcTemplate) {
+  /** The writes, through JPA ({@link RiskQuestionnaireWriteRepository}); the write methods delegate. */
+  private final RiskQuestionnaireWriteRepository writes;
+
+  public RiskQuestionnaireRepository(JdbcTemplate jdbcTemplate, RiskQuestionnaireWriteRepository writes) {
     super(jdbcTemplate);
+    this.writes = writes;
   }
 
   /** Fetch the questionnaire row (including its template id) by primary key. */
@@ -219,11 +221,10 @@ public class RiskQuestionnaireRepository extends AbstractRepository {
   }
 
   /**
-   * Insert a new {@code RISK_QUESTIONNAIRE} row and return its generated primary key. Mirrors the
-   * legacy create path (scaler assessment): only the owner FK, template type, template id, comments
-   * and audit user ids are set; the start/completed dates and the derived rating are left to the
-   * views. The PK / timestamps / revision are populated by the DB sequence/trigger, and
-   * {@code insert_rec} returns the inserted row so we can read the new id.
+   * Insert a new {@code RISK_QUESTIONNAIRE} row ({@code insert_rec}, through JPA:
+   * {@link RiskQuestionnaireWriteRepository}) and return its generated primary key. Mirrors the legacy
+   * create path: only the owner FK, template type, template id, comments and audit user ids are set; the
+   * start date is the trigger's, the completed date and the derived rating are left to the views.
    */
   public Long insertQuestionnaire(
       String scalerLicenceNo,
@@ -231,102 +232,31 @@ public class RiskQuestionnaireRepository extends AbstractRepository {
       String riskTemplateType,
       Long templateId,
       String comments) {
-    final String userId = currentUserIdOrSystem();
-    return queryCursorCall(
-        buildInsertRecCall(QUESTIONNAIRE_PKG, 15),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()             // in_risk_questionnaire_id (trigger generates)
-            .nullDate()                // in_start_questionnaire_date
-            .nullDate()                // in_completed_questionnair_dt
-            .string(comments)          // in_comments_text
-            .string(scalerLicenceNo)   // in_scaler_licence_no
-            .nullNumeric()             // in_waste_assessment_area_id
-            .string(scaleSiteIdNmbr)   // in_scale_site_id_nmbr
-            .nullNumeric()             // in_timber_cruise_plan_id
-            .string(riskTemplateType)  // in_risk_template_type
-            .longValue(templateId)     // in_risk_questionnair_tmplt_d
-            .nullNumeric()             // in_tmbr_cruise_participant_id
-            .nullString()              // in_check_recommend_ind
-            .nullString()              // in_cruise_plan_stage_code
-            .string(userId)            // in_entry_userid
-            .string(userId),           // in_update_userid
-        rs -> {
-          if (!rs.next()) {
-            throw new SQLException("Insert of risk questionnaire did not return a row.");
-          }
-          return getLongNullable(rs, "risk_questionnaire_id");
-        });
+    return writes.insertQuestionnaire(scalerLicenceNo, scaleSiteIdNmbr, riskTemplateType, templateId, comments);
   }
 
   /**
-   * Update the comments on the questionnaire, preserving every other field. The risk rating total
-   * itself is derived by the view from the saved responses, so only comments and audit fields
-   * change here.
+   * Update the comments on the questionnaire ({@code update_rec}, through JPA), every other column as
+   * {@code existing} carries it. The risk rating total itself is derived by the view from the saved
+   * responses, so only comments and audit fields change here.
    */
   public void updateComments(QuestionnaireRow existing, String comments) {
-    final String userId = currentUserIdOrSystem();
-    queryCursorCall(
-        buildUpdateRecCall(QUESTIONNAIRE_PKG, 15),
-        cs -> ParameterBinder.afterReturn(cs)
-            .longValue(existing.riskQuestionnaireId())
-            .date(existing.startQuestionnaireDate())
-            .date(existing.completedQuestionnaireDate())
-            .string(comments)
-            .string(existing.scalerLicenceNo())
-            .longValue(existing.wasteAssessmentAreaId())
-            .string(existing.scaleSiteIdNmbr())
-            .longValue(existing.timberCruisePlanId())
-            .string(existing.riskTemplateType())
-            .longValue(existing.templateId())
-            .longValue(existing.timberCruiseParticipantId())
-            .string(existing.checkRecommendInd())
-            .string(existing.cruisePlanStageCode())
-            .string(userId)  // entry_userid (preserved by package if applicable)
-            .string(userId), // update_userid
-        rs -> null);
+    writes.updateQuestionnaire(existing, comments);
   }
 
-  /** Insert a new response. The PK is sequence-generated by a DB trigger. */
+  /** Insert a new response ({@code insert_rec}, through JPA). The PK is sequence-generated by a DB trigger. */
   public void insertResponse(Long riskQuestionnaireId, Long questionId, Long answerId) {
-    final String userId = currentUserIdOrSystem();
-    queryCursorCall(
-        buildInsertRecCall(QUESTION_RESPONSE_PKG, 6),
-        cs -> ParameterBinder.afterReturn(cs)
-            .nullNumeric()                  // in_risk_question_response_id (trigger generates)
-            .string(userId)                 // in_entry_userid
-            .string(userId)                 // in_update_userid
-            .longValue(riskQuestionnaireId)
-            .longValue(questionId)
-            .longValue(answerId),
-        rs -> {
-          if (!rs.next()) {
-            throw new SQLException("Insert of risk question response did not return a row.");
-          }
-          return null;
-        });
+    writes.insertResponse(riskQuestionnaireId, questionId, answerId);
   }
 
-  /** Update an existing response to a new answer. */
+  /** Update an existing response to a new answer ({@code update_rec}, through JPA). */
   public void updateResponse(
       Long responseId, Long riskQuestionnaireId, Long questionId, Long answerId) {
-    final String userId = currentUserIdOrSystem();
-    queryCursorCall(
-        buildUpdateRecCall(QUESTION_RESPONSE_PKG, 6),
-        cs -> ParameterBinder.afterReturn(cs)
-            .longValue(responseId)
-            .string(userId)                 // in_entry_userid
-            .string(userId)                 // in_update_userid
-            .longValue(riskQuestionnaireId)
-            .longValue(questionId)
-            .longValue(answerId),
-        rs -> null);
+    writes.updateResponse(responseId, riskQuestionnaireId, questionId, answerId);
   }
 
-  /** Delete a response (used when a previously-answered question is cleared). */
+  /** Delete a response (used when a previously-answered question is cleared; {@code delete_rec}, through JPA). */
   public void deleteResponse(Long responseId) {
-    executeVoidCall(
-        buildDeleteRecCall(QUESTION_RESPONSE_PKG, 1),
-        cs -> ParameterBinder.fromStart(cs)
-            .longValue(responseId));
+    writes.deleteResponse(responseId);
   }
 }

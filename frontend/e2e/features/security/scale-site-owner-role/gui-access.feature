@@ -117,7 +117,7 @@ Feature: Scale Site Owner — GUI access
   # The business decided on 2026-12-15 that a Scale Site Owner sees the scalers authorized at its sites as
   # licence numbers only — what the public Harvest Billing System page shows — and nothing else about them.
   # So the site's Authorized Scalers tab shows no Name column and no link to the scaler record, and that
-  # scaler's record does not open. The owner's OWN scaler record does, with its Summary and Exams tabs. Seeded on `4313` at the owned site `619`, so the tab has a row to
+  # scaler's record does not open. The owner's OWN scaler record does, with its Summary tab only, as in legacy. Seeded on `4313` at the owned site `619`, so the tab has a row to
   # assert on and the refused record is one the owner can genuinely see listed.
   @p0
   Scenario: The Authorized Scalers tab lists scalers by licence number only
@@ -138,12 +138,13 @@ Feature: Scale Site Owner — GUI access
     When I open the record of the scaler authorized at my site
     Then I should be told I have no access to that record
 
-  # The owner's own client's scaler (an owner who is personally a licensed scaler) is its own data:
-  # Summary (with the address) and Exams / Upgrades, and none of the tabs withheld from the role.
+  # The owner's own client's scaler (an owner who is personally a licensed scaler) opens with its Summary
+  # tab only, as legacy showed an owner (action_lnk.sql grants SCS_OWNER scalerSummary and no other
+  # scaler tab; decided 2026-12-15): no address cards, no Exams / Upgrades.
   @p0
-  Scenario: My own scaler record opens with its Summary and Exams tabs only
+  Scenario: My own scaler record opens with its Summary tab only
     When I open my own scaler record as a scale site owner
-    Then my own scaler record should offer only its Summary and Exams tabs
+    Then my own scaler record should offer only its Summary tab
 
   # ------------------------------------------------------------------ query pages
 

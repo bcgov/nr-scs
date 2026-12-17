@@ -25,6 +25,7 @@ import type { ScalerSummary } from '@/services/scalers.service';
 import PerformanceRemarkDetailView from './PerformanceRemarkDetailView';
 import PerformanceRemarksAction from './PerformanceRemarksAction';
 import { checkScaleViewPath, issueTypeLabel } from './performanceRemarkDisplay';
+import { refreshPerformanceRemarks, refreshScalerStatus } from './refreshScalerQueries';
 
 interface Props {
   isActive: boolean;
@@ -236,14 +237,7 @@ const PerformanceRemarksTab: FC<Props> = ({
       setCancelError(null);
       // Refresh the header/Summary data the parent page renders (licence status and the cancelled
       // date reflect this change), so it's visible without a reload.
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['scaler-summary', scalerLicenceNo],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['scaler-tombstone', scalerLicenceNo],
-        }),
-      ]);
+      await refreshScalerStatus(queryClient, scalerLicenceNo);
     },
     onError: (error: unknown) => {
       setCancelError(
@@ -267,9 +261,8 @@ const PerformanceRemarksTab: FC<Props> = ({
     onSuccess: async () => {
       setDeleteError(null);
       setDeleteCandidate(null);
-      await queryClient.invalidateQueries({
-        queryKey: ['scaler-performance-remarks', scalerLicenceNo],
-      });
+      // Deleting a suspension can lift the Suspended status: refresh it with the list.
+      await refreshPerformanceRemarks(queryClient, scalerLicenceNo);
     },
     onError: (error: unknown) => {
       setDeleteError(extractApiError(error, 'Could not delete the performance remark.'));

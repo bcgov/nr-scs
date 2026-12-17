@@ -109,11 +109,11 @@ When('I open my own scaler record as a scale site owner', async ({ roleSession }
   await roleSession.visit(`/scalers/view/${ownScalerLicenceNo}`);
 });
 
-Then('my own scaler record should offer only its Summary and Exams tabs', async ({ roleSession }) => {
+Then('my own scaler record should offer only its Summary tab', async ({ roleSession }) => {
   for (const tab of readableScalerTabs) {
     await expect(
       roleSession.tab(tab),
-      `the owner reads its own scaler's "${tab}" tab — RolePermissions.scaleSiteOwner() decision 1`,
+      `the owner reads its own scaler's "${tab}" tab, as legacy — RolePermissions.scaleSiteOwner() decision 1`,
     ).toBeVisible({ timeout: 30_000 });
   }
   for (const tab of withheldScalerTabs) {

@@ -50,6 +50,8 @@ interface ExamFormValues {
 }
 
 const CLASS_CODE_FILTER_ALL = '';
+/** Legacy `errors.db.uk.custom` for an exam the scaler already has; the server refuses it with the same text. */
+const EXAM_ALREADY_EXISTS = 'Exam / Upgrade already exists.';
 
 type ExamFormErrors = Partial<Record<keyof ExamFormValues, string>>;
 
@@ -447,15 +449,19 @@ const ExamUpgradesTab: FC<Props> = ({ isActive, scalerLicenceNo }) => {
   // The type is the row's key and cannot change on edit, so only a new exam must pick a current one.
   const typeOptionsToCheck =
     editorMode === 'create' && trainingTypeLovQuery.isSuccess ? trainingTypeOptions : undefined;
+  // Legacy refused an exam the scaler already has ("Exam / Upgrade already exists."); so does the server.
+  const alreadyHeld =
+    editorMode === 'create' &&
+    exams.some((exam) => exam.scalerTrainingTypeId === formValues.scalerTrainingTypeId);
   const validationErrors = useMemo<ExamFormErrors>(
     () => ({
       scalerTrainingTypeId:
         selectFieldError(formValues.scalerTrainingTypeId, typeOptionsToCheck, {
           label: 'Exam / Upgrade',
           noun: 'exam / upgrade',
-        }) ?? undefined,
+        }) ?? (alreadyHeld ? EXAM_ALREADY_EXISTS : undefined),
     }),
-    [formValues.scalerTrainingTypeId, typeOptionsToCheck],
+    [formValues.scalerTrainingTypeId, typeOptionsToCheck, alreadyHeld],
   );
   const { shown, leave, change, submit, reset: resetFieldErrors } = useFieldErrors<keyof ExamFormValues>(
     validationErrors,

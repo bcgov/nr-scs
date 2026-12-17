@@ -107,6 +107,24 @@ class ScalerExamServiceTest {
   }
 
   @Test
+  @DisplayName("create refuses an exam the scaler already has under its field, with legacy's message")
+  void createScalerExam_rejectsAnExamTheScalerAlreadyHas() {
+    ScalerExamCommand request = examCommand("SCEX", LocalDate.of(2025, 1, 10));
+    when(scalerRepository.getScalerSummaryCore("1234")).thenReturn(existingScaler("1234"));
+    stubTypeLov();
+    when(scalerExamRepository.findById("1234", "SC", "SCEX")).thenReturn(examRecord("1234", "SC", "SCEX"));
+
+    FieldValidationException ex = assertThrows(
+        FieldValidationException.class,
+        () -> service.createScalerExam("1234", request));
+
+    assertEquals(
+        List.of(new FieldErrorDetail("scalerTrainingTypeId", "Exam / Upgrade already exists.")),
+        ex.getFieldErrors());
+    verify(scalerExamRepository, never()).insert(any(), any(), any(), any());
+  }
+
+  @Test
   void createScalerExam_rejectsMissingType() {
     ScalerExamCommand request = examCommand(null, LocalDate.of(2025, 1, 10));
     when(scalerRepository.getScalerSummaryCore("1234")).thenReturn(existingScaler("1234"));
